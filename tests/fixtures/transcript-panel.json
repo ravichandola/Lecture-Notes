@@ -1,0 +1,24 @@
+{
+  "name": "transcript-panel",
+  "videoId": "transPanel1",
+  "ytInitialData": {
+    "currentVideoEndpoint": {"watchEndpoint": {"videoId": "transPanel1"}},
+    "playerOverlays": {}
+  },
+  "panelMarkers": [
+    {"title": "Part A", "time": "0:00"},
+    {"title": "Part B", "time": "2:15"}
+  ],
+  "transcriptRows": [
+    {"time": "0:04", "text": "Panel transcript row one."},
+    {"time": "2:20", "text": "Panel transcript row two."}
+  ],
+  "expected": {
+    "chapterSource": "panel",
+    "chapters": [
+      {"title": "Part A", "start": 0},
+      {"title": "Part B", "start": 135}
+    ],
+    "transcriptCount": 2
+  }
+}

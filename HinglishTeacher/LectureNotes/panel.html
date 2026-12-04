@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lecture Notes</title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <span class="mark" aria-hidden="true">▶</span>
+    <div><h1>Lecture Notes</h1><p id="title">YouTube study companion</p></div>
+  </header>
+  <main>
+    <p id="status" class="playback" role="status">Open a YouTube lecture to get started.</p>
+    <div id="load" class="actions" hidden>
+      <button id="read">Retry captions</button>
+    </div>
+    <details id="setup" hidden>
+      <summary id="setup-title">Connect Gemini for Hinglish notes</summary>
+      <form id="ai-form">
+        <p>Lecture captions are sent to Gemini after you connect. Screenshots stay in this panel. The API key stays in Chrome's session storage until the browser restarts.</p>
+        <label for="api-key">Gemini API key</label>
+        <input id="api-key" type="password" required autocomplete="off" spellcheck="false" placeholder="Paste your key here">
+        <div class="actions">
+          <button class="primary" id="connect">Connect Gemini</button>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get API key ↗</a>
+        </div>
+      </form>
+      <div id="ai-connected" hidden><button id="disconnect">Disconnect Gemini</button></div>
+    </details>
+    <p id="feedback" role="status"></p>
+    <div id="tools" class="toolbar" hidden>
+      <div class="actions">
+        <label for="scope">Notes range</label>
+        <select id="scope"><option value="follow">Up to playback</option><option value="all">Full lecture</option></select>
+      </div>
+      <div class="actions">
+        <label class="check"><input id="auto-frames" type="checkbox" checked> Auto screenshots</label>
+        <button id="capture" type="button">Take screenshot</button>
+      </div>
+      <div class="actions">
+        <button id="export" class="primary">Save with visuals</button>
+        <button id="export-md">Save Markdown</button>
+        <button id="retry-ai" hidden>Retry AI notes</button>
+      </div>
+      <p id="frame-status" role="status"></p>
+    </div>
+    <section id="notes" aria-label="Lecture notes"></section>
+  </main>
+</body>
+</html>

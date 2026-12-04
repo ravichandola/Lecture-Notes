@@ -1,0 +1,41 @@
+{
+  "name": "with-chapters",
+  "videoId": "chapVid1",
+  "ytInitialData": {
+    "currentVideoEndpoint": {"watchEndpoint": {"videoId": "chapVid1"}},
+    "playerOverlays": {
+      "playerOverlayRenderer": {
+        "decoratedPlayerBarRenderer": {
+          "playerBar": {
+            "multiMarkersPlayerBarRenderer": {
+              "markersMap": [
+                {
+                  "key": "DESCRIPTION_CHAPTERS",
+                  "value": {
+                    "chapters": [
+                      {"chapterRenderer": {"title": {"simpleText": "Core Architecture"}, "timeRangeStartMillis": 30000}},
+                      {"chapterRenderer": {"title": {"simpleText": "Query Engine"}, "timeRangeStartMillis": 150000}}
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "transcriptRows": [
+    {"time": "0:10", "text": "Opening context before chapters."},
+    {"time": "0:45", "text": "Core architecture explained."}
+  ],
+  "expected": {
+    "chapterSource": "native",
+    "chapters": [
+      {"title": "Before the first chapter", "start": 0},
+      {"title": "Core Architecture", "start": 30},
+      {"title": "Query Engine", "start": 150}
+    ],
+    "transcriptCount": 2
+  }
+}

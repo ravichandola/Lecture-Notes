@@ -1,0 +1,15 @@
+{
+  "name": "no-captions",
+  "videoId": "noCap1",
+  "ytInitialData": {
+    "currentVideoEndpoint": {"watchEndpoint": {"videoId": "noCap1"}},
+    "playerOverlays": {}
+  },
+  "description": "Instrumental session with no speech captions.",
+  "transcriptRows": [],
+  "expected": {
+    "chapterSource": null,
+    "chapters": [],
+    "transcriptCount": 0
+  }
+}

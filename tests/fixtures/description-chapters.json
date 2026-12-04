@@ -1,0 +1,22 @@
+{
+  "name": "description-chapters",
+  "videoId": "descChap1",
+  "ytInitialData": {
+    "currentVideoEndpoint": {"watchEndpoint": {"videoId": "descChap1"}},
+    "playerOverlays": {}
+  },
+  "description": "Chapters:\n[0:00] Warmup & Scope\n1:02 First Theorem\nRecursion Deep Dive 01:02:03\n",
+  "transcriptRows": [
+    {"time": "0:00", "text": "Warmup begins here."},
+    {"time": "1:02", "text": "Proof of the first theorem."}
+  ],
+  "expected": {
+    "chapterSource": "description",
+    "chapters": [
+      {"title": "Warmup & Scope", "start": 0},
+      {"title": "First Theorem", "start": 62},
+      {"title": "Recursion Deep Dive", "start": 3723}
+    ],
+    "transcriptCount": 2
+  }
+}

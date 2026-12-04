@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Lecture Notes for YouTube",
+  "description": "Get automatic caption notes and clickable references as a YouTube lecture plays.",
+  "version": "2.0.2",
+  "minimum_chrome_version": "114",
+  "permissions": [
+    "sidePanel",
+    "scripting",
+    "activeTab",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*"
+  ],
+  "action": {
+    "default_title": "Open Lecture Notes",
+    "default_icon": {
+      "16": "icons/lecture-16.png",
+      "32": "icons/lecture-32.png",
+      "48": "icons/lecture-48.png",
+      "128": "icons/lecture-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "optional_host_permissions": [
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "icons": {
+    "16": "icons/lecture-16.png",
+    "32": "icons/lecture-32.png",
+    "48": "icons/lecture-48.png",
+    "128": "icons/lecture-128.png"
+  }
+}
