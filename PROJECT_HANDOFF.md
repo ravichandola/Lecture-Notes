@@ -2,7 +2,7 @@
 
 Lecture Notes for YouTube is a desktop Chrome extension that turns a YouTube lecture into study notes in English or Roman Hinglish. It follows playback in a side panel, links notes to source timestamps, and saves study progress locally. Learners can return to the same video, review screenshots, practice interview questions, take a scored quiz, and export a chapter or the available lecture notes.
 
-The current release is **2.0.2**. It uses Manifest V3, React, JavaScript and JSX, strict TypeScript for shared logic, CSS, and esbuild. The manifest sets Chrome 114 as the minimum version. The project root contains the release source. `HinglishTeacher/LectureNotes/` is a separate older prototype.
+The current release is **2.0.2**. It uses Manifest V3, React, strict TypeScript and TSX, CSS, and esbuild. The manifest sets Chrome 114 as the minimum version. The project root contains the release source. `HinglishTeacher/LectureNotes/` is a separate older prototype.
 
 ## What the learner can do
 
@@ -36,7 +36,8 @@ Chapter and language changes, new notes, screenshots, diagram disclosures, and q
 | `src/features/diagnostics/` | Read-only checks of the YouTube page, Chrome permissions, storage and frame capture. |
 | `src/platform/` | YouTube DOM and video adapters, Gemini requests, IndexedDB history and PDF jobs, plus browser downloads and scrolling. |
 | `src/ui/` | Shared React theme and Reading Comfort hooks. |
-| `extension/`, `icons/` | Browser-loaded CSS, theme initialization, toolbar service worker and icons. |
+| `src/extension/` | TypeScript sources for the browser theme initializer and toolbar worker. |
+| `extension/`, `icons/` | Browser-loaded scripts, CSS and icons. |
 | `manifest.json`, root HTML pages | Chrome entry points. The existing page URLs are used by unpacked installs and links between extension views. |
 | `print.js`, `cards.js`, `history.js`, `panel.css` | Compatibility entry points for older pages and PDF exports. They forward to the bundled modules or the current stylesheet. |
 | `scripts/build.mjs`, `build/` | esbuild entry points and packaging script, plus the compiled extension bundles loaded by Chrome. |
@@ -47,7 +48,7 @@ React subscribes to the panel store through `useSyncExternalStore`. The store pu
 
 Study Studio owns Ask, quiz and interview interactions. The side panel reads saved study results for export and shows the flashcard due count. Shared quiz and interview components receive their data and callbacks from the calling view.
 
-The remaining JavaScript includes the React views and the adapters for Chrome, IndexedDB and Gemini. When moving another boundary to TypeScript, use the existing record formats and validate external input at that boundary so older saved lectures can still load.
+Application source lives in `src/` and is checked in strict TypeScript mode. Gemini responses and saved records are decoded at their input boundaries. Chrome still loads JavaScript emitted by esbuild and the small JavaScript compatibility entry points. The setup script and toolbar worker are compiled as classic scripts. IndexedDB retains the existing version and record keys.
 
 ## How playback becomes notes
 
@@ -61,7 +62,7 @@ YouTube’s internal DOM and metadata can change. Keep injected functions passed
 
 ## Gemini notes and practice
 
-`src/platform/gemini.js` currently calls `gemini-3.1-flash-lite` through the Gemini `generateContent` endpoint. The user grants access to the Gemini origin when connecting. The extension calls Gemini directly from Chrome. Caption excerpts, the chapter title when available, and up to five recent headings from the same chapter provide context for note generation.
+`src/platform/gemini.ts` currently calls `gemini-3.1-flash-lite` through the Gemini `generateContent` endpoint. The user grants access to the Gemini origin when connecting. The extension calls Gemini directly from Chrome. Caption excerpts, the chapter title when available, and up to five recent headings from the same chapter provide context for note generation.
 
 A note response contains up to two topics per section. Each topic has a heading, explanation, source cue and up to three points. It can also include an example, up to three terms with meanings, and a diagram with two to five steps. A response may have zero topics if the section adds no instructional material. Captions and chapter titles are treated as source data. The model returns cue indexes, which the extension validates against the original caption rows before creating timestamp links.
 
@@ -100,7 +101,7 @@ Version 2.0.0 restored notes, screenshots, and a graded quiz from 1.4.2 in a bro
 
 ## Flashcard review and acceptance coverage
 
-The Panel, Study Studio and Library share `src/features/study/flashcards.jsx`. The `flashcards` view derives stable card IDs from saved concepts, diagram steps, terms and missed graded quiz answers. Grading archives each missed question under a separate `miss:<language>:<key>` part. Retaking or replacing an older saved quiz backfills its current misses. When saved frames are available, the answer shows the nearest frame within 12 seconds of the source in the same note section. `revision:<language>` stores `{cards, weakTopics}` under the existing lecture ID in IndexedDB v1. The previous implementation already supported reveal, four ratings, weak-topic tracking and TSV content. It used ease-based intervals and had no daily limit or keyboard review.
+The Panel, Study Studio and Library share `src/features/study/flashcards.tsx`. The `flashcards` view derives stable card IDs from saved concepts, diagram steps, terms and missed graded quiz answers. Grading archives each missed question under a separate `miss:<language>:<key>` part. Retaking or replacing an older saved quiz backfills its current misses. When saved frames are available, the answer shows the nearest frame within 12 seconds of the source in the same note section. `revision:<language>` stores `{cards, weakTopics}` under the existing lecture ID in IndexedDB v1. The previous implementation already supported reveal, four ratings, weak-topic tracking and TSV content. It used ease-based intervals and had no daily limit or keyboard review.
 
 Card fronts are written as recall questions in the selected language. Term cards ask for the term’s meaning. Concept cards ask about the named idea, and diagram cards name the step or alternative. The deck skips generic section titles, unnamed steps, and glossary entries with a blank or repeated definition. Note-derived cards keep their IDs when prompt wording changes.
 
@@ -143,8 +144,8 @@ npm run verify
 
 `npm run verify` runs `npm run typecheck && npm run build && npm test && npm run test:e2e && npm run package` in sequence so a release ZIP (`LectureNotes-Chrome-2.0.2.zip`) is never produced unless the build, unit/fixture tests, and Playwright Chromium E2E tests all pass.
 
-- `npm run typecheck` checks shared TypeScript modules in strict mode.
-- `npm run build` bundles the React views (`panel`, `study`, `library`, `print`, `history`, `legacy-cards`) into `build/` and leaves the manifest’s static assets at their existing paths.
+- `npm run typecheck` checks all application source in strict TypeScript mode.
+- `npm run build` bundles the React views (`panel`, `study`, `library`, `print`, `history`, `legacy-cards`) into `build/` and compiles the classic runtime scripts into `extension/`.
 - `npm run package` packages the static assets and only the bundles produced by the current build.
 - `npm test`: Runs Node's test runner (`node --test tests/*.test.js`) with no browser or network calls covering caption merging, section eligibility, chapter parsing, DOM fixtures (`tests/fixtures/*.json`), Gemini schema/cue validation, BM25 Ask retrieval, v1 IndexedDB history compatibility, transient error classification, Reading Comfort normalization, and Markdown/Anki/Notion exports.
 - `npm run test:e2e`: Loads the unpacked extension in Playwright Chromium (`playwright-core`, `channel: 'chromium'`) against a local test server with a generated video and mocked Gemini API routes across 10 end-to-end scenarios plus Reduced Motion and 320px/200% layout checks.

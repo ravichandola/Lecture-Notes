@@ -498,10 +498,10 @@ test('notes scroll to the cited topic during playback and resume after manual sc
     }, 'Later topic');
     const pausedAt = await panel.evaluate(() => window.scrollY);
     await video.evaluate(() => {window.__lectureTime = 4;});
-    await panel.waitForFunction(() => document.querySelector('.sync-fab-time')?.textContent === '0:04');
+    await panel.waitForFunction(() => document.querySelector('.sync-fab-time')?.textContent === '00:04');
     assert.equal(await panel.evaluate(() => window.scrollY), pausedAt);
     await video.evaluate(() => {window.__lectureTime = 22;});
-    await panel.waitForFunction(() => document.querySelector('.sync-fab-time')?.textContent === '0:22');
+    await panel.waitForFunction(() => document.querySelector('.sync-fab-time')?.textContent === '00:22');
     await resume.click();
     await panel.waitForFunction(isReadable, 'Later topic');
   } finally {

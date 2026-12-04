@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {inspectChapters, normalizeChapterRows} from '../src/platform/youtube/chapters.js';
-import {cleanRows, parseTime} from '../src/domain/transcript.js';
+import {runInNewContext} from 'node:vm';
+import {inspectChapters, normalizeChapterRows, probeChaptersDom} from '../src/platform/youtube/chapters.ts';
+import {cleanRows, parseTime} from '../src/domain/transcript.ts';
 
 function withDomFixture(fixture, fn) {
   const prevLocation = globalThis.location;
@@ -67,5 +68,22 @@ test('DOM fixture snapshots run dynamically for every saved YouTube snapshot', (
 
     const rows = cleanRows((fixture.transcriptRows ?? []).map(r => ({start: parseTime(r.time), text: r.text})));
     assert.equal(rows.length, fixture.expected?.transcriptCount ?? 0, `${file}: transcript row count`);
+  }
+});
+
+test('chapter diagnostics inject functions that run without closure access', async () => {
+  const fixture = JSON.parse(readFileSync(join(fixturesDir, 'with-chapters.json'), 'utf8'));
+  const previous = globalThis.chrome;
+  globalThis.chrome = {scripting: {executeScript: async ({func, args = []}) => {
+    return [{result: runInNewContext('(' + func.toString() + ')(...args)', {
+      args, URL, document: globalThis.document, location: globalThis.location, ytInitialData: globalThis.ytInitialData,
+    })}];
+  }}};
+  try {
+    const result = await withDomFixture(fixture, () => probeChaptersDom(1, fixture.videoId));
+    assert.equal(result.detectedSource, fixture.expected.chapterSource);
+    assert.equal(result.chapterCount, fixture.expected.chapters.length);
+  } finally {
+    globalThis.chrome = previous;
   }
 });

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generateNotes} from '../src/platform/gemini.js';
-import {cleanRows, makeSections, rowsFromCaptionPayload, timestamp} from '../src/domain/transcript.js';
-import {buildFlashcards, buildAnkiCards, exportAnkiTsv} from '../src/features/study/revision.js';
-import {buildNotionZipBlob} from '../src/features/exports/export-packages.js';
-import {filterExportEntries, markdownNotes} from '../src/features/exports/notes-export.js';
-import {retrieveLectureContext} from '../src/features/study/ask-retrieval.js';
+import {generateNotes} from '../src/platform/gemini.ts';
+import {cleanRows, makeSections, rowsFromCaptionPayload, timestamp} from '../src/domain/transcript.ts';
+import {buildFlashcards, buildAnkiCards, exportAnkiTsv} from '../src/features/study/revision.ts';
+import {buildNotionZipBlob} from '../src/features/exports/export-packages.ts';
+import {filterExportEntries, markdownNotes} from '../src/features/exports/notes-export.ts';
+import {retrieveLectureContext} from '../src/features/study/ask-retrieval.ts';
 
 const PROFILES = [
   {id: '01-cs-dsa', lang: 'english', duration: 2700, cuesCount: 60, chapters: 6, label: 'DSA Graphs (EN)'},

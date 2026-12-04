@@ -8,15 +8,15 @@ import {fileURLToPath} from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const outdir = join(root, 'build');
 const entryPoints = {
-  panel: 'src/features/panel/panel.jsx',
-  print: 'src/features/exports/print.jsx',
-  library: 'src/features/library/library.jsx',
-  study: 'src/features/study/study.jsx',
-  history: 'src/platform/storage/history.js',
-  'legacy-cards': 'src/features/exports/html-export.jsx',
+  panel: 'src/features/panel/panel.tsx',
+  print: 'src/features/exports/print.tsx',
+  library: 'src/features/library/library.tsx',
+  study: 'src/features/study/study.tsx',
+  history: 'src/platform/storage/history.ts',
+  'legacy-cards': 'src/features/exports/html-export.tsx',
 };
 const runtimeAssets = [
-  'manifest.json', 'extension', 'panel.html', 'panel.css', 'pdf-preview.html',
+  'manifest.json', 'extension/styles', 'panel.html', 'panel.css', 'pdf-preview.html',
   'library.html', 'study.html', 'README.md', 'icons', 'print.html', 'print.js', 'cards.js', 'history.js',
 ];
 
@@ -35,7 +35,21 @@ const result = await build({
   write: false,
   logLevel: 'info',
 });
-const files = result.outputFiles.map(file => ({name: relative(root, file.path), contents: file.contents}));
+const bootstrap = await build({
+  absWorkingDir: root,
+  entryPoints: {
+    background: 'src/extension/background.ts',
+    'theme-init': 'src/extension/theme-init.ts',
+  },
+  outdir: join(root, 'extension'),
+  bundle: true,
+  format: 'iife',
+  minify: true,
+  target: 'chrome' + manifest.minimum_chrome_version,
+  write: false,
+  logLevel: 'info',
+});
+const files = [...result.outputFiles, ...bootstrap.outputFiles].map(file => ({name: relative(root, file.path), contents: file.contents}));
 
 async function installBuild(files) {
   const sharedDir = join(outdir, 'shared');

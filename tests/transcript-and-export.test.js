@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cleanRows, makeSections, parseTime, rowsFromCaptionPayload, sectionAt, timestamp,
-} from '../src/domain/transcript.js';
-import {filterExportEntries, markdownNotes} from '../src/features/exports/notes-export.js';
+} from '../src/domain/transcript.ts';
+import {filterExportEntries, markdownNotes} from '../src/features/exports/notes-export.ts';
 import {
   buildAnkiCards, buildFlashcards, exportAnkiTsv, recordQuizWeakTopics, scheduleCard, updateWeakTopicOnReview,
-} from '../src/features/study/revision.js';
-import {buildLibraryZipBlob, buildNotionZipBlob} from '../src/features/exports/export-packages.js';
-import {buildSuggestedQuestions, retrieveLectureContext} from '../src/features/study/ask-retrieval.js';
+} from '../src/features/study/revision.ts';
+import {buildLibraryZipBlob, buildNotionZipBlob} from '../src/features/exports/export-packages.ts';
+import {buildSuggestedQuestions, retrieveLectureContext} from '../src/features/study/ask-retrieval.ts';
 
 test('transcript parsing supports Devanagari digits, XML srv, and JSON captions', () => {
   assert.equal(parseTime('१:०५:३०'), 3930);

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {askLecture, generateNotes, generatePractice} from '../src/platform/gemini.js';
-import {seekLecture} from '../src/platform/youtube/player.js';
-import {captureFrame} from '../src/platform/youtube/frames.js';
+import {askLecture, generateNotes, generatePractice} from '../src/platform/gemini.ts';
+import {seekLecture} from '../src/platform/youtube/player.ts';
+import {captureFrame} from '../src/platform/youtube/frames.ts';
 import {installMockEnv} from './helpers/mock-env.js';
 
 test('mocked Gemini validates notes, Ask cues, Practice, retries 503 silently, and humanizes 401/429', async () => {
@@ -134,7 +134,7 @@ test('REL-2: all transient patterns warn quietly across polls, seek, and capture
     cues: [{start: 0, text: 'Captions loaded.'}],
   });
 
-  const store = await import('../src/features/panel/panel-store.js');
+  const store = await import('../src/features/panel/panel-store.ts');
   const stop = store.startPanel();
   await new Promise(r => setTimeout(r, 60));
 
@@ -188,7 +188,7 @@ test('REL-1 & REL-3 eligibility + Self-check 9 checks, 3s timeout, and sanitized
     chapters: [{start: 0, title: 'Intro'}, {start: 30, title: 'Core'}],
   });
 
-  const store = await import('../src/features/panel/panel-store.js');
+  const store = await import('../src/features/panel/panel-store.ts');
 
   // Verify REL-3 eligibility boundaries: 2s after limit, 6s pause, or video end
   assert.equal(store.isSectionEligible({id: 0, limit: 30, rows: [{start: 5}], end: 25}, {scope: 'follow', ended: false, watchedThrough: 31, pausedAt: 0, activeBucket: 30, now: 10000}), false);
