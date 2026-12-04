@@ -2,7 +2,7 @@
 
 Lecture Notes for YouTube is a desktop Chrome extension that turns a YouTube lecture into study notes in English or Roman Hinglish. It follows playback in a side panel, links notes to source timestamps, and saves study progress locally. Learners can return to the same video, review screenshots, practice interview questions, take a scored quiz, and export a chapter or the available lecture notes.
 
-The current release is **2.0.2**. It uses Manifest V3, React 19.2.6, JavaScript and JSX, CSS, and esbuild 0.28.1. The manifest sets Chrome 114 as the minimum version. The project root contains the release source. `HinglishTeacher/LectureNotes/` is a separate older prototype.
+The current release is **2.0.2**. It uses Manifest V3, React, JavaScript and JSX, strict TypeScript for shared logic, CSS, and esbuild. The manifest sets Chrome 114 as the minimum version. The project root contains the release source. `HinglishTeacher/LectureNotes/` is a separate older prototype.
 
 ## What the learner can do
 
@@ -25,24 +25,29 @@ Chapter and language changes, new notes, screenshots, diagram disclosures, and q
 
 ## Source map
 
-| Path | Responsibility |
+| Folder or file | Responsibility |
 | --- | --- |
-| `manifest.json`, `background.js` | Chrome permissions, YouTube host access, extension assets, side-panel entry, and toolbar behavior. |
-| `panel.html`, `src/panel.jsx`, `panel.css` | Side-panel shell, React controls, chapter and language views, Self-check dialog, Reading Comfort settings, export dialog, responsive styles and motion. |
-| `theme-init.js`, `src/theme.js` | Pre-render zero-flash theme initializer (`theme-init.js`), `useReadingComfort()` hook, Auto time/system schedule, scroll anchor helper, and chrome.storage/localStorage preference sync. |
-| `src/panel-store.js` | State and orchestration for tab polling, 5-poll transient error threshold, 9-check read-only Self-check, caption merging, Gemini jobs, history, screenshot requests, practice, and exports. |
-| `src/notes.jsx`, `src/practice.jsx`, `src/ask.jsx`, `src/ask-retrieval.js` | Shared note rendering, verified source timestamps, local helpful/incorrect feedback, diagrams, screenshots, interview/quiz practice, and BM25 spoiler-guarded Ask search. |
-| `study.html`, `src/study.jsx`, `library.html`, `src/library.jsx`, `src/sample-lecture.js` | Standalone Study Mode and Saved Library views plus bundled sample lecture notes (shown before an API key is connected). |
-| `youtube.js`, `chapters.js`, `transcript.js` | Read the YouTube player, captions, chapter metadata, and read-only DOM health probes. Classify transient `executeScript` errors cleanly and segment transcripts. |
-| `tests/`, `.github/workflows/ci.yml` | Unit tests, saved YouTube DOM fixtures (`tests/fixtures/`), Playwright Chromium mocked-Gemini E2E suite (`tests/e2e/extension.e2e.test.js`), and push/PR CI workflow. |
-| `gemini.js` | Send note and practice requests to Gemini. Define output schemas and validate model responses. |
-| `frames.js` | Capture the current video frame or crop the visible player. Analyze frames locally for useful visual changes. |
-| `history.js` | Open IndexedDB, read and write lecture records, and prepare temporary PDF jobs. |
-| `notes-export.js`, `src/html-export.jsx`, `pdf-preview.html`, `src/print.jsx` | Markdown serialization, standalone HTML rendering, and the React print preview used for new PDF exports. |
-| `print.html`, `print.js`, `cards.js` | Compatibility paths for earlier PDF tabs, including the named `exportVisualNotes` import used by older versions. |
-| `package.json`, `package-lock.json`, `build.mjs` | Pin dependencies, compile the extension, and package the release ZIP. |
+| `src/domain/` | Language definitions, transcript parsing, caption sectioning, playback note selection, quiz scoring and flashcard scheduling. These modules have no React or Chrome dependencies. |
+| `src/features/panel/` | Side-panel React view and store. The store coordinates tab polling, live captions, Gemini note jobs and screenshots. |
+| `src/features/notes/` | Shared note components, diagram and screenshot rendering, source links and the sample lecture. |
+| `src/features/study/` | Study Studio, Ask retrieval, flashcards, quizzes, interview questions and Anki card data. |
+| `src/features/library/` | Saved Library view, search, filters and saved-note projection. |
+| `src/features/exports/` | Markdown, standalone HTML, PDF preview, Anki and ZIP export workflows. |
+| `src/features/diagnostics/` | Read-only checks of the YouTube page, Chrome permissions, storage and frame capture. |
+| `src/platform/` | YouTube DOM and video adapters, Gemini requests, IndexedDB history and PDF jobs, plus browser downloads and scrolling. |
+| `src/ui/` | Shared React theme and Reading Comfort hooks. |
+| `extension/`, `icons/` | Browser-loaded CSS, theme initialization, toolbar service worker and icons. |
+| `manifest.json`, root HTML pages | Chrome entry points. The existing page URLs are used by unpacked installs and links between extension views. |
+| `print.js`, `cards.js`, `history.js`, `panel.css` | Compatibility entry points for older pages and PDF exports. They forward to the bundled modules or the current stylesheet. |
+| `scripts/build.mjs`, `build/` | esbuild entry points and packaging script, plus the compiled extension bundles loaded by Chrome. |
+| `tests/`, `.github/workflows/ci.yml` | Unit tests, saved DOM fixtures, Playwright scenarios with mocked services and CI. |
 
 React subscribes to the panel store through `useSyncExternalStore`. The store publishes a snapshot of UI state after playback changes, user actions, and completed jobs. The Chrome service worker sets the toolbar’s side-panel behavior. The panel coordinates lecture processing while it is open.
+
+
+Study Studio owns Ask, quiz and interview interactions. The side panel reads saved study results for export and shows the flashcard due count. Shared quiz and interview components receive their data and callbacks from the calling view.
+
+The remaining JavaScript includes the React views and the adapters for Chrome, IndexedDB and Gemini. When moving another boundary to TypeScript, use the existing record formats and validate external input at that boundary so older saved lectures can still load.
 
 ## How playback becomes notes
 
@@ -56,7 +61,7 @@ YouTube’s internal DOM and metadata can change. Keep injected functions passed
 
 ## Gemini notes and practice
 
-`gemini.js` currently calls `gemini-3.1-flash-lite` through the Gemini `generateContent` endpoint. The user grants access to the Gemini origin when connecting. The extension calls Gemini directly from Chrome. Caption excerpts, the chapter title when available, and up to five recent headings from the same chapter provide context for note generation.
+`src/platform/gemini.js` currently calls `gemini-3.1-flash-lite` through the Gemini `generateContent` endpoint. The user grants access to the Gemini origin when connecting. The extension calls Gemini directly from Chrome. Caption excerpts, the chapter title when available, and up to five recent headings from the same chapter provide context for note generation.
 
 A note response contains up to two topics per section. Each topic has a heading, explanation, source cue and up to three points. It can also include an example, up to three terms with meanings, and a diagram with two to five steps. A response may have zero topics if the section adds no instructional material. Captions and chapter titles are treated as source data. The model returns cue indexes, which the extension validates against the original caption rows before creating timestamp links.
 
@@ -95,7 +100,7 @@ Version 2.0.0 restored notes, screenshots, and a graded quiz from 1.4.2 in a bro
 
 ## Flashcard review and acceptance coverage
 
-The Panel, Study Studio and Library share `src/flashcards.jsx`. The `flashcards` view derives stable card IDs from saved concepts, diagram steps, terms and missed graded quiz answers. Grading archives each missed question under a separate `miss:<language>:<key>` part. Retaking or replacing an older saved quiz backfills its current misses. When saved frames are available, the answer shows the nearest frame within 12 seconds of the source in the same note section. `revision:<language>` stores `{cards, weakTopics}` under the existing lecture ID in IndexedDB v1. The previous implementation already supported reveal, four ratings, weak-topic tracking and TSV content. It used ease-based intervals and had no daily limit or keyboard review.
+The Panel, Study Studio and Library share `src/features/study/flashcards.jsx`. The `flashcards` view derives stable card IDs from saved concepts, diagram steps, terms and missed graded quiz answers. Grading archives each missed question under a separate `miss:<language>:<key>` part. Retaking or replacing an older saved quiz backfills its current misses. When saved frames are available, the answer shows the nearest frame within 12 seconds of the source in the same note section. `revision:<language>` stores `{cards, weakTopics}` under the existing lecture ID in IndexedDB v1. The previous implementation already supported reveal, four ratings, weak-topic tracking and TSV content. It used ease-based intervals and had no daily limit or keyboard review.
 
 Card fronts are written as recall questions in the selected language. Term cards ask for the term’s meaning. Concept cards ask about the named idea, and diagram cards name the step or alternative. The deck skips generic section titles, unnamed steps, and glossary entries with a blank or repeated definition. Note-derived cards keep their IDs when prompt wording changes.
 
@@ -129,16 +134,18 @@ PDF and HTML use the same note components as the panel. The browser tests verifi
 
 ## Build, verify, and load the extension
 
-Run these commands from the source root with Node.js and npm installed. The packaging command also uses the system `zip` command.
+Run these commands from the source root with Node.js 22.18 or newer and npm installed. The packaging command also uses the system `zip` command.
 
 ```sh
 npm ci
 npm run verify
 ```
 
-`npm run verify` runs `npm run build && npm test && npm run test:e2e && npm run package` in sequence so a release ZIP (`LectureNotes-Chrome-2.0.2.zip`) is never produced unless the build, unit/fixture tests, and Playwright Chromium E2E tests all pass.
+`npm run verify` runs `npm run typecheck && npm run build && npm test && npm run test:e2e && npm run package` in sequence so a release ZIP (`LectureNotes-Chrome-2.0.2.zip`) is never produced unless the build, unit/fixture tests, and Playwright Chromium E2E tests all pass.
 
-- `npm run build`: Bundles the React views (`panel`, `study`, `library`, `print`, `legacy-cards`) and copies extension assets including `theme-init.js` into `build/`.
+- `npm run typecheck` checks shared TypeScript modules in strict mode.
+- `npm run build` bundles the React views (`panel`, `study`, `library`, `print`, `history`, `legacy-cards`) into `build/` and leaves the manifest’s static assets at their existing paths.
+- `npm run package` packages the static assets and only the bundles produced by the current build.
 - `npm test`: Runs Node's test runner (`node --test tests/*.test.js`) with no browser or network calls covering caption merging, section eligibility, chapter parsing, DOM fixtures (`tests/fixtures/*.json`), Gemini schema/cue validation, BM25 Ask retrieval, v1 IndexedDB history compatibility, transient error classification, Reading Comfort normalization, and Markdown/Anki/Notion exports.
 - `npm run test:e2e`: Loads the unpacked extension in Playwright Chromium (`playwright-core`, `channel: 'chromium'`) against a local test server with a generated video and mocked Gemini API routes across 10 end-to-end scenarios plus Reduced Motion and 320px/200% layout checks.
 - `.github/workflows/ci.yml`: Runs `npm ci && npm run verify` on push and pull requests.
@@ -161,6 +168,6 @@ The 2.0.0 browser verification used headless Chromium, a local video for frame c
 
 ## Prompt to use with a coding model
 
-Upload this document for project context. For a code change, also share the relevant files identified in the source map. For a full review, include `src/`, the root JavaScript modules, `panel.css`, both HTML pages, the manifest, and build and dependency files. Use the source files for editing and the compiled ZIP for installation.
+Upload this document for project context. For a code change, also share the relevant files identified in the source map. For a full review, include `src/`, `extension/`, the root Chrome entry points, `scripts/`, and the dependency files. Use the source files for editing and the compiled ZIP for installation.
 
 > This is the Lecture Notes for YouTube Chrome extension. Use this handoff to understand the product and the source map. My task is [describe the change]. Locate the implementation in the current root source tree and verify the behavior against the code. Preserve saved lecture history, independent English and Hinglish notes, source timestamps, and local screenshot handling. Keep the scope focused on my request. Build the extension and tell me which normal user flows you verified, including whether you used live services or browser fixtures.

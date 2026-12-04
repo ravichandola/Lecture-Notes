@@ -1,0 +1,1 @@
+import{a,b,c,d,e,f,g,h,i,j,k,l,m}from"./shared/chunk-NATVP7FM.js";import"./shared/chunk-42VBOOPS.js";export{a as HISTORY_CHANNEL,e as changeRevision,i as deleteLecture,j as deleteLectureFrames,k as deleteLectureNotes,l as deleteSectionRecords,h as listLectures,b as notifyHistoryChange,f as preparePrint,c as readHistory,g as readPrint,m as storageEstimate,d as writeHistory};

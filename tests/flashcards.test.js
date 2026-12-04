@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildFlashcards, dailyDeck, defaultCardState, exportAnkiTsv, listWeakTopics, rateRevision,
-  quizMissParts, recordQuizWeakTopics, reviewedToday, scheduleCard, resolveTopic} from '../src/revision.js';
+  quizMissParts, recordQuizWeakTopics, reviewedToday, scheduleCard, resolveTopic} from '../src/features/study/revision.js';
 
 const empty = {cards: {}, weakTopics: {}};
 const card = {id: 'term:hash:3', topicKey: 'maps:3', topic: 'Maps', start: 3};
@@ -74,7 +74,7 @@ test('FC6 Anki TSV has four columns, escaped HTML, Unicode, tags and timestamp',
 
 test('FC7 offline history round trip keeps language and lecture records independent', async () => {
   const {installMockEnv} = await import('./helpers/mock-env.js');
-  const {changeRevision, readHistory, writeHistory} = await import('../history.js');
+  const {changeRevision, readHistory, writeHistory} = await import('../src/platform/storage/history.js');
   installMockEnv();
   globalThis.fetch = () => assert.fail('unexpected network call');
   await changeRevision('lecture', 'english', revision => rateRevision(revision, card, 'again'));
@@ -94,7 +94,7 @@ test('FC7 offline history round trip keeps language and lecture records independ
   const replacement = {graded: false, questions: []};
   await writeHistory('lecture', [...quizMissParts('english', entries, quiz, {}, now, true),
     ['practice:english:quiz', replacement]]);
-  const {buildLectureNotes} = await import('../src/library-data.js');
+  const {buildLectureNotes} = await import('../src/features/library/library-data.js');
   const saved = buildLectureNotes('lecture', await readHistory('lecture'), 'english');
   assert.deepEqual(saved.quizResult, replacement);
   const [missedCard] = buildFlashcards(saved);
@@ -166,7 +166,7 @@ test('archived quiz options survive replacement and mastery waits for all missed
 });
 
 test('saved quiz archive is loaded for the selected language after quiz replacement', async () => {
-  const {buildLectureNotes} = await import('../src/library-data.js');
+  const {buildLectureNotes} = await import('../src/features/library/library-data.js');
   const parts = [
     ...quizMissParts('english', entries, quiz),
     ['practice:english:quiz', {graded: false, questions: []}],
@@ -219,4 +219,11 @@ test('diagram prompts ask about a named step or alternative and leave out generi
   assert.equal(cards[0].front, 'How do attention masks work?');
   assert.equal(cards[1].front, 'What distinguishes “Causal mask”?');
   assert.equal(cards[1].back, 'Blocks access to future positions.');
+});
+
+test('shared quiz scoring uses the current questions and treats missing answers as unanswered', async () => {
+  const {getQuizProgress} = await import('../src/domain/practice.ts');
+  const questions = [{correctIndex: 0}, {correctIndex: 2}, {correctIndex: 1}];
+  assert.deepEqual(getQuizProgress(questions, [0, null, 0, 3]), {answered: 2, score: 1, percent: 33});
+  assert.deepEqual(getQuizProgress([], []), {answered: 0, score: 0, percent: 0});
 });

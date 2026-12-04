@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {findPlaybackNote, isManualNoteScroll, playbackScrollDelta} from '../src/playback-notes.js';
+import {findPlaybackNote} from '../src/domain/playback-notes.ts';
+import {isManualNoteScroll, playbackScrollDelta} from '../src/platform/note-scroll.ts';
 
 test('playback follows the latest available note and advances to its currently cited topic', () => {
   const topic = start => ({caption: {start}});

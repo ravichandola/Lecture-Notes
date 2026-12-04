@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {inspectChapters, normalizeChapterRows} from '../chapters.js';
-import {cleanRows, parseTime} from '../transcript.js';
+import {inspectChapters, normalizeChapterRows} from '../src/platform/youtube/chapters.js';
+import {cleanRows, parseTime} from '../src/domain/transcript.js';
 
 function withDomFixture(fixture, fn) {
   const prevLocation = globalThis.location;

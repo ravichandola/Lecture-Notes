@@ -23,7 +23,7 @@
     }
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "extension/background.js"
   },
   "side_panel": {
     "default_path": "panel.html"

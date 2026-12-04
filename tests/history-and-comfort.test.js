@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readHistory, writeHistory} from '../history.js';
+import {readHistory, writeHistory} from '../src/platform/storage/history.js';
 import {installMockEnv} from './helpers/mock-env.js';
 import {
   DEFAULT_READING_PREFS, normalizePrefs, resolveTheme,
-} from '../src/theme.js';
+} from '../src/ui/theme.js';
 
 test('History v1 compatibility: loads legacy v1 records and ignores unknown future part keys idempotently', async () => {
   const {dbStore} = installMockEnv({videoId: 'hist1'});

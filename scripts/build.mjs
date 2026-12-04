@@ -1,0 +1,89 @@
+import {build} from 'esbuild';
+import {execFileSync} from 'node:child_process';
+import {cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {dirname, join, relative} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const outdir = join(root, 'build');
+const entryPoints = {
+  panel: 'src/features/panel/panel.jsx',
+  print: 'src/features/exports/print.jsx',
+  library: 'src/features/library/library.jsx',
+  study: 'src/features/study/study.jsx',
+  history: 'src/platform/storage/history.js',
+  'legacy-cards': 'src/features/exports/html-export.jsx',
+};
+const runtimeAssets = [
+  'manifest.json', 'extension', 'panel.html', 'panel.css', 'pdf-preview.html',
+  'library.html', 'study.html', 'README.md', 'icons', 'print.html', 'print.js', 'cards.js', 'history.js',
+];
+
+const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
+const result = await build({
+  absWorkingDir: root,
+  entryPoints,
+  outdir,
+  chunkNames: 'shared/[name]-[hash]',
+  bundle: true,
+  splitting: true,
+  format: 'esm',
+  jsx: 'automatic',
+  minify: true,
+  target: 'chrome' + manifest.minimum_chrome_version,
+  write: false,
+  logLevel: 'info',
+});
+const files = result.outputFiles.map(file => ({name: relative(root, file.path), contents: file.contents}));
+
+async function installBuild(files) {
+  const sharedDir = join(outdir, 'shared');
+  await mkdir(sharedDir, {recursive: true});
+  const staging = await mkdtemp(join(outdir, '.staging-'));
+  try {
+    const stagedFiles = await Promise.all(files.map(async (file, index) => {
+      const staged = join(staging, String(index));
+      await writeFile(staged, file.contents);
+      return {...file, staged};
+    }));
+    // Publish the shared chunks before the stable filenames that load them.
+    const isChunk = file => dirname(join(root, file.name)) === sharedDir;
+    for (const file of [...stagedFiles.filter(isChunk), ...stagedFiles.filter(file => !isChunk(file))]) {
+      await rename(file.staged, join(root, file.name));
+    }
+    const activeFiles = new Set(files.map(file => join(root, file.name)));
+    for (const filename of await readdir(sharedDir)) {
+      const path = join(sharedDir, filename);
+      if (/^chunk-[A-Z0-9]+\.js$/.test(filename) && !activeFiles.has(path)) await rm(path, {force: true});
+    }
+  } finally {
+    await rm(staging, {recursive: true, force: true});
+  }
+}
+
+async function packageBuild(files) {
+  const staging = await mkdtemp(join(tmpdir(), 'lecture-notes-build-'));
+  try {
+    const release = join(staging, 'LectureNotes');
+    await mkdir(release, {recursive: true});
+    for (const asset of runtimeAssets) {
+      await cp(join(root, asset), join(release, asset), {recursive: true});
+    }
+    for (const file of files) {
+      const destination = join(release, file.name);
+      await mkdir(dirname(destination), {recursive: true});
+      await writeFile(destination, file.contents);
+    }
+    const filename = 'LectureNotes-Chrome-' + manifest.version + '.zip';
+    const archive = join(staging, filename);
+    execFileSync('zip', ['-q', '-r', archive, 'LectureNotes'], {cwd: staging});
+    await cp(archive, join(root, filename));
+    console.log(filename);
+  } finally {
+    await rm(staging, {recursive: true, force: true});
+  }
+}
+
+await installBuild(files);
+if (process.argv.includes('--package')) await packageBuild(files);

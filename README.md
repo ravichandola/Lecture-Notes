@@ -42,6 +42,6 @@ For **PDF**, choose **Save as PDF** in Chrome's print dialog. PDFs include the n
 
 ## Build from source
 
-Run `npm ci` and `npm run build` to build the React side panel and print preview. Reload the unpacked extension after rebuilding. `npm run package` creates the installable ZIP using the system `zip` command.
+With Node.js 22.18 or newer, run `npm ci` and `npm run build` to bundle the extension. `npm run verify` runs strict TypeScript checks, tests and packaging. Reload the unpacked extension after rebuilding. `npm run package` creates the installable ZIP using the system `zip` command.
 
 The source project includes `PROJECT_HANDOFF.md` with the architecture, storage format, release workflow, and instructions for sharing project context with a coding model.
