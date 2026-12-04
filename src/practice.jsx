@@ -126,7 +126,7 @@ export function Practice({activity, flashcards, ask, videoId}) {
         onJumpTime={jumpTo}
         onJumpNote={jumpToNoteSection}
       /> : activity?.kind === 'flashcards' ? <FlashcardsDeck
-        cards={flashcards?.cards}
+        key={videoId + (flashcards?.cards?.[0]?.language ?? "")} states={flashcards?.states} cards={flashcards?.cards}
         weakTopics={flashcards?.weakTopics}
         videoId={videoId}
         onReview={reviewFlashcard}

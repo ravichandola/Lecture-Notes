@@ -8,6 +8,8 @@ Open a YouTube lecture on desktop Chrome and click **Lecture Notes** in Chrome's
 
 ## Browse by chapter
 
+As the lecture plays, notes automatically scroll to the topic being explained. Scroll manually or choose **Pause follow** to read at your own pace. Choose **Follow playback** to resume automatic scrolling.
+
 For videos with YouTube chapters, the **Chapters** picker shows their titles and timestamps. Select a title to read the notes for that chapter while playback continues. Click its timestamp to jump in the video, or click **Follow playback** to bring the playing chapter back into view. Screenshots and caption references stay with their chapters.
 
 ## Resume a lecture

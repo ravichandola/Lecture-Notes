@@ -93,6 +93,28 @@ The Gemini key uses `chrome.storage.session` when available. If Chrome cannot sa
 
 Version 2.0.0 restored notes, screenshots, and a graded quiz from 1.4.2 in a browser upgrade test. Keeping the existing unpacked extension directory preserves the installation associated with that history.
 
+## Flashcard review and acceptance coverage
+
+The Panel, Study Studio and Library share `src/flashcards.jsx`. The `flashcards` view derives stable card IDs from saved concepts, diagram steps, terms and missed graded quiz answers. Grading archives each missed question under a separate `miss:<language>:<key>` part. Retaking or replacing an older saved quiz backfills its current misses. When saved frames are available, the answer shows the nearest frame within 12 seconds of the source in the same note section. `revision:<language>` stores `{cards, weakTopics}` under the existing lecture ID in IndexedDB v1. The previous implementation already supported reveal, four ratings, weak-topic tracking and TSV content. It used ease-based intervals and had no daily limit or keyboard review.
+
+Card fronts are written as recall questions in the selected language. Term cards ask for the term’s meaning. Concept cards ask about the named idea, and diagram cards name the step or alternative. The deck skips generic section titles, unnamed steps, and glossary entries with a blank or repeated definition. Note-derived cards keep their IDs when prompt wording changes.
+
+The review rules below specify the defaults chosen where the earlier handoff left values open. An unseen card starts before box one. Again goes to the first box, Hard stays in the current box (at least one), Good advances one and Easy advances two. The boxes correspond to 1, 2, 4, 8 and 16 calendar days. Each due date falls at local midnight. Existing due dates stay in force until review. On the next rating a legacy interval maps to the highest box it reached. The stored ease field remains readable.
+
+Up to 20 distinct cards may be rated per lecture and language per local day across Due, Weak and All. Browsing, exporting and same-day retries remain available after the cap. Again schedules the card for tomorrow and queues a same-day attempt after up to two other reviews. The session summary reports missed, recalled and deferred cards. Daily totals include cards from replaced quizzes. New misses reopen mastered topics. Good or Easy resolves a weak topic once each known missed card has been recalled. The Mastered button resolves it manually. Review, grading and mastery update the current revision inside a local read/write transaction.
+
+| AC | Behavior and test |
+| --- | --- |
+| FC1 | Stable IDs, legacy due dates, terms and missed quiz items. Unit test “FC1 stable derived IDs and legacy states, FC4 weak topic lifecycle”. |
+| FC2 | Box transitions, ceiling, legacy intervals, unchanged card keys and spring/fall DST. Unit test “FC2 Leitner transitions, old intervals, local midnight across both DST changes”. |
+| FC3 | Weak-first due queue, daily cap, repeat-rating guard and next-day reset. Unit test “FC3 daily quota survives reconstruction, rejects duplicate ratings and resets at local midnight”. |
+| FC4 | Quiz miss and Again accumulate misses. Mastery is tracked across the topic’s missed cards and can be set manually. Covered by the FC1/FC4 unit test and the FC5/FC7 browser scenario. |
+| FC5 | Enter a response or select a quiz option before checking the reference answer. Drafts stay in memory. Use Ctrl+Enter or Cmd+Enter in the answer field, or Space when focus is on the card. Use 1–4 to rate after checking. Choosing an incorrect quiz option or “I don’t remember” offers Again. The FC5/FC7 browser scenario covers blank answers, typed comparison, keyboard rating and the no-recall path. The Retake browser scenario covers incorrect and correct quiz choices. |
+| FC6 | Anki TSV includes front, back, source and tags, with escaped content, Unicode and timestamp links. Unit test “FC6 Anki TSV has four columns, escaped HTML, Unicode, tags and timestamp”. The FC5/FC7 browser scenario checks the download filename. |
+| FC7 | Offline persistence and lecture/language isolation. Unit test “FC7 offline history round trip keeps language and lecture records independent” uses a mocked database and rejects fetch calls. The FC5/FC7 browser scenario uses real extension IndexedDB and observes external HTTP requests. |
+
+The flashcard regressions also cover term ID collisions, concepts with no glossary, diagram screenshots, archived quiz choices, same-day retries at the daily limit and mastery across multiple missed questions. Unit regressions are in `tests/flashcards.test.js`. The Chromium scenario is in `tests/e2e/extension.e2e.test.js`. Verification uses fixtures. Anki desktop import and live YouTube/Gemini are outside the automated suite.
+
 ## Export flow
 
 The export dialog snapshots the selected language and the chapter currently open in the panel. **All lecture notes** includes exportable saved material, including notes previously generated beyond playback. **Current chapter** uses the visible chapter, which can differ from the playing chapter when browsing manually. The chapter option needs a chapter with exportable material.

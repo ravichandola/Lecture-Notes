@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {LANGUAGES, LANGUAGE_IDS, getLanguage} from '../languages.js';
 import {chapterAt, timestamp} from '../transcript.js';
 import {NoteSection, TimeLink} from './notes.jsx';
+import {findPlaybackNote, isManualNoteScroll, playbackScrollDelta} from './playback-notes.js';
 import {SAMPLE_CHAPTERS, SAMPLE_LECTURE, buildSampleEntries} from './sample-lecture.js';
 import {FONT_SIZES, LINE_HEIGHTS, isReducedMotion, useReadingComfort} from './theme.js';
 import {
@@ -422,7 +423,7 @@ function LectureHeader({view, openGemini, onOpenSample, onOpenSelfCheck}) {
   const state = !sessionId ? 'idle' : lecture?.ad || !lecture || !ready ? 'waiting' :
     lecture.ended ? 'ended' : lecture.paused ? 'paused' : 'playing';
   const playback = lecture?.ad ? 'Ad break' : !lecture ? 'Loading' : lecture.ended ? 'Ended' :
-    lecture.paused ? 'Paused' : ready ? 'Following playback' : 'Waiting for CC';
+    lecture.paused ? 'Paused' : ready ? 'Playing' : 'Waiting for CC';
   const compact = Boolean(sessionId && lecture && ready && view.connected && !playbackError);
   const status = requiresExtension ? 'Open a YouTube lecture and launch Lecture Notes from Chrome’s Extensions menu.' :
     playbackError || (!sessionId ? 'Notes generate automatically from captions on YouTube — or try the bundled sample first.' :
@@ -504,7 +505,7 @@ function LanguagePicker({language, counts, note}) {
   </div>;
 }
 
-function ChapterPicker({chapter, chapters, selectedChapter, lecture, videoId, detailsRef}) {
+function ChapterPicker({chapter, chapters, selectedChapter, lecture, videoId, detailsRef, onFollowPlayback}) {
   const localDetails = useRef(null);
   const details = detailsRef ?? localDetails;
   const listing = useRef(null);
@@ -555,7 +556,7 @@ function ChapterPicker({chapter, chapters, selectedChapter, lecture, videoId, de
         <div className="chapter-popover-head">
           <span>Chapters ({chapters.length})</span>
           {selectedChapter !== undefined && <button id="follow-chapter" className="follow-chapter" type="button"
-            onClick={() => browse(undefined)}>Follow playback</button>}
+            onClick={() => {restoreFocus(); onFollowPlayback();}}>Follow playback</button>}
         </div>
         <ol id="chapter-list" ref={listing} aria-label="Video chapters">
           {slider.visible && <span
@@ -584,7 +585,7 @@ const formats = {
   html: 'HTML with visuals',
   md: 'Markdown',
   notion: 'Notion (ZIP + images)',
-  anki: 'Anki (.txt)',
+  anki: 'Anki (.tsv)',
 };
 
 function ExportMenu({details, canExport, onExport}) {
@@ -784,68 +785,58 @@ function Panel() {
     if (!presented.leaving) settledSceneRef.current = activeScene.scene;
   }, [activeScene.scene, presented.leaving]);
 
-  const activeSectionId = view.selectedChapter === undefined && view.scope === 'follow'
-    ? activeScene.entries.find(entry => entry.current)?.id
-    : undefined;
-  const previousActiveRef = useRef(undefined);
   const notesContainerRef = useRef(null);
-  const [awayFromCurrent, setAwayFromCurrent] = useState(false);
-  const playingChapter = view.lecture ? chapterAt(view.chapters, view.lecture.time) : undefined;
-  const browsingOtherChapter = view.selectedChapter !== undefined && playingChapter && playingChapter.start !== view.selectedChapter;
+  const headerRef = useRef(null);
+  const [pausedSession, setPausedSession] = useState(null);
+  const pausedFollow = pausedSession === view.sessionId;
+  const playing = view.lecture;
+  const playbackNote = playing && findPlaybackNote(activeScene.entries, view.chapters, playing.time);
+  const sectionId = playbackNote?.entry.id;
+  const topicIndex = playbackNote?.topicIndex;
+  const topics = playbackNote?.entry.topics;
+  const showFollow = Boolean(view.sessionId && !sampleOpen);
+  const canFollow = showFollow && view.selectedChapter === undefined && !pausedFollow;
+  const notesCovered = Boolean(request || onboardOpen || selfCheckOpen);
 
   useEffect(() => {
-    const previous = previousActiveRef.current;
-    previousActiveRef.current = activeSectionId;
-    if (previous === undefined || activeSectionId === undefined || previous === activeSectionId) return;
-    const currentEl = notesContainerRef.current?.querySelector('.note-section.current');
-    if (!currentEl) return;
-    const rect = currentEl.getBoundingClientRect();
-    const offscreen = rect.bottom < 72 || rect.top > window.innerHeight - 24;
-    const seekedBackward = activeSectionId < previous;
-    if (!offscreen && !seekedBackward) return;
-    currentEl.scrollIntoView({
-      behavior: isReducedMotion(comfort.prefs.reduceMotion) ? 'auto' : 'smooth',
-      block: seekedBackward ? 'center' : 'nearest',
-    });
-  }, [activeSectionId, activeScene.scene]);
-
-  useEffect(() => {
-    function checkVisibility() {
-      if (browsingOtherChapter) {
-        setAwayFromCurrent(true);
-        return;
-      }
-      if (activeSectionId === undefined) {
-        setAwayFromCurrent(false);
-        return;
-      }
-      const currentEl = notesContainerRef.current?.querySelector('.note-section.current');
-      if (!currentEl) {
-        setAwayFromCurrent(false);
-        return;
-      }
-      const rect = currentEl.getBoundingClientRect();
-      const offscreen = rect.bottom < 72 || rect.top > window.innerHeight - 24;
-      setAwayFromCurrent(offscreen);
+    if (!canFollow || !activeScene.entries.length || notesCovered) return;
+    function pauseForScroll(event) {
+      if (isManualNoteScroll(event)) setPausedSession(view.sessionId);
     }
-    checkVisibility();
-    window.addEventListener('scroll', checkVisibility, {passive: true});
-    return () => window.removeEventListener('scroll', checkVisibility);
-  }, [activeSectionId, browsingOtherChapter, activeScene.entries.length]);
+    const causes = ['wheel', 'touchmove', 'keydown'];
+    for (const type of causes) window.addEventListener(type, pauseForScroll, {passive: true});
+    return () => {
+      for (const type of causes) window.removeEventListener(type, pauseForScroll);
+    };
+  }, [canFollow, view.sessionId, activeScene.entries.length > 0, notesCovered]);
 
-  function syncToPlayback() {
+  useLayoutEffect(() => {
+    if (!canFollow || notesCovered || presented.leaving || activeScene.scene !== scene || sectionId === undefined ||
+        playing?.ad || playing?.seeking) return;
+    if (document.activeElement?.closest('input, textarea, select, [contenteditable]') ||
+        [settings, chapterMenu, exportMenu].some(ref => ref.current?.open)) return;
+    const section = notesContainerRef.current?.querySelector('[data-section-id="' + sectionId + '"]');
+    if (!section) return;
+    const heading = topicIndex === undefined ? section.querySelector('.section-time') :
+      section.querySelectorAll('.topic-header')[topicIndex];
+    const anchor = heading ?? section;
+    const visibleTop = (headerRef.current?.getBoundingClientRect().bottom ?? 0) + 12;
+    const visibleBottom = window.innerHeight - 30;
+    const {top, bottom} = anchor.getBoundingClientRect();
+    const contentBottom = Math.min(section.getBoundingClientRect().bottom, bottom + 72);
+    const delta = playbackScrollDelta({top, bottom: contentBottom}, {visibleTop, visibleBottom});
+    if (Math.abs(delta) > 1) window.scrollBy({top: delta,
+      behavior: isReducedMotion(comfort.prefs.reduceMotion) ? 'instant' : 'smooth'});
+  }, [canFollow, notesCovered, presented.leaving, activeScene.scene, scene, sectionId,
+    topicIndex, topics, playing?.ad, playing?.seeking, comfort.prefs.reduceMotion]);
+
+  function resumeFollow() {
+    setPausedSession(null);
     if (view.selectedChapter !== undefined) selectChapter(undefined);
-    setTimeout(() => {
-      const currentEl = notesContainerRef.current?.querySelector('.note-section.current');
-      currentEl?.scrollIntoView({
-        behavior: isReducedMotion(comfort.prefs.reduceMotion) ? 'auto' : 'smooth',
-        block: 'center',
-      });
-    }, 60);
   }
   return <>
     <p id="reading-announcement" className="sr-only" role="status" aria-live="polite">{comfort.announcement}</p>
-    <header className="app-header">
+    <header className="app-header" ref={headerRef}>
       <div className="brand"><img src="icons/lecture-48.png" width="34" height="34" alt="" /><h1>Lecture Notes</h1></div>
       <div className="header-actions">
         <button id="theme-toggle" className="icon-button theme-button" type="button" onClick={comfort.cycleQuickTheme}
@@ -905,6 +896,8 @@ function Panel() {
         <div className="notes-heading">
           <h2 id="notes-title">Notes</h2>
           <div className="note-actions">
+            {canFollow && <button id="pause-note-follow" className="export-button" type="button"
+              onClick={() => setPausedSession(view.sessionId)} title="Pause automatic scrolling in notes">Pause follow</button>}
             <button id="capture" className="export-button" type="button" aria-label="Take screenshot"
               disabled={!view.lecture || view.lecture.ad || view.lecture.seeking || view.capturing}
               onClick={() => takeFrame(true)}>
@@ -927,7 +920,7 @@ function Panel() {
         </div>
         <div className="controls-strip">
           <LanguagePicker language={view.language} counts={view.languageCounts} note={view.languageNote} />
-          <ChapterPicker key={view.sessionId} detailsRef={chapterMenu} {...view} />
+          <ChapterPicker key={view.sessionId} detailsRef={chapterMenu} {...view} onFollowPlayback={resumeFollow} />
         </div>
         <div id="language-panel" role="tabpanel" data-script={getLanguage(view.language).script}>
           {view.ready && !view.connected && (
@@ -972,11 +965,11 @@ function Panel() {
         </div>
       </section>
     </main>
-    {view.sessionId && view.ready && awayFromCurrent && (
-      <button type="button" className="sync-playback-fab primary" onClick={syncToPlayback}>
+    {showFollow && !canFollow && !notesCovered && (
+      <button id="resume-note-follow" type="button" className="sync-playback-fab primary" onClick={resumeFollow}>
         <span aria-hidden="true">↓</span>
-        <span>{browsingOtherChapter ? 'Follow playback' : 'Jump to now'}</span>
-        {view.lecture && <span className="sync-fab-time">{timestamp(view.lecture.time)}</span>}
+        <span>Follow playback</span>
+        {playing && <span className="sync-fab-time">{timestamp(playing.time)}</span>}
       </button>
     )}
     <ExportDialog request={request} onClose={closeExport} exportMenu={exportMenu} />

@@ -34,6 +34,17 @@ export function readHistory(videoId) {
   return transact('lectures', 'readonly', store => store.index('video').getAll(videoId));
 }
 
+function putHistoryPart(store, videoId, part, value) {
+  if (part.startsWith('miss:') && value.missedAt === 0) {
+    const lookup = store.get([videoId, part]);
+    lookup.onsuccess = () => {
+      if (!lookup.result) store.put({videoId, part, value});
+    };
+    return;
+  }
+  store.put({videoId, part, value});
+}
+
 export function writeHistory(videoId, parts) {
   return transact('lectures', 'readwrite', store => {
     for (const [part, value] of parts) {
@@ -51,10 +62,28 @@ export function writeHistory(videoId, parts) {
           store.put(record);
         };
       } else {
-        store.put(record);
+        putHistoryPart(store, videoId, part, value);
       }
     }
   });
+}
+
+// Serialize review, quiz and mastery updates across extension views in IndexedDB.
+export async function changeRevision(videoId, language, update, parts = []) {
+  const part = 'revision:' + language;
+  let value;
+  await transact('lectures', 'readwrite', store => {
+    const lookup = store.get([videoId, part]);
+    lookup.onsuccess = () => {
+      value = update(lookup.result?.value ?? {cards: {}, weakTopics: {}});
+      store.put({videoId, part, value});
+      for (const [part, value] of parts) putHistoryPart(store, videoId, part, value);
+    };
+  });
+  const channel = new BroadcastChannel('lecture-notes-library');
+  channel.postMessage({type: 'revision-updated', videoId});
+  channel.close();
+  return value;
 }
 
 export async function preparePrint(document) {

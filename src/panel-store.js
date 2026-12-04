@@ -4,13 +4,13 @@ import {probeLectureDom, readLecture, seekLecture} from '../youtube.js';
 import {askLecture, generateNotes, generatePractice, GEMINI_ORIGIN} from '../gemini.js';
 import {captureFrame, usefulFrame} from '../frames.js';
 import {filterExportEntries, markdownNotes} from '../notes-export.js';
-import {deleteLectureNotes, deleteSectionRecords, preparePrint, readHistory, writeHistory} from '../history.js';
+import {deleteLectureNotes, deleteSectionRecords, changeRevision, preparePrint, readHistory, writeHistory} from '../history.js';
 import {
   DEFAULT_LANGUAGE, LANGUAGE_IDS, createLanguageMap, isSupportedLanguage, languageLabel,
 } from '../languages.js';
 import {
-  buildAnkiCards, buildFlashcards, exportAnkiTsv, isCardDue, listWeakTopics, recordQuizWeakTopics, scheduleCard,
-  sortReviewDeck, updateWeakTopicOnReview,
+  buildAnkiCards, buildFlashcards, exportAnkiTsv, dailyDeck, reviewedToday, listWeakTopics, quizMissParts, recordQuizWeakTopics, rateRevision,
+  sortReviewDeck, resolveTopic,
 } from './revision.js';
 import {buildNotionZipBlob} from './export-packages.js';
 import {buildSuggestedQuestions, retrieveLectureContext} from './ask-retrieval.js';
@@ -63,6 +63,7 @@ function newLanguageState() {
     undo: new Map(),
     regenErrors: new Map(),
     practice: {interview: {}, quiz: {}},
+    archive: {},
     revision: {cards: {}, weakTopics: {}},
     chat: [],
     chatError: '',
@@ -108,6 +109,9 @@ async function restoreHistory(target) {
             });
           }
           break;
+        case 'miss':
+          if (target.languages[language]) target.languages[language].archive[value.key] = value;
+          break;
         case 'practice':
           if (target.languages[language]?.practice[id]) target.languages[language].practice[id].result = value;
           break;
@@ -149,6 +153,8 @@ async function syncStudyData(target) {
       const [kind, language, id] = part.split(':');
       if (kind === 'practice' && target.languages[language]?.practice[id]) {
         target.languages[language].practice[id].result = value;
+      } else if (kind === 'miss' && target.languages[language]) {
+        target.languages[language].archive[value.key] = value;
       } else if (kind === 'revision' && target.languages[language] && value) {
         target.languages[language].revision = {
           cards: value.cards ?? {},
@@ -537,6 +543,7 @@ function createView() {
   const flashcardsList = session ? sortReviewDeck(buildFlashcards({
     videoId: session.videoId,
     entries: revisionEntries,
+    archive: state?.archive,
     quizResult: state?.practice.quiz.result,
     revision: state?.revision,
     language,
@@ -569,7 +576,8 @@ function createView() {
     practice: createPracticeView(allEntries),
     flashcards: {
       cards: flashcardsList,
-      dueCount: flashcardsList.filter(card => isCardDue(card)).length,
+      states: state?.revision.cards,
+      dueCount: dailyDeck(flashcardsList, reviewedToday(state?.revision.cards)).length,
       weakTopics,
     },
     ask: {
@@ -626,9 +634,10 @@ export async function startPractice() {
   try {
     const questions = await generatePractice(key, kind, language, topics, controller.signal);
     if (practiceJob === job && !controller.signal.aborted) {
+      const parts = kind === 'quiz' ? archiveQuiz(target, language, sectionEntries(target, true), activity.result, true) : [];
       activity.result = {kind, questions, sectionCount: ready.length, answers: Array(questions.length).fill(undefined), graded: false};
       activity.stale = false;
-      void remember(target, [['practice:' + language + ':' + kind, activity.result]]);
+      void remember(target, [...parts, ['practice:' + language + ':' + kind, activity.result]]);
     }
   } catch (error) {
     if (practiceJob === job) {
@@ -1098,48 +1107,59 @@ export function togglePractice(kind) {
   if (practice.active && practice[kind] && !practice[kind].result) void startPractice();
 }
 
+function archiveQuiz(target, language, entries, quiz, backfill) {
+  const archive = target.languages[language].archive;
+  const parts = quizMissParts(language, entries, quiz, archive, Date.now(), backfill);
+  for (const [, miss] of parts) archive[miss.key] = miss;
+  return parts;
+}
+
 export function saveQuiz(answers, graded, questions) {
   const target = session;
   const language = target?.language;
   const state = target?.languages[language];
   const activity = state?.practice.quiz;
-  if (activity?.result?.questions !== questions) return;
+  if (!activity?.result || activity.result.questions !== questions || (graded && activity.result.graded)) return;
   const result = {...activity.result, answers, graded};
+  const entries = sectionEntries(target, true);
+  const misses = archiveQuiz(target, language, entries, graded ? result : activity.result, !graded);
   activity.result = result;
-  const parts = [['practice:' + language + ':quiz', result]];
+  const parts = [...misses, ['practice:' + language + ':quiz', result]];
   if (graded) {
-    const entries = sectionEntries(target, true);
-    state.revision.weakTopics = recordQuizWeakTopics(state.revision.weakTopics, entries, result);
-    parts.push(['revision:' + language, state.revision]);
+    void saveRevision(target, language, revision => ({...revision,
+      weakTopics: recordQuizWeakTopics(revision.weakTopics, entries, result)}), parts);
+  } else {
+    void remember(target, parts);
   }
-  void remember(target, parts);
   publish();
+}
+
+async function saveRevision(target, language, update, parts, reportFailure = false) {
+  let changed = false;
+  try {
+    target.languages[language].revision = await changeRevision(target.videoId, language, current => {
+      const value = update(current);
+      changed = value !== current;
+      return value;
+    }, parts);
+  } catch (error) {
+    target.historyStatus = 'Could not save revision progress.';
+    if (reportFailure) throw error;
+  } finally {
+    if (target === session) publish();
+  }
+  return changed;
 }
 
 export function reviewFlashcard(card, rating) {
-  const target = session;
-  const language = target?.language;
-  const state = target?.languages[language];
-  if (!state || !card?.id) return;
-  const nextCards = {...state.revision.cards, [card.id]: scheduleCard(state.revision.cards[card.id], rating)};
-  const nextWeak = updateWeakTopicOnReview(state.revision.weakTopics, card, rating);
-  state.revision = {cards: nextCards, weakTopics: nextWeak};
-  void remember(target, [['revision:' + language, state.revision]]);
-  publish();
+  if (session?.videoId === card.videoId && session.language === card.language) {
+    return saveRevision(session, card.language, revision => rateRevision(revision, card, rating), [], true);
+  }
+  return false;
 }
 
 export function resolveWeakTopic(key) {
-  const target = session;
-  const language = target?.language;
-  const state = target?.languages[language];
-  const existing = state?.revision.weakTopics?.[key];
-  if (!existing) return;
-  state.revision = {
-    ...state.revision,
-    weakTopics: {...state.revision.weakTopics, [key]: {...existing, resolved: true}},
-  };
-  void remember(target, [['revision:' + language, state.revision]]);
-  publish();
+  if (session) return saveRevision(session, session.language, revision => resolveTopic(revision, key));
 }
 
 export function exportAnkiDeck(cardsOverride) {
@@ -1150,13 +1170,14 @@ export function exportAnkiDeck(cardsOverride) {
   const cards = cardsOverride ?? sortReviewDeck(buildFlashcards({
     videoId: target.videoId,
     entries: sectionEntries(target, true),
+    archive: state.archive,
     quizResult: state.practice.quiz.result,
     revision: state.revision,
     language,
   }));
   if (!cards.length) return;
   const filename = 'lecture-notes-' + target.lecture.id.replace(/[^\w-]/g, '') + '-' + language + '-anki';
-  download(exportAnkiTsv(cards, target.lecture.title), 'text/tab-separated-values;charset=utf-8', 'txt', filename);
+  download(exportAnkiTsv(cards, target.lecture.title), 'text/tab-separated-values;charset=utf-8', 'tsv', filename);
 }
 
 export function getExportRequest(format) {
@@ -1853,7 +1874,7 @@ export async function exportNotes(request, chapterOnly, options = {}) {
         publish();
         return;
       }
-      download(exportAnkiTsv(cards, lecture.title), 'text/tab-separated-values;charset=utf-8', 'txt', filename + '-anki');
+      download(exportAnkiTsv(cards, lecture.title), 'text/tab-separated-values;charset=utf-8', 'tsv', filename + '-anki');
     } else if (format === 'html') {
       const {renderHtmlExport} = await import('./html-export.jsx');
       const css = await (await fetch(chrome.runtime.getURL('panel.css'))).text();

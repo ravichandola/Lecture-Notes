@@ -1,17 +1,17 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {GEMINI_ORIGIN, askLecture, generatePractice} from '../gemini.js';
-import {listLectures, readHistory, writeHistory} from '../history.js';
+import {changeRevision, listLectures, readHistory, writeHistory} from '../history.js';
 import {DEFAULT_LANGUAGE, LANGUAGES, LANGUAGE_IDS, getLanguage, isSupportedLanguage} from '../languages.js';
 import {cleanRows, timestamp, videoLink} from '../transcript.js';
 import {AskLecture} from './ask.jsx';
 import {buildSuggestedQuestions, retrieveLectureContext} from './ask-retrieval.js';
-import {FlashcardsDeck} from './flashcards.jsx';
+import {FlashcardsDeck, useReviewClock} from './flashcards.jsx';
 import {buildLectureNotes} from './library-data.js';
 import {InterviewQuestions, Quiz} from './practice.jsx';
 import {
-  buildFlashcards, exportAnkiTsv, isCardDue, listWeakTopics, recordQuizWeakTopics, scheduleCard, sortReviewDeck,
-  updateWeakTopicOnReview,
+  buildFlashcards, exportAnkiTsv, dailyDeck, reviewedToday, listWeakTopics, quizMissParts, recordQuizWeakTopics, rateRevision, sortReviewDeck,
+  resolveTopic,
 } from './revision.js';
 import {useTheme} from './theme.js';
 
@@ -178,13 +178,15 @@ function StudyApp() {
     return sortReviewDeck(buildFlashcards({
       videoId: parsed.lecture.id,
       entries: parsed.entries,
+      archive: parsed.archive,
       quizResult: parsed.quizResult,
       revision: parsed.revision,
       language: parsed.language,
     }));
   }, [parsed]);
 
-  const dueCount = useMemo(() => flashcards.filter(card => isCardDue(card)).length, [flashcards]);
+  const now = useReviewClock();
+  const dueCount = dailyDeck(flashcards, reviewedToday(parsed?.revision.cards, now), now).length;
   const weakTopics = useMemo(() => (parsed ? listWeakTopics(parsed.revision) : []), [parsed]);
   const suggestions = useMemo(() => (parsed ? buildSuggestedQuestions({
     chapter: parsed.chapters[0],
@@ -248,8 +250,12 @@ function StudyApp() {
   }
 
   async function persistPart(part, value) {
-    setRecords(prev => [...prev.filter(item => item.part !== part), {videoId, part, value}]);
-    await writeHistory(videoId, [[part, value]]);
+    const misses = part === 'practice:' + parsed?.language + ':quiz'
+      ? quizMissParts(parsed.language, parsed.entries, parsed.quizResult, parsed.archive, Date.now(), true) : [];
+    const updates = [...misses, [part, value]];
+    await writeHistory(videoId, updates);
+    setRecords(prev => [...prev.filter(row => !updates.some(([key]) => key === row.part)),
+      ...updates.map(([part, value]) => ({videoId, part, value}))]);
     broadcastStudyUpdate('study-updated', videoId);
   }
 
@@ -408,18 +414,18 @@ function StudyApp() {
   }
 
   async function handleSaveQuiz(answers, graded, questions) {
-    if (!parsed?.quizResult || parsed.quizResult.questions !== questions) return;
+    if (!parsed?.quizResult || parsed.quizResult.questions !== questions || (graded && parsed.quizResult.graded)) return;
     const nextResult = {...parsed.quizResult, answers, graded};
-    const updates = [['practice:' + parsed.language + ':quiz', nextResult]];
-    let nextRevision = parsed.revision;
+    const misses = quizMissParts(parsed.language, parsed.entries, graded ? nextResult : parsed.quizResult,
+      parsed.archive, Date.now(), !graded);
+    const updates = [...misses, ['practice:' + parsed.language + ':quiz', nextResult]];
     if (graded) {
-      nextRevision = {
-        cards: {...(parsed.revision?.cards ?? {})},
-        weakTopics: recordQuizWeakTopics(parsed.revision?.weakTopics, parsed.entries, nextResult),
-      };
-      updates.push(['revision:' + parsed.language, nextRevision]);
+      const revision = await changeRevision(videoId, parsed.language, current => ({...current,
+        weakTopics: recordQuizWeakTopics(current.weakTopics, parsed.entries, nextResult)}), updates);
+      updates.push(['revision:' + parsed.language, revision]);
+    } else {
+      await writeHistory(videoId, updates);
     }
-    await writeHistory(videoId, updates);
     setRecords(prev => {
       const filtered = prev.filter(item => !updates.some(([part]) => item.part === part));
       return [...filtered, ...updates.map(([part, value]) => ({videoId, part, value}))];
@@ -427,30 +433,31 @@ function StudyApp() {
     broadcastStudyUpdate('study-updated', videoId);
   }
 
-  async function handleReviewCard(card, rating) {
-    if (!parsed) return;
-    const nextRevision = {
-      cards: {...(parsed.revision?.cards ?? {}), [card.id]: scheduleCard(parsed.revision?.cards?.[card.id], rating)},
-      weakTopics: updateWeakTopicOnReview(parsed.revision?.weakTopics, card, rating),
-    };
-    await persistPart('revision:' + parsed.language, nextRevision);
+  async function updateRevision(update) {
+    const part = 'revision:' + parsed.language;
+    let changed = false;
+    const value = await changeRevision(videoId, parsed.language, current => {
+      const next = update(current);
+      changed = next !== current;
+      return next;
+    });
+    setRecords(prev => prev.some(row => row.videoId === videoId)
+      ? [...prev.filter(row => row.part !== part), {videoId, part, value}] : prev);
+    return changed;
   }
 
-  async function handleResolveWeak(key) {
-    if (!parsed) return;
-    const existing = parsed.revision?.weakTopics?.[key];
-    if (!existing) return;
-    const nextRevision = {
-      cards: {...(parsed.revision?.cards ?? {})},
-      weakTopics: {...parsed.revision.weakTopics, [key]: {...existing, resolved: true}},
-    };
-    await persistPart('revision:' + parsed.language, nextRevision);
+  function handleReviewCard(card, rating) {
+    return updateRevision(current => rateRevision(current, card, rating));
+  }
+
+  function handleResolveWeak(key) {
+    return updateRevision(current => resolveTopic(current, key));
   }
 
   function handleExportAnki() {
     if (!parsed || !flashcards.length) return;
     const filename = 'lecture-notes-' + parsed.lecture.id.replace(/[^\w-]/g, '') + '-' + parsed.language + '-anki';
-    downloadFile(exportAnkiTsv(flashcards, parsed.lecture.title), 'text/tab-separated-values;charset=utf-8', 'txt', filename);
+    downloadFile(exportAnkiTsv(flashcards, parsed.lecture.title), 'text/tab-separated-values;charset=utf-8', 'tsv', filename);
   }
 
   async function openLibraryPage() {
@@ -547,7 +554,7 @@ function StudyApp() {
           />}
 
           {activeTab === 'flashcards' && <FlashcardsDeck
-            cards={flashcards}
+            key={videoId + language} states={parsed?.revision.cards} cards={flashcards}
             weakTopics={weakTopics}
             videoId={videoId}
             onReview={handleReviewCard}

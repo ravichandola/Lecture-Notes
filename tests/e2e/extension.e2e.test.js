@@ -339,3 +339,173 @@ test('REL-3C & CMF-3 AC8: Reduced Motion emulation turns off animations and show
     rmSync(userDataDir, {recursive: true, force: true});
   }
 });
+
+test('FC5 and FC7 offline keyboard review, mastery, TSV download and language-isolated reload', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ln-revision-'));
+  const context = await launchExtension(dir);
+  try {
+    const external = [];
+    await context.route(/^https?:/, route => {
+      external.push(route.request().url());
+      return route.abort();
+    });
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const page = await context.newPage();
+    const url = new URL('study.html?video=offline&lang=english&tab=flashcards', worker.url()).href;
+    await page.goto(url);
+    await page.evaluate(async () => {
+      const {writeHistory} = await import('./history.js');
+      const notes = {first: 3, last: 3, topics: [{heading: 'Maps', caption: {start: 3}, terms: [{term: 'Hash', meaning: 'Index'}]}]};
+      await writeHistory('offline', [['notes:english:0', notes], ['notes:hinglish:0', notes]]);
+    });
+    await page.reload();
+    const check = page.getByRole('button', {name: 'Check my answer'});
+    const draft = page.getByRole('textbox', {name: 'Your answer'});
+    await draft.focus();
+    await page.keyboard.press('1');
+    assert.equal(await page.locator('.flashcard-back').count(), 0);
+    await draft.fill('   ');
+    assert.equal(await check.isDisabled(), true);
+    await draft.fill('Indexes items by a key.');
+    await page.keyboard.press('Control+Enter');
+    await page.locator('.flashcard-answer').waitFor();
+    assert.equal(await page.locator('.flashcard-attempt p').innerText(), 'Indexes items by a key.');
+    await page.keyboard.press('1');
+    await page.getByText('1 / 20 reviewed today', {exact: false}).waitFor();
+    await page.getByRole('button', {name: 'Mastered'}).click();
+    await page.locator('.weak-topics').waitFor({state: 'detached'});
+    const downloaded = page.waitForEvent('download');
+    await page.getByRole('button', {name: 'Export Anki (.tsv)'}).click();
+    assert.match((await downloaded).suggestedFilename(), /english-anki\.tsv$/);
+    await page.reload();
+    await page.getByText('1 / 20 reviewed today', {exact: false}).waitFor();
+    await page.goto(url.replace('lang=english', 'lang=hinglish'));
+    await draft.waitFor();
+    await page.getByText('0 / 20 reviewed today', {exact: false}).waitFor();
+    await page.getByRole('button', {name: 'I don’t remember'}).click();
+    await page.getByRole('button', {name: /Again/}).waitFor();
+    assert.equal(await page.locator('.flashcard-ratings button').count(), 1);
+    assert.deepEqual(external, []);
+  } finally {
+    await context.close();
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+test('flashcards keep a missed quiz after Retake, show its visual and retry within the same daily count', {timeout: 30000}, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ln-quiz-retry-'));
+  const context = await launchExtension(dir);
+  try {
+    await context.route(/^https?:/, route => route.abort());
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const page = await context.newPage();
+    const url = new URL('study.html?video=retry&lang=english&tab=quiz', worker.url()).href;
+    await page.goto(url);
+    await page.evaluate(async () => {
+      const {writeHistory} = await import('./history.js');
+      await writeHistory('retry', [
+        ['notes:english:0', {first: 4, last: 4, topics: [{
+          heading: 'Tree traversal', caption: {start: 4}, explanation: 'Visit nodes in an order.',
+        }]}],
+        ['frame:4', {start: 4, image: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'}],
+        ['practice:english:quiz', {kind: 'quiz', sectionCount: 1, graded: true, answers: [1], questions: [{
+          question: 'Which node is a leaf?', options: ['A node with no children', 'Every root', 'Every parent', 'A branch'],
+          correctIndex: 0, start: 4, explanation: 'A leaf has no children.',
+        }]}],
+      ]);
+    });
+    await page.reload();
+    await page.getByRole('button', {name: 'Retake quiz'}).click();
+    await page.getByRole('radio').first().waitFor();
+    await page.goto(url.replace('tab=quiz', 'tab=flashcards'));
+    await page.getByText('Which node is a leaf?').waitFor();
+    const check = page.getByRole('button', {name: 'Check my answer'});
+    const rating = name => page.locator('.flashcard-ratings').getByRole('button', {name});
+    assert.equal(await check.isDisabled(), true);
+    await page.getByRole('button', {name: 'Every root'}).click();
+    await check.click();
+    await page.getByText('Your choice was incorrect.').waitFor();
+    assert.equal(await rating(/Good/).count(), 0);
+    await page.getByRole('img', {name: 'Saved lecture frame for this explanation'}).waitFor();
+    await rating(/Again/).click();
+    await page.getByText('What is the main idea behind Tree traversal?').waitFor();
+    await page.getByRole('textbox', {name: 'Your answer'}).fill('Visit nodes in an order.');
+    await check.click();
+    await rating(/Good/).click();
+    await page.getByText('Which node is a leaf?').waitFor();
+    await page.getByRole('button', {name: 'A node with no children'}).click();
+    await check.click();
+    await page.getByText('You chose correctly.').waitFor();
+    await rating(/Good/).click();
+    await page.getByText('2 / 20 reviewed today', {exact: false}).waitFor();
+    await page.getByText('Recalled on retry 1', {exact: false}).waitFor();
+  } finally {
+    await context.close();
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+test('notes scroll to the cited topic during playback and resume after manual scrolling', {timeout: 30000}, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ln-note-scroll-'));
+  const context = await launchExtension(dir, {reducedMotion: true});
+  try {
+    await context.route('https://www.youtube.com/watch*', route => route.fulfill({
+      contentType: 'text/html', body: watchHtml({videoId: 'scrollfixture', withChapters: false}),
+    }));
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const panel = await context.newPage();
+    await panel.setViewportSize({width: 380, height: 540});
+    await panel.goto(new URL('panel.html', worker.url()).href);
+    await panel.evaluate(async () => {
+      const {writeHistory} = await import('./history.js');
+      const topic = (heading, start) => ({heading, caption: {start, text: heading}, points: [],
+        explanation: Array(50).fill('A detailed discussion of the concept.').join(' ')});
+      await writeHistory('scrollfixture', [['notes:hinglish:0', {
+        first: 0, last: 24, topics: [topic('Opening topic', 0), topic('Later topic', 20)],
+      }]]);
+    });
+    const video = await context.newPage();
+    await video.goto('https://www.youtube.com/watch?v=scrollfixture');
+    await video.waitForFunction(() => window.__videoReady);
+    await video.evaluate(() => {
+      const player = document.querySelector('video');
+      window.__lectureTime = 4;
+      Object.defineProperties(player, {
+        currentTime: {get: () => window.__lectureTime},
+        duration: {get: () => 90},
+        paused: {get: () => false},
+        ended: {get: () => false},
+      });
+    });
+    await panel.locator('#notes').getByRole('heading', {name: 'Opening topic'}).waitFor();
+    const isReadable = heading => {
+      const title = [...document.querySelectorAll('#notes .topic-header')].find(node => node.querySelector('h3').textContent === heading);
+      const rect = title?.getBoundingClientRect();
+      return rect && rect.top >= document.querySelector('.app-header').getBoundingClientRect().bottom && rect.bottom < innerHeight - 30;
+    };
+    await panel.waitForFunction(isReadable, 'Opening topic');
+    await video.evaluate(() => {window.__lectureTime = 22;});
+    await panel.waitForFunction(isReadable, 'Later topic');
+
+    await panel.bringToFront();
+    await panel.mouse.move(190, 320);
+    await panel.mouse.wheel(0, -550);
+    const resume = panel.locator('#resume-note-follow');
+    await resume.waitFor();
+    await panel.waitForFunction(heading => {
+      const title = [...document.querySelectorAll('#notes .topic-header')].find(node => node.querySelector('h3').textContent === heading);
+      return title.getBoundingClientRect().top >= innerHeight;
+    }, 'Later topic');
+    const pausedAt = await panel.evaluate(() => window.scrollY);
+    await video.evaluate(() => {window.__lectureTime = 4;});
+    await panel.waitForFunction(() => document.querySelector('.sync-fab-time')?.textContent === '0:04');
+    assert.equal(await panel.evaluate(() => window.scrollY), pausedAt);
+    await video.evaluate(() => {window.__lectureTime = 22;});
+    await panel.waitForFunction(() => document.querySelector('.sync-fab-time')?.textContent === '0:22');
+    await resume.click();
+    await panel.waitForFunction(isReadable, 'Later topic');
+  } finally {
+    await context.close();
+    rmSync(dir, {recursive: true, force: true});
+  }
+});

@@ -114,6 +114,7 @@ export function buildLectureNotes(videoId, records, preferredLanguage) {
   const editsByLanguage = createLanguageMap(() => new Map());
   const quizByLanguage = createLanguageMap(() => undefined);
   const interviewByLanguage = createLanguageMap(() => undefined);
+  const archives = createLanguageMap(() => ({}));
   const revisionByLanguage = createLanguageMap(() => ({cards: {}, weakTopics: {}}));
 
   for (const {part, value} of records) {
@@ -139,17 +140,20 @@ export function buildLectureNotes(videoId, records, preferredLanguage) {
       quizByLanguage[language] = value;
     } else if (kind === 'practice' && id === 'interview' && value && interviewByLanguage[language] === undefined) {
       interviewByLanguage[language] = value;
+    } else if (kind === 'miss' && archives[language]) {
+      archives[language][value.key] = value;
     } else if (kind === 'revision' && value && revisionByLanguage[language]) {
       revisionByLanguage[language] = {cards: value.cards ?? {}, weakTopics: value.weakTopics ?? {}};
     }
   }
 
-  const firstWithNotes = LANGUAGE_IDS.find(id => summariesByLanguage[id].size > 0);
-  const activeLanguage = summariesByLanguage[viewLanguage]?.size
+  const hasStudyMaterial = language => summariesByLanguage[language]?.size || quizByLanguage[language]?.graded ||
+    Object.keys(archives[language] ?? {}).length;
+  const activeLanguage = hasStudyMaterial(viewLanguage)
     ? viewLanguage
-    : summariesByLanguage[DEFAULT_LANGUAGE]?.size
+    : hasStudyMaterial(DEFAULT_LANGUAGE)
       ? DEFAULT_LANGUAGE
-      : firstWithNotes ?? (viewLanguage || DEFAULT_LANGUAGE);
+      : LANGUAGE_IDS.find(hasStudyMaterial) ?? (viewLanguage || DEFAULT_LANGUAGE);
 
   const summaries = summariesByLanguage[activeLanguage];
   const editsMap = editsByLanguage[activeLanguage];
@@ -216,6 +220,7 @@ export function buildLectureNotes(videoId, records, preferredLanguage) {
     ])),
     quizResult: quizByLanguage[activeLanguage],
     interviewResult: interviewByLanguage[activeLanguage],
+    archive: archives[activeLanguage],
     revision: revisionByLanguage[activeLanguage],
     entries: ordered,
   };

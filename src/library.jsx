@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {
-  deleteLecture, deleteLectureFrames, listLectures, preparePrint, readHistory, storageEstimate, writeHistory,
+  deleteLecture, deleteLectureFrames, listLectures, changeRevision, preparePrint, readHistory, storageEstimate,
 } from '../history.js';
 import {LANGUAGES, LANGUAGE_IDS, getLanguage, languageLabel} from '../languages.js';
 import {filterExportEntries, markdownNotes} from '../notes-export.js';
@@ -11,7 +11,7 @@ import {FlashcardsDeck} from './flashcards.jsx';
 import {TimeLink, VisualNotes} from './notes.jsx';
 import {buildLectureNotes, filterAndSortLectures, formatBytes, totalTerms, totalTopics} from './library-data.js';
 import {
-  buildAnkiCards, buildFlashcards, exportAnkiTsv, listWeakTopics, scheduleCard, sortReviewDeck, updateWeakTopicOnReview,
+  buildAnkiCards, buildFlashcards, exportAnkiTsv, listWeakTopics, rateRevision, sortReviewDeck, resolveTopic,
 } from './revision.js';
 import {useTheme} from './theme.js';
 
@@ -154,7 +154,7 @@ function LectureCard({
 function LectureReader({
   reader, busy, onBack, onSwitchLanguage, onExport, onExportAnki, onReviewCard, onResolveWeak, onClearFrames, onDelete,
 }) {
-  const {lecture, language, counts, entries, quizResult, revision, frameCount, bytes, frameBytes} = reader;
+  const {lecture, language, counts, entries, quizResult, archive, revision, frameCount, bytes, frameBytes} = reader;
   const [confirmAction, setConfirmAction] = useState(null);
   const [mode, setMode] = useState('notes');
   const [status, setStatus] = useState('');
@@ -163,9 +163,10 @@ function LectureReader({
     videoId: lecture.id,
     entries,
     quizResult,
+    archive,
     revision,
     language,
-  })), [lecture.id, entries, quizResult, revision, language]);
+  })), [lecture.id, entries, quizResult, archive, revision, language]);
   const weakTopics = useMemo(() => listWeakTopics(revision), [revision]);
 
   async function handleExport(format) {
@@ -232,7 +233,7 @@ function LectureReader({
 
     {mode === 'flashcards' ? <div className="practice-pane" data-script={getLanguage(language).script}>
       <FlashcardsDeck
-        cards={cards}
+        key={lecture.id + language} states={revision.cards} cards={cards}
         weakTopics={weakTopics}
         videoId={lecture.id}
         onReview={onReviewCard}
@@ -367,40 +368,35 @@ function LibraryApp() {
     }
   }
 
-  async function handleReviewCard(card, rating) {
-    if (!reader) return;
-    const {lecture, language, revision} = reader;
-    const nextRevision = {
-      cards: {...(revision?.cards ?? {}), [card.id]: scheduleCard(revision?.cards?.[card.id], rating)},
-      weakTopics: updateWeakTopicOnReview(revision?.weakTopics, card, rating),
-    };
+  async function updateRevision(update) {
+    const {lecture, language} = reader;
     const part = 'revision:' + language;
-    const updatedRecords = [...reader.records.filter(item => item.part !== part), {videoId: lecture.id, part, value: nextRevision}];
-    setReader({...reader, revision: nextRevision, records: updatedRecords});
-    await writeHistory(lecture.id, [[part, nextRevision]]);
-    broadcastChange('revision-updated', lecture.id);
+    let changed = false;
+    const value = await changeRevision(lecture.id, language, current => {
+      const next = update(current);
+      changed = next !== current;
+      return next;
+    });
+    setReader(current => {
+      if (current?.lecture.id !== lecture.id) return current;
+      const records = [...current.records.filter(row => row.part !== part), {videoId: lecture.id, part, value}];
+      return {...current, records, ...(current.language === language && {revision: value})};
+    });
+    return changed;
   }
 
-  async function handleResolveWeak(key) {
-    if (!reader) return;
-    const {lecture, language, revision} = reader;
-    const existing = revision?.weakTopics?.[key];
-    if (!existing) return;
-    const nextRevision = {
-      cards: {...(revision?.cards ?? {})},
-      weakTopics: {...revision.weakTopics, [key]: {...existing, resolved: true}},
-    };
-    const part = 'revision:' + language;
-    const updatedRecords = [...reader.records.filter(item => item.part !== part), {videoId: lecture.id, part, value: nextRevision}];
-    setReader({...reader, revision: nextRevision, records: updatedRecords});
-    await writeHistory(lecture.id, [[part, nextRevision]]);
-    broadcastChange('revision-updated', lecture.id);
+  function handleReviewCard(card, rating) {
+    return updateRevision(current => rateRevision(current, card, rating));
+  }
+
+  function handleResolveWeak(key) {
+    return updateRevision(current => resolveTopic(current, key));
   }
 
   function exportSingleAnki(cards) {
     if (!reader || !cards.length) return;
     const filename = 'lecture-notes-' + reader.lecture.id.replace(/[^\w-]/g, '') + '-' + reader.language + '-anki';
-    downloadFile(exportAnkiTsv(cards, reader.lecture.title), 'text/tab-separated-values;charset=utf-8', 'txt', filename);
+    downloadFile(exportAnkiTsv(cards, reader.lecture.title), 'text/tab-separated-values;charset=utf-8', 'tsv', filename);
   }
 
   function toggleSelectLecture(videoId) {
@@ -463,7 +459,7 @@ function LibraryApp() {
           setError('No terms or practice cards matched your Anki export selection.');
           return;
         }
-        downloadFile(exportAnkiTsv(allCards), 'text/tab-separated-values;charset=utf-8', 'txt', 'lecture-notes-library-anki');
+        downloadFile(exportAnkiTsv(allCards), 'text/tab-separated-values;charset=utf-8', 'tsv', 'lecture-notes-library-anki');
       } else {
         const version = globalThis.chrome?.runtime?.getManifest?.().version ?? '2.0.2';
         const {blob, count} = await buildLibraryZipBlob({
@@ -691,7 +687,7 @@ function LibraryApp() {
             </button> : <>
               <button type="button" onClick={() => setExportOpen(false)}>Close</button>
               <button type="submit" className="primary">
-                {exportFormat === 'zip' ? 'Download Library ZIP' : 'Download Anki (.txt)'}
+                {exportFormat === 'zip' ? 'Download Library ZIP' : 'Download Anki (.tsv)'}
               </button>
             </>}
           </div>
