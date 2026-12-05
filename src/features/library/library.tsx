@@ -98,7 +98,7 @@ function LectureCard({
             aria-label={'Select ' + (title || videoId)}
             onChange={() => onToggleSelect(videoId)}
           />
-          <h2>{title || 'Untitled YouTube lecture'}</h2>
+          <h2>{title || 'Untitled lecture'}</h2>
         </div>
         <p className="library-card-sub">
           <span>ID: <code>{videoId}</code></span>
@@ -142,7 +142,7 @@ function LectureCard({
         Study Studio ↗
       </a>
       <a className="library-link-button" href={videoLink(videoId, watchedThrough)} target="_blank" rel="noopener noreferrer">
-        {watchedThrough > 0 ? 'Resume on YouTube ↗' : 'Open on YouTube ↗'}
+        {watchedThrough > 0 ? 'Resume lecture ↗' : 'Open lecture ↗'}
       </a>
       <div className="library-delete-slot">
         {confirmingDelete ? <>
@@ -231,7 +231,7 @@ function LectureReader({
         {frameCount > 0 && <span> · {frameCount} {frameCount === 1 ? 'screenshot' : 'screenshots'} ({formatBytes(frameBytes)})</span>}
       </div>
       <div className="library-reader-manage">
-        <a href={videoLink(lecture.id, lecture.watchedThrough)} target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>
+        <a href={videoLink(lecture.id, lecture.watchedThrough)} target="_blank" rel="noopener noreferrer">Open lecture ↗</a>
         {frameCount > 0 && (confirmAction === 'frames' ? <>
           <button type="button" className="danger" onClick={() => {setConfirmAction(null); onClearFrames();}} disabled={busy}>
             Confirm clear screenshots
@@ -725,7 +725,7 @@ function LibraryApp() {
         </div> : !lectures.length ? <div className="empty">
           <span className="empty-mark" aria-hidden="true"><i /><i /></span>
           <h3>No saved lectures yet</h3>
-          <p>Open a YouTube lecture and launch Lecture Notes from the side panel to build your library.</p>
+          <p>Open a YouTube or Udemy lecture and launch Lecture Notes from the side panel to build your library.</p>
         </div> : !filtered.length ? <div className="empty">
           <span className="empty-mark" aria-hidden="true"><i /><i /></span>
           <h3>No matching lectures or terms</h3>

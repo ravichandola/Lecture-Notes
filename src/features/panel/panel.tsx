@@ -153,11 +153,11 @@ function Settings({view, details, onOpenSelfCheck, comfort}: {
           <option value="all" disabled={!view.fullTranscript}>Full lecture</option>
         </select>
       </div>
-      <div className="screenshot-settings" hidden={!view.sessionId}>
+      <div className="screenshot-settings" hidden={!view.sessionId || view.udemy}>
         <label className="check"><input id="auto-frames" type="checkbox" checked={view.autoFrames}
           onChange={event => setAutoFrames(event.currentTarget.checked)} /> Auto screenshots</label>
       </div>
-      <div className="setting-row setting-actions">
+      <div className="setting-row setting-actions" hidden={view.udemy}>
         <button id="open-self-check" type="button" onClick={() => {
           if (details.current) details.current.open = false;
           onOpenSelfCheck();
@@ -250,33 +250,6 @@ function SelfCheckDialog({open, report, busy, onRun, onClose}: {
   </section>;
 }
 
-function StepVisual({step}: {step: number}) {
-  if (step === 1) {
-    return <div className="onboard-shot" aria-hidden="true">
-      <div className="onboard-shot-bar"><i /><i /><i /><span>aistudio.google.com/apikey</span></div>
-      <div className="onboard-shot-body">
-        <span className="onboard-shot-pill">+ Create API key</span>
-      </div>
-    </div>;
-  }
-  if (step === 2) {
-    return <div className="onboard-shot" aria-hidden="true">
-      <div className="onboard-shot-bar"><i /><i /><i /><span>API key generated (Free tier)</span></div>
-      <div className="onboard-shot-body row">
-        <code>AIzaSyD••••••••••7xK</code>
-        <span className="onboard-shot-copy">Copy</span>
-      </div>
-    </div>;
-  }
-  return <div className="onboard-shot" aria-hidden="true">
-    <div className="onboard-shot-bar"><i /><i /><i /><span>Chrome Permission</span></div>
-    <div className="onboard-shot-body row">
-      <span className="onboard-shot-text">Allow Gemini access?</span>
-      <span className="onboard-shot-pill">Allow</span>
-    </div>
-  </div>;
-}
-
 function GeminiOnboarding({view, expanded, onToggle, onOpenSample, keyInputRef}: {
   view: PanelView;
   expanded: boolean;
@@ -292,68 +265,46 @@ function GeminiOnboarding({view, expanded, onToggle, onOpenSample, keyInputRef}:
   }
   if (view.connected) return null;
   if (!expanded) return null;
-  return <section className="onboard-card" aria-label="3-step Gemini setup guide">
+  return <section className="onboard-card" aria-labelledby="gemini-setup-title">
     <div className="onboard-head">
-      <div>
-        <span className="onboard-kicker">30-second setup · Free tier</span>
-        <h3>Connect Gemini in 3 steps</h3>
-      </div>
+      <h3 id="gemini-setup-title">Connect Gemini</h3>
       <button type="button" className="onboard-close" onClick={() => onToggle(false)}>Hide</button>
     </div>
-    <ol className="onboard-steps">
-      <li>
-        <div className="onboard-step-head">
-          <span className="onboard-num">1</span>
-          <div>
-            <strong>Open Google AI Studio</strong>
-            <p>Sign in with your Google account. No credit card required.</p>
-          </div>
-        </div>
-        <StepVisual step={1} />
+    <form className="onboard-form" onSubmit={handleConnect}>
+      <label htmlFor="onboard-api-key">Gemini API key</label>
+      <div className="onboard-form-row">
+        <input
+          ref={keyInputRef}
+          id="onboard-api-key"
+          type="password"
+          value={apiKey}
+          onChange={event => setApiKey(event.currentTarget.value)}
+          placeholder="Paste your API key"
+          aria-describedby="gemini-permission-help"
+          required
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <button type="submit" className="primary" disabled={view.connecting || !apiKey.trim()}>
+          {view.connecting ? 'Connecting…' : 'Connect'}
+        </button>
+      </div>
+      <p id="gemini-permission-help">If Chrome asks for permission, allow access to the Gemini API.</p>
+    </form>
+    <details className="onboard-key-help">
+      <summary>How to get an API key</summary>
+      <div className="onboard-key-steps">
         <a className="onboard-link-btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
-          Open Google AI Studio ↗
+          Open Google AI Studio <span aria-hidden="true">↗</span>
         </a>
-      </li>
-      <li>
-        <div className="onboard-step-head">
-          <span className="onboard-num">2</span>
-          <div>
-            <strong>Create API key → Copy it</strong>
-            <p>Click “Create API key” and copy the <code>AIza...</code> key.</p>
-          </div>
-        </div>
-        <StepVisual step={2} />
-      </li>
-      <li>
-        <div className="onboard-step-head">
-          <span className="onboard-num">3</span>
-          <div>
-            <strong>Paste here &amp; click Allow</strong>
-            <p>Chrome will prompt for permission — click <strong>Allow</strong>. Your key stays in your browser.</p>
-          </div>
-        </div>
-        <StepVisual step={3} />
-        <form className="onboard-form" onSubmit={handleConnect}>
-          <label className="sr-only" htmlFor="onboard-api-key">Paste Gemini API key</label>
-          <input
-            ref={keyInputRef}
-            id="onboard-api-key"
-            type="password"
-            value={apiKey}
-            onChange={event => setApiKey(event.currentTarget.value)}
-            placeholder="Paste your AIza... key here"
-            required
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <button type="submit" className="primary" disabled={view.connecting}>
-            {view.connecting ? 'Connecting…' : 'Connect'}
-          </button>
-        </form>
-      </li>
-    </ol>
+        <ol>
+          <li>Sign in with your Google account.</li>
+          <li>Copy an existing key, or choose <strong>Create API key</strong> and follow the prompts.</li>
+          <li>Return to Lecture Notes, paste the key, and select <strong>Connect</strong>.</li>
+        </ol>
+      </div>
+    </details>
     <div className="onboard-foot">
-      <span>Want to preview the final notes before connecting?</span>
       <button type="button" onClick={onOpenSample}>Try Sample Lecture</button>
     </div>
   </section>;
@@ -462,9 +413,10 @@ function LectureHeader({view, openGemini, onOpenSample, onOpenSelfCheck}: {
   const playback = lecture?.ad ? 'Ad break' : !lecture ? 'Loading' : lecture.ended ? 'Ended' :
     lecture.paused ? 'Paused' : ready ? 'Playing' : 'Waiting for CC';
   const compact = Boolean(sessionId && lecture && ready && view.connected && !playbackError);
-  const status = requiresExtension ? 'Open a YouTube lecture and launch Lecture Notes from Chrome’s Extensions menu.' :
-    playbackError || (!sessionId ? 'Notes generate automatically from captions on YouTube — or try the bundled sample first.' :
-    lecture && !ready && !lecture.ad ? 'Turn on YouTube CC if captions are available.' :
+  const status = requiresExtension ? 'Open a YouTube or Udemy lecture and launch Lecture Notes from Chrome’s Extensions menu.' :
+    playbackError || (!sessionId ? 'Notes generate automatically from lecture captions. You can also try the bundled sample.' :
+    lecture && !ready && !lecture.ad ? (view.udemy ? 'Turn on Udemy CC and play the lecture to collect captions.' :
+      'Turn on YouTube CC if captions are available.') :
     ready && !view.connected ? 'Live captions ready — connect a free Gemini key for AI summaries and diagrams.' : '');
   return <section className={compact ? 'lecture is-compact' : 'lecture'} aria-label="Lecture playback">
     <span className="lecture-art" aria-hidden="true" />
@@ -475,7 +427,7 @@ function LectureHeader({view, openGemini, onOpenSample, onOpenSelfCheck}: {
         {lecture.duration > 0 && <span id="duration">/ {timestamp(lecture.duration)}</span>}
       </div>}
     </div>
-    <h2 id="title">{lecture?.title || (sessionId ? 'Loading lecture…' : 'Open a YouTube lecture')}</h2>
+    <h2 id="title">{lecture?.title || (sessionId ? 'Loading lecture…' : 'Open a YouTube or Udemy lecture')}</h2>
     {lecture && <div id="playback" className="playback">
       <progress id="progress" aria-label="Lecture playback position" max={lecture.duration || 1}
         value={lecture.time} hidden={!lecture.duration} />
@@ -485,7 +437,7 @@ function LectureHeader({view, openGemini, onOpenSample, onOpenSelfCheck}: {
     {status && <p id="status" className="status" role="status">{status}</p>}
     {!sessionId && !requiresExtension && <div className="caption-actions">
       <button type="button" className="hero-cta-primary" onClick={onOpenSample}>Try Sample Lecture</button>
-      {!view.connected && <button type="button" onClick={openGemini}>3-Step Gemini Setup</button>}
+      {!view.connected && <button type="button" onClick={openGemini}>Connect Gemini</button>}
     </div>}
     {sessionId && ready && !view.connected && <div className="caption-actions">
       <button type="button" onClick={openGemini}>Connect Gemini</button>
@@ -497,7 +449,7 @@ function LectureHeader({view, openGemini, onOpenSample, onOpenSelfCheck}: {
     <div id="load" className="caption-actions" hidden={(!lecture && !playbackError) || ready || lecture?.ad}>
       <button id="read" type="button" onClick={() => update(true)}>Retry captions</button>
     </div>
-    {(view.showSelfCheckHint || playbackError) && (
+    {!view.udemy && (view.showSelfCheckHint || playbackError) && (
       <div className="caption-actions">
         <button id="self-check-auto-link" type="button" className="self-check-link-btn" onClick={onOpenSelfCheck}>
           Check what’s wrong

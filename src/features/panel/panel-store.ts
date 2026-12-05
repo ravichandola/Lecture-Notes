@@ -1,3 +1,5 @@
+import {lectureId, udemyLecturePath} from '../../domain/lecture-source.ts';
+import {readUdemyLecture, seekUdemyLecture} from '../../platform/udemy/player.ts';
 import {chapterAt, cleanRows, isTransientScriptError, makeSections, sectionAt, timestamp, videoLink} from '../../domain/transcript.ts';
 import {readChapters} from '../../platform/youtube/chapters.ts';
 import {readLecture, seekLecture} from '../../platform/youtube/player.ts';
@@ -356,15 +358,15 @@ export async function update(retry = false) {
     if (revision !== tabRevision) return;
     playbackError = '';
     const url = active?.url ? new URL(active.url) : null;
-    let id = url?.hostname === 'www.youtube.com' && url.pathname === '/watch' ? url.searchParams.get('v') : null;
+    let id = lectureId(url);
     if (!id && session && (!active || active.url?.startsWith('chrome-extension://'))) {
-      const ytTab = await chrome.tabs.get(session.tabId).catch(() => null);
+      const lectureTab = await chrome.tabs.get(session.tabId).catch(() => null);
       if (revision !== tabRevision) return;
-      const ytUrl = ytTab?.url ? new URL(ytTab.url) : null;
-      const ytId = ytUrl?.hostname === 'www.youtube.com' && ytUrl.pathname === '/watch' && ytUrl.searchParams.get('v');
-      if (ytTab && ytId === session.videoId) {
-        active = ytTab;
-        id = ytId;
+      const lectureUrl = lectureTab?.url ? new URL(lectureTab.url) : null;
+      const previousId = lectureId(lectureUrl);
+      if (lectureTab && previousId === session.videoId) {
+        active = lectureTab;
+        id = previousId;
       }
     }
     selectSession(active, id);
@@ -378,9 +380,11 @@ export async function update(retry = false) {
     if (revision !== tabRevision) return;
     const first = !target.attempted;
     if (first) target.captionAttemptAt = Date.now();
-    const checkChapters = manual || (target.chapterSource !== 'native' && Date.now() >= target.nextChapterCheck);
+    const udemyPath = udemyLecturePath(target.videoId);
+    const checkChapters = !udemyPath && (manual || (target.chapterSource !== 'native' && Date.now() >= target.nextChapterCheck));
     const [snapshot, metadata] = await Promise.all([
-      readLecture(target.tabId, first || manual, manual || Date.now() - target.captionAttemptAt >= 3500),
+      udemyPath ? readUdemyLecture(target.tabId, target.videoId, udemyPath) :
+        readLecture(target.tabId, first || manual, manual || Date.now() - target.captionAttemptAt >= 3500),
       checkChapters ? readChapters(target.tabId, target.videoId).catch(() => null) : null,
     ]);
     if (revision !== tabRevision) return;
@@ -421,9 +425,10 @@ export async function update(retry = false) {
     if (revision !== tabRevision) return;
     console.warn(error);
     pollFailStreak += 1;
+    const failedProvider = session && udemyLecturePath(session.videoId) ? 'Udemy' : 'YouTube';
     if (isTransientScriptError(error)) {
       if (pollFailStreak >= 5) {
-        playbackError = 'Could not read this YouTube tab.';
+        playbackError = 'Could not read this ' + failedProvider + ' tab.';
         publish();
       } else if (pollFailStreak >= 3) {
         publish();
@@ -434,7 +439,7 @@ export async function update(retry = false) {
       if (pollFailStreak >= 3) publish();
       return;
     }
-    playbackError = 'Could not read this YouTube tab.';
+    playbackError = 'Could not read this ' + failedProvider + ' tab.';
     publish();
   } finally {
     reading = false;
@@ -568,7 +573,7 @@ function createView() {
   const languageCounts = createLanguageMap(id => [...(session?.languages[id].summaries.values() ?? [])]
     .reduce((count, summary) => count + ((summary.topics ?? summary.previous?.topics)?.length || 0), 0));
   return {
-    sessionId: session?.id, videoId: session?.videoId, lecture, ready, resumeAt, language, languageCounts,
+    sessionId: session?.id, videoId: session?.videoId, udemy: Boolean(session && udemyLecturePath(session.videoId)), lecture, ready, resumeAt, language, languageCounts,
     languageNote: session && !hasSavedLanguageNotes ? 'Notes for ' + languageLabel(language) + ' generate separately for this language.' : '',
     entries, chapter, chapters: session?.chapters ?? [], selectedChapter: session?.selectedChapter,
     scope: session?.scope ?? 'follow', fullTranscript: Boolean(session?.fullTranscript),
@@ -739,6 +744,13 @@ export async function takeFrame(manual = false) {
   const target = session;
   const lecture = target?.lecture;
   if (!target || !tab || !lecture || lecture.ad || lecture.seeking) return;
+  if (udemyLecturePath(target.videoId)) {
+    if (manual) {
+      target.frameStatus = 'Screenshots are currently available for YouTube lectures.';
+      publish();
+    }
+    return;
+  }
   if (target.frameBusy) {
     if (manual) {
       target.captureQueued = true;
@@ -866,7 +878,9 @@ export function selectChapter(start?: number) {
 export async function jumpTo(start: number, followPlayback = false) {
   const target = session;
   if (!target?.lecture || !tab) return;
-  const moved = await seekLecture(target.tabId, target.videoId, start).catch(() => false);
+  const path = udemyLecturePath(target.videoId);
+  const moved = await (path ? seekUdemyLecture(target.tabId, path, start) :
+    seekLecture(target.tabId, target.videoId, start)).catch(() => false);
   if (!moved) {
     await chrome.tabs.create({url: videoLink(target.videoId, start)});
     return;
