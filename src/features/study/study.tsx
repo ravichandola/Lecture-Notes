@@ -511,7 +511,7 @@ function StudyApp() {
       {loading ? <div className="empty"><h3>Loading study workspace…</h3></div> : !lectures.length ? <div className="empty">
         <span className="empty-mark" aria-hidden="true"><i /><i /></span>
         <h3>No saved lectures yet</h3>
-        <p>Open a YouTube lecture and launch Lecture Notes in the side panel first.</p>
+        <p>Open a YouTube or Udemy lecture and launch Lecture Notes in the side panel first.</p>
       </div> : <>
         <section className="study-context-bar" aria-label="Lecture and language selector">
           <div className="study-select-group">

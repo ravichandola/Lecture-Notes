@@ -1,3 +1,4 @@
+import {udemyLecturePath} from './lecture-source.ts';
 import type {CaptionRow} from './timeline.ts';
 import {asList, asRecord} from './validation.ts';
 
@@ -127,5 +128,7 @@ export function rowsFromCaptionPayload(payload: unknown): CaptionRow[] {
 }
 
 export function videoLink(id: string, start: number) {
+  const path = udemyLecturePath(id);
+  if (path) return 'https://www.udemy.com' + path;
   return 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) + '&t=' + Math.floor(start) + 's';
 }

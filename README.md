@@ -1,12 +1,13 @@
-# Lecture Notes for YouTube
+# Lecture Notes
 
-Lecture Notes is a desktop Chrome extension for learning from YouTube lectures. Keep its side panel open while the video plays to collect captions, generate timestamped notes with Gemini, and capture useful frames. You can return to saved lectures, practice in Study Studio, and export what you have collected.
+Lecture Notes is a desktop Chrome extension for learning from YouTube and Udemy lectures. Keep its side panel open while the video plays to collect captions, generate timestamped notes with Gemini, and capture useful frames on YouTube. You can return to saved lectures, practice in Study Studio, and export what you have collected.
 
 [Developer handoff and architecture](PROJECT_HANDOFF.md)
 
 ## Contents
 
 - [Install, update and get started](#install-update-and-get-started)
+- [Use it on Udemy](#use-it-on-udemy)
 - [Connect Gemini](#connect-gemini)
 - [Generate and follow live notes](#generate-and-follow-live-notes)
 - [Read, edit and regenerate notes](#read-edit-and-regenerate-notes)
@@ -22,7 +23,7 @@ Lecture Notes is a desktop Chrome extension for learning from YouTube lectures. 
 
 ## Install, update and get started
 
-Use desktop Chrome 114 or newer. The extension appears as **Lecture Notes for YouTube** on Chrome’s Extensions page.
+Use desktop Chrome 114 or newer. The extension appears as **Lecture Notes** on Chrome’s Extensions page.
 
 ### 1. Prepare the extension folder
 
@@ -39,7 +40,7 @@ Use desktop Chrome 114 or newer. The extension appears as **Lecture Notes for Yo
 1. Enter `chrome://extensions` in Chrome’s address bar.
 2. Turn on **Developer mode** in the upper-right corner.
 3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. From the source repository, select the project root. From a ZIP, select the extracted `LectureNotes` folder.
-4. Confirm that **Lecture Notes for YouTube** appears and is enabled. Open the puzzle-piece **Extensions** menu and click the pin next to it for toolbar access. [Chrome’s unpacked installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
+4. Confirm that **Lecture Notes** appears and is enabled. Open the puzzle-piece **Extensions** menu and click the pin next to it for toolbar access. [Chrome’s unpacked installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 
 ### 3. Capture your first lecture
 
@@ -49,16 +50,33 @@ Use desktop Chrome 114 or newer. The extension appears as **Lecture Notes for Yo
 4. [Connect Gemini](#connect-gemini) and choose **English**, **Hinglish** or **Hindi** above **Notes**. Let the video play. As enough caption material arrives, generated sections appear and the panel follows the relevant topic.
 5. Click **Screenshot** when a frame is worth saving. Use **Study Studio** to review saved material and **Library** to find the lecture again. Use **Export** when you want a copy of the notes.
 
+### Use it on Udemy
+
+1. If the extension is already installed, update the original unpacked folder, then open `chrome://extensions` and click **Reload** on **Lecture Notes**. Accept the updated site access if Chrome prompts.
+2. Sign in to Udemy and open an actual video lecture on `www.udemy.com`, for example `https://www.udemy.com/course/example/learn/lecture/12345678`. Refresh the lecture tab after reloading the extension.
+3. Start playback, turn on **CC** in Udemy, and open **Lecture Notes** from the Chrome toolbar. The lecture title and moving playback timer indicate that the panel detected the player.
+4. Leave the panel open and let a few captions play. Look for lecture text in **Caption Preview** or in the notes. With [Gemini connected](#connect-gemini), sections generate when enough caption material is available. Select **English**, **Hinglish**, or **Hindi** to generate notes in that language.
+5. Click a timestamp in the side panel to seek within the active lecture. Open the next lecture and confirm the panel follows it. Reopen the first lecture in the same Chrome profile to check its saved notes.
+
+| What you see | What to try |
+| --- | --- |
+| The panel still says **Open a YouTube lecture** | Chrome is likely running the older build. Open the original unpacked folder, update the complete build, and click **Reload**. Refresh the Udemy tab and reopen the panel. |
+| The panel says **Open a YouTube or Udemy lecture** on Udemy | Open the individual video lecture. Check that the address is on `www.udemy.com` and ends in `/learn/lecture/<number>`. If Chrome restricts the extension’s site access, allow it on that site. |
+| The timer moves and captions are missing | Confirm that Udemy itself displays subtitles, let the lecture play through several lines, then click **Retry captions** if shown. If the panel stays empty, record the lecture URL and whether the player visibly shows CC when reporting the issue. |
+| Captions appear and generated notes are missing | Check the Gemini connection and selected language, then let playback continue long enough to collect a note section. |
+
+With on-screen captions, collection starts while the panel is open and captures lines as they appear. The panel groups notes by time on Udemy. Native chapter detection, screenshot capture, and the player Self-check are available on YouTube. Links opened from Library or exports go to the Udemy lecture page. Timestamp seeking is available within the active lecture in the side panel.
+
 ### Update an existing installation
 
-Update the files in the original unpacked folder. For a source install, rebuild in that folder. For a ZIP update, copy the complete extracted file set into that folder, including `build/` and `extension/`. Click **Reload** on the extension’s card at `chrome://extensions`, refresh the YouTube tab, and reopen the panel. Keeping the original folder and Chrome profile preserves access to your saved lectures.
+Update the files in the original unpacked folder. For a source install, rebuild in that folder. For a ZIP update, copy the complete extracted file set into that folder, including `build/` and `extension/`. Click **Reload** on the extension’s card at `chrome://extensions`, refresh the lecture tab, and reopen the panel. Keeping the original folder and Chrome profile preserves access to your saved lectures.
 
 If Chrome reports a missing manifest, open the extracted folder one level deeper and select the directory where `manifest.json` is visible. If the extension loads but its page is blank, check that the folder also contains `build/panel.js` and `extension/background.js`, then reload the extension.
 
 ## Connect Gemini
 
-1. Open **Note settings** (⋯) → **Gemini** or follow **Connect Gemini (3 steps)**.
-2. Sign in to Google AI Studio, open **API keys**, and copy an existing Gemini key or choose **Create API key**. Paste the key into Lecture Notes, click **Connect**, and approve Chrome’s request to reach the Gemini API. [Open the AI Studio API keys page](https://aistudio.google.com/apikey)
+1. Open **Note settings** (⋯) → **Gemini** or select **Connect Gemini** in the side panel.
+2. If you need a key, expand **How to get an API key** and open Google AI Studio. Sign in and copy an existing key or choose **Create API key**. Paste the key into Lecture Notes, click **Connect**, and approve Chrome’s request to reach the Gemini API. [Open the AI Studio API keys page](https://aistudio.google.com/apikey)
 3. Wait for **Gemini connected**. Leave the panel open and play the lecture so eligible caption sections can be summarized.
 
 A connected key enables generated notes, Ask, interview questions, and new quizzes. Caption preview, screenshot capture, saved notes, local flashcard review, and exports of existing material can be used without a key. Study Studio has a connection control if the current tab needs a key.
@@ -179,7 +197,7 @@ Flashcard answer drafts stay in memory. Review ratings, schedules and weak topic
 | --- | --- |
 | **Read notes** | Open saved notes and screenshots, switch languages, review flashcards, and export the lecture. |
 | **Study Studio ↗** | Open the saved lecture’s study tools. |
-| **Resume on YouTube ↗** | Open the video at the furthest saved playback position. |
+| **Resume lecture ↗** | Open YouTube at the furthest saved playback position or reopen the Udemy lecture page. |
 | **Clear screenshots** | Remove the lecture’s saved frames. Its notes and practice are retained. |
 | **Delete lecture** | Remove the lecture’s local records across languages, including captions, progress, notes, screenshots, chat, practice and review state, after confirmation. |
 
@@ -199,7 +217,7 @@ The Library shows lecture and screenshot counts, estimated saved size, and brows
 | Format | Result and use |
 | --- | --- |
 | **PDF** | Opens a print preview with text, expanded diagrams, included screenshots and clickable timestamps. Choose **Save as PDF** in Chrome’s print dialog. If it was dismissed, use **Print / Save as PDF** in the preview. A preview job expires after one hour. |
-| **HTML with visuals** | Downloads a standalone HTML file with embedded styles and included screenshots. Open it in a browser to read offline and expand diagrams. Timestamp links open YouTube when clicked. |
+| **HTML with visuals** | Downloads a standalone HTML file with embedded styles and included screenshots. Open it in a browser to read offline and expand diagrams. Timestamp links open the source lecture. |
 | **Markdown** | Downloads text, terms, notes, diagram details and timestamp links. Included screenshots appear as references. |
 | **Notion (ZIP + images)** | Downloads Markdown and an `images/` folder with relative links. Keep the files together when extracting. Use the Markdown file for import and keep the images alongside it. |
 | **Anki (.tsv)** | Downloads note cards and available quiz or interview questions in the selected scope. Choose **Basic** question-and-answer cards or **Cloze** for quiz cards. |
@@ -228,7 +246,7 @@ Use **Reset to defaults** to return to Auto by time of day, 16 px, and 1.7 line 
 
 ## Self-check and troubleshooting
 
-Open **Note settings → Self-check** to run nine read-only checks covering the active tab, player, transcript rows, text track, rolling captions, chapters, Gemini access, storage, and screenshot access. The report gives next steps per check. **Copy report** omits the video ID unless you tick **Include video ID in copied report**. Gemini’s check looks at the connection and origin permission.
+On YouTube, open **Note settings → Self-check** to run nine read-only checks covering the active tab, player, transcript rows, text track, rolling captions, chapters, Gemini access, storage, and screenshot access. The report gives next steps per check. **Copy report** omits the video ID unless you tick **Include video ID in copied report**. Gemini’s check looks at the connection and origin permission.
 
 | What you see | What to try |
 | --- | --- |

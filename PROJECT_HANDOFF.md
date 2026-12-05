@@ -1,4 +1,4 @@
-# Lecture Notes for YouTube developer handoff
+# Lecture Notes developer handoff
 
 This document describes the current root extension and its compatibility requirements. The [user guide](README.md) covers the interface and workflows. The current manifest declares **2.0.2**, Manifest V3, and desktop Chrome 114 or newer. The app uses React, strict TypeScript and TSX, CSS, and esbuild. `HinglishTeacher/LectureNotes/` is a separate older prototype with its own manifest and code.
 
@@ -15,7 +15,7 @@ The extension runs as a Chrome side panel plus dedicated Study Studio, Library a
 | [src/features/library](src/features/library/) | Saved Library, search, sorting, storage display, lecture reader and projection of stored records into notes. |
 | [src/features/exports](src/features/exports/) | Export filtering, Markdown, standalone HTML, the print preview and ZIP assembly. |
 | [src/features/diagnostics](src/features/diagnostics/) | Read-only Self-check probes and shareable diagnostic report. |
-| [src/platform](src/platform/) | YouTube DOM and player access, Gemini HTTP requests, IndexedDB, browser downloads, scroll intent and extension APIs. |
+| [src/platform](src/platform/) | YouTube and Udemy DOM and player access, Gemini HTTP requests, IndexedDB, browser downloads, scroll intent and extension APIs. |
 | [src/ui](src/ui/) | Reading Comfort defaults, theme resolution, theme persistence and React hooks. |
 | [src/extension](src/extension/) | TypeScript sources for the classic Chrome toolbar worker and pre-render theme initializer. |
 | [scripts/build.mjs](scripts/build.mjs) | Bundles the application and runtime scripts, stages replacement files, and packages installable assets. |
@@ -26,7 +26,7 @@ Application source lives in `src/` and uses strict TypeScript. Chrome loads the 
 
 ## Playback, captions and note generation
 
-1. [panel-store.ts](src/features/panel/panel-store.ts) polls the active YouTube tab about once a second and responds to tab activation, navigation and removal. In-memory sessions use the tab ID and video ID. Persisted lecture records use the video ID.
+1. [panel-store.ts](src/features/panel/panel-store.ts) polls the active lecture tab about once a second and responds to tab activation, navigation and removal. In-memory sessions use the tab ID and video ID. Persisted lecture records use the video ID.
 2. [player.ts](src/platform/youtube/player.ts) reads rendered transcript rows, enabled text-track cues, and rolling captions. Rows normalize to `{start, text}`, where `start` is measured in seconds. The merge combines available sources and fills gaps with archived rows. The rolling collector runs in the isolated world and tears down on navigation.
 3. [chapters.ts](src/platform/youtube/chapters.ts) checks native YouTube chapter metadata, rendered chapter markers and description timestamps. Native metadata is read in the page’s main world. Chapter lookup may add **Before the first chapter**. The unchaptered path uses timed note sections. Functions injected through `chrome.scripting.executeScript` must run with their parameters and page globals.
 4. [timeline.ts](src/domain/timeline.ts) uses a 30-second opening section and 60-second subsequent sections inside a chapter, clipped to the chapter boundary. Videos without chapters use 30-second sections. Storage still groups raw captions in fixed 30-second buckets.
@@ -35,6 +35,12 @@ Application source lives in `src/` and uses strict TypeScript. Chrome loads the 
 7. [playback-notes.ts](src/domain/playback-notes.ts) chooses an eligible note and the most recent topic citation reached by playback. While a new section is pending, the last ready section can remain the scroll target. The panel suspends following during manual chapter browsing or manual scroll input and resumes on **Follow playback**. The app and system motion settings determine the scroll behavior.
 
 The language registry contains `hinglish`, `english`, and `hindi`. Each language has its own note and study data. Timings, captions and screenshots are shared. Switching languages selects a separate generation path and can cancel work associated with the previous language.
+
+### Udemy detection and ingestion
+
+- [manifest.json](manifest.json) grants access to the Udemy course path on `www.udemy.com`. [lecture-source.ts](src/domain/lecture-source.ts) matches `/course/<slug>/learn/lecture/<number>` and uses `udemy:<normalized-path>` as the lecture ID. Query strings, fragments, and a trailing slash are ignored. YouTube keeps its existing video IDs. The same storage record shape supports both providers.
+- [player.ts](src/platform/udemy/player.ts) uses Chrome scripting in the lecture tab to find a visible, ready video. It prefers subtitle or caption cues from an enabled text track. The fallback samples visible caption elements on the existing poll and uses the current playback time. Brief overlay lines can fall between polls. The buffer resets when the lecture path or video element changes.
+- [panel-store.ts](src/features/panel/panel-store.ts) dispatches playback reads and seeks by provider. Udemy rows go through the same caption merge, timeline, checkpoint, and Gemini queue. Udemy uses timed note sections and skips YouTube chapter lookup. In-panel seeks validate the active lecture path, while external links reopen the Udemy lecture page. Udemy screenshot capture and the player Self-check are outside this implementation.
 
 ## Gemini and grounding
 
@@ -138,11 +144,12 @@ npm run verify
 | `npm run package` | Builds and writes the installable ZIP with static assets and the current bundles. |
 | `npm run verify` | Runs type checking, build, Node tests, Playwright and packaging in that order. A failing stage stops this command. |
 
-The [CI workflow](.github/workflows/ci.yml) installs Chromium and its platform dependencies. The local tests do not require a Gemini key. In the most recent TypeScript migration check, 29 Node tests, the build and a separate package smoke check passed. Chromium launch was blocked in the local sandbox. Treat live YouTube, live Gemini, current browser E2E and Anki/Notion import as separate verification.
+The [CI workflow](.github/workflows/ci.yml) installs Chromium and its platform dependencies. The local tests do not require a Gemini key. For the Udemy change, type checking, the build, all 31 Node tests, and a separate packaging run passed. The sandboxed browser run stopped at Chromium launch. A browser rerun outside the sandbox completed with one pass and four failures, including three stale extension page paths and one quiz radio interaction. The browser suite uses YouTube and Gemini fixtures. Signed-in Udemy playback and live Gemini generation on Udemy remain unverified.
 
 | Area | Regression coverage |
 | --- | --- |
 | Caption ingestion, chapter discovery, injected function isolation | [tests/fixtures.test.js](tests/fixtures.test.js) and [transcript-and-export tests](tests/transcript-and-export.test.js) |
+| Udemy URL matching, lecture identity, source links, mocked text tracks, overlay capture and seeking | [tests/udemy.test.js](tests/udemy.test.js) |
 | Note, practice and Ask validation, retry and diagnostics | [tests/gemini-and-e2e.test.js](tests/gemini-and-e2e.test.js) and [transcript-and-export tests](tests/transcript-and-export.test.js) |
 | Flashcard prompts, IDs, missed-quiz history, DST, quota, retries, mastery and TSV | [tests/flashcards.test.js](tests/flashcards.test.js) |
 | Legacy records, reading settings and auto-follow selection | [tests/history-and-comfort.test.js](tests/history-and-comfort.test.js) and [tests/playback-notes.test.js](tests/playback-notes.test.js) |
@@ -159,8 +166,10 @@ The [CI workflow](.github/workflows/ci.yml) installs Chromium and its platform d
 6. Export all notes and a single chapter. Check the PDF’s selectable text, diagrams, screenshots and timestamps. Open the HTML offline and inspect the Markdown, Anki fields and ZIP relative image paths.
 7. Check Library search, sorting, bulk export, and the distinct screenshot and lecture deletion actions. Test keyboard review and Reduced Motion in a narrow panel.
 
+8. On a signed-in Udemy course, play two video lectures with CC enabled. Check that the timer moves, captions reach the panel, Gemini generates a section, and an in-panel timestamp seeks to the expected point. Switch lectures, then reopen the first lecture to verify its saved notes and history.
+
 ## Prompt for a coding model
 
 Share this handoff, the [user guide](README.md), and the relevant source and tests from the table above. For a full code review, include `src/`, `scripts/`, `tests/`, the root entry points, the manifest, and the dependency files.
 
-> This is Lecture Notes for YouTube, a Manifest V3 extension using React, strict TypeScript and esbuild. The user task is [describe the change]. Trace it through the actual Chrome entry point and relevant feature directory. Preserve the existing IndexedDB record keys, language isolation, caption references, local screenshot handling and legacy PDF compatibility. Report which flows passed on local fixtures, in Chromium, or against live services.
+> This is Lecture Notes, a Manifest V3 extension using React, strict TypeScript and esbuild. The user task is [describe the change]. Trace it through the actual Chrome entry point and relevant feature directory. Preserve the existing IndexedDB record keys, language isolation, caption references, local screenshot handling and legacy PDF compatibility. Report which flows passed on local fixtures, in Chromium, or against live services.

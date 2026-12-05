@@ -325,7 +325,12 @@ progress::-webkit-progress-value { border-radius: inherit; background: #e9d9ff; 
 .clock { display: flex; justify-content: space-between; margin-top: 5px; color: #f4e9ff; font-size: 11px; font-variant-numeric: tabular-nums; }
 .status { margin-top: 8px; color: #f4e9ff; font-size: 13px; }
 .status:empty { display: none; }
-.caption-actions { margin-top: 8px; }
+.caption-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
 .caption-actions button { min-height: 29px; color: white; background: #372068; border-color: #c5a9ee98; font-size: 12px; }
 .caption-actions button:hover { background: #27164b; }
 .connection[data-connected]::before {
@@ -1776,73 +1781,17 @@ figcaption, .evidence, .frame-preview, .frame-strip { font-size: 12px; color: va
   justify-content: space-between;
   gap: 10px;
 }
-.onboard-kicker {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--purple);
-}
-.onboard-head h3 { font-size: 16px; line-height: 1.25; margin-top: 2px; }
+.onboard-head h3 { font-size: 16px; line-height: 1.25; }
 .onboard-close { min-height: 28px; padding: 2px 9px; font-size: 12px; color: var(--muted); }
-.onboard-steps {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.onboard-steps li {
-  display: grid;
-  gap: 8px;
-  padding: 11px;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  background: var(--surface-subtle);
-}
-.onboard-step-head { display: flex; align-items: flex-start; gap: 9px; }
-.onboard-num {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 99px;
-  background: var(--purple);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 750;
-}
-.onboard-step-head strong { display: block; font-size: 13.5px; color: var(--ink); }
-.onboard-step-head p { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.onboard-shot {
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--surface);
-  overflow: hidden;
-  font-size: 11.5px;
-}
-.onboard-shot-bar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  background: var(--tab-track);
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 10.5px;
-}
-.onboard-shot-bar i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); }
-.onboard-shot-bar span { margin-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.onboard-shot-body { padding: 8px 10px; display: flex; justify-content: flex-end; }
-.onboard-shot-body.row { justify-content: space-between; align-items: center; gap: 8px; }
-.onboard-shot-body code { font-size: 11px; color: var(--code-inline-ink); background: var(--code-inline-bg); padding: 2px 6px; border-radius: 5px; }
-.onboard-shot-pill { padding: 3px 9px; border-radius: 7px; background: var(--purple); color: #fff; font-weight: 650; font-size: 11px; }
-.onboard-shot-copy { padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--lavender); color: var(--purple); font-weight: 650; font-size: 11px; }
-.onboard-shot-text { color: var(--ink); font-weight: 600; }
+.onboard-key-steps, .onboard-form { display: grid; gap: 8px; }
+.onboard-key-help summary { cursor: pointer; color: var(--purple); font-size: 13px; font-weight: 650; }
+.onboard-key-steps { margin-top: 10px; }
+.onboard-key-help ol, #gemini-permission-help { font-size: 12px; color: var(--muted); }
+.onboard-key-help ol { display: grid; gap: 4px; margin: 0; padding-inline-start: 1.5em; }
+.onboard-form label { font-size: 13px; font-weight: 650; }
 .onboard-link-btn {
   display: inline-flex;
+  gap: 5px;
   align-items: center;
   justify-content: center;
   min-height: 32px;
@@ -1856,7 +1805,7 @@ figcaption, .evidence, .frame-preview, .frame-strip { font-size: 12px; color: va
   justify-self: start;
 }
 .onboard-link-btn:hover { background: var(--lavender); }
-.onboard-form { display: flex; gap: 6px; }
+.onboard-form-row { display: flex; align-items: stretch; gap: 8px; }
 .onboard-form input {
   flex: 1;
   min-width: 0;
@@ -1869,15 +1818,8 @@ figcaption, .evidence, .frame-preview, .frame-strip { font-size: 12px; color: va
   font-size: 12.5px;
 }
 .onboard-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--muted);
 }
 .onboard-foot button { min-height: 29px; font-size: 12px; font-weight: 650; color: var(--purple); }
 
