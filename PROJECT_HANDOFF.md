@@ -1,174 +1,166 @@
-# Lecture Notes for YouTube Project Handoff
+# Lecture Notes for YouTube developer handoff
 
-Lecture Notes for YouTube is a desktop Chrome extension that turns a YouTube lecture into study notes in English or Roman Hinglish. It follows playback in a side panel, links notes to source timestamps, and saves study progress locally. Learners can return to the same video, review screenshots, practice interview questions, take a scored quiz, and export a chapter or the available lecture notes.
+This document describes the current root extension and its compatibility requirements. The [user guide](README.md) covers the interface and workflows. The current manifest declares **2.0.2**, Manifest V3, and desktop Chrome 114 or newer. The app uses React, strict TypeScript and TSX, CSS, and esbuild. `HinglishTeacher/LectureNotes/` is a separate older prototype with its own manifest and code.
 
-The current release is **2.0.2**. It uses Manifest V3, React, strict TypeScript and TSX, CSS, and esbuild. The manifest sets Chrome 114 as the minimum version. The project root contains the release source. `HinglishTeacher/LectureNotes/` is a separate older prototype.
+## Architecture and entry points
 
-## What the learner can do
+The extension runs as a Chrome side panel plus dedicated Study Studio, Library and PDF preview pages. The side panel coordinates live lecture processing and subscribes to its store through React’s `useSyncExternalStore`. Study Studio and Library read saved data from IndexedDB. The toolbar service worker installs the action behavior to open the side panel.
 
-| Feature | Current behavior |
+| Path | Responsibility |
 | --- | --- |
-| Watch and collect notes | Open a supported `www.youtube.com/watch?v=…` page and launch Lecture Notes in Chrome. Available captions appear as highlights before Gemini is connected. |
-| Choose a language | English produces plain English notes. Hinglish produces everyday Hindi in Latin letters while retaining English technical terms and formulas. Each language has its own saved notes and practice sets. Hinglish is the initial default. |
-| Browse chapters | Choose a chapter to read it while playback continues. Click a chapter timestamp to seek, or use **Follow playback** to read the playing chapter again. |
-| Choose note coverage | **Up to playback** uses material collected through the furthest observed playback position. **Full lecture** becomes available when the panel detects a usable transcript or full caption track and can process later sections. |
-| Understand unfamiliar terms | Gemini produces short explanations, key points, definitions of unfamiliar terms, examples where useful, and supported flow or comparison diagrams. Content links back to its caption evidence. |
-| Keep visual references | **Auto screenshots** looks for useful frames and skips visually similar ones. The **Screenshot** button saves the current frame. Screenshots appear inline and link back to the video. |
-| Resume a lecture | Reopen the same lecture in the same extension installation and Chrome profile to restore notes, screenshots, practice results, and preferences. **Resume at** can seek to the saved position. |
-| Reading Comfort | **Settings → Reading** offers Auto (time or system), Light, Sepia, and Dark themes without startup flash, five text sizes (14–20 px), three line spacings (1.5 / 1.7 / 1.9, keeping a 1.7 floor for Indic/Devanagari scripts), a scroll-preserving resize anchor, and an in-app Reduced Motion toggle alongside system Reduced Motion. |
-| Self-check diagnostics | **Settings → Self-check** (or the automatic link after 3 consecutive poll errors or 15 seconds with no captions) runs 9 read-only checks with 3-second per-check timeouts and a sanitized **Copy report** option. |
-| Practice for interviews | Open an interview question, think through the answer, then reveal a sample answer and its source timestamp. |
-| Check understanding | Choose one answer per quiz question. The panel shows answer progress, scores the quiz locally, explains the answers, and links to relevant timestamps. A learner can retake the quiz or generate a new set. |
-| Export notes | Choose PDF, HTML with visuals, or Markdown, then choose **All lecture notes** or **Current chapter**. Exports use the selected language and available notes. |
+| `src/domain/` | Shared lecture and note types, languages, transcript parsing, section boundaries, playback note selection, quiz scoring and review scheduling. |
+| [src/features/panel](src/features/panel/) | Live React panel, tab polling, caption collector orchestration, Gemini note jobs, screenshot selection and note editing. |
+| [src/features/notes](src/features/notes/) | Shared note renderer, citation links, diagrams, screenshot previews, personal notes and the bundled sample. |
+| [src/features/study](src/features/study/) | Study Studio, caption and note search for Ask, interview and quiz components, flashcard prompts, weak-topic tracking and Anki card data. |
+| [src/features/library](src/features/library/) | Saved Library, search, sorting, storage display, lecture reader and projection of stored records into notes. |
+| [src/features/exports](src/features/exports/) | Export filtering, Markdown, standalone HTML, the print preview and ZIP assembly. |
+| [src/features/diagnostics](src/features/diagnostics/) | Read-only Self-check probes and shareable diagnostic report. |
+| [src/platform](src/platform/) | YouTube DOM and player access, Gemini HTTP requests, IndexedDB, browser downloads, scroll intent and extension APIs. |
+| [src/ui](src/ui/) | Reading Comfort defaults, theme resolution, theme persistence and React hooks. |
+| [src/extension](src/extension/) | TypeScript sources for the classic Chrome toolbar worker and pre-render theme initializer. |
+| [scripts/build.mjs](scripts/build.mjs) | Bundles the application and runtime scripts, stages replacement files, and packages installable assets. |
+| `manifest.json`, `panel.html`, `study.html`, `library.html`, `pdf-preview.html` | Chrome runtime entry points and stable extension URLs. |
+| `print.html`, `print.js`, `cards.js`, `history.js`, `panel.css` | Compatibility paths for older pages. They load the current preview, re-export legacy APIs or forward to the current stylesheet. |
 
-Chapter and language changes, new notes, screenshots, diagram disclosures, and quiz feedback use short CSS animations. The animations follow the system’s Reduced Motion preference. React keeps a note section’s identity stable during ordinary playback updates.
+Application source lives in `src/` and uses strict TypeScript. Chrome loads the compiled JavaScript. The worker and theme initializer are built as classic scripts under `extension/`. React entry bundles live in `build/`. Keep the existing extension URLs and install folder when updating an unpacked installation so its IndexedDB origin stays accessible.
 
-## Source map
+## Playback, captions and note generation
 
-| Folder or file | Responsibility |
+1. [panel-store.ts](src/features/panel/panel-store.ts) polls the active YouTube tab about once a second and responds to tab activation, navigation and removal. In-memory sessions use the tab ID and video ID. Persisted lecture records use the video ID.
+2. [player.ts](src/platform/youtube/player.ts) reads rendered transcript rows, enabled text-track cues, and rolling captions. Rows normalize to `{start, text}`, where `start` is measured in seconds. The merge combines available sources and fills gaps with archived rows. The rolling collector runs in the isolated world and tears down on navigation.
+3. [chapters.ts](src/platform/youtube/chapters.ts) checks native YouTube chapter metadata, rendered chapter markers and description timestamps. Native metadata is read in the page’s main world. Chapter lookup may add **Before the first chapter**. The unchaptered path uses timed note sections. Functions injected through `chrome.scripting.executeScript` must run with their parameters and page globals.
+4. [timeline.ts](src/domain/timeline.ts) uses a 30-second opening section and 60-second subsequent sections inside a chapter, clipped to the chapter boundary. Videos without chapters use 30-second sections. Storage still groups raw captions in fixed 30-second buckets.
+5. The note queue prioritizes the active eligible section, then the earliest remaining eligible section. In playback mode, eligibility includes about two seconds past a section boundary, about six seconds paused in the active section, or an active caption span of at least 15 seconds across two or more rows. The end of the video makes available partial sections eligible. Full-lecture mode can process accessible future captions. Ads and seeks suspend automatic generation.
+6. Note jobs use source signatures to reuse previous summaries. A meaningful extension of caption coverage can trigger an update. Locked sections are protected from automatic replacement. The panel can run up to two concurrent note jobs in normal operation. Retry recovery can reduce concurrency.
+7. [playback-notes.ts](src/domain/playback-notes.ts) chooses an eligible note and the most recent topic citation reached by playback. While a new section is pending, the last ready section can remain the scroll target. The panel suspends following during manual chapter browsing or manual scroll input and resumes on **Follow playback**. The app and system motion settings determine the scroll behavior.
+
+The language registry contains `hinglish`, `english`, and `hindi`. Each language has its own note and study data. Timings, captions and screenshots are shared. Switching languages selects a separate generation path and can cancel work associated with the previous language.
+
+## Gemini and grounding
+
+[gemini.ts](src/platform/gemini.ts) sends requests from Chrome to the configured Gemini `generateContent` model. The configured model in source is `gemini-3.1-flash-lite`. The optional host permission is requested when connecting. Model outputs are decoded from unknown input and source references are checked before use.
+
+| Request | Input and validation |
 | --- | --- |
-| `src/domain/` | Language definitions, transcript parsing, caption sectioning, playback note selection, quiz scoring and flashcard scheduling. These modules have no React or Chrome dependencies. |
-| `src/features/panel/` | Side-panel React view and store. The store coordinates tab polling, live captions, Gemini note jobs and screenshots. |
-| `src/features/notes/` | Shared note components, diagram and screenshot rendering, source links and the sample lecture. |
-| `src/features/study/` | Study Studio, Ask retrieval, flashcards, quizzes, interview questions and Anki card data. |
-| `src/features/library/` | Saved Library view, search, filters and saved-note projection. |
-| `src/features/exports/` | Markdown, standalone HTML, PDF preview, Anki and ZIP export workflows. |
-| `src/features/diagnostics/` | Read-only checks of the YouTube page, Chrome permissions, storage and frame capture. |
-| `src/platform/` | YouTube DOM and video adapters, Gemini requests, IndexedDB history and PDF jobs, plus browser downloads and scrolling. |
-| `src/ui/` | Shared React theme and Reading Comfort hooks. |
-| `src/extension/` | TypeScript sources for the browser theme initializer and toolbar worker. |
-| `extension/`, `icons/` | Browser-loaded scripts, CSS and icons. |
-| `manifest.json`, root HTML pages | Chrome entry points. The existing page URLs are used by unpacked installs and links between extension views. |
-| `print.js`, `cards.js`, `history.js`, `panel.css` | Compatibility entry points for older pages and PDF exports. They forward to the bundled modules or the current stylesheet. |
-| `scripts/build.mjs`, `build/` | esbuild entry points and packaging script, plus the compiled extension bundles loaded by Chrome. |
-| `tests/`, `.github/workflows/ci.yml` | Unit tests, saved DOM fixtures, Playwright scenarios with mocked services and CI. |
+| Notes | Section captions, chapter context, up to five previous headings, language instructions and an optional regeneration hint. The decoder accepts up to two cited topics, up to three cited points per topic, up to three glossary terms, and an optional cited flow or comparison diagram. Takeaway, example and code are optional. Informationally empty sections can return zero topics. |
+| Interview | Completed topics in the selected language, excluding flagged incorrect topics. Up to six open-ended questions with sample answers and a source-note index. |
+| Quiz | Completed topics in the selected language, excluding flagged incorrect topics. Up to ten questions. Each accepted question has four distinct options, one zero-based correct index, an explanation and a valid source index. Quiz choices and grades are handled locally. |
+| Ask | The question, relevant captions and notes, up to four recent turns, and available chapter context. Local retrieval scores text and selects up to 24 caption rows. In follow mode, candidate material is limited by the saved playback boundary. A returned claim must reference valid caption cues. Up to six claim segments can be rendered, with an optional supporting note link. |
 
-React subscribes to the panel store through `useSyncExternalStore`. The store publishes a snapshot of UI state after playback changes, user actions, and completed jobs. The Chrome service worker sets the toolbar’s side-panel behavior. The panel coordinates lecture processing while it is open.
+Note and regenerate requests have a 35-second abort timer. Ask and practice use a 45-second timer. The transport handles temporary failures and reads `Retry-After` for quota responses. The note queue also schedules retry recovery and exposes **Retry Gemini** when manual action is useful. Study Studio reads the completed saved notes available for its selected language, while Ask separately applies the saved range and playback boundary.
 
+The Gemini key is held in `chrome.storage.session` when supported, with an in-memory fallback in the active panel or Study Studio. **Disconnect Gemini** clears the panel key and attempts to remove the session copy. Video frames, visual fingerprints, quiz selections and flashcard drafts remain local.
 
-Study Studio owns Ask, quiz and interview interactions. The side panel reads saved study results for export and shows the flashcard due count. Shared quiz and interview components receive their data and callbacks from the calling view.
+## Notes, screenshots and study state
 
-Application source lives in `src/` and is checked in strict TypeScript mode. Gemini responses and saved records are decoded at their input boundaries. Chrome still loads JavaScript emitted by esbuild and the small JavaScript compatibility entry points. The setup script and toolbar worker are compiled as classic scripts. IndexedDB retains the existing version and record keys.
+### Note actions
 
-## How playback becomes notes
+- **Helpful** adds feedback and locks the section against automatic replacement. Adding a personal note also locks the section.
+- **Incorrect** records a feedback reason. The practice generator excludes those topics. Supported export filters can exclude them as well.
+- **Regenerate** uses the original section captions and the chosen hint. A successful run replaces the summary and clears its prior topic ratings. **Undo** uses an in-memory copy to restore the previous summary during that session.
+- A section delete stores a skipped summary, removes its personal edits and clears associated frames. **Clear all** clears notes and edits across languages, removes screenshots, and sets a generation cutoff. The panel can clear the selected language’s cutoff through **Generate notes**.
+- A full lecture deletion in Library removes that video’s durable records and sends a refresh notification to other views.
 
-1. The panel tracks the active tab in the current window and polls playback about once per second. Tab navigation and removal trigger updates. The live session uses the tab ID and YouTube video ID, while durable history uses the video ID.
-2. The player reader collects visible transcript rows, enabled text-track cues, and rolling captions from the player. Captions are normalized to `{start, text}`, with `start` in seconds. The merge preserves earlier captured rows when a transcript appears later and fills gaps with other sources or archived rows.
-3. Chapter discovery checks YouTube’s creator and automatic chapter metadata, rendered chapter markers, and chapter timestamps in the description. It can insert a **Before the first chapter** section. The panel still works with timed sections on videos without chapter metadata.
-4. With chapters, the opening section uses up to 30 seconds, then later sections use up to 60 seconds. Sections end at chapter boundaries. Without chapters, sections are 30 seconds long. In playback mode, a section becomes eligible about two seconds after its end. Pausing for six seconds can make the active partial section eligible. Ending the video makes remaining available sections eligible.
-5. With a Gemini key, the store processes eligible sections from earliest to latest. It reuses saved summaries and revisits a section when its source signature changes and its caption coverage extends by more than a second on either end. The generation queue and chapter being read are independent, so browsing a chapter does not interrupt note generation for earlier material.
+### Screenshot pipeline
 
-YouTube’s internal DOM and metadata can change. Keep injected functions passed to `chrome.scripting.executeScript` self-contained so they can run in the target tab. The chapter reader uses the page’s main execution world for native metadata. The rolling caption collector runs in the isolated world and tears down on navigation. Keep video identity, ad, and seek checks when changing the capture or playback paths.
+[frames.ts](src/platform/youtube/frames.ts) tries to read the current frame through canvas. The visible-tab fallback crops the player and checks that the active tab and player geometry are still consistent. The toolbar action can grant the active-tab permission used by that fallback.
 
-## Gemini notes and practice
+The current automatic policy allows at least 14 seconds between attempts. It skips a new attempt when a saved frame is within 45 seconds of the playhead and stops automatic captures once 40 frames are stored. Candidate analysis checks visual detail and compares against saved fingerprints. Visual words in nearby captions or a chapter overview can help qualify a frame. Manual captures use the player-access checks and bypass the automatic spacing and image-novelty policy. Screenshots are attached to visible note sections using playback time and chapter context.
 
-`src/platform/gemini.ts` currently calls `gemini-3.1-flash-lite` through the Gemini `generateContent` endpoint. The user grants access to the Gemini origin when connecting. The extension calls Gemini directly from Chrome. Caption excerpts, the chapter title when available, and up to five recent headings from the same chapter provide context for note generation.
+### Flashcards and weak topics
 
-A note response contains up to two topics per section. Each topic has a heading, explanation, source cue and up to three points. It can also include an example, up to three terms with meanings, and a diagram with two to five steps. A response may have zero topics if the section adds no instructional material. Captions and chapter titles are treated as source data. The model returns cue indexes, which the extension validates against the original caption rows before creating timestamp links.
+[revision.ts](src/features/study/revision.ts) builds cards from terms, concepts, named diagram steps and missed quiz questions. The card identity derives from original note or quiz content and its timestamp, separately from the rendered question wording. Collision handling distinguishes terms such as `C` and `C++`. Quiz misses are archived when graded, and existing misses can be backfilled when retaking or replacing a saved quiz.
 
-Practice uses completed notes across the lecture within the active range and language. In playback mode, it can use the notes ready so far. In full-lecture mode, it waits while eligible sections are pending. The model receives note content such as explanations, examples, terms, and diagram steps, with IDs that let the extension link questions back to a supporting note.
+[flashcards.tsx](src/features/study/flashcards.tsx) requires a typed recall attempt or a choice before **Check my answer**, with an explicit **I don’t remember** path. Compare-and-rate is local. When present, a nearby screenshot within 12 seconds of the source in the same section appears after checking. The side panel shows the due count and opens Study Studio for review. Study Studio and the Library reader share the card component.
 
-- Interview sets contain up to six open-ended questions with sample answers.
-- Quizzes contain up to ten questions. Each has four distinct options, a zero-based correct answer index, an explanation, and a supporting timestamp. The browser grades answers and saves progress locally.
-- Notes requests time out after 35 seconds. Practice requests time out after 45 seconds. Note retries handle temporary failures and use Gemini’s `Retry-After` for rate-limit responses when available. Switching the lecture or language cancels in-progress work for the previous view.
+[review-schedule.ts](src/domain/review-schedule.ts) implements five Leitner intervals of 1, 2, 4, 8 and 16 calendar days. **Again** resets to the first box, **Hard** stays with a one-box minimum, **Good** advances one box, and **Easy** advances two. Due times use local midnight. A card with an existing due time retains it until the next rating, when legacy intervals map to their highest compatible box.
 
-## Screenshots and browser permissions
-
-The extension first draws the current video frame into a canvas when the player allows it. It can fall back to `chrome.tabs.captureVisibleTab` and crop to the visible player. The fallback checks the active tab and player geometry around the capture. If Chrome blocks this fallback, open Lecture Notes from its toolbar action on the YouTube tab to grant active-tab access.
-
-Automatic capture attempts are spaced at least eight seconds apart. The panel skips an automatic shot within 15 seconds of a saved frame, checks for slide-like contrast or references in nearby captions, and compares each candidate against prior screenshots. A chapter without a recent shot can also receive an overview frame when the image has enough detail. Automatic capture stops once 120 frames are stored. The manual button can save a frame during playback or while the video is paused.
-
-Screenshots and their visual fingerprints stay in the extension’s local history. The Gemini paths exchange caption and note text. Quiz selections, scoring, and export jobs stay local. Preserve these boundaries when adding features.
+The daily cap is 20 distinct rated cards per lecture and language. Same-day retries can re-enter the queue after up to two other reviews and consume the same card’s existing allowance. An archived quiz miss can bring the card back to review. Weak-topic mastery requires recall of the known missed cards or a manual **Mastered** action. A later miss can reopen the topic.
 
 ## Local history and compatibility
 
-The database is IndexedDB `lecture-notes` at schema version `1`. The `lectures` store uses the composite key `[videoId, part]` and a `video` index. Each record has `videoId`, `part`, and `value`.
+IndexedDB uses the database `lecture-notes` at version `1`. The `lectures` store uses the compound key `[videoId, part]` and a `video` index. A stored envelope contains `{videoId, part, value}`. Known payloads are decoded at the read boundary, where older notes can receive default caption or point values. Preserve unknown records and existing keys when changing the document model.
 
-| Record key in `part` | Stored value |
+| `part` key | Value |
 | --- | --- |
-| `progress` | Title, duration, furthest observed playback position, chapter list, and whether a full transcript was available. |
-| `view` | Notes language and range, selected chapter, automatic screenshot preference, and open practice type per language. |
-| `rows:<start>` | Normalized caption rows grouped into fixed 30-second storage buckets. |
-| `notes:<language>:<sectionStart>` | Completed topics, source signature, and the first and last caption timestamps covered by the summary. |
-| `practice:<language>:interview` or `practice:<language>:quiz` | Questions, section coverage, quiz answers, and grading state. |
-| `frame:<wholeSecond>` | Capture timestamp, JPEG data URL, and local visual fingerprint. |
+| `progress` | Title, duration, furthest playback position, chapter metadata and transcript coverage. Concurrent progress writes merge the furthest saved position. |
+| `view` | Language, note range, selected chapter, automatic screenshot setting and any retained practice view metadata. |
+| `rows:<start>` | Normalized caption rows in fixed storage buckets. |
+| `notes:<language>:<sectionStart>` | Topics, source signature, first timestamp and last timestamp. An empty topic list can represent a skipped section. |
+| `edits:<language>:<sectionStart>` | Personal notes, topic ratings and section lock. |
+| `cleared:<language>` | Playback cutoff for cleared notes. `-1` resumes generation. |
+| `frame:<wholeSecond>` | Capture timestamp, image data URL and optional visual fingerprint. |
+| `practice:<language>:interview` | Current interview questions and their section coverage. |
+| `practice:<language>:quiz` | Current quiz questions, section coverage, answer choices and grading state. |
+| `chat:<language>` | Recent Ask turns and source references. The saved thread is capped at 50 turns. |
+| `miss:<language>:<key>` | Archived wrong quiz question, original choices and answer reference. |
+| `revision:<language>` | Card schedules and weak topics. Review changes use a read/write transaction. |
 
-Progress merges using the furthest saved position when multiple tabs write it. Note and practice languages use the keys `english` and `hinglish`. Reuse these keys and the existing record shapes to keep saved lectures accessible. Any schema change should include a migration for existing records.
+[history.ts](src/platform/storage/history.ts) publishes change events on `lecture-notes-library` so extension views can refresh. Reading Comfort preferences use local Chrome storage and a local-storage mirror for the early theme initializer. PDF jobs live in the separate IndexedDB `prints` store, keyed by job ID with an expiry index.
 
-The Gemini key uses `chrome.storage.session` when available. If Chrome cannot save it there, the key stays in memory for the open panel and the learner can reconnect on the next open. The current startup code guards access to session storage and advises opening the extension from Chrome when browser APIs are missing.
+## Export and PDF compatibility
 
-Version 2.0.0 restored notes, screenshots, and a graded quiz from 1.4.2 in a browser upgrade test. Keeping the existing unpacked extension directory preserves the installation associated with that history.
+The panel snapshots the chosen language and open chapter for the export dialog. **All lecture notes** can include saved material beyond playback. **Current chapter** uses the chapter open in the panel. Export filtering handles personal notes, screenshots, and flagged topics according to the selected options.
 
-## Flashcard review and acceptance coverage
-
-The Panel, Study Studio and Library share `src/features/study/flashcards.tsx`. The `flashcards` view derives stable card IDs from saved concepts, diagram steps, terms and missed graded quiz answers. Grading archives each missed question under a separate `miss:<language>:<key>` part. Retaking or replacing an older saved quiz backfills its current misses. When saved frames are available, the answer shows the nearest frame within 12 seconds of the source in the same note section. `revision:<language>` stores `{cards, weakTopics}` under the existing lecture ID in IndexedDB v1. The previous implementation already supported reveal, four ratings, weak-topic tracking and TSV content. It used ease-based intervals and had no daily limit or keyboard review.
-
-Card fronts are written as recall questions in the selected language. Term cards ask for the term’s meaning. Concept cards ask about the named idea, and diagram cards name the step or alternative. The deck skips generic section titles, unnamed steps, and glossary entries with a blank or repeated definition. Note-derived cards keep their IDs when prompt wording changes.
-
-The review rules below specify the defaults chosen where the earlier handoff left values open. An unseen card starts before box one. Again goes to the first box, Hard stays in the current box (at least one), Good advances one and Easy advances two. The boxes correspond to 1, 2, 4, 8 and 16 calendar days. Each due date falls at local midnight. Existing due dates stay in force until review. On the next rating a legacy interval maps to the highest box it reached. The stored ease field remains readable.
-
-Up to 20 distinct cards may be rated per lecture and language per local day across Due, Weak and All. Browsing, exporting and same-day retries remain available after the cap. Again schedules the card for tomorrow and queues a same-day attempt after up to two other reviews. The session summary reports missed, recalled and deferred cards. Daily totals include cards from replaced quizzes. New misses reopen mastered topics. Good or Easy resolves a weak topic once each known missed card has been recalled. The Mastered button resolves it manually. Review, grading and mastery update the current revision inside a local read/write transaction.
-
-| AC | Behavior and test |
+| Output | Implementation |
 | --- | --- |
-| FC1 | Stable IDs, legacy due dates, terms and missed quiz items. Unit test “FC1 stable derived IDs and legacy states, FC4 weak topic lifecycle”. |
-| FC2 | Box transitions, ceiling, legacy intervals, unchanged card keys and spring/fall DST. Unit test “FC2 Leitner transitions, old intervals, local midnight across both DST changes”. |
-| FC3 | Weak-first due queue, daily cap, repeat-rating guard and next-day reset. Unit test “FC3 daily quota survives reconstruction, rejects duplicate ratings and resets at local midnight”. |
-| FC4 | Quiz miss and Again accumulate misses. Mastery is tracked across the topic’s missed cards and can be set manually. Covered by the FC1/FC4 unit test and the FC5/FC7 browser scenario. |
-| FC5 | Enter a response or select a quiz option before checking the reference answer. Drafts stay in memory. Use Ctrl+Enter or Cmd+Enter in the answer field, or Space when focus is on the card. Use 1–4 to rate after checking. Choosing an incorrect quiz option or “I don’t remember” offers Again. The FC5/FC7 browser scenario covers blank answers, typed comparison, keyboard rating and the no-recall path. The Retake browser scenario covers incorrect and correct quiz choices. |
-| FC6 | Anki TSV includes front, back, source and tags, with escaped content, Unicode and timestamp links. Unit test “FC6 Anki TSV has four columns, escaped HTML, Unicode, tags and timestamp”. The FC5/FC7 browser scenario checks the download filename. |
-| FC7 | Offline persistence and lecture/language isolation. Unit test “FC7 offline history round trip keeps language and lecture records independent” uses a mocked database and rejects fetch calls. The FC5/FC7 browser scenario uses real extension IndexedDB and observes external HTTP requests. |
+| PDF | Save a one-hour export job in IndexedDB, then open `pdf-preview.html?job=…`. The preview renders notes, expands diagrams, waits for images, and opens Chrome’s print dialog. |
+| HTML | Render standalone React markup with embedded CSS and image data. The reader can expand diagrams and follow timestamps. |
+| Markdown | Serialize notes, snippets, diagrams, personal notes and timestamp links. Plain Markdown includes screenshot references. |
+| Notion ZIP | Write Markdown and screenshot files with relative image links. |
+| Anki TSV | Export Front, Back, Source and Tags with HTML and lecture timestamp links. The deck command exports review cards, including archived misses. The lecture and library commands can build cards from saved notes, quiz questions and interview questions. Cloze mode applies to quiz cards. |
+| Library ZIP | Export selected lectures or the whole library with language and inclusion options. The archive can include per-lecture Markdown, a shared image folder, Anki cards and a manifest of exported lectures. |
 
-The flashcard regressions also cover term ID collisions, concepts with no glossary, diagram screenshots, archived quiz choices, same-day retries at the daily limit and mastery across multiple missed questions. Unit regressions are in `tests/flashcards.test.js`. The Chromium scenario is in `tests/e2e/extension.e2e.test.js`. Verification uses fixtures. Anki desktop import and live YouTube/Gemini are outside the automated suite.
+The old `print.html` route and the `exportVisualNotes` export from root `cards.js` remain part of the compatibility surface. When moving files, verify both the current and legacy paths in the packaged ZIP, including the root `history.js` re-export and stylesheet. A retained old PDF error can reference an expired job. A fresh export should open `pdf-preview.html` with a new job ID.
 
-## Export flow
+## Build and verification
 
-The export dialog snapshots the selected language and the chapter currently open in the panel. **All lecture notes** includes exportable saved material, including notes previously generated beyond playback. **Current chapter** uses the visible chapter, which can differ from the playing chapter when browsing manually. The chapter option needs a chapter with exportable material.
-
-| Format | Implementation and output |
-| --- | --- |
-| PDF | The panel stores an export job in the IndexedDB `prints` store, then opens `pdf-preview.html`. The preview expands diagrams, loads screenshots, and opens Chrome’s print dialog. Choose **Save as PDF**. Jobs expire after one hour. |
-| HTML with visuals | React renders a standalone HTML file with embedded CSS and screenshot images, expandable diagrams, and clickable timestamps. |
-| Markdown | The extension writes chapter headings, note text, terms, diagram explanations, and screenshot timestamps. |
-
-PDF and HTML use the same note components as the panel. The browser tests verified that PDFs contain selectable text, embedded screenshots, diagram details, and clickable YouTube links.
-
-## Build, verify, and load the extension
-
-Run these commands from the source root with Node.js 22.18 or newer and npm installed. The packaging command also uses the system `zip` command.
+Use Node.js 22.18 or newer, npm, and the system `zip` command. Run these commands at the repository root.
 
 ```sh
 npm ci
+npm run build
+```
+
+For browser verification, install Playwright’s Chromium and then run the full verification command.
+
+```sh
+npx playwright-core install chromium
 npm run verify
 ```
 
-`npm run verify` runs `npm run typecheck && npm run build && npm test && npm run test:e2e && npm run package` in sequence so a release ZIP (`LectureNotes-Chrome-2.0.2.zip`) is never produced unless the build, unit/fixture tests, and Playwright Chromium E2E tests all pass.
+| Command | Coverage |
+| --- | --- |
+| `npm run typecheck` | Strict type checking for application TypeScript and TSX. |
+| `npm run build` | Generates split app bundles in `build/` and the two classic scripts in `extension/`. |
+| `npm test` | Node tests with local fixtures and mocked services. Includes caption and chapter parsing, storage compatibility, Gemini response validation, flashcards, exports, playback following and Reading Comfort. |
+| `npm run test:e2e` | Launches the unpacked extension in Playwright Chromium. Routes YouTube and Gemini to fixtures. Covers playback, capture, practice, persistence, recall, exports, themes, and auto-follow. |
+| `npm run package` | Builds and writes the installable ZIP with static assets and the current bundles. |
+| `npm run verify` | Runs type checking, build, Node tests, Playwright and packaging in that order. A failing stage stops this command. |
 
-- `npm run typecheck` checks all application source in strict TypeScript mode.
-- `npm run build` bundles the React views (`panel`, `study`, `library`, `print`, `history`, `legacy-cards`) into `build/` and compiles the classic runtime scripts into `extension/`.
-- `npm run package` packages the static assets and only the bundles produced by the current build.
-- `npm test`: Runs Node's test runner (`node --test tests/*.test.js`) with no browser or network calls covering caption merging, section eligibility, chapter parsing, DOM fixtures (`tests/fixtures/*.json`), Gemini schema/cue validation, BM25 Ask retrieval, v1 IndexedDB history compatibility, transient error classification, Reading Comfort normalization, and Markdown/Anki/Notion exports.
-- `npm run test:e2e`: Loads the unpacked extension in Playwright Chromium (`playwright-core`, `channel: 'chromium'`) against a local test server with a generated video and mocked Gemini API routes across 10 end-to-end scenarios plus Reduced Motion and 320px/200% layout checks.
-- `.github/workflows/ci.yml`: Runs `npm ci && npm run verify` on push and pull requests.
+The [CI workflow](.github/workflows/ci.yml) installs Chromium and its platform dependencies. The local tests do not require a Gemini key. In the most recent TypeScript migration check, 29 Node tests, the build and a separate package smoke check passed. Chromium launch was blocked in the local sandbox. Treat live YouTube, live Gemini, current browser E2E and Anki/Notion import as separate verification.
 
-To add a new YouTube DOM fixture when YouTube changes its markup, add a new JSON snapshot under `tests/fixtures/` and include it in `tests/fixtures.test.js`.
+| Area | Regression coverage |
+| --- | --- |
+| Caption ingestion, chapter discovery, injected function isolation | [tests/fixtures.test.js](tests/fixtures.test.js) and [transcript-and-export tests](tests/transcript-and-export.test.js) |
+| Note, practice and Ask validation, retry and diagnostics | [tests/gemini-and-e2e.test.js](tests/gemini-and-e2e.test.js) and [transcript-and-export tests](tests/transcript-and-export.test.js) |
+| Flashcard prompts, IDs, missed-quiz history, DST, quota, retries, mastery and TSV | [tests/flashcards.test.js](tests/flashcards.test.js) |
+| Legacy records, reading settings and auto-follow selection | [tests/history-and-comfort.test.js](tests/history-and-comfort.test.js) and [tests/playback-notes.test.js](tests/playback-notes.test.js) |
+| Cross-lecture export and fixture stress | [tests/stress-20-lectures.test.js](tests/stress-20-lectures.test.js) |
+| Real browser UI, recall keyboard shortcuts, history reload, screenshot capture, auto-scroll, reduced motion and narrow layout | [tests/e2e/extension.e2e.test.js](tests/e2e/extension.e2e.test.js) using mocked YouTube and Gemini responses |
 
-On a new installation, unzip the package, open `chrome://extensions`, enable **Developer mode**, and select the folder containing `manifest.json` using **Load unpacked**. To update an existing installation, put the new files in the existing unpacked folder, including `build/`. Click **Reload**, confirm the version, and reopen the side panel from a YouTube lecture.
+### Manual release checks
 
-## Regression checks for future changes
+1. Update the original unpacked installation and reopen a previously saved lecture. Verify language-specific notes, quiz answers, screenshots, review state and **Resume at**.
+2. Use live YouTube lectures with and without chapters and with a usable caption source. Verify the current-chapter picker, topic-level auto-scroll, manual pause, seeking, ads and **Follow playback**.
+3. Connect a Gemini key and generate notes in each language. Check timestamps, glossary explanations, diagrams, personal edits, regeneration, and the partial-section behavior.
+4. Try manual and automatic screenshots, then review a note and flashcard with a nearby saved frame. Test the permission guidance from the toolbar.
+5. Ask a question grounded in the lecture. Generate an interview set, grade a quiz, retake it and confirm its previous misses still appear in the flashcard deck.
+6. Export all notes and a single chapter. Check the PDF’s selectable text, diagrams, screenshots and timestamps. Open the HTML offline and inspect the Markdown, Anki fields and ZIP relative image paths.
+7. Check Library search, sorting, bulk export, and the distinct screenshot and lecture deletion actions. Test keyboard review and Reduced Motion in a narrow panel.
 
-The 2.0.0 browser verification used headless Chromium, a local video for frame capture, and mocked Gemini responses. Use a real YouTube lecture with captions and a connected Gemini key to verify behavior against the live services. The source project provides build and package commands. Use this checklist for manual validation when extending the app.
+## Prompt for a coding model
 
-1. Open a lecture with captions and chapters. Check rolling captions, note section boundaries, timestamps, chapter selection, and **Follow playback**.
-2. Generate both languages, switch back to a previously generated language, and verify that its saved notes reappear. Exercise a rate-limit or temporary network error with a mock when possible.
-3. Capture a screenshot manually and let automatic capture run. Check inline display, deduplication, and screenshot persistence. Verify that ad content and seeks do not create unrelated notes or screenshots.
-4. Generate interview questions and a quiz. Submit answers, check the score and explanations, then reopen the lecture and confirm quiz state is restored.
-5. Export the whole lecture and one chapter. Check chapter boundaries and timestamps in each export. Verify that PDF and HTML include screenshots and Markdown includes screenshot references.
-6. Check a narrow side panel, keyboard navigation, and Reduced Motion. Reload the extension and reopen a lecture that already has saved history.
-7. Test startup without access to `chrome.storage.session`. Captions should load and Gemini should be able to connect for the current panel. If Chrome reports the old `panel.js:325` session error, check the installed version and folder, then reload the current release.
+Share this handoff, the [user guide](README.md), and the relevant source and tests from the table above. For a full code review, include `src/`, `scripts/`, `tests/`, the root entry points, the manifest, and the dependency files.
 
-## Prompt to use with a coding model
-
-Upload this document for project context. For a code change, also share the relevant files identified in the source map. For a full review, include `src/`, `extension/`, the root Chrome entry points, `scripts/`, and the dependency files. Use the source files for editing and the compiled ZIP for installation.
-
-> This is the Lecture Notes for YouTube Chrome extension. Use this handoff to understand the product and the source map. My task is [describe the change]. Locate the implementation in the current root source tree and verify the behavior against the code. Preserve saved lecture history, independent English and Hinglish notes, source timestamps, and local screenshot handling. Keep the scope focused on my request. Build the extension and tell me which normal user flows you verified, including whether you used live services or browser fixtures.
+> This is Lecture Notes for YouTube, a Manifest V3 extension using React, strict TypeScript and esbuild. The user task is [describe the change]. Trace it through the actual Chrome entry point and relevant feature directory. Preserve the existing IndexedDB record keys, language isolation, caption references, local screenshot handling and legacy PDF compatibility. Report which flows passed on local fixtures, in Chromium, or against live services.

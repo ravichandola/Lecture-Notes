@@ -1,47 +1,265 @@
 # Lecture Notes for YouTube
 
-## Install or update
+Lecture Notes is a desktop Chrome extension for learning from YouTube lectures. Keep its side panel open while the video plays to collect captions, generate timestamped notes with Gemini, and capture useful frames. You can return to saved lectures, practice in Study Studio, and export what you have collected.
 
-Unzip the package. On a new install, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and select the `LectureNotes` folder containing `manifest.json`. For an existing unpacked installation, update the complete set of files in the same folder to keep your saved history, then click **Reload**. Check that Chrome shows version **2.0.2** and reopen the side panel.
+[Developer handoff and architecture](PROJECT_HANDOFF.md)
 
-Open a YouTube lecture on desktop Chrome and click **Lecture Notes** in Chrome's Extensions menu. Keep the side panel open. The extension reads YouTube captions automatically. Turn on **CC** if the video has captions but the panel cannot detect them.
+## Contents
 
-## Browse by chapter
+- [Install, update and get started](#install-update-and-get-started)
+- [Connect Gemini](#connect-gemini)
+- [Generate and follow live notes](#generate-and-follow-live-notes)
+- [Read, edit and regenerate notes](#read-edit-and-regenerate-notes)
+- [Capture screenshots](#capture-screenshots)
+- [Study Studio](#study-studio)
+- [Flashcards and weak topics](#flashcards-and-weak-topics)
+- [Saved Library and resume](#saved-library-and-resume)
+- [Export notes and flashcards](#export-notes-and-flashcards)
+- [Reading Comfort](#reading-comfort)
+- [Self-check and troubleshooting](#self-check-and-troubleshooting)
+- [Privacy and local storage](#privacy-and-local-storage)
+- [Build from source](#build-from-source)
 
-As the lecture plays, notes automatically scroll to the topic being explained. Scroll manually or choose **Pause follow** to read at your own pace. Choose **Follow playback** to resume automatic scrolling.
+## Install, update and get started
 
-For videos with YouTube chapters, the **Chapters** picker shows their titles and timestamps. Select a title to read the notes for that chapter while playback continues. Click its timestamp to jump in the video, or click **Follow playback** to bring the playing chapter back into view. Screenshots and caption references stay with their chapters.
+Use desktop Chrome 114 or newer. The extension appears as **Lecture Notes for YouTube** on Chrome’s Extensions page.
 
-## Resume a lecture
+### 1. Prepare the extension folder
 
-Open the same YouTube video again to restore your notes in both languages, screenshots, interview questions, and quiz answers from this Chrome profile. When playback is behind your saved position, **Resume at** jumps to it. Lecture history is saved locally as you go and stays available after closing the panel or restarting Chrome.
+- **If you have the installable ZIP**, extract it to a folder you plan to keep. Open the extracted folder and locate the `LectureNotes` folder containing `manifest.json`, `build/` and `extension/`. The ZIP already includes the compiled files.
+- **If you have the source repository**, use its root `LectureNotes` folder. Run the following from that folder if you are starting from a fresh checkout or have changed the source. Use Node.js 22.18 or newer.
 
-## Get notes in English or Roman Hinglish
+  ```sh
+  npm ci
+  npm run build
+  ```
 
-Open **Note settings** (⋯) and select **Gemini**. Create an API key in [Google AI Studio](https://aistudio.google.com/apikey), paste it into the panel, and click **Connect**. Chrome asks once for permission to reach Gemini's API. A Gemini API project and its quota are separate from a Gemini or NotebookLM chat session.
+### 2. Load it in Chrome
 
-Select **English** or **Hinglish** above the notes. Gemini generates notes for the selected language and saves completed sections in both languages. It starts with about 30 seconds of a chapter and continues in chunks of up to one minute. Videos without chapters use 30-second sections. Pausing for several seconds or reaching the end also processes the current partial section. Gemini explains unfamiliar terms and acronyms in simple words and can add examples and diagrams. Expand a diagram step to read its explanation and jump to the supporting caption. Chrome holds the API key in session storage until it restarts. Disconnect at any time to stop new requests. API usage follows your Google project's quotas and billing.
+1. Enter `chrome://extensions` in Chrome’s address bar.
+2. Turn on **Developer mode** in the upper-right corner.
+3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. From the source repository, select the project root. From a ZIP, select the extracted `LectureNotes` folder.
+4. Confirm that **Lecture Notes for YouTube** appears and is enabled. Open the puzzle-piece **Extensions** menu and click the pin next to it for toolbar access. [Chrome’s unpacked installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 
-Caption highlights and screenshots work without a Gemini connection. When a transcript is available, **Note settings → Notes range → Full lecture** can process all its sections. This can consume more API quota at once.
+### 3. Capture your first lecture
 
-## Practice with your notes
+1. Open a regular YouTube lecture page in the same Chrome profile. Start playback and turn on **CC** if available.
+2. Click the **Lecture Notes** toolbar icon while that video tab is active. The side panel opens next to the video.
+3. Keep the panel open and confirm that **Caption Preview** or caption highlights appear. Use **Try Sample Lecture** for an example of generated notes, diagrams and language switching.
+4. [Connect Gemini](#connect-gemini) and choose **English**, **Hinglish** or **Hindi** above **Notes**. Let the video play. As enough caption material arrives, generated sections appear and the panel follows the relevant topic.
+5. Click **Screenshot** when a frame is worth saving. Use **Study Studio** to review saved material and **Library** to find the lecture again. Use **Export** when you want a copy of the notes.
 
-Click **Interview questions** to try open-ended questions, then expand each one to see a sample answer. Click **Quiz**, choose your answers, and click **Check answers** for your score, explanations, and timestamps to review. The browser scores your answers locally.
+### Update an existing installation
 
-Both activities use the completed notes across chapters in the selected language. **Up to playback** uses notes available so far. **Full lecture** waits for the lecture notes to finish before generating a practice set.
+Update the files in the original unpacked folder. For a source install, rebuild in that folder. For a ZIP update, copy the complete extracted file set into that folder, including `build/` and `extension/`. Click **Reload** on the extension’s card at `chrome://extensions`, refresh the YouTube tab, and reopen the panel. Keeping the original folder and Chrome profile preserves access to your saved lectures.
 
-## Capture and export visuals
+If Chrome reports a missing manifest, open the extracted folder one level deeper and select the directory where `manifest.json` is visible. If the extension loads but its page is blank, check that the folder also contains `build/panel.js` and `extension/background.js`, then reload the extension.
 
-**Auto screenshots** looks for slides, diagrams, and other useful visual changes during playback. It skips repeated frames. Click **Screenshot** next to **Export** to save the current frame. Screenshots appear inline with the matching notes. Click a screenshot timestamp to revisit it.
+## Connect Gemini
 
-The extension reads the video frame when the player allows it and can crop the visible player as a fallback. If Chrome asks for access to capture the visible player, reopen the panel from the extension's toolbar icon while on the lecture. Screenshots stay in local lecture history. Gemini uses captions to generate note diagrams.
+1. Open **Note settings** (⋯) → **Gemini** or follow **Connect Gemini (3 steps)**.
+2. Sign in to Google AI Studio, open **API keys**, and copy an existing Gemini key or choose **Create API key**. Paste the key into Lecture Notes, click **Connect**, and approve Chrome’s request to reach the Gemini API. [Open the AI Studio API keys page](https://aistudio.google.com/apikey)
+3. Wait for **Gemini connected**. Leave the panel open and play the lecture so eligible caption sections can be summarized.
 
-Choose **PDF**, **HTML with visuals**, or **Markdown** in **Export**, then choose **All lecture notes** or **Current chapter**. The chapter option uses the chapter open in the panel. Exports contain the saved notes in the selected language.
+A connected key enables generated notes, Ask, interview questions, and new quizzes. Caption preview, screenshot capture, saved notes, local flashcard review, and exports of existing material can be used without a key. Study Studio has a connection control if the current tab needs a key.
 
-For **PDF**, choose **Save as PDF** in Chrome's print dialog. PDFs include the note text, expanded diagrams, screenshots, and clickable timestamps. **HTML with visuals** keeps the diagrams expandable. **Markdown** includes text, diagram explanations, and screenshot timestamps.
+Chrome keeps the key in session storage when available. After Chrome restarts, reconnect. If session storage is unavailable, the panel can use the key while it stays open. **Disconnect Gemini** clears the active connection from the panel and removes the session key when Chrome allows it. API usage follows your Gemini project’s quota and billing.
+
+## Generate and follow live notes
+
+### Languages and range
+
+Use the language selector above **Notes**. The count shown for a language is the number of saved topics.
+
+| Option | What the generated text looks like |
+| --- | --- |
+| **Hinglish** | Everyday Roman Hinglish with standard English technical terms and formulas. This is the default. |
+| **English** | Plain English, even when the lecture captions are in another language. |
+| **Hindi (हिन्दी)** | Hindi in Devanagari, with technical terms, code identifiers and acronyms retained where useful. |
+
+Each language has its own notes, personal edits, Ask history, practice sets, and flashcard scheduling. Switching back restores saved material for that language. A language with no saved notes needs its own generation pass. Captions and captured screenshots are shared lecture sources.
+
+**Note settings → Notes range** appears when a usable transcript or full caption track is detected.
+
+- **Up to playback** works with material through the furthest playback position the panel has observed. This is the default. Seeking backward keeps previously collected material available.
+- **Full lecture** lets the panel generate from captions it can access ahead of playback. It can submit more requests in a short time. Keep the panel open while it processes the lecture.
+
+Generated notes arrive in sections. For a chapter, the first section spans up to 30 seconds and later sections span up to 60 seconds. A video without chapters uses 30-second sections. An active section can start generating before its end when enough caption material is available. Pausing for about six seconds or reaching the end can make a partial section eligible. Capture and automatic generation pause during ads and seeks.
+
+### Auto-scroll, chapters and timestamps
+
+- **Hands-free following** starts automatically. As the lecture advances, the panel follows the relevant topic or the most recent ready notes while the next section is being written. It can move between topics within one section.
+- **Pause follow** lets you read at your own pace. Scrolling manually also pauses auto-follow. Pick **Follow playback** to return to the current video position.
+- **Chapter titles** in the chapter picker open that chapter’s notes while the video keeps playing. Select a chapter’s timestamp to seek the video. **Follow playback** exits manual chapter browsing.
+- **Note timestamps** seek the lecture in the side panel. In Study Studio, Library and exported documents, source links open the video at the cited time. Timed sections and source links also work on videos without chapters.
+
+## Read, edit and regenerate notes
+
+| In a note | How to use it |
+| --- | --- |
+| Heading, explanation and points | Read the main idea, then use the timestamps next to supported points to revisit the original explanation. |
+| **Key takeaway**, terms and examples | Review the short takeaway or term definitions when available. Terms explain unfamiliar words and acronyms using the lecture context. An example can show how to apply the idea. |
+| Code snippet | Use **Copy** in the panel to copy the snippet. |
+| Flow or comparison diagram | Expand a step or comparison item to read its details and open its source timestamp. |
+| **View source** | Reveal the caption excerpts cited by the note. The links help you check what the lecturer said. |
+
+**Helpful** marks the topic and locks the section against automatic replacement. **Incorrect** records a concern. You can select **Incorrect explanation**, **Wrong timestamp**, or **Unclear explanation**. New Study Studio practice sets exclude topics flagged as incorrect. The panel’s export dialog and bulk Library export also let you exclude flagged topics.
+
+Use **+ My note** beneath a topic to add a clarification or reminder. **Edit** and **Delete** manage the personal note. Adding or editing a personal note locks the section against automatic replacement. Personal notes can be included in exports.
+
+**Regenerate** rewrites a section using its available captions. Select **Default**, **Simpler**, **Add example**, **Shorter**, or enter a custom hint and choose **Run**. After successful regeneration, **Undo** restores the previous generated summary in the current panel session.
+
+**Delete** on a section removes the selected language’s generated content and personal edits for that section, along with its associated screenshots. **Clear notes → Clear all** removes generated notes and personal edits across languages and clears screenshots for the lecture. The lecture’s playback history and saved study records are managed separately. Use **Generate notes** when offered to restart a cleared language from available captions. To remove the entire lecture record, use **Delete lecture** in Library.
+
+## Capture screenshots
+
+### Automatic and manual capture
+
+**Note settings → Auto screenshots** enables automatic capture. The panel looks for useful visual changes, such as slides, graphs, formulas, and diagrams mentioned in nearby captions. Capture depends on what the player makes available and whether the frame is sufficiently different from saved frames. Use manual capture when a short-lived slide matters.
+
+1. Play or pause at the frame you want.
+2. In **Notes**, click **Screenshot**.
+3. Open the screenshot preview in the corresponding notes section and click the timestamp to return to that frame in the lecture.
+
+The extension first tries to read the video frame directly. If the player blocks that read, Chrome can capture the visible player as a fallback. Use the active YouTube tab, keep most of the video visible, and open the panel from the extension’s toolbar icon so Chrome can grant access. A flashcard can show a nearby saved screenshot from the same note section after you check its answer. A Gemini-generated diagram uses caption evidence and is available independently of screenshot capture.
+
+## Study Studio
+
+Open **Study Studio** from the panel header or from a lecture card in Library. Select the lecture and language at the top. The tabs use the saved material for that lecture. Generating new study material requires a connected Gemini key.
+
+### Ask this lecture
+
+1. Pick a suggested question or type one in **Ask this lecture**.
+2. Read the answer in short claims with caption timestamps. **Go to this note** appears when a matching note is cited.
+3. Ask a follow-up or use **Clear chat** to remove the saved conversation for the selected lecture and language.
+
+Ask searches available captions and notes before calling Gemini. **Up to playback** restricts the search to the furthest observed position. **Full lecture** allows later caption material when available. If the lecture does not support an answer, the app can report that it was not found. Questions, relevant excerpts, and recent conversation context are sent to Gemini for this feature.
+
+### Interview questions
+
+Select **Interview questions → Generate interview questions**. A set can contain up to six open-ended questions grounded in completed notes. Try answering aloud, then expand the question for the sample answer and source timestamp. Use **Generate new interview questions** to replace the current set.
+
+### Quiz
+
+1. Select **Quiz → Generate quiz**. A set can contain up to ten questions with four choices each.
+2. Pick one answer per question. The progress bar shows how many are answered.
+3. Choose **Check answers** to see the score, which choices were correct, an explanation, and a source timestamp. Scoring happens locally.
+4. Choose **Retake quiz** to reset answers for the same questions or generate a new set. Graded misses are saved for flashcard review.
+
+Interview and quiz generation use the completed saved notes available for the selected language. Let the panel finish generating the material you want covered before requesting a new set. Reopening Study Studio restores the current saved sets and quiz answers.
+
+## Flashcards and weak topics
+
+Open **Study Studio → Flashcards**, or open **Read notes → Flashcards** for a lecture in Library. The deck is built locally from saved terms, concepts, named diagram steps and missed quiz questions. For example, a term card asks **Transformer kya hai?** in Hinglish when the notes include a definition. Generic topic titles and glossary entries without a useful definition are skipped.
+
+1. Use **Due** for scheduled review, **Weak** when available for weak-topic cards, or **All** to browse the deck.
+2. Type what you remember for a concept card, or choose an option on a quiz card.
+3. Click **Check my answer**. Compare your response with the reference answer or see whether your choice was correct. An explanation, source timestamp or nearby saved screenshot appears when available.
+4. Rate your recall using **Again**, **Hard**, **Good**, or **Easy**. A wrong choice or **I don’t remember** opens the answer and offers **Again** for an eligible review.
+
+**Again** can bring the card back after up to two other reviews in the same session. The same card counts once toward the daily limit. Choose **Review tomorrow** on a retry to defer it. The end-of-session summary shows misses, cards recalled on retry, and cards left for tomorrow.
+
+The daily limit is **20 distinct rated cards per lecture and language**. It resets at local midnight. Reviews progress through Leitner intervals of **1, 2, 4, 8 and 16 days**. **Again** returns the card to the first interval, **Hard** keeps it at its current interval with a one-day minimum, **Good** advances one interval, and **Easy** advances two. **All** stays available for browsing after the limit.
+
+**Weak topics** accumulate quiz misses and **Again** ratings. Choose the timestamp to revisit the explanation. A topic can resolve after its known missed cards are recalled with **Good** or **Easy**. **Mastered** resolves it manually. Later misses can reopen it. Quiz misses are archived by lecture and language, so replacing a quiz keeps those cards available.
+
+| Shortcut | Action |
+| --- | --- |
+| **Ctrl+Enter** or **Cmd+Enter** in the answer field | Check a typed answer. |
+| **Space** with focus on the card, after entering or selecting an answer | Check the answer. |
+| **1**, **2**, **3**, **4** after checking | Rate **Again**, **Hard**, **Good**, or **Easy**, when the rating is available. |
+
+Flashcard answer drafts stay in memory. Review ratings, schedules and weak topics are saved locally.
+
+## Saved Library and resume
+
+**Library** lists lectures saved in this Chrome profile. Search by lecture title, chapter, note text or term. Matches show a snippet or definition and a source timestamp. Sort by **Most notes**, **Largest size**, **Furthest watched**, or **Title (A–Z)**. **Refresh** reloads records and storage estimates.
+
+| Library action | What it does |
+| --- | --- |
+| **Read notes** | Open saved notes and screenshots, switch languages, review flashcards, and export the lecture. |
+| **Study Studio ↗** | Open the saved lecture’s study tools. |
+| **Resume on YouTube ↗** | Open the video at the furthest saved playback position. |
+| **Clear screenshots** | Remove the lecture’s saved frames. Its notes and practice are retained. |
+| **Delete lecture** | Remove the lecture’s local records across languages, including captions, progress, notes, screenshots, chat, practice and review state, after confirmation. |
+
+The Library shows lecture and screenshot counts, estimated saved size, and browser storage usage when available. When you reopen the same lecture, the side panel restores its history. **Resume at** appears when playback is sufficiently behind the saved position and the lecture is still resumable. Library ZIPs are portable copies for reading or importing into destination tools. Keep the original Chrome installation for access to the extension’s saved review state.
+
+## Export notes and flashcards
+
+### From the lecture panel
+
+1. Select the language to export. Open the relevant chapter if you only want one chapter.
+2. Click **Export** and select a format.
+3. Choose **All lecture notes** or **Current chapter**. The current chapter is the one open in the panel, which can differ from where the video is playing. It is selectable when that chapter has exportable material.
+4. Set the available options for screenshots, personal notes, and excluding flagged topics. Confirm **Export**.
+
+**All lecture notes** exports the material already available for the chosen language, including saved sections beyond the current playback position. Generate any missing sections in the panel before exporting.
+
+| Format | Result and use |
+| --- | --- |
+| **PDF** | Opens a print preview with text, expanded diagrams, included screenshots and clickable timestamps. Choose **Save as PDF** in Chrome’s print dialog. If it was dismissed, use **Print / Save as PDF** in the preview. A preview job expires after one hour. |
+| **HTML with visuals** | Downloads a standalone HTML file with embedded styles and included screenshots. Open it in a browser to read offline and expand diagrams. Timestamp links open YouTube when clicked. |
+| **Markdown** | Downloads text, terms, notes, diagram details and timestamp links. Included screenshots appear as references. |
+| **Notion (ZIP + images)** | Downloads Markdown and an `images/` folder with relative links. Keep the files together when extracting. Use the Markdown file for import and keep the images alongside it. |
+| **Anki (.tsv)** | Downloads note cards and available quiz or interview questions in the selected scope. Choose **Basic** question-and-answer cards or **Cloze** for quiz cards. |
+
+### From Library and Study Studio
+
+- **Library → Read notes** offers PDF, HTML, Markdown, Notion ZIP and Anki for the saved lecture. Set the language in the reader.
+- **Library → Export library** lets you choose the entire library or selected lectures, choose languages, and download a **Library ZIP** or **Anki TSV**. The ZIP can include one Markdown file per available language, images, Anki cards, and a manifest listing the exported lectures. The export panel shows progress and offers **Cancel export**.
+- **Flashcards → Export Anki (.tsv)** exports the current lecture and language’s review deck, including archived quiz misses present in the deck. The lecture export and bulk export build cards from available notes and saved quiz or interview sets.
+
+For Anki import, pick the downloaded `.tsv` and use tab-separated fields. The file supplies **Front**, **Back**, **Source**, and **Tags**, with HTML enabled and source timestamps in the answer field. For Basic cards, map Front and Back to the matching fields. Map Source if your note type has a matching field. Select Anki’s Cloze note type for rows that contain cloze placeholders and map the prompt to its Text field. If an export mixes Basic and Cloze rows, import each group with its own note type. The TSV contains card content and references, while the extension’s review schedule is stored locally.
+
+## Reading Comfort
+
+Open **Note settings → Reading**. The options are saved for the Chrome profile and applied across the panel, Study Studio and Library.
+
+| Setting | Options |
+| --- | --- |
+| Theme | **Auto**, **Light**, **Sepia**, **Dark**. The header icon cycles through Light, Sepia and Dark. |
+| Auto schedule | **Time of day** uses Light from 07:00, Sepia from 17:00 and Dark from 20:00 in local time. **System appearance** follows the browser’s light or dark preference. |
+| Text size | 14, 15, 16, 18 or 20 px. The panel tries to keep the same reading position when resizing. |
+| Line spacing | 1.5, 1.7 or 1.9. Devanagari text keeps a minimum line height of 1.7. |
+| Reduce motion | Turns off animations, shimmer and smooth scrolling when enabled. The system Reduced Motion preference is also respected. Auto-follow still moves the view. |
+
+Use **Reset to defaults** to return to Auto by time of day, 16 px, and 1.7 line spacing. The extension applies its reading settings at startup to reduce theme flashes.
+
+## Self-check and troubleshooting
+
+Open **Note settings → Self-check** to run nine read-only checks covering the active tab, player, transcript rows, text track, rolling captions, chapters, Gemini access, storage, and screenshot access. The report gives next steps per check. **Copy report** omits the video ID unless you tick **Include video ID in copied report**. Gemini’s check looks at the connection and origin permission.
+
+| What you see | What to try |
+| --- | --- |
+| **Waiting for captions** | Confirm it is a desktop YouTube watch page. Turn on **CC**, open **Show transcript** if available, let the video play, then click **Retry captions**. Use Self-check to see which caption source is present. |
+| Captions appear and AI notes are missing | Connect Gemini, check the selected language, and wait for an eligible section. Pause for several seconds for a partial section. If shown, use **Retry Gemini**. |
+| Only the current language has notes | Select the language you want and let it generate. Switch back to see previously saved material. |
+| Auto-scroll did not move | Return to **Follow playback** after manual scrolling or chapter browsing. The panel continues following as captions or a ready note become available. |
+| Screenshots are missing | Open the extension from its toolbar icon on the active YouTube tab. Keep the player visible, try **Screenshot** at the desired moment, and check **Auto screenshots** under Note settings. |
+| Saved lecture seems missing | Check the original unpacked installation, Chrome profile and video. Open **Library → Refresh** to reload the saved index. |
+| **This export has expired** or an older `print.js` import error | Update the complete unpacked extension folder, reload it, close the older preview, then start a fresh export. Current PDF exports open `pdf-preview.html`. |
+| Flashcards are empty or there are no cards due | Generate notes or grade a quiz to build the deck. If Due is empty, check **All**, the daily count, or the next review day. |
+
+## Privacy and local storage
+
+| Feature | Data used |
+| --- | --- |
+| Gemini note generation | Sends selected caption excerpts, chapter context, recent headings and any regeneration hint directly to Gemini. |
+| New quiz or interview set | Sends the relevant completed note content to Gemini. |
+| Ask | Sends the question, selected lecture excerpts and recent chat context to Gemini. |
+| Screenshots, saved history, grades and flashcard review | Stored and processed in the extension’s local Chrome profile. Screenshot pixels and flashcard drafts are kept out of Gemini requests. |
+| Export | Builds the file locally. Exported files can include personal notes, screenshots, and video links, depending on format and options. |
+
+The Gemini API key is session-scoped when Chrome supports session storage. Lecture data is stored in IndexedDB and tied to the extension installation and Chrome profile.
 
 ## Build from source
 
-With Node.js 22.18 or newer, run `npm ci` and `npm run build` to bundle the extension. `npm run verify` runs strict TypeScript checks, tests and packaging. Reload the unpacked extension after rebuilding. `npm run package` creates the installable ZIP using the system `zip` command.
+Use Node.js 22.18 or newer with npm. Packaging also requires the system `zip` command.
 
-The source project includes `PROJECT_HANDOFF.md` with the architecture, storage format, release workflow, and instructions for sharing project context with a coding model.
+```sh
+npm ci
+npm run build
+```
+
+Load or reload the folder containing `manifest.json` in Chrome. `npm run package` creates an installable ZIP. `npm run verify` runs strict TypeScript checks, the build, local tests, Playwright Chromium tests and packaging in sequence. See the [developer handoff](PROJECT_HANDOFF.md) for file locations, the storage schema, and verification details.
