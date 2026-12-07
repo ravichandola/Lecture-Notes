@@ -267,6 +267,12 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     );
     await playerPage.keyboard.press('Escape');
     await playerPage.waitForSelector('#player-settings-menu', {state: 'detached', timeout: 5000});
+
+    // Library back button returns cleanly from active video to landing hero & recent lectures grid.
+    await playerPage.click('#player-back-home');
+    await playerPage.waitForSelector('.player-hero-card', {timeout: 5000});
+    await playerPage.waitForSelector('.player-recent-card', {timeout: 5000});
+    assert.match(await playerPage.textContent('.player-recent-card'), /sample-lecture/);
   } finally {
     await context.close();
     rmSync(userDataDir, {recursive: true, force: true});
