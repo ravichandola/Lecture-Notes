@@ -65,6 +65,21 @@
   .theme-fx-layer { display: none; }
 }
 
+/* Cinematic sweep between scenes (Sunset Heist): light bands and letterbox bars, above content, never interactive. */
+.theme-fx-transition { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; overflow: hidden; }
+.theme-fx-transition::before,
+.theme-fx-transition::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #000; animation: fx-letterbox 1100ms ease-in-out forwards; }
+.theme-fx-transition::before { top: 0; transform-origin: top; }
+.theme-fx-transition::after { bottom: 0; transform-origin: bottom; }
+.theme-fx-transition i { position: absolute; top: -10%; bottom: -10%; left: 0; width: 42%; mix-blend-mode: screen; opacity: .8;
+  transform: translateX(-140%) skewX(-18deg); animation: fx-sunset-sweep 950ms cubic-bezier(.7, 0, .3, 1) forwards; }
+.theme-fx-transition i:nth-child(1) { background: linear-gradient(90deg, transparent, var(--skin-accent, #ffb38a), transparent); }
+.theme-fx-transition i:nth-child(2) { width: 26%; background: linear-gradient(90deg, transparent, #ff7ab8, transparent); animation-delay: 90ms; }
+.theme-fx-transition i:nth-child(3) { width: 14%; background: linear-gradient(90deg, transparent, var(--skin-secondary, #7dd3fc), transparent); animation-delay: 170ms; }
+@keyframes fx-sunset-sweep { to { transform: translateX(340%) skewX(-18deg); } }
+@keyframes fx-letterbox { 0%, 100% { transform: scaleY(0); } 30%, 70% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .theme-fx-transition { display: none; } }
+
 /* ── Themed scrubber ───────────────────────────────────────────────────────────────────────────
    Each skin sets a handful of tokens; one set of rules applies them. Animated tokens only run when
    theme effects are on (Low/Full) — Off and reduced motion get the same look, perfectly still. */

@@ -2,7 +2,14 @@ import {useEffect, useRef} from 'react';
 import {getThemeSkin} from '../theme-skins.ts';
 import type {ThemeFxEngine} from './engine.ts';
 import {paletteFor, sceneFor} from './scenes.ts';
-import type {Surface} from './types.ts';
+import {collectObstacles, findFreeTiles} from './free-space.ts';
+import type {FreeSpace, SceneConfig, Surface} from './types.ts';
+
+const TILE_SIZES: Record<Surface, {minWidth: number; maxWidth: number; maxTiles: number}> = {
+  player: {minWidth: 200, maxWidth: 380, maxTiles: 3},
+  panel: {minWidth: 160, maxWidth: 280, maxTiles: 2},
+  study: {minWidth: 180, maxWidth: 340, maxTiles: 3},
+};
 
 /** With no input for this long, and nothing playing, the scene freezes on its last frame. */
 export const IDLE_MS = 45_000;
@@ -43,6 +50,58 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
     let loading = 0;
     let lastInput = performance.now();
     let disposed = false;
+    const space: FreeSpace = {tiles: [], version: 0};
+    let tracking = false;
+    let spaceTimer = 0;
+    let lastSpaceAt = 0;
+    let lastSweepAt = 0;
+    let activeScene: SceneConfig | null = null;
+
+    function measureSpace() {
+      spaceTimer = 0;
+      if (!tracking || disposed || document.hidden) return;
+      lastSpaceAt = performance.now();
+      const viewport = {width: innerWidth, height: innerHeight};
+      const tiles = findFreeTiles(viewport.width, viewport.height, collectObstacles(document.body, layer, viewport), TILE_SIZES[surface]);
+      if (JSON.stringify(tiles) !== JSON.stringify(space.tiles)) { space.tiles = tiles; space.version++; }
+    }
+    function scheduleSpace() {
+      if (!tracking || spaceTimer) return;
+      spaceTimer = window.setTimeout(measureSpace, Math.max(400, 1500 - (performance.now() - lastSpaceAt)));
+    }
+    const layoutObserver = new MutationObserver(records => {
+      if (records.some(record => !layer.contains(record.target))) scheduleSpace();
+    });
+    function setTracking(on: boolean) {
+      if (on === tracking) return;
+      tracking = on;
+      if (on) {
+        layoutObserver.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'style']});
+        scheduleSpace();
+      } else {
+        layoutObserver.disconnect();
+        clearTimeout(spaceTimer);
+        spaceTimer = 0;
+        space.tiles = [];
+        space.version++;
+      }
+    }
+    /** Full-page cinematic sweep for scenes that define one. Skipped for reduced motion and throttled. */
+    function sweep() {
+      const kind = activeScene?.transition;
+      const mode = root.dataset.fx;
+      if (!kind || !mode || mode === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const now = performance.now();
+      if (now - lastSweepAt < 1200) return;
+      lastSweepAt = now;
+      const el = document.createElement('div');
+      el.className = 'theme-fx-transition';
+      el.dataset.kind = kind;
+      el.setAttribute('aria-hidden', 'true');
+      el.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+      document.body.append(el);
+      setTimeout(() => el.remove(), 1400);
+    }
 
     function destroyEngine() {
       engineRef.current?.destroy();
@@ -57,6 +116,10 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
       const skin = getThemeSkin(root.dataset.skin);
       const mode = root.dataset.fx;
       const scene = skin ? sceneFor(skin.id) : null;
+      const entering = scene !== activeScene;
+      activeScene = scene;
+      setTracking(Boolean(scene && mode && mode !== 'off' && mode !== 'static' && scene.layers.some(l => l.module === 'cinema-clips')));
+      if (entering && scene) sweep();
       if (!skin || !scene || !mode || mode === 'off') {
         destroyEngine();
         layer.classList.remove('is-ready');
@@ -86,7 +149,7 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
         canvas.className = 'theme-fx-canvas';
         layer.append(canvas);
         const created = new ThemeFxEngine({
-          canvas, surface,
+          canvas, surface, space,
           onDegrade: () => degradeRef.current?.(),
         });
         engineRef.current = created;
@@ -106,7 +169,8 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
 
     const onVisibility = () => document.hidden ? engineRef.current?.pause('hidden') : engineRef.current?.resume('hidden');
     const onFullscreen = () => document.fullscreenElement ? engineRef.current?.pause('fullscreen') : engineRef.current?.resume('fullscreen');
-    const onResize = () => engineRef.current?.resize();
+    const onResize = () => { engineRef.current?.resize(); scheduleSpace(); };
+    const onScroll = () => scheduleSpace();
     const onActivity = () => {
       lastInput = performance.now();
       engineRef.current?.resume('idle');
@@ -119,7 +183,11 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
     const onLeave = () => engineRef.current?.setPointer(0, 0, false);
     const onTrigger = (event: Event) => {
       const name = (event as CustomEvent<string>).detail;
-      if (typeof name === 'string') { onActivity(); engineRef.current?.trigger(name); }
+      if (typeof name === 'string') {
+        onActivity();
+        engineRef.current?.trigger(name);
+        if (name === 'lecture-start' || name === 'transition') sweep();
+      }
     };
     const idleTimer = setInterval(() => {
       if (!playingRef.current && performance.now() - lastInput > IDLE_MS) engineRef.current?.pause('idle');
@@ -129,6 +197,7 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
     document.addEventListener('fullscreenchange', onFullscreen);
     document.addEventListener('pointerleave', onLeave);
     window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onScroll, {passive: true, capture: true});
     window.addEventListener('pointermove', onPointer, {passive: true});
     window.addEventListener(TRIGGER_EVENT, onTrigger);
     for (const type of ['keydown', 'wheel', 'scroll', 'pointerdown', 'touchstart'] as const) {
@@ -144,6 +213,8 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
       document.removeEventListener('fullscreenchange', onFullscreen);
       document.removeEventListener('pointerleave', onLeave);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScroll, {capture: true});
+      setTracking(false);
       window.removeEventListener('pointermove', onPointer);
       window.removeEventListener(TRIGGER_EVENT, onTrigger);
       for (const type of ['keydown', 'wheel', 'scroll', 'pointerdown', 'touchstart'] as const) {

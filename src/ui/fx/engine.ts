@@ -38,6 +38,8 @@ export interface EngineHost {
   dpr?: () => number;
   size?: () => {width: number; height: number};
   sprite?: ModuleContext['sprite'];
+  /** Live free-space tiles shared with modules that need them. */
+  space?: ModuleContext['space'];
   /** Off-DOM buffer for soft layers; defaults to OffscreenCanvas. Returning null draws them directly. */
   buffer?: (width: number, height: number) => Canvas2D | null;
   onDegrade?: () => void;
@@ -285,6 +287,7 @@ export class ThemeFxEngine {
         rand: rng(seed(layer.module) + index),
         pointer: this.#pointer, state: this.#state,
         sprite: this.#host.sprite ?? offscreenSprite,
+        space: this.#host.space,
       };
       live.push({instance: MODULES[layer.module](ctx), ctx, intensity, alpha, target: 1, soft: SOFT_MODULES.has(layer.module)});
     });

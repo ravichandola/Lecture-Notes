@@ -12,9 +12,9 @@ function contrast(a, b) {
   const [lo, hi] = [luminance(a), luminance(b)].sort((a, b) => a - b);
   return (hi + .05) / (lo + .05);
 }
-test('all 19 curated palettes provide AA reading and accent contrast across five packs', () => {
-  assert.equal(THEME_SKINS.length, 19);
-  assert.equal(new Set(THEME_SKINS.map(s => s.id)).size, 19);
+test('all 20 curated palettes provide AA reading and accent contrast across five packs', () => {
+  assert.equal(THEME_SKINS.length, 20);
+  assert.equal(new Set(THEME_SKINS.map(s => s.id)).size, 20);
   assert.deepEqual(new Set(THEME_SKINS.map(s => s.category)), new Set(THEME_CATEGORIES));
   for (const skin of THEME_SKINS) {
     for (const background of [skin.canvas, skin.surface]) {
