@@ -59,7 +59,8 @@ export async function generateSectionNotes({
   const topics = await run(false);
   // Models occasionally answer in English despite the instruction (most often right after a language
   // switch, when captions are English). Check the prose and retry once with an explicit correction.
-  if (topics.length && !matchesNoteLanguage(topicsText(topics), language) && !signal?.aborted) {
+  // Only Gemini follows a correction; on Chrome built-in AI a retry just doubles a slow on-device run.
+  if (engine === 'gemini' && topics.length && !matchesNoteLanguage(topicsText(topics), language) && !signal?.aborted) {
     const retried = await run(true);
     if (retried.length && matchesNoteLanguage(topicsText(retried), language)) return retried;
   }

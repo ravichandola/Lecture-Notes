@@ -53,6 +53,7 @@ interface LanguageNotesState {
   withoutCaptions?: number;
   error?: string;
 }
+const SECTION_TIMEOUT_MS = 150_000;
 const IDLE_LANGUAGE_NOTES: LanguageNotesState = { status: 'idle', done: 0, total: 0 };
 
 function readTurn(value: unknown): StudyTurn | undefined {
@@ -123,8 +124,9 @@ function LanguageNotesStatus({ state, language, showing, builtInAi, onConnect, o
   let message = '';
   let action: { label: string; run: () => void } | undefined;
   if (state.status === 'generating') {
-    message = `Generating ${label} notes… ${state.done} of ${state.total} sections.` + meanwhile;
-    if (builtInAi && language !== 'english') message += ' Chrome built-in AI writes best in English; connect Gemini for the most natural Hindi and Hinglish.';
+    message = `Creating ${label} notes… ${state.done} of ${state.total} sections ready.` + meanwhile;
+    if (builtInAi) message += ' Chrome built-in AI runs on your device, so each section can take up to a minute.'
+      + (language === 'hinglish' ? ' It cannot write Hinglish well; connect Gemini for natural Hinglish.' : '');
   } else if (state.status === 'needs-ai') {
     message = `${label} notes haven't been created for ${state.total} section${state.total === 1 ? '' : 's'} yet. Connect Gemini or enable Chrome built-in AI to create them.` + (showing ? ` Showing your ${getLanguage(showing).label} notes for now.` : '');
     action = { label: 'Connect AI', run: onConnect };
@@ -296,8 +298,10 @@ function StudyApp() {
         await generateLanguageNotes({
           language, plan, signal,
           concurrency: runtime.engine === 'chrome' ? 1 : 2,
+          // A hung on-device model must not leave the progress stuck forever: give each section a time limit.
           generate: (section, previousHeadings) => generateSectionNotes({
-            geminiKey, rows: section.rows, previousHeadings, chapterTitle: section.chapterTitle, language, signal,
+            geminiKey, rows: section.rows, previousHeadings, chapterTitle: section.chapterTitle, language,
+            signal: AbortSignal.any([signal, AbortSignal.timeout(SECTION_TIMEOUT_MS)]),
           }),
           save: async record => {
             await writeHistory(target, [record]);
@@ -311,7 +315,8 @@ function StudyApp() {
         if (signal.aborted) return;
         setLanguageNotes(previous => ({
           ...base, status: 'error', done: previous.done,
-          error: error instanceof TypeError ? 'Could not reach the AI service.' : error instanceof Error ? error.message : 'Something went wrong.',
+          error: error instanceof DOMException && error.name === 'TimeoutError' ? 'A section took too long.' :
+            error instanceof TypeError ? 'Could not reach the AI service.' : error instanceof Error ? error.message : 'Something went wrong.',
         }));
       }
     })();

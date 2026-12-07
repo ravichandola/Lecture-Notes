@@ -62,3 +62,41 @@ test('correct-language notes are not retried, and a failed retry keeps the first
     assert.equal(topics.length, 1, 'notes are kept');
   });
 });
+
+test('Chrome built-in AI writes Hindi notes in English and translates them on-device, without a language retry', async () => {
+  const prompts = [];
+  const translated = [];
+  globalThis.chrome = {storage: {local: {get: async () => ({aiMode: 'chrome'})}, session: {get: async () => ({})}}};
+  globalThis.LanguageModel = {
+    availability: async () => 'available',
+    create: async () => ({
+      prompt: async input => {
+        prompts.push(input);
+        return JSON.stringify({topics: [{heading: 'Array index', explanation: SAMPLES.english, cue: 0, points: [{text: 'Indexes start at zero.', cue: 0}]}]});
+      },
+      destroy() {},
+    }),
+  };
+  globalThis.Translator = {
+    availability: async ({targetLanguage}) => targetLanguage === 'hi' ? 'available' : 'unavailable',
+    create: async ({sourceLanguage, targetLanguage}) => ({
+      translate: async text => { translated.push([sourceLanguage, targetLanguage, text]); return 'हिन्दी: ' + text; },
+      destroy() {},
+    }),
+  };
+  try {
+    const rows = [{start: 0, text: 'Every item in an array has a position called its index.'}];
+    const topics = await generateSectionNotes({rows, language: 'hindi'});
+    assert.equal(prompts.length, 1, 'one on-device prompt, no retry');
+    assert.ok(translated.every(([from, to]) => from === 'en' && to === 'hi'));
+    assert.match(topics[0].heading, /^हिन्दी: /);
+    assert.match(topics[0].explanation, /^हिन्दी: /);
+    assert.match(topics[0].points[0].text, /^हिन्दी: /);
+
+    prompts.length = 0;
+    await generateSectionNotes({rows, language: 'hinglish'});
+    assert.equal(prompts.length, 1, 'English output on Chrome AI is not retried');
+  } finally {
+    delete globalThis.chrome; delete globalThis.LanguageModel; delete globalThis.Translator;
+  }
+});

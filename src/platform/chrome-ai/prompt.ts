@@ -235,6 +235,14 @@ export async function generateNotesWithNano(
   languageRetry = false,
 ): Promise<NoteTopic[]> {
   if (!rows.length) return [];
+  // Gemini Nano only writes English reliably. For Hindi, write English notes and translate them on-device with
+  // Chrome's Translator (en→hi); fall through to a direct Hindi prompt only when no translator is available.
+  if (language === 'hindi') {
+    const english = await generateNotesWithNano(rows, previousHeadings, signal, chapterTitle, 'english', hint);
+    if (!english.length) return english;
+    const translated = await translateTopicsWithChrome(english, 'hi', signal);
+    if (translated) return translated;
+  }
   const sourceRows = language === 'english'
     ? await translateCaptionsForNano(rows, 'en', signal)
     : rows;
@@ -265,6 +273,40 @@ export async function generateNotesWithNano(
     const fallback = await summarizeSectionFallback(sourceRows, chapterTitle, signal).catch(() => []);
     if (fallback.length) return fallback;
     throw error;
+  }
+}
+
+/** Translates every prose field of the topics with one Translator instance; null when translation is unavailable. */
+async function translateTopicsWithChrome(topics: readonly NoteTopic[], targetLanguage: string, signal?: AbortSignal) {
+  const api = chromeAiGlobals().Translator;
+  if (!api?.create || !api.availability) return null;
+  try {
+    if (await api.availability({sourceLanguage: 'en', targetLanguage}) === 'unavailable') return null;
+    const translator = await api.create({sourceLanguage: 'en', targetLanguage, signal});
+    try {
+      const t = async (text: string) => text.trim() ? (await translator.translate(text, {signal})).trim() || text : text;
+      const maybe = async (text?: string) => text === undefined ? undefined : t(text);
+      const out: NoteTopic[] = [];
+      for (const topic of topics) {
+        const points = [];
+        for (const point of topic.points) points.push({...point, text: await t(point.text)});
+        const terms = topic.terms && await Promise.all(topic.terms.map(async term => ({...term, meaning: await t(term.meaning)})));
+        const diagram = topic.diagram && {...topic.diagram, steps: await Promise.all(topic.diagram.steps.map(async step => ({
+          ...step, label: await t(step.label), detail: await t(step.detail),
+        })))};
+        out.push({
+          ...topic, heading: await t(topic.heading), explanation: await t(topic.explanation), points,
+          takeaway: await maybe(topic.takeaway), example: await maybe(topic.example),
+          ...(terms ? {terms} : {}), ...(diagram ? {diagram} : {}),
+        });
+      }
+      return out;
+    } finally {
+      translator.destroy();
+    }
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return null;
   }
 }
 
