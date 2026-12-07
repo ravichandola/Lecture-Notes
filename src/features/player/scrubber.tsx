@@ -153,6 +153,7 @@ export function Scrubber({
     aria-valuenow={Math.floor(currentTime)}
     tabIndex={0}
     onPointerDown={handlePointerDown}
+    onPointerEnter={event => updateHover(event.clientX)}
     onPointerMove={handlePointerMove}
     onPointerUp={handlePointerUp}
     onPointerLeave={() => { if (!dragging) setHover(null); }}

@@ -22,12 +22,22 @@ async function createSampleWebm(page, outputPath) {
     ctx.lineWidth = 4;
     ctx.strokeRect(18, 36, 284, 108);
 
-    const stream = canvas.captureStream(10);
+    const stream = canvas.captureStream(15);
     const rec = new MediaRecorder(stream, {mimeType: 'video/webm'});
     const chunks = [];
     rec.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
     rec.start(100);
-    await new Promise(resolve => setTimeout(resolve, 600));
+    for (let step = 0; step < 6; step++) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 320, 180);
+      ctx.fillStyle = '#1f1640';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText(`Local Lecture Slide ${step + 1}`, 24, 90);
+      ctx.strokeStyle = '#5c32df';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(18, 36, 284, 108);
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
     rec.stop();
     await new Promise(resolve => { rec.onstop = resolve; });
 
@@ -162,6 +172,35 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
       const video = document.getElementById('local-video-element');
       return video && Number.isFinite(video.currentTime);
     }, undefined, {timeout: 5000});
+
+    // Enhanced YouTube-style player controls, theater mode, shortcuts, transcript search, and direct capture.
+    await playerPage.bringToFront();
+    await playerPage.waitForSelector('#player-play-toggle', {timeout: 5000});
+    await playerPage.waitForSelector('#player-seek-bar', {timeout: 5000});
+
+    // Hover scrubber shows preview card once duration > 0 is resolved.
+    await playerPage.waitForFunction(() => {
+      const video = document.getElementById('local-video-element');
+      return video && Number.isFinite(video.duration) && video.duration > 0.2;
+    }, undefined, {timeout: 5000});
+    await playerPage.locator('#player-seek-bar').hover();
+    await playerPage.waitForSelector('.player-scrubber-preview', {timeout: 5000});
+
+    // Theater mode & shortcuts overlay.
+    await playerPage.click('#player-theater-toggle');
+    await playerPage.waitForSelector('.player-shell.is-theater', {timeout: 5000});
+    await playerPage.click('#player-shortcuts-btn');
+    await playerPage.waitForSelector('#player-shortcuts-modal', {timeout: 5000});
+    await playerPage.keyboard.press('Escape');
+
+    // Synced transcript drawer search & click-to-seek.
+    await playerPage.fill('#player-transcript-search', 'cleanly');
+    await playerPage.waitForSelector('.player-cue-row', {timeout: 5000});
+    await playerPage.click('.player-cue-row');
+
+    // Direct slide capture from player top bar adds timeline marker.
+    await playerPage.click('#player-capture-btn');
+    await playerPage.waitForSelector('.player-timeline-marker.is-frame', {timeout: 5000});
   } finally {
     await context.close();
     rmSync(userDataDir, {recursive: true, force: true});

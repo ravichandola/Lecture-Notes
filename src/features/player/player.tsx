@@ -11,7 +11,7 @@ import {readGeminiSessionKey} from '../../platform/ai/router.ts';
 import {readLocalFileHandle, saveLocalFileHandle} from '../../platform/local/file-handles.ts';
 import {resolveTranscriptionEngine, transcribeLocalVideoFile} from '../../platform/local/transcribe.ts';
 import type {TranscriptionEngine, TranscriptionProgress} from '../../platform/local/transcribe.ts';
-import {notifyHistoryChange, listLectures, readHistory, writeHistory} from '../../platform/storage/history.ts';
+import {HISTORY_CHANNEL, listLectures, notifyHistoryChange, readHistory, writeHistory} from '../../platform/storage/history.ts';
 import type {LectureSummary} from '../../platform/storage/history.ts';
 import {readCaption, readChapters, readScreenshot} from '../../platform/storage/record-values.ts';
 import {BrandMark} from '../../ui/brand-icon.tsx';
@@ -150,6 +150,8 @@ function LocalPlayerApp() {
   const abortRef = useRef<AbortController | null>(null);
   const pendingSeekRef = useRef(initialSeek);
   const currentWindowIdRef = useRef<number | undefined>(undefined);
+  const watchedThroughRef = useRef(0);
+  const lastSavedProgressAtRef = useRef(0);
 
   const stateRef = useRef({
     videoId,
@@ -234,6 +236,31 @@ function LocalPlayerApp() {
     void listLectures().then(items => {
       setRecentLectures(items.filter(item => Boolean(localLectureId(item.videoId))).slice(0, 6));
     }).catch(() => {});
+  }, [videoId]);
+
+  useEffect(() => {
+    if (!videoId || typeof BroadcastChannel !== 'function') return;
+    const channel = new BroadcastChannel(HISTORY_CHANNEL);
+    channel.onmessage = ({data}) => {
+      if (!data || data.videoId !== videoId) return;
+      if (data.type === 'frames-cleared') {
+        setMarkers([]);
+        return;
+      }
+      if (data.type === 'study-updated' || data.type === 'notes-updated') {
+        void readHistory(videoId).then(records => {
+          const nextMarkers: TimelineMarker[] = [];
+          for (const rec of records) {
+            if (rec.part.startsWith('frame:')) {
+              const frame = readScreenshot(rec.value);
+              if (frame) nextMarkers.push({start: frame.start, label: 'Screenshot', kind: 'frame'});
+            }
+          }
+          setMarkers(nextMarkers.sort((a, b) => a.start - b.start));
+        }).catch(() => {});
+      }
+    };
+    return () => channel.close();
   }, [videoId]);
 
   useEffect(() => {
@@ -387,6 +414,8 @@ function LocalPlayerApp() {
     setVideoId(nextId);
     setTitle(restoredTitle);
     setDuration(0);
+    watchedThroughRef.current = restoredWatched;
+    lastSavedProgressAtRef.current = 0;
     setVideoUrl(URL.createObjectURL(selected));
     setRows(cleaned);
     setChapters(restoredChapters);
@@ -582,6 +611,45 @@ function LocalPlayerApp() {
     setCurrentTime(clamped);
   }
 
+  function saveProgressCheckpoint(time: number, force = false) {
+    if (!videoId) return;
+    watchedThroughRef.current = Math.max(watchedThroughRef.current, time);
+    const now = Date.now();
+    if (!force && now - lastSavedProgressAtRef.current < 5000) return;
+    lastSavedProgressAtRef.current = now;
+    void writeHistory(videoId, [['progress', {
+      title: title || 'Local video',
+      duration: Number.isFinite(duration) ? duration : 0,
+      chapters,
+      fullTranscript: rows.length > 0,
+      watchedThrough: Math.ceil(watchedThroughRef.current),
+    }]]).catch(() => {});
+  }
+
+  async function captureCurrentSlide() {
+    const video = videoRef.current;
+    if (!video || !videoId || !video.videoWidth || video.readyState < 2) return;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(720, video.videoWidth);
+      canvas.height = Math.max(1, Math.round(canvas.width * video.videoHeight / video.videoWidth));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const start = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+      const image = canvas.toDataURL('image/jpeg', 0.79);
+      const frameId = Math.floor(start);
+      await writeHistory(videoId, [['frame:' + frameId, {start, image}]]);
+      notifyHistoryChange('study-updated', videoId);
+      setMarkers(prev => {
+        const filtered = prev.filter(item => Math.floor(item.start) !== frameId);
+        return [...filtered, {start, label: 'Screenshot', kind: 'frame' as const}].sort((a, b) => a.start - b.start);
+      });
+    } catch {
+      setError('Could not capture screenshot from this video frame.');
+    }
+  }
+
   const playlistIndex = playlist.findIndex(item => item.id === videoId);
   const hasPrev = playlistIndex > 0;
   const hasNext = playlistIndex >= 0 && playlistIndex < playlist.length - 1;
@@ -763,6 +831,7 @@ function LocalPlayerApp() {
             onTimeUpdate={(time, buf) => {
               setCurrentTime(time);
               setBufferedEnd(buf);
+              saveProgressCheckpoint(time);
               const abTarget = shouldLoopAb(time, loopAb);
               if (abTarget !== null) {
                 seekTo(abTarget);
@@ -777,26 +846,63 @@ function LocalPlayerApp() {
                 }
               }
             }}
+            onDurationChange={nextDuration => {
+              setDuration(prev => (Math.abs(prev - nextDuration) > 0.05 ? nextDuration : prev));
+            }}
             onLoadedMetadata={event => {
               const video = event.currentTarget;
-              const nextDuration = Number.isFinite(video.duration) ? video.duration : 0;
-              setDuration(nextDuration);
               video.playbackRate = playbackRate;
               video.volume = volume;
               video.muted = muted;
               setPaused(video.paused);
+              const rawDuration = video.duration;
+              if (!Number.isFinite(rawDuration)) {
+                const resumeTarget = pendingSeekRef.current;
+                pendingSeekRef.current = 0;
+                const finishResolve = () => {
+                  const resolved = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : video.currentTime;
+                  if (resolved > 0) setDuration(resolved);
+                  const target = resumeTarget > 0 && resumeTarget < resolved ? resumeTarget : 0;
+                  video.currentTime = target;
+                  setCurrentTime(target);
+                };
+                video.addEventListener('seeked', finishResolve, {once: true});
+                video.currentTime = 1e10;
+                return;
+              }
+              const nextDuration = rawDuration > 0 ? rawDuration : 0;
+              if (nextDuration > 0) setDuration(nextDuration);
               if (pendingSeekRef.current > 0 && pendingSeekRef.current < nextDuration) {
                 video.currentTime = pendingSeekRef.current;
                 setCurrentTime(pendingSeekRef.current);
               }
               pendingSeekRef.current = 0;
             }}
-            onPlayStateChange={setPaused}
+            onPlayStateChange={nextPaused => {
+              setPaused(nextPaused);
+              if (nextPaused && videoRef.current) saveProgressCheckpoint(videoRef.current.currentTime, true);
+            }}
             onVolumeChange={applyVolume}
             onChangeSpeed={applySpeed}
             onToggleCaptions={() => setCaptionsEnabled(prev => !prev)}
             onToggleTheater={() => setTheaterMode(prev => !prev)}
             onSeek={seekTo}
+            onCaptureSlide={() => void captureCurrentSlide()}
+            topRightSlot={
+              <button
+                id="player-capture-btn"
+                type="button"
+                className="player-chrome-btn"
+                title="Capture slide screenshot (s)"
+                aria-label="Capture slide screenshot"
+                onClick={event => {
+                  event.stopPropagation();
+                  void captureCurrentSlide();
+                }}
+              >
+                <PlayerIcon name="camera" size={18} />
+              </button>
+            }
             playlistControlsSlot={playlist.length > 1 && (
               <div className="player-playlist-nav">
                 <button

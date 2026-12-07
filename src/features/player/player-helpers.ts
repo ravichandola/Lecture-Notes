@@ -104,5 +104,6 @@ export const KEYBOARD_SHORTCUTS = [
   {keys: 'P', action: 'Picture-in-Picture'},
   {keys: '< / >', action: 'Decrease / Increase speed'},
   {keys: '0 – 9', action: 'Jump to 0% – 90%'},
+  {keys: 'S', action: 'Capture slide screenshot'},
   {keys: '?', action: 'Toggle shortcuts guide'},
 ] as const;

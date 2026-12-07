@@ -29,6 +29,7 @@ interface VideoStageProps {
   theaterMode: boolean;
   ambientGlow?: boolean;
   onTimeUpdate: (time: number, bufferedEnd: number) => void;
+  onDurationChange?: (duration: number) => void;
   onLoadedMetadata: (event: SyntheticEvent<HTMLVideoElement>) => void;
   onPlayStateChange: (paused: boolean) => void;
   onVolumeChange: (volume: number, muted: boolean) => void;
@@ -36,6 +37,7 @@ interface VideoStageProps {
   onToggleCaptions: () => void;
   onToggleTheater: () => void;
   onSeek: (time: number) => void;
+  onCaptureSlide?: () => void;
   renderScrubber?: (helpers: {
     currentTime: number;
     duration: number;
@@ -66,6 +68,7 @@ export function VideoStage({
   theaterMode,
   ambientGlow = true,
   onTimeUpdate,
+  onDurationChange,
   onLoadedMetadata,
   onPlayStateChange,
   onVolumeChange,
@@ -73,6 +76,7 @@ export function VideoStage({
   onToggleCaptions,
   onToggleTheater,
   onSeek,
+  onCaptureSlide,
   renderScrubber,
   settingsSlot,
   topRightSlot,
@@ -247,6 +251,10 @@ export function VideoStage({
         event.preventDefault();
         onToggleCaptions();
         showOsd(captionsEnabled ? 'Captions off' : 'Captions on');
+      } else if (key === 's' && onCaptureSlide) {
+        event.preventDefault();
+        onCaptureSlide();
+        showOsd('Screenshot saved');
       } else if (event.key === '<' || (event.key === ',' && event.shiftKey)) {
         event.preventDefault();
         const next = stepPlaybackSpeed(playbackRate, -1);
@@ -269,7 +277,7 @@ export function VideoStage({
   }, [
     shortcutsOpen, togglePlay, seekBy, volume, muted, onVolumeChange, showOsd,
     toggleFullscreen, onToggleTheater, theaterMode, togglePip, onToggleCaptions,
-    captionsEnabled, playbackRate, onChangeSpeed, duration, onSeek,
+    captionsEnabled, onCaptureSlide, playbackRate, onChangeSpeed, duration, onSeek,
   ]);
 
   function handleDoubleClick(event: ReactMouseEvent<HTMLDivElement>) {
@@ -302,14 +310,23 @@ export function VideoStage({
       src={videoUrl}
       playsInline
       onLoadedMetadata={onLoadedMetadata}
+      onDurationChange={event => {
+        const d = event.currentTarget.duration;
+        if (Number.isFinite(d) && d > 0) onDurationChange?.(d);
+      }}
       onTimeUpdate={event => {
         const video = event.currentTarget;
         const buf = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0;
+        if (Number.isFinite(video.duration) && video.duration > 0) onDurationChange?.(video.duration);
         onTimeUpdate(video.currentTime, buf);
       }}
       onPlay={() => onPlayStateChange(false)}
       onPause={() => onPlayStateChange(true)}
-      onEnded={() => onPlayStateChange(true)}
+      onEnded={event => {
+        const video = event.currentTarget;
+        if (!Number.isFinite(video.duration) && video.currentTime > 0) onDurationChange?.(video.currentTime);
+        onPlayStateChange(true);
+      }}
     >
       {trackUrl && <track kind="captions" label="Lecture transcript" src={trackUrl} default />}
     </video>
