@@ -1,4 +1,4 @@
-import {udemyLecturePath} from './lecture-source.ts';
+import {localLectureId, udemyLecturePath} from './lecture-source.ts';
 import type {CaptionRow} from './timeline.ts';
 import {asList, asRecord} from './validation.ts';
 
@@ -130,5 +130,11 @@ export function rowsFromCaptionPayload(payload: unknown): CaptionRow[] {
 export function videoLink(id: string, start: number) {
   const path = udemyLecturePath(id);
   if (path) return 'https://www.udemy.com' + path;
+  const localId = localLectureId(id);
+  if (localId) {
+    const base = (globalThis as {chrome?: {runtime?: {getURL?: (path: string) => string}}}).chrome?.runtime?.getURL?.('player.html') || 'player.html';
+    const seconds = Math.max(0, Math.floor(start));
+    return base + '?video=' + encodeURIComponent(localId) + (seconds > 0 ? '&t=' + seconds : '');
+  }
   return 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) + '&t=' + Math.floor(start) + 's';
 }

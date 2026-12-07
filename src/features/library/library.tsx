@@ -5,6 +5,8 @@ import {
 import { LANGUAGES, LANGUAGE_IDS, languageLabel } from '../../domain/languages.ts';
 import { filterExportEntries } from '../exports/notes-export.ts';
 import { timestamp, videoLink } from '../../domain/transcript.ts';
+import { localLectureId } from '../../domain/lecture-source.ts';
+import { openLocalPlayerTab } from '../../platform/local/player.ts';
 import { buildLibraryZipBlob } from '../exports/export-packages.ts';
 import { TimeLink } from '../notes/note-content.tsx';
 import { buildLectureNotes, filterAndSortLectures, formatBytes, totalTerms, totalTopics } from './library-data.ts';
@@ -108,6 +110,7 @@ function LectureCard({
       {terms > 0 && <span className="library-badge">{terms} {terms === 1 ? 'term' : 'terms'}</span>}
       {hasQuiz && <span className="library-badge">Quiz saved</span>}
       {hasInterview && <span className="library-badge">Interview Qs</span>}
+      {localLectureId(videoId) && <span className="library-badge">Local video</span>}
       {weakSum > 0 && <span className="library-badge warn">
         {weakSum} weak {weakSum === 1 ? 'topic' : 'topics'}
       </span>}
@@ -120,7 +123,12 @@ function LectureCard({
       <button type="button" className="primary" onClick={() => onOpenReader(lecture)} disabled={busy}>
         Open notes
       </button>
-      <a className="library-link-button" href={videoLink(videoId, watchedThrough)} target="_blank" rel="noopener noreferrer">
+      <a className="library-link-button" href={videoLink(videoId, watchedThrough)} target="_blank" rel="noopener noreferrer"
+        onClick={event => {
+          if (!localLectureId(videoId)) return;
+          event.preventDefault();
+          void openLocalPlayerTab(videoId, watchedThrough);
+        }}>
         {watchedThrough > 0 ? 'Resume lecture ↗' : 'Open lecture ↗'}
       </a>
       <div className="library-delete-slot">

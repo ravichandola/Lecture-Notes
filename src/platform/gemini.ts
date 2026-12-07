@@ -183,13 +183,16 @@ export function validateNotes(result: unknown, rows: readonly CaptionRow[]): Not
   return topics;
 }
 
-async function requestJsonOnce(apiKey: string, instructions: string, input: unknown, schema: object, maxOutputTokens: number, signal: AbortSignal | undefined, task: string): Promise<unknown> {
+type GeminiPart = {text: string} | {inlineData: {mimeType: string; data: string}};
+
+async function requestJsonOnce(apiKey: string, instructions: string, input: unknown, schema: object, maxOutputTokens: number, signal: AbortSignal | undefined, task: string, customParts?: readonly GeminiPart[]): Promise<unknown> {
+  const contentParts: GeminiPart[] = customParts ? [...customParts] : [{text: JSON.stringify(input)}];
   const response = await fetch(MODEL_URL, {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
     body: JSON.stringify({
       systemInstruction: {parts: [{text: instructions}]},
-      contents: [{parts: [{text: JSON.stringify(input)}]}],
+      contents: [{parts: contentParts}],
       generationConfig: {
         responseMimeType: 'application/json',
         responseJsonSchema: schema,
@@ -234,11 +237,11 @@ async function requestJsonOnce(apiKey: string, instructions: string, input: unkn
   }
 }
 
-async function requestJson(apiKey: string, instructions: string, input: unknown, schema: object, maxOutputTokens: number, signal: AbortSignal | undefined, task: string): Promise<unknown> {
+async function requestJson(apiKey: string, instructions: string, input: unknown, schema: object, maxOutputTokens: number, signal: AbortSignal | undefined, task: string, customParts?: readonly GeminiPart[]): Promise<unknown> {
   let lastError;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      return await requestJsonOnce(apiKey, instructions, input, schema, maxOutputTokens, signal, task);
+      return await requestJsonOnce(apiKey, instructions, input, schema, maxOutputTokens, signal, task, customParts);
     } catch (error) {
       lastError = error;
       if (signal?.aborted) throw error;
@@ -394,4 +397,67 @@ export async function askLecture(apiKey: string, question: string, {language = D
 
   const raw = await requestJson(apiKey, instructions, input, askSchema, 2400, signal, 'your question');
   return validateAskResponse(raw, captions, notes);
+}
+
+const audioTranscriptSchema = {
+  type: 'object',
+  required: ['segments'],
+  properties: {
+    segments: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['offset', 'text'],
+        properties: {
+          offset: {type: 'integer', minimum: 0},
+          text: string,
+        },
+      },
+    },
+  },
+};
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Transcribes a mono audio chunk with Gemini and shifts timestamps by `offsetSeconds`.
+ */
+export async function transcribeAudioChunk(
+  apiKey: string,
+  audioBlob: Blob,
+  offsetSeconds: number,
+  durationSeconds: number,
+  signal?: AbortSignal,
+): Promise<CaptionRow[]> {
+  const base64 = await blobToBase64(audioBlob);
+  const instructions = [
+    'Transcribe all spoken speech in this audio clip accurately in its original language (e.g. English, Hindi, or Hinglish using natural script/Romanized text as spoken).',
+    'Split the speech into short sentence or phrase segments. For each segment, set `offset` to the integer second offset (0 to ' + Math.max(0, Math.ceil(durationSeconds)) + ') from the start of this clip where the phrase begins.',
+    'Ignore pure silence, background noise, or music. Return an empty `segments` array if there is no intelligible speech.',
+  ].join('\n');
+  const parts: GeminiPart[] = [
+    {text: 'Transcribe this audio clip into timestamped segments.'},
+    {inlineData: {mimeType: audioBlob.type || 'audio/wav', data: base64}},
+  ];
+  const raw = await requestJson(apiKey, instructions, null, audioTranscriptSchema, 4096, signal, 'audio transcription', parts);
+  const rawSegments = asRecord(raw)?.segments;
+  if (!Array.isArray(rawSegments)) fail('Gemini returned an unexpected transcription format.', 'parse');
+  const maxOffset = Math.max(1, Math.ceil(durationSeconds) + 2);
+  const rows: CaptionRow[] = [];
+  for (const item of asList(rawSegments)) {
+    const seg = asRecord(item);
+    const text = bounded(seg?.text, 400);
+    const offset = typeof seg?.offset === 'number' && Number.isFinite(seg.offset) ? seg.offset : NaN;
+    if (!text || !Number.isFinite(offset) || offset < 0 || offset > maxOffset) continue;
+    rows.push({start: Math.floor((offsetSeconds + offset) * 10) / 10, text});
+  }
+  return rows;
 }

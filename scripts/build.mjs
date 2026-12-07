@@ -9,6 +9,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const outdir = join(root, 'build');
 const entryPoints = {
   panel: 'src/features/panel/panel.tsx',
+  player: 'src/features/player/player.tsx',
+  'whisper-worker': 'src/platform/local/whisper-worker.ts',
   print: 'src/features/exports/print.tsx',
   library: 'src/features/library/legacy-library.ts',
   study: 'src/features/study/study.tsx',
@@ -16,8 +18,18 @@ const entryPoints = {
   'legacy-cards': 'src/features/exports/html-export.tsx',
 };
 const runtimeAssets = [
-  'manifest.json', 'extension/styles', 'panel.html', 'panel.css', 'pdf-preview.html',
+  'manifest.json', 'extension/styles', 'panel.html', 'panel.css', 'player.html', 'pdf-preview.html',
   'library.html', 'study.html', 'README.md', 'icons', 'print.html', 'print.js', 'cards.js', 'history.js',
+];
+const ortAssets = [
+  {
+    src: 'node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs',
+    dest: 'build/ort/ort-wasm-simd-threaded.jsep.mjs',
+  },
+  {
+    src: 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm',
+    dest: 'build/ort/ort-wasm-simd-threaded.jsep.wasm',
+  },
 ];
 
 const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
@@ -49,11 +61,20 @@ const bootstrap = await build({
   write: false,
   logLevel: 'info',
 });
-const files = [...result.outputFiles, ...bootstrap.outputFiles].map(file => ({ name: relative(root, file.path), contents: file.contents }));
+const files = [
+  ...result.outputFiles,
+  ...bootstrap.outputFiles,
+].map(file => ({ name: relative(root, file.path), contents: file.contents }));
+const extraFiles = await Promise.all(ortAssets.map(async ({ src, dest }) => ({
+  name: dest,
+  contents: await readFile(join(root, src)),
+})));
+const allFiles = [...files, ...extraFiles];
 
 async function installBuild(files) {
   const sharedDir = join(outdir, 'shared');
   await mkdir(sharedDir, { recursive: true });
+  await mkdir(join(outdir, 'ort'), { recursive: true });
   const staging = await mkdtemp(join(outdir, '.staging-'));
   try {
     const stagedFiles = await Promise.all(files.map(async (file, index) => {
@@ -100,5 +121,5 @@ async function packageBuild(files) {
   }
 }
 
-await installBuild(files);
-if (process.argv.includes('--package')) await packageBuild(files);
+await installBuild(allFiles);
+if (process.argv.includes('--package')) await packageBuild(allFiles);

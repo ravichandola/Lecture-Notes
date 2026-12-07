@@ -11,7 +11,7 @@ import { FONT_SIZES, LINE_HEIGHTS, THEME_OPTIONS, isReducedMotion, useReadingCom
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import {
   clearAllNotes, connect, deleteSection, deleteUserNote, disconnect, exportNotes, formatSelfCheckReport, getExportRequest,
-  getSnapshot, jumpTo, openStudy, rateTopic, regenerateSection, resumeNotes, retryNotes, runSelfCheck,
+  getSnapshot, jumpTo, openLocalVideo, openStudy, rateTopic, regenerateSection, resumeNotes, retryNotes, runSelfCheck,
   saveUserNote, selectChapter, selectLanguage, selectScope, setAutoFrames, startPanel, subscribe, takeFrame,
   undoRegenerate, update,
 } from './panel-store.ts';
@@ -158,8 +158,14 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
         <label className="check"><input id="auto-frames" type="checkbox" checked={view.autoFrames}
           onChange={event => setAutoFrames(event.currentTarget.checked)} /> Auto screenshots</label>
       </div>
-      <div className="setting-row setting-actions" hidden={view.udemy}>
-        <button id="open-self-check" type="button" onClick={() => {
+      <div className="setting-row setting-actions">
+        <button id="open-local-video" type="button" onClick={() => {
+          if (details.current) details.current.open = false;
+          void openLocalVideo();
+        }}>
+          Open local video
+        </button>
+        <button id="open-self-check" type="button" hidden={view.udemy || view.local} onClick={() => {
           if (details.current) details.current.open = false;
           onOpenSelfCheck();
         }}>
@@ -414,10 +420,11 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
   const playback = lecture?.ad ? 'Ad break' : !lecture ? 'Loading' : lecture.ended ? 'Ended' :
     lecture.paused ? 'Paused' : ready ? 'Playing' : 'Waiting for CC';
   const compact = Boolean(sessionId && lecture && ready && view.connected && !playbackError);
-  const status = requiresExtension ? 'Open a YouTube or Udemy lecture and launch NoteStream from Chrome’s Extensions menu.' :
-    playbackError || (!sessionId ? 'Notes generate automatically from lecture captions. You can also try the bundled sample.' :
+  const status = requiresExtension ? 'Open a YouTube, Udemy, or local lecture and launch NoteStream from Chrome’s Extensions menu.' :
+    playbackError || (!sessionId ? 'Notes generate automatically from lecture captions, or open a local video to play and transcribe.' :
       lecture && !ready && !lecture.ad ? (view.udemy ? 'Turn on Udemy CC and play the lecture to collect captions.' :
-        'Turn on YouTube CC if captions are available.') :
+        view.local ? 'Upload a .vtt / .srt transcript or click Transcribe in the local video player tab.' :
+          'Turn on YouTube CC if captions are available.') :
         ready && !view.connected ? 'Live captions ready — connect a free Gemini key for AI summaries and diagrams.' : '');
   return <section className={compact ? 'lecture is-compact' : 'lecture'} aria-label="Lecture playback">
     <span className="lecture-art" aria-hidden="true" />
@@ -428,7 +435,7 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
         {lecture.duration > 0 && <span id="duration">/ {timestamp(lecture.duration)}</span>}
       </div>}
     </div>
-    <h2 id="title">{lecture?.title || (sessionId ? 'Loading lecture…' : 'Open a YouTube or Udemy lecture')}</h2>
+    <h2 id="title">{lecture?.title || (sessionId ? 'Loading lecture…' : 'Open a YouTube, Udemy, or local video')}</h2>
     {lecture && <div id="playback" className="playback">
       <progress id="progress" aria-label="Lecture playback position" max={lecture.duration || 1}
         value={lecture.time} hidden={!lecture.duration} />
@@ -437,7 +444,8 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
     </div>}
     {status && <p id="status" className="status" role="status">{status}</p>}
     {!sessionId && !requiresExtension && <div className="caption-actions">
-      <button type="button" className="hero-cta-primary" onClick={onOpenSample}>Try Sample Lecture</button>
+      <button id="open-local-video-hero" type="button" className="hero-cta-primary" onClick={() => void openLocalVideo()}>Open local video</button>
+      <button type="button" onClick={onOpenSample}>Try Sample Lecture</button>
       {!view.connected && <button type="button" onClick={openGemini}>Connect Gemini</button>}
     </div>}
     {sessionId && ready && !view.connected && <div className="caption-actions">
@@ -447,10 +455,10 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
     <div id="resume-action" className="caption-actions" hidden={!view.canResume}>
       <button id="resume" type="button" onClick={() => jumpTo(view.resumeAt, true)}>Resume at {timestamp(view.resumeAt)}</button>
     </div>
-    <div id="load" className="caption-actions" hidden={(!lecture && !playbackError) || ready || lecture?.ad}>
+    <div id="load" className="caption-actions" hidden={(!lecture && !playbackError) || ready || lecture?.ad || view.local}>
       <button id="read" type="button" onClick={() => update(true)}>Retry captions</button>
     </div>
-    {!view.udemy && (view.showSelfCheckHint || playbackError) && (
+    {!view.udemy && !view.local && (view.showSelfCheckHint || playbackError) && (
       <div className="caption-actions">
         <button id="self-check-auto-link" type="button" className="self-check-link-btn" onClick={onOpenSelfCheck}>
           Check what’s wrong
