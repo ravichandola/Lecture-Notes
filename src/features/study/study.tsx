@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { GEMINI_ORIGIN, askLecture, generatePractice } from '../../platform/gemini.ts';
+import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
+import { answerLectureQuestion, generateStudyPractice } from '../../platform/ai/client.ts';
+import { activateChromeAi, getAiRuntimeState, setAiMode } from '../../platform/ai/router.ts';
+import type { AiMode, AiRuntimeState } from '../../platform/ai/router.ts';
 import { changeRevision, HISTORY_CHANNEL, listLectures, notifyHistoryChange, readHistory, writeHistory } from '../../platform/storage/history.ts';
 import { DEFAULT_LANGUAGE, LANGUAGES, LANGUAGE_IDS, getLanguage, isSupportedLanguage } from '../../domain/languages.ts';
 import { cleanRows, timestamp, videoLink } from '../../domain/transcript.ts';
@@ -114,6 +117,8 @@ function StudyApp() {
   const [records, setRecords] = useState<HistoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [geminiKey, setGeminiKey] = useState('');
+  const [aiState, setAiState] = useState<AiRuntimeState | null>(null);
+  const [chromeDownloadPct, setChromeDownloadPct] = useState<number | null>(null);
   const [apiInput, setApiInput] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState('');
@@ -155,9 +160,11 @@ function StudyApp() {
   const loadKey = useCallback(async () => {
     try {
       const stored = await extensionApi()?.storage?.session?.get?.('geminiKey');
-      if (typeof stored?.geminiKey === 'string') setGeminiKey(stored.geminiKey);
+      const nextKey = typeof stored?.geminiKey === 'string' ? stored.geminiKey : '';
+      if (nextKey) setGeminiKey(nextKey);
+      setAiState(await getAiRuntimeState(nextKey));
     } catch {
-      // Ignore unavailable session storage.
+      setAiState(await getAiRuntimeState('').catch(() => null));
     }
   }, []);
 
@@ -323,6 +330,7 @@ function StudyApp() {
       }
       await extensionApi()?.storage?.session?.set?.({ geminiKey: trimmed });
       setGeminiKey(trimmed);
+      setAiState(await getAiRuntimeState(trimmed));
       setApiInput('');
       setAskError('');
       setPracticeError('');
@@ -394,8 +402,11 @@ function StudyApp() {
       return;
     }
 
-    if (!geminiKey) {
-      setAskError('Connect Gemini to ask questions. Open the Connect Gemini button below to get started.');
+    const runtime = await getAiRuntimeState(geminiKey);
+    setAiState(runtime);
+    const hasAi = runtime.engine === 'gemini' ? Boolean(geminiKey) : runtime.engine === 'chrome' && runtime.chromeReady;
+    if (!hasAi) {
+      setAskError('Connect Gemini or enable Chrome Built-in AI to ask questions.');
       settingsRef.current?.showModal();
       return;
     }
@@ -410,18 +421,18 @@ function StudyApp() {
     }, 45000);
 
     try {
-      const result = await askLecture(
+      const result = await answerLectureQuestion({
         geminiKey,
         question,
-        {
+        context: {
           language: parsed.language,
           history: parsed.chat.slice(-4),
           captions: retrieved.rows,
           notes: retrieved.notes,
           chapterTitle: parsed.chapters[0]?.title || '',
         },
-        controller.signal,
-      );
+        signal: controller.signal,
+      });
       if (!controller.signal.aborted) {
         const turn = {
           id: crypto.randomUUID(),
@@ -457,8 +468,11 @@ function StudyApp() {
 
   async function handleGeneratePractice(kind: PracticeTab) {
     if (!parsed || practiceBusy) return;
-    if (!geminiKey) {
-      setPracticeError('Connect Gemini to generate ' + (kind === 'quiz' ? 'a quiz.' : 'interview questions.'));
+    const runtime = await getAiRuntimeState(geminiKey);
+    setAiState(runtime);
+    const hasAi = runtime.engine === 'gemini' ? Boolean(geminiKey) : runtime.engine === 'chrome' && runtime.chromeReady;
+    if (!hasAi) {
+      setPracticeError('Connect Gemini or enable Chrome Built-in AI to generate ' + (kind === 'quiz' ? 'a quiz.' : 'interview questions.'));
       settingsRef.current?.showModal();
       return;
     }
@@ -486,7 +500,7 @@ function StudyApp() {
     }, 45000);
 
     try {
-      const questions = await generatePractice(geminiKey, kind, parsed.language, topics, controller.signal);
+      const questions = await generateStudyPractice({geminiKey, kind, language: parsed.language, topics, signal: controller.signal});
       if (!controller.signal.aborted) {
         const result = {
           kind,
@@ -569,12 +583,32 @@ function StudyApp() {
 
   const activePracticeResult = activeTab === 'quiz' ? parsed?.quizResult : parsed?.interviewResult;
   const readySections = parsed?.entries.filter(entry => entry.state === 'ready' && entry.topics?.length).length ?? 0;
+  const usingBuiltIn = aiState?.engine === 'chrome' && aiState.chromeReady && (!geminiKey || aiState.mode === 'chrome');
+  const aiReady = Boolean(geminiKey && aiState?.engine !== 'chrome') || Boolean(usingBuiltIn);
+
+  async function handleSwitchAiMode(nextMode: AiMode) {
+    await setAiMode(nextMode);
+    setAiState(await getAiRuntimeState(geminiKey));
+  }
+
+  async function handleEnableChromeAi() {
+    setChromeDownloadPct(0);
+    try {
+      await activateChromeAi(pct => setChromeDownloadPct(pct));
+      setAiState(await getAiRuntimeState(geminiKey));
+    } catch (error) {
+      setConnectError(error instanceof Error ? error.message : 'Could not enable Chrome Built-in AI.');
+    } finally {
+      setChromeDownloadPct(null);
+    }
+  }
+
   const connectionFooter = <div className="studio-connection-footer">
     <button type="button" className="studio-connect-button" onClick={() => settingsRef.current?.showModal()}>
-      <StudioIcon name="sparkles" /> {geminiKey ? 'Gemini connected' : 'Connect Gemini'}
+      <StudioIcon name="sparkles" /> {geminiKey && aiState?.mode !== 'chrome' ? 'Gemini connected' : usingBuiltIn ? 'Built-in AI active' : 'Connect Gemini'}
     </button>
     <span className="studio-connection-status" role="status">
-      {geminiKey ? <><span className="studio-status-check"><StudioIcon name="check" size={13} /></span> Ready for your questions</> : 'A little help for your next aha!'}
+      {aiReady ? <><span className="studio-status-check"><StudioIcon name="check" size={13} /></span> Ready for your questions</> : 'A little help for your next aha!'}
     </span>
     <span className="studio-citation-note">Answers cite lecture timestamps.</span>
   </div>;
@@ -640,6 +674,28 @@ function StudyApp() {
         {connectError && <p id="study-connect-error" className="ask-error study-connect-error" role="status">{connectError}</p>}
       </form>
       <p className="studio-settings-note">Your key is kept for this browser session.</p>
+      <div className="studio-appearance">
+        <div>
+          <strong>AI Engine</strong>
+          <p>Switch between Chrome Built-in AI (free, on-device) and Gemini Cloud API.</p>
+        </div>
+        <div className="reading-segmented" role="group" aria-label="AI engine mode">
+          <button id="study-ai-auto" type="button" aria-pressed={(aiState?.mode ?? 'auto') === 'auto'} onClick={() => void handleSwitchAiMode('auto')}>Auto</button>
+          <button id="study-ai-chrome" type="button" aria-pressed={aiState?.mode === 'chrome'} onClick={() => void handleSwitchAiMode('chrome')}>Built-in AI</button>
+          <button id="study-ai-gemini" type="button" aria-pressed={aiState?.mode === 'gemini'} onClick={() => void handleSwitchAiMode('gemini')}>Gemini Key</button>
+        </div>
+      </div>
+      {aiState?.needsDownload && (
+        <div className="studio-appearance">
+          <div>
+            <strong>Chrome Built-in AI</strong>
+            <p>Download Chrome’s on-device model once to run Ask and quizzes without an API key.</p>
+          </div>
+          <button id="study-enable-chrome-ai" type="button" className="primary" disabled={chromeDownloadPct !== null} onClick={() => void handleEnableChromeAi()}>
+            {chromeDownloadPct !== null ? `Downloading (${chromeDownloadPct}%)…` : 'Enable Built-in AI'}
+          </button>
+        </div>
+      )}
       <div className="studio-appearance"><div><strong>Appearance</strong><p>Choose a comfortable light, sepia or dark workspace.</p></div><button type="button" onClick={toggleTheme}>{theme === 'dark' ? 'Dark' : theme === 'sepia' ? 'Sepia' : 'Light'} <StudioIcon name={theme === 'dark' ? 'moon' : 'sun'} size={16} /></button></div>
     </dialog>
 

@@ -4,7 +4,12 @@ import { readUdemyLecture, seekUdemyLecture } from '../../platform/udemy/player.
 import { chapterAt, cleanRows, isTransientScriptError, makeSections, sectionAt, timestamp, videoLink } from '../../domain/transcript.ts';
 import { readChapters } from '../../platform/youtube/chapters.ts';
 import { readLecture, seekLecture } from '../../platform/youtube/player.ts';
-import { generateNotes, GEMINI_ORIGIN } from '../../platform/gemini.ts';
+import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
+import { explainCapturedSlide, generateSectionNotes, transformStudyText, translateStudyText } from '../../platform/ai/client.ts';
+import { detectLanguageWithChrome } from '../../platform/chrome-ai/language.ts';
+import type { TextTransformAction, TranslationTargetCode } from '../../platform/ai/client.ts';
+import { activateChromeAi, getAiRuntimeState, setAiMode } from '../../platform/ai/router.ts';
+import type { AiMode, AiRuntimeState } from '../../platform/ai/router.ts';
 import { captureFrame, usefulFrame } from '../../platform/youtube/frames.ts';
 import { deleteLectureNotes, deleteSectionRecords, HISTORY_CHANNEL, notifyHistoryChange, readHistory, writeHistory } from '../../platform/storage/history.ts';
 import {
@@ -81,10 +86,12 @@ interface PanelSession {
   manualCapture?: boolean;
   captureQueued?: boolean;
   lastFrameSample?: number;
+  detectedLanguage?: string;
+  detectChecked?: boolean;
 }
 
 interface PanelJob { target: PanelSession; language: Language; controller: AbortController }
-interface NotesJob extends PanelJob { entryId: number; previous?: SavedSummary; apiKey: string }
+interface NotesJob extends PanelJob { entryId: number; previous?: SavedSummary; apiKey?: string }
 
 function restoreFrame(value: unknown): SavedFrame | undefined {
   const frame = readScreenshot(value);
@@ -137,7 +144,36 @@ let requiresExtension = false;
 let pollFailStreak = 0;
 let selfCheckReport: Awaited<ReturnType<typeof checkLectureEnvironment>> | null = null;
 let selfCheckBusy = false;
+let aiDownloadProgress: {percent: number; label: string} | null = null;
+let aiState: AiRuntimeState = {
+  mode: 'auto',
+  hasGeminiKey: false,
+  engine: 'none',
+  chromeSupported: false,
+  chromeReady: false,
+  needsDownload: false,
+  capabilities: {
+    languageModel: 'unavailable',
+    languageModelVision: 'unavailable',
+    summarizer: 'unavailable',
+    writer: 'unavailable',
+    rewriter: 'unavailable',
+    proofreader: 'unavailable',
+    translator: false,
+    languageDetector: 'unavailable',
+  },
+};
 let view = createView();
+
+function hasReadyAi() {
+  return aiState.engine === 'gemini' ? Boolean(key) : aiState.engine === 'chrome' && aiState.chromeReady;
+}
+
+async function refreshAiState() {
+  aiState = await getAiRuntimeState(key ?? '');
+  publish();
+  void summarizeReady();
+}
 
 export function getSnapshot() {
   return view;
@@ -350,6 +386,16 @@ function updateSources(target: PanelSession, snapshot: NonNullable<Awaited<Retur
   const live = missingCaptions(captions, target.cues, target.fullTrack ? 8 : 3);
   const current = cleanRows([...target.transcript, ...cues, ...live]);
   target.rows = cleanRows([...current, ...missingCaptions(target.archivedRows, current)]);
+  if (!target.detectChecked && target.rows.length >= 2) {
+    target.detectChecked = true;
+    const sample = target.rows.slice(0, 6).map(row => row.text).join(' ');
+    void detectLanguageWithChrome(sample).then(detected => {
+      if (detected && target === session) {
+        target.detectedLanguage = detected.language;
+        publish();
+      }
+    }).catch(() => {});
+  }
 }
 
 export async function update(retry = false) {
@@ -486,7 +532,7 @@ function sectionEntries(target = session, includeSaved = false): NoteSection[] {
     const state = summary?.status === 'pending' ? 'pending' :
       topics ? (topics.length ? 'ready' : 'skipped') :
         clearedOut ? 'skipped' :
-          key ? 'waiting' : 'captions';
+          hasReadyAi() ? 'waiting' : 'captions';
     entries.set(id, {
       id, limit, chapter, start: rows[0].start, end: (rows.at(-1)?.start ?? rows[0].start),
       rows, frames: [], signature, state, topics, current, language,
@@ -595,15 +641,25 @@ function createView() {
     entries, chapter, chapters: session?.chapters ?? [], selectedChapter: session?.selectedChapter,
     scope: session?.scope ?? 'follow', fullTranscript: Boolean(session?.fullTranscript),
     autoFrames: session?.autoFrames ?? true, capturing: Boolean(session?.manualCapture || session?.captureQueued),
-    connected: Boolean(key), connecting, connectedPulse, feedback, playbackError, requiresExtension, canExport, canClearNotes, notesCleared,
+    connected: Boolean(key), connecting, connectedPulse,
+    aiMode: aiState.mode,
+    aiEngine: aiState.engine,
+    aiReady: hasReadyAi(),
+    chromeAiSupported: aiState.chromeSupported,
+    chromeAiReady: aiState.chromeReady,
+    chromeAiNeedsDownload: aiState.needsDownload,
+    chromeAiCapabilities: aiState.capabilities,
+    aiDownloadProgress,
+    detectedLanguage: session?.detectedLanguage,
+    feedback, playbackError, requiresExtension, canExport, canClearNotes, notesCleared,
     pollFailStreak,
     showSelfCheckHint: Boolean(pollFailStreak >= 3 || (session?.attempted && !ready && !session?.lecture?.ad &&
       session.captionAttemptAt > 0 && Date.now() - session.captionAttemptAt >= 15000)),
     selfCheck: selfCheckReport,
     selfCheckBusy,
     frameStatus: session?.frameStatus ?? '', historyStatus: session?.historyStatus ?? '',
-    canRetry: Boolean(key && failure && !failure.until),
-    canResumeNotes: Boolean(key && ready && notesCleared),
+    canRetry: Boolean(hasReadyAi() && failure && !failure.until),
+    canResumeNotes: Boolean(hasReadyAi() && ready && notesCleared),
     canResume: Boolean(lecture && !lecture.ad && !lecture.ended && !finished && resumeAt - lecture.time >= 5),
     emptyMessage: notesCleared ? 'Notes cleared' :
       waiting ? 'Waiting for ' + languageLabel(language) + ' notes' :
@@ -640,13 +696,13 @@ export function isSectionEligible(item: NoteSection, { scope, ended, watchedThro
 function summarizeReady() {
   const target = session;
   const lecture = target?.lecture;
-  if (!key || !target || !lecture || lecture.ad || lecture.seeking) return;
+  if (!hasReadyAi() || !target || !lecture || lecture.ad || lecture.seeking) return;
   const { language } = target;
   const state = target.languages[language];
   const { failure, summaries } = state;
   if (failure && (!failure.until || Date.now() < failure.until)) return;
 
-  const limit = failure ? 1 : MAX_AI_JOBS;
+  const limit = failure || aiState.engine === 'chrome' ? 1 : MAX_AI_JOBS;
   let started = false;
   while (aiJobs.size < limit) {
     const queue = sectionEntries(target);
@@ -695,7 +751,14 @@ async function runAiJob(job: NotesJob, entry: NoteSection, previousHeadings: str
     controller.abort();
   }, 35000);
   try {
-    const topics = await generateNotes(job.apiKey, entry.rows, previousHeadings, controller.signal, entry.chapter?.title, language);
+    const topics = await generateSectionNotes({
+      geminiKey: job.apiKey,
+      rows: entry.rows,
+      previousHeadings,
+      signal: controller.signal,
+      chapterTitle: entry.chapter?.title,
+      language,
+    });
     if (!controller.signal.aborted) {
       const summary = { topics, signature: entry.signature, first: entry.rows[0].start, last: (entry.rows.at(-1)?.start ?? entry.start) };
       summaries.set(entry.id, summary);
@@ -842,6 +905,7 @@ export async function connect(value: string) {
     key = newKey;
     connectedPulse += 1;
     clearNoteFailures();
+    aiState = await getAiRuntimeState(key);
     feedback = saved ? 'Gemini connected.' : 'Gemini connected for this panel. Reconnect when you reopen it.';
     void summarizeReady();
     return true;
@@ -866,13 +930,58 @@ export async function disconnect() {
   key = undefined;
   connectedPulse = 0;
   clearNoteFailures();
-  feedback = 'Gemini disconnected.';
-  publish();
   try {
     await globalThis.chrome?.storage?.session?.remove?.('geminiKey');
   } catch {
     feedback = 'Restart Chrome to clear the saved Gemini session key.';
     publish();
+    return;
+  }
+  aiState = await getAiRuntimeState('');
+  feedback = aiState.engine === 'chrome' && aiState.chromeReady
+    ? 'Gemini disconnected. Using Chrome Built-in AI.'
+    : 'Gemini disconnected.';
+  publish();
+  void summarizeReady();
+}
+
+export async function switchAiMode(mode: AiMode) {
+  cancelAiJobs();
+  regenJob?.controller.abort();
+  clearNoteFailures();
+  await setAiMode(mode);
+  aiState = await getAiRuntimeState(key ?? '');
+  feedback = aiState.engine === 'chrome'
+    ? (aiState.chromeReady ? 'Switched to Chrome Built-in AI (on-device).' : 'Chrome Built-in AI needs one-time model setup.')
+    : aiState.engine === 'gemini'
+      ? 'Switched to Gemini Cloud API.'
+      : mode === 'gemini'
+        ? 'Paste a Gemini API key to use Gemini Cloud.'
+        : 'Chrome Built-in AI is unavailable on this device. Connect Gemini instead.';
+  publish();
+  void summarizeReady();
+}
+
+export async function enableBuiltInAi() {
+  if (aiDownloadProgress) return false;
+  aiDownloadProgress = {percent: 0, label: 'Preparing Chrome AI…'};
+  feedback = '';
+  publish();
+  try {
+    await activateChromeAi((percent, label) => {
+      aiDownloadProgress = {percent, label};
+      publish();
+    });
+    aiState = await getAiRuntimeState(key ?? '');
+    feedback = aiState.chromeReady ? 'Chrome Built-in AI is ready.' : 'Chrome Built-in AI could not be initialized on this device.';
+    return aiState.chromeReady;
+  } catch (error) {
+    feedback = error instanceof Error ? error.message : 'Could not initialize Chrome Built-in AI.';
+    return false;
+  } finally {
+    aiDownloadProgress = null;
+    publish();
+    void summarizeReady();
   }
 }
 
@@ -911,6 +1020,125 @@ export async function jumpTo(start: number, followPlayback = false) {
 
 export async function openLocalVideo() {
   await openLocalPlayerTab();
+}
+
+export async function transformUserNote(text: string, action: TextTransformAction, sectionId?: number): Promise<string> {
+  const target = session;
+  if (!target || !hasReadyAi()) return text;
+  const entry = sectionId !== undefined ? sectionEntries(target, true).find(item => item.id === sectionId) : undefined;
+  const context = entry?.rows?.map(row => row.text).join(' ') || entry?.topics?.map(t => `${t.heading}: ${t.explanation}`).join(' ') || '';
+  return transformStudyText({
+    geminiKey: key,
+    text,
+    action,
+    language: target.language,
+    context,
+  });
+}
+
+async function transformSectionTopics(
+  sectionId: number,
+  fallbackError: string,
+  mapTopic: (topic: NoteTopic, context: string, language: Language, signal: AbortSignal) => Promise<NoteTopic>,
+) {
+  const target = session;
+  if (!target || !hasReadyAi() || regenJob) return;
+  const language = target.language;
+  const state = target.languages[language];
+  if (!state) return;
+  const current = state.summaries.get(sectionId);
+  const previousSummary = current?.status === 'pending' ? current.previous : current;
+  if (!previousSummary?.topics?.length) return;
+
+  const controller = new AbortController();
+  const job = { target, language, sectionId, controller };
+  regenJob = job;
+  state.regenErrors.delete(sectionId);
+  publish();
+  try {
+    const entry = sectionEntries(target, true).find(item => item.id === sectionId);
+    const context = entry?.rows?.map(row => row.text).join(' ') ?? '';
+    const updatedTopics = await Promise.all(
+      previousSummary.topics.map(topic => mapTopic(topic, context, language, controller.signal)),
+    );
+    if (!controller.signal.aborted) {
+      state.undo.set(sectionId, previousSummary);
+      const summary = { ...previousSummary, topics: updatedTopics };
+      state.summaries.set(sectionId, summary);
+      void remember(target, [['notes:' + language + ':' + sectionId, summary]]);
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      state.regenErrors.set(sectionId, (error instanceof Error ? error.message : fallbackError) + ' Kept previous notes.');
+    }
+  } finally {
+    if (regenJob === job) regenJob = undefined;
+    publish();
+  }
+}
+
+export async function rewriteSectionNotes(sectionId: number, style: 'shorter' | 'longer' | 'simpler' | 'formal') {
+  await transformSectionTopics(sectionId, 'Could not rewrite notes.', async (topic, context, language, signal) => ({
+    ...topic,
+    explanation: await transformStudyText({
+      geminiKey: key,
+      text: topic.explanation,
+      action: style,
+      language,
+      context,
+      signal,
+    }),
+  }));
+}
+
+export async function translateSectionNotes(sectionId: number, targetLanguage: TranslationTargetCode) {
+  const sourceLanguage = session?.detectedLanguage;
+  await transformSectionTopics(sectionId, 'Could not translate notes.', async (topic, _context, _language, signal) => ({
+    ...topic,
+    heading: await translateStudyText({geminiKey: key, text: topic.heading, targetLanguage, sourceLanguage, signal}),
+    explanation: await translateStudyText({geminiKey: key, text: topic.explanation, targetLanguage, sourceLanguage, signal}),
+    points: await Promise.all(topic.points.map(async point => ({
+      ...point,
+      text: await translateStudyText({geminiKey: key, text: point.text, targetLanguage, sourceLanguage, signal}),
+    }))),
+  }));
+}
+
+export async function explainFrame(start: number) {
+  const target = session;
+  if (!target || !hasReadyAi()) return '';
+  const id = Math.floor(start);
+  const existing = target.frames.get(id) ?? [...target.frames.values()].find(item => item.start === start);
+  if (!existing) return '';
+  const frameKey = Math.floor(existing.start);
+  const context = target.rows
+    .filter(row => Math.abs(row.start - existing.start) <= 20)
+    .map(row => row.text)
+    .join(' ');
+  try {
+    const explanation = await explainCapturedSlide({
+      geminiKey: key,
+      image: existing.image,
+      language: target.language,
+      context,
+    });
+    if (!explanation) return '';
+    const updated: SavedFrame = {...existing, explanation};
+    target.frames.set(frameKey, updated);
+    const {visual: _visual, ...persisted} = updated;
+    void remember(target, [['frame:' + frameKey, persisted]]);
+    if (target === session) {
+      target.frameStatus = 'Slide explanation saved at ' + timestamp(existing.start) + '.';
+      publish();
+    }
+    return explanation;
+  } catch (error) {
+    if (target === session) {
+      target.frameStatus = error instanceof Error ? error.message : 'Could not explain this slide.';
+      publish();
+    }
+    return '';
+  }
 }
 
 export function selectScope(scope: Scope) {
@@ -1030,7 +1258,7 @@ export async function regenerateSection(sectionId: number, hint = '') {
   if (!target) return;
   const language = target.language;
   const state = target.languages[language];
-  if (!key || !target || !state || regenJob) return;
+  if (!hasReadyAi() || !target || !state || regenJob) return;
   const queue = sectionEntries(target, true);
   const entry = queue.find(item => item.id === sectionId);
   const sectionRows = entry?.rows?.length
@@ -1057,9 +1285,15 @@ export async function regenerateSection(sectionId: number, hint = '') {
     controller.abort();
   }, 35000);
   try {
-    const topics = await generateNotes(
-      key, sectionRows, previousHeadings, controller.signal, entry?.chapter?.title, language, hint,
-    );
+    const topics = await generateSectionNotes({
+      geminiKey: key,
+      rows: sectionRows,
+      previousHeadings,
+      signal: controller.signal,
+      chapterTitle: entry?.chapter?.title,
+      language,
+      hint,
+    });
     if (!controller.signal.aborted && topics.length) {
       if (previousSummary) state.undo.set(sectionId, previousSummary);
       const summary = {
@@ -1249,6 +1483,19 @@ export function startPanel() {
       // Captions and a new Gemini connection work without a saved key.
     }
     if (stopped) return;
+    await refreshAiState();
+    if (stopped) return;
+    const onStorageChange = (changes: Record<string, unknown>, area: string) => {
+      if (stopped) return;
+      if ((area === 'local' && Object.hasOwn(changes, 'aiMode')) || (area === 'session' && Object.hasOwn(changes, 'geminiKey'))) {
+        if (area === 'session') {
+          const nextKey = (changes.geminiKey as {newValue?: unknown} | undefined)?.newValue;
+          key = typeof nextKey === 'string' ? nextKey : undefined;
+        }
+        void refreshAiState();
+      }
+    };
+    api?.storage?.onChanged?.addListener?.(onStorageChange);
     const tabs = api?.tabs;
     if (!tabs?.query || !api.scripting?.executeScript) {
       requiresExtension = true;
@@ -1268,6 +1515,7 @@ export function startPanel() {
     tabs.onUpdated?.addListener(onUpdated);
     tabs.onRemoved?.addListener(onRemoved);
     removeListeners = () => {
+      api?.storage?.onChanged?.removeListener?.(onStorageChange);
       tabs.onActivated?.removeListener(onNavigation);
       tabs.onUpdated?.removeListener(onUpdated);
       tabs.onRemoved?.removeListener(onRemoved);

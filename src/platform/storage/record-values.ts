@@ -20,7 +20,9 @@ export function readChapters(value: unknown): Chapter[] {
 export function readScreenshot(value: unknown): Screenshot | undefined {
   const frame = asRecord(value);
   if (typeof frame?.start !== 'number' || !Number.isFinite(frame.start) || typeof frame.image !== 'string') return undefined;
-  return {start: frame.start, image: frame.image};
+  return typeof frame.explanation === 'string' && frame.explanation.trim()
+    ? {start: frame.start, image: frame.image, explanation: frame.explanation}
+    : {start: frame.start, image: frame.image};
 }
 
 function isTerm(value: unknown): value is Term {

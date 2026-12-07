@@ -9,6 +9,9 @@ import type { DiagramStep as Step, Lecture, NoteEdits, NoteSection as Section, N
 import type { Language } from '../../domain/languages.ts';
 import type { CaptionRow } from '../../domain/timeline.ts';
 import type { TimeLinkProps } from './note-content.tsx';
+import type { RewriteStyle, TextTransformAction } from '../../platform/chrome-ai/writing-tools.ts';
+import { TRANSLATION_TARGETS } from '../../platform/chrome-ai/language.ts';
+import type { TranslationTargetCode } from '../../platform/chrome-ai/language.ts';
 
 type Link = Omit<TimeLinkProps, 'start' | 'title' | 'label'>;
 
@@ -16,6 +19,8 @@ interface NoteCallbacks {
   onRateTopic?: (sectionId: number, topicIndex: number, rating: 'good' | 'bad', reason?: string) => unknown;
   onSaveUserNote?: (sectionId: number, afterTopic: number, text: string, id?: string) => unknown;
   onDeleteUserNote?: (sectionId: number, id: string) => unknown;
+  onExplainFrame?: (start: number) => Promise<string> | unknown;
+  onTransformNote?: (text: string, action: TextTransformAction, sectionId?: number) => Promise<string>;
 }
 
 interface SectionProps extends Link, NoteCallbacks {
@@ -24,6 +29,8 @@ interface SectionProps extends Link, NoteCallbacks {
   print?: boolean;
   initialNew?: boolean;
   onRegenerate?: (sectionId: number, hint: string) => unknown;
+  onRewriteSection?: (sectionId: number, style: RewriteStyle) => unknown;
+  onTranslateSection?: (sectionId: number, targetLanguage: TranslationTargetCode) => unknown;
   onUndo?: (sectionId: number) => unknown;
   onDeleteSection?: (sectionId: number) => unknown;
 }
@@ -111,7 +118,52 @@ const REGEN_HINTS = [
   { label: 'Shorter', hint: 'Make the explanation and points shorter and more concise.' },
 ];
 
-function UserNoteCard({ line, sectionId, exported, onSaveUserNote, onDeleteUserNote }: NoteCallbacks & { line: UserNote; sectionId: number; exported: boolean }) {
+const REWRITE_STYLES: {label: string; style: RewriteStyle}[] = [
+  {label: 'Shorter', style: 'shorter'},
+  {label: 'Deeper', style: 'longer'},
+  {label: 'Simpler', style: 'simpler'},
+  {label: 'Formal', style: 'formal'},
+];
+
+function NoteTransformButtons({text, sectionId, onTransformNote, onResult}: {
+  text: string;
+  sectionId: number;
+  onTransformNote?: (text: string, action: TextTransformAction, sectionId?: number) => Promise<string>;
+  onResult: (nextText: string) => void;
+}) {
+  const [busy, setBusy] = useState<TextTransformAction | null>(null);
+  const [error, setError] = useState('');
+  if (!onTransformNote) return null;
+
+  async function run(action: TextTransformAction) {
+    if (!text.trim() || busy || !onTransformNote) return;
+    setBusy(action);
+    setError('');
+    try {
+      const next = await onTransformNote(text, action, sectionId);
+      if (next.trim()) onResult(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not transform note.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return <>
+    <button type="button" disabled={Boolean(busy) || !text.trim()} onClick={() => void run('expand')}>
+      {busy === 'expand' ? 'Expanding…' : '✨ Expand'}
+    </button>
+    <button type="button" disabled={Boolean(busy) || !text.trim()} onClick={() => void run('proofread')}>
+      {busy === 'proofread' ? 'Checking…' : '✓ Proofread'}
+    </button>
+    <button type="button" disabled={Boolean(busy) || !text.trim()} onClick={() => void run('shorter')}>
+      {busy === 'shorter' ? 'Shortening…' : 'Shorten'}
+    </button>
+    {error && <span className="section-regen-error" role="status">{error}</span>}
+  </>;
+}
+
+function UserNoteCard({line, sectionId, exported, onSaveUserNote, onDeleteUserNote, onTransformNote}: NoteCallbacks & {line: UserNote; sectionId: number; exported: boolean}) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(line.text);
 
@@ -135,13 +187,20 @@ function UserNoteCard({ line, sectionId, exported, onSaveUserNote, onDeleteUserN
     {editing ? <form className="user-note-editor" onSubmit={submit}>
       <textarea rows={2} value={draft} onChange={event => setDraft(event.currentTarget.value)} required />
       <div className="user-note-editor-actions">
+        <NoteTransformButtons text={draft} sectionId={sectionId} onTransformNote={onTransformNote} onResult={setDraft} />
         <button type="submit" className="primary">Save</button>
       </div>
     </form> : <p><FormattedText text={line.text} /></p>}
   </div>;
 }
 
-function UserNoteComposer({ sectionId, afterTopic, onSaveUserNote, onClose }: { sectionId: number; afterTopic: number; onSaveUserNote: NonNullable<NoteCallbacks['onSaveUserNote']>; onClose: () => void }) {
+function UserNoteComposer({sectionId, afterTopic, onSaveUserNote, onTransformNote, onClose}: {
+  sectionId: number;
+  afterTopic: number;
+  onSaveUserNote: NonNullable<NoteCallbacks['onSaveUserNote']>;
+  onTransformNote?: NoteCallbacks['onTransformNote'];
+  onClose: () => void;
+}) {
   const [text, setText] = useState('');
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -161,6 +220,7 @@ function UserNoteComposer({ sectionId, afterTopic, onSaveUserNote, onClose }: { 
       required
     />
     <div className="user-note-editor-actions">
+      <NoteTransformButtons text={text} sectionId={sectionId} onTransformNote={onTransformNote} onResult={setText} />
       <button type="button" onClick={onClose}>Cancel</button>
       <button type="submit" className="primary">Save My note</button>
     </div>
@@ -198,7 +258,7 @@ function assignFramesToTopics(topics: readonly NoteTopic[] | undefined, frames: 
 
 function Topic({
   topic, topicIndex, sectionId, language, link, print, exported, ratingEntry,
-  userLines, topicFrames, onRateTopic, onSaveUserNote, onDeleteUserNote,
+  userLines, topicFrames, onRateTopic, onSaveUserNote, onDeleteUserNote, onExplainFrame, onTransformNote,
 }: NoteCallbacks & {
   topic: NoteTopic;
   topicIndex: number;
@@ -241,7 +301,7 @@ function Topic({
       <p><FormattedText text={topic.example} /></p>
     </div>}
     {topic.diagram && <Diagram diagram={topic.diagram} link={link} print={print} exported={exported} />}
-    {!exported && topicFrames.length > 0 && <Screenshots frames={topicFrames} link={link} exported={false} label="Visual reference" />}
+    {!exported && topicFrames.length > 0 && <Screenshots frames={topicFrames} link={link} exported={false} label="Visual reference" onExplainFrame={onExplainFrame} />}
 
     {userLines.map(line => <UserNoteCard
       key={line.id}
@@ -250,6 +310,7 @@ function Topic({
       exported={exported}
       onSaveUserNote={onSaveUserNote}
       onDeleteUserNote={onDeleteUserNote}
+      onTransformNote={onTransformNote}
     />)}
 
     {!exported && (onRateTopic || onSaveUserNote) && <div className={(currentRating || composing) ? 'topic-feedback-wrap has-active' : 'topic-feedback-wrap'}>
@@ -296,6 +357,7 @@ function Topic({
         sectionId={sectionId}
         afterTopic={topicIndex}
         onSaveUserNote={onSaveUserNote}
+        onTransformNote={onTransformNote}
         onClose={() => setComposing(false)}
       />}
     </div>}
@@ -320,9 +382,16 @@ function FrameImage({ frame, exported, eager = exported }: { frame: Screenshot; 
   </div>;
 }
 
-function Screenshots({ frames, link, exported, label = 'Screenshot' }: { frames: Screenshot[]; link: Link; exported: boolean; label?: string }) {
+function Screenshots({ frames, link, exported, label = 'Screenshot', onExplainFrame }: {
+  frames: Screenshot[];
+  link: Link;
+  exported: boolean;
+  label?: string;
+  onExplainFrame?: (start: number) => Promise<string> | unknown;
+}) {
   const [expanded, setExpanded] = useState<number | null>(() => frames[0]?.start ?? null);
   const [userClosed, setUserClosed] = useState(false);
+  const [explainingAt, setExplainingAt] = useState<number | null>(null);
   useEffect(() => {
     if (!frames.length || userClosed) return;
     if (expanded === null || !frames.some(frame => frame.start === expanded)) {
@@ -336,12 +405,26 @@ function Screenshots({ frames, link, exported, label = 'Screenshot' }: { frames:
       <summary>Screenshot at {timestamp(frame.start)}</summary>
       <figure className="frame">
         <FrameImage frame={frame} exported={exported} eager />
-        <figcaption>Jump to <TimeLink {...link} start={frame.start} /></figcaption>
+        <figcaption>
+          <span>Jump to <TimeLink {...link} start={frame.start} /></span>
+          {frame.explanation && <p className="frame-explanation"><FormattedText text={frame.explanation} /></p>}
+        </figcaption>
       </figure>
     </Disclosure>);
   }
   const activeFrame = frames.find(frame => frame.start === expanded) ?? null;
   const heading = frames.length === 1 ? label : `${label}s (${frames.length})`;
+
+  async function handleExplain(frame: Screenshot) {
+    if (!onExplainFrame || explainingAt !== null) return;
+    setExplainingAt(frame.start);
+    try {
+      await onExplainFrame(frame.start);
+    } finally {
+      setExplainingAt(null);
+    }
+  }
+
   return <Disclosure className="frame-strip" initiallyOpen>
     <summary>
       <span>{heading}</span>
@@ -355,9 +438,15 @@ function Screenshots({ frames, link, exported, label = 'Screenshot' }: { frames:
         <FrameImage frame={activeFrame} exported={false} eager />
         <figcaption>
           <span>Captured at <TimeLink {...link} start={activeFrame.start} /></span>
+          {onExplainFrame && <button type="button" className="frame-explain-btn"
+            disabled={explainingAt === activeFrame.start}
+            onClick={() => void handleExplain(activeFrame)}>
+            {explainingAt === activeFrame.start ? 'Reading slide…' : activeFrame.explanation ? 'Re-explain slide' : 'Explain slide'}
+          </button>}
           {frames.length > 1 && <button type="button" className="frame-close-btn"
             onClick={() => { setUserClosed(true); setExpanded(null); }}>Hide preview</button>}
         </figcaption>
+        {activeFrame.explanation && <p className="frame-explanation"><FormattedText text={activeFrame.explanation} /></p>}
       </figure>}
       {frames.length > 1 && <div className="frame-thumb-grid">
         {frames.map(frame => <div key={frame.start} className={expanded === frame.start ? 'frame-thumb is-active' : 'frame-thumb'}>
@@ -397,7 +486,7 @@ function Evidence({ topics, link }: { topics: NoteTopic[]; link: Link }) {
 
 export const NoteSection = memo(function NoteSection({
   entry, videoId, onJump, exported = false, print = false, initialNew = false,
-  onRateTopic, onSaveUserNote, onDeleteUserNote, onRegenerate, onUndo, onDeleteSection,
+  onRateTopic, onSaveUserNote, onDeleteUserNote, onRegenerate, onRewriteSection, onTranslateSection, onUndo, onDeleteSection, onExplainFrame, onTransformNote,
 }: SectionProps) {
   const { id: sectionId, start, end, rows, state, topics, frames, current, language, edits, canUndo, regenerating, regenError } = entry;
   const [isNew, setIsNew] = useState(() => Boolean(initialNew && !exported && state === 'ready' && topics?.length));
@@ -486,6 +575,8 @@ export const NoteSection = memo(function NoteSection({
       onRateTopic={onRateTopic}
       onSaveUserNote={onSaveUserNote}
       onDeleteUserNote={onDeleteUserNote}
+      onExplainFrame={onExplainFrame}
+      onTransformNote={onTransformNote}
     />)}
     {trailingUserLines.map(line => <UserNoteCard
       key={line.id}
@@ -494,6 +585,7 @@ export const NoteSection = memo(function NoteSection({
       exported={exported}
       onSaveUserNote={onSaveUserNote}
       onDeleteUserNote={onDeleteUserNote}
+      onTransformNote={onTransformNote}
     />)}
     {state === 'captions' && rows.length > 0 && <div className="caption-copy">
       {captionPassages(rows).map((passage, index) => <p key={index}>
@@ -515,6 +607,14 @@ export const NoteSection = memo(function NoteSection({
           {REGEN_HINTS.map(item => <button key={item.label} type="button" onClick={() => triggerRegen(item.hint)}>
             {item.label}
           </button>)}
+          {onRewriteSection && REWRITE_STYLES.map(item => <button key={'rw-' + item.style} type="button"
+            onClick={() => { setRegenOpen(false); void onRewriteSection(sectionId, item.style); }}>
+            Rewrite: {item.label}
+          </button>)}
+          {onTranslateSection && TRANSLATION_TARGETS.slice(0, 4).map(item => <button key={'tr-' + item.code} type="button"
+            onClick={() => { setRegenOpen(false); void onTranslateSection(sectionId, item.code); }}>
+            Translate: {item.code.toUpperCase()}
+          </button>)}
         </div>
         <form className="regen-custom-form" onSubmit={event => {
           event.preventDefault();
@@ -531,14 +631,16 @@ export const NoteSection = memo(function NoteSection({
       </div>}
     </div>}
     {!!topics?.length && <Evidence topics={topics} link={link} />}
-    <Screenshots frames={sectionLevelFrames} link={link} exported={exported} />
+    <Screenshots frames={sectionLevelFrames} link={link} exported={exported} onExplainFrame={onExplainFrame} />
   </article>;
 }, (previous, next) => {
   const a = previous.entry;
   const b = next.entry;
   return previous.videoId === next.videoId && previous.onJump === next.onJump &&
     previous.exported === next.exported && previous.print === next.print &&
-    previous.onRegenerate === next.onRegenerate && previous.onDeleteSection === next.onDeleteSection &&
+    previous.onRegenerate === next.onRegenerate && previous.onRewriteSection === next.onRewriteSection &&
+    previous.onTranslateSection === next.onTranslateSection && previous.onDeleteSection === next.onDeleteSection &&
+    previous.onExplainFrame === next.onExplainFrame && previous.onTransformNote === next.onTransformNote &&
     a.signature === b.signature && a.start === b.start && a.end === b.end && a.state === b.state &&
     a.current === b.current && a.language === b.language && a.topics === b.topics &&
     a.edits === b.edits && a.canUndo === b.canUndo && a.regenerating === b.regenerating && a.regenError === b.regenError &&

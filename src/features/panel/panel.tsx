@@ -10,10 +10,10 @@ import { SAMPLE_CHAPTERS, SAMPLE_LECTURE, buildSampleEntries } from '../notes/sa
 import { FONT_SIZES, LINE_HEIGHTS, THEME_OPTIONS, isReducedMotion, useReadingComfort } from '../../ui/theme.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import {
-  clearAllNotes, connect, deleteSection, deleteUserNote, disconnect, exportNotes, formatSelfCheckReport, getExportRequest,
-  getSnapshot, jumpTo, openLocalVideo, openStudy, rateTopic, regenerateSection, resumeNotes, retryNotes, runSelfCheck,
-  saveUserNote, selectChapter, selectLanguage, selectScope, setAutoFrames, startPanel, subscribe, takeFrame,
-  undoRegenerate, update,
+  clearAllNotes, connect, deleteSection, deleteUserNote, disconnect, enableBuiltInAi, explainFrame, exportNotes, formatSelfCheckReport, getExportRequest,
+  getSnapshot, jumpTo, openLocalVideo, openStudy, rateTopic, regenerateSection, resumeNotes, retryNotes, rewriteSectionNotes, runSelfCheck,
+  saveUserNote, selectChapter, selectLanguage, selectScope, setAutoFrames, startPanel, subscribe, switchAiMode, takeFrame,
+  transformUserNote, translateSectionNotes, undoRegenerate, update,
 } from './panel-store.ts';
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, RefObject, SyntheticEvent } from 'react';
 import type { Language } from '../../domain/languages.ts';
@@ -43,9 +43,52 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
     if (setup.current) setup.current.open = false;
     if (details.current) details.current.open = false;
   }
+  const engineLabel = view.aiEngine === 'gemini' ? 'Gemini Cloud' :
+    view.aiEngine === 'chrome' ? (view.chromeAiReady ? 'Built-in AI' : 'Built-in (Setup)') : 'Off';
+  const caps = view.chromeAiCapabilities;
   return <details id="settings" className="popover" ref={details}>
     <summary className="icon-button" aria-label="Note settings" title="Note settings"><span className="more-icon" aria-hidden="true" /></summary>
     <div className="popover-body settings-body">
+      <details id="ai-engine-section" className="setup reading-settings">
+        <summary>
+          <span>AI Engine</span>
+          <span id="ai-engine-badge" className="connection" data-connected={view.aiReady || undefined}>{engineLabel}</span>
+        </summary>
+        <div className="reading-controls">
+          <div className="reading-group">
+            <div className="reading-label-row">
+              <strong id="ai-mode-label">Mode</strong>
+              <small>Switch between Chrome Built-in AI (no API key) and Gemini Cloud.</small>
+            </div>
+            <div className="reading-segmented" role="group" aria-labelledby="ai-mode-label">
+              <button id="ai-mode-auto" type="button" aria-pressed={view.aiMode === 'auto'} onClick={() => void switchAiMode('auto')}>Auto</button>
+              <button id="ai-mode-chrome" type="button" aria-pressed={view.aiMode === 'chrome'} onClick={() => void switchAiMode('chrome')}>Built-in AI</button>
+              <button id="ai-mode-gemini" type="button" aria-pressed={view.aiMode === 'gemini'} onClick={() => void switchAiMode('gemini')}>Gemini Key</button>
+            </div>
+          </div>
+          {(view.chromeAiNeedsDownload || view.aiDownloadProgress) && (
+            <div className="reading-group">
+              <button id="enable-chrome-ai" type="button" className="primary"
+                disabled={Boolean(view.aiDownloadProgress)}
+                onClick={() => void enableBuiltInAi()}>
+                {view.aiDownloadProgress ? `${view.aiDownloadProgress.label} (${view.aiDownloadProgress.percent}%)` : 'Enable Chrome Built-in AI'}
+              </button>
+            </div>
+          )}
+          <div className="reading-group">
+            <div className="reading-label-row">
+              <strong>On-device Chrome APIs</strong>
+              <small>
+                Prompt: {caps.languageModel} · Summarizer: {caps.summarizer} · Writer: {caps.writer} · Rewriter: {caps.rewriter} · Proofreader: {caps.proofreader} · Translator: {caps.translator ? 'available' : 'unavailable'} · Vision: {caps.languageModelVision}
+              </small>
+            </div>
+          </div>
+          {view.aiEngine === 'chrome' && view.language !== 'english' && (
+            <p className="player-hint">Chrome Built-in AI works best in English; connect a Gemini key for richer Hinglish/Hindi notes.</p>
+          )}
+        </div>
+      </details>
+
       <details id="setup" className="setup" ref={setup}>
         <summary><span>Gemini</span><span id="setup-title" className="connection" data-connected={view.connected || undefined}>{view.connected ? 'Connected' : 'Connect'}</span></summary>
         <form id="ai-form" hidden={view.connected} onSubmit={submit}>
@@ -419,13 +462,13 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
     lecture.ended ? 'ended' : lecture.paused ? 'paused' : 'playing';
   const playback = lecture?.ad ? 'Ad break' : !lecture ? 'Loading' : lecture.ended ? 'Ended' :
     lecture.paused ? 'Paused' : ready ? 'Playing' : 'Waiting for CC';
-  const compact = Boolean(sessionId && lecture && ready && view.connected && !playbackError);
+  const compact = Boolean(sessionId && lecture && ready && view.aiReady && !playbackError);
   const status = requiresExtension ? 'Open a YouTube, Udemy, or local lecture and launch NoteStream from Chrome’s Extensions menu.' :
     playbackError || (!sessionId ? 'Notes generate automatically from lecture captions, or open a local video to play and transcribe.' :
       lecture && !ready && !lecture.ad ? (view.udemy ? 'Turn on Udemy CC and play the lecture to collect captions.' :
         view.local ? 'Upload a .vtt / .srt transcript or click Transcribe in the local video player tab.' :
           'Turn on YouTube CC if captions are available.') :
-        ready && !view.connected ? 'Live captions ready — connect a free Gemini key for AI summaries and diagrams.' : '');
+        ready && !view.aiReady ? 'Live captions ready — connect a free Gemini key or enable Chrome Built-in AI for study notes.' : '');
   return <section className={compact ? 'lecture is-compact' : 'lecture'} aria-label="Lecture playback">
     <span className="lecture-art" aria-hidden="true" />
     <div className="lecture-top">
@@ -448,7 +491,12 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
       <button type="button" onClick={onOpenSample}>Try Sample Lecture</button>
       {!view.connected && <button type="button" onClick={openGemini}>Connect Gemini</button>}
     </div>}
-    {sessionId && ready && !view.connected && <div className="caption-actions">
+    {sessionId && ready && !view.aiReady && <div className="caption-actions">
+      {view.chromeAiNeedsDownload && (
+        <button id="hero-enable-chrome-ai" type="button" className="primary" onClick={() => void enableBuiltInAi()} disabled={Boolean(view.aiDownloadProgress)}>
+          {view.aiDownloadProgress ? `Downloading AI (${view.aiDownloadProgress.percent}%)…` : 'Enable Chrome Built-in AI'}
+        </button>
+      )}
       <button type="button" onClick={openGemini}>Connect Gemini</button>
       <button type="button" onClick={onOpenSample}>See Sample Notes</button>
     </div>}
@@ -941,15 +989,20 @@ function Panel() {
           <ChapterPicker key={view.sessionId} detailsRef={chapterMenu} {...view} onFollowPlayback={resumeFollow} />
         </div>
         <div id="language-panel" role="tabpanel" data-script={getLanguage(view.language).script}>
-          {view.ready && !view.connected && (
+          {view.ready && !view.aiReady && (
             <div className="caption-preview-callout" role="note">
               <div className="caption-preview-text">
                 <span className="preview-badge">Caption Preview</span>
                 <strong>This is a live caption preview</strong>
-                <p>Connect your free Gemini key for AI summaries, key takeaways, diagrams, and study notes.</p>
+                <p>Connect your free Gemini key or enable Chrome Built-in AI for summaries, key takeaways, and study notes.</p>
               </div>
               <div className="caption-preview-actions">
-                <button type="button" className="primary" onClick={openGemini}>Connect Gemini (3 steps)</button>
+                {view.chromeAiNeedsDownload && (
+                  <button type="button" className="primary" onClick={() => void enableBuiltInAi()} disabled={Boolean(view.aiDownloadProgress)}>
+                    {view.aiDownloadProgress ? `Downloading (${view.aiDownloadProgress.percent}%)…` : 'Enable Chrome AI (Free)'}
+                  </button>
+                )}
+                <button type="button" className={view.chromeAiNeedsDownload ? '' : 'primary'} onClick={openGemini}>Connect Gemini (3 steps)</button>
                 <button type="button" onClick={() => setSampleOpen(true)}>Sample notes</button>
               </div>
             </div>
@@ -974,9 +1027,13 @@ function Panel() {
                 onRateTopic={rateTopic}
                 onSaveUserNote={saveUserNote}
                 onDeleteUserNote={deleteUserNote}
-                onRegenerate={view.connected ? regenerateSection : undefined}
+                onRegenerate={view.aiReady ? regenerateSection : undefined}
+                onRewriteSection={view.aiReady ? rewriteSectionNotes : undefined}
+                onTranslateSection={view.aiReady ? translateSectionNotes : undefined}
                 onUndo={undoRegenerate}
                 onDeleteSection={deleteSection}
+                onExplainFrame={view.aiReady ? explainFrame : undefined}
+                onTransformNote={view.aiReady ? transformUserNote : undefined}
               />)}
             </div>
           </div>

@@ -461,3 +461,80 @@ export async function transcribeAudioChunk(
   }
   return rows;
 }
+
+const slideExplainSchema = {
+  type: 'object',
+  required: ['explanation'],
+  properties: {explanation: string},
+};
+
+function parseDataUrl(dataUrl: string): {mimeType: string; data: string} | null {
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  return match ? {mimeType: match[1], data: match[2]} : null;
+}
+
+/**
+ * Explains visual content (diagrams, formulas, code, slides) in a captured lecture frame using Gemini.
+ */
+export async function explainSlideWithGemini(
+  apiKey: string,
+  imageDataUrl: string,
+  {language = DEFAULT_LANGUAGE, context = '', signal}: {language?: string; context?: string; signal?: AbortSignal} = {},
+): Promise<string> {
+  const parsed = parseDataUrl(imageDataUrl);
+  if (!parsed) fail('Unsupported screenshot image format.', 'parse');
+  const instructions = [
+    'Explain what is shown on this lecture slide or screen concisely (2–4 sentences or bullet-style summary). Focus on formulas, diagrams, code, or key labels visible in the image.',
+    getLanguage(language).instruction,
+  ].join('\n\n');
+  const parts: GeminiPart[] = [
+    {text: context ? `Lecture context: ${bounded(context, 400)}\nExplain this slide.` : 'Explain this lecture slide.'},
+    {inlineData: parsed},
+  ];
+  const raw = await requestJson(apiKey, instructions, null, slideExplainSchema, 1024, signal, 'slide explanation', parts);
+  const explanation = bounded(asRecord(raw)?.explanation, 1000);
+  if (!explanation) fail('Gemini returned an empty slide explanation.', 'empty');
+  return explanation;
+}
+
+const textTransformSchema = {
+  type: 'object',
+  required: ['text'],
+  properties: {text: string},
+};
+
+export async function transformTextWithGemini(
+  apiKey: string,
+  text: string,
+  action: 'expand' | 'proofread' | 'shorter' | 'longer' | 'simpler' | 'formal',
+  {language = DEFAULT_LANGUAGE, context = '', signal}: {language?: string; context?: string; signal?: AbortSignal} = {},
+): Promise<string> {
+  const directives: Record<typeof action, string> = {
+    expand: 'Expand this rough study note into a clear 2–4 sentence explanation using the supplied lecture context.',
+    proofread: 'Fix grammar, spelling, punctuation, and readability without altering the technical meaning.',
+    shorter: 'Rewrite this note to be much shorter and more concise while preserving key concepts.',
+    longer: 'Elaborate slightly on this note with clearer explanation and a brief concrete detail.',
+    simpler: 'Rewrite this note in simpler, beginner-friendly wording.',
+    formal: 'Rewrite this note in a clean, formal academic tone.',
+  };
+  const instructions = [directives[action], action === 'proofread' ? '' : getLanguage(language).instruction]
+    .filter(Boolean)
+    .join('\n\n');
+  const raw = await requestJson(apiKey, instructions, {text: bounded(text, 2000), context: bounded(context, 600)}, textTransformSchema, 1024, signal, 'text update');
+  const updated = bounded(asRecord(raw)?.text, 2500);
+  if (!updated) fail('Gemini returned an empty response.', 'empty');
+  return updated;
+}
+
+export async function translateTextWithGemini(
+  apiKey: string,
+  text: string,
+  targetLanguageLabel: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const instructions = `Translate the supplied study note text into ${bounded(targetLanguageLabel, 40)}. Keep technical identifiers, code, and formulas intact.`;
+  const raw = await requestJson(apiKey, instructions, {text: bounded(text, 2500)}, textTransformSchema, 1024, signal, 'translation');
+  const translated = bounded(asRecord(raw)?.text, 2500);
+  if (!translated) fail('Gemini returned an empty translation.', 'empty');
+  return translated;
+}
