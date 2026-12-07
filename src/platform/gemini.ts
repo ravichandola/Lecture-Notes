@@ -461,3 +461,38 @@ export async function transcribeAudioChunk(
   }
   return rows;
 }
+
+const slideExplainSchema = {
+  type: 'object',
+  required: ['explanation'],
+  properties: {explanation: string},
+};
+
+function parseDataUrl(dataUrl: string): {mimeType: string; data: string} | null {
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  return match ? {mimeType: match[1], data: match[2]} : null;
+}
+
+/**
+ * Explains visual content (diagrams, formulas, code, slides) in a captured lecture frame using Gemini.
+ */
+export async function explainSlideWithGemini(
+  apiKey: string,
+  imageDataUrl: string,
+  {language = DEFAULT_LANGUAGE, context = '', signal}: {language?: string; context?: string; signal?: AbortSignal} = {},
+): Promise<string> {
+  const parsed = parseDataUrl(imageDataUrl);
+  if (!parsed) fail('Unsupported screenshot image format.', 'parse');
+  const instructions = [
+    'Explain what is shown on this lecture slide or screen concisely (2–4 sentences or bullet-style summary). Focus on formulas, diagrams, code, or key labels visible in the image.',
+    getLanguage(language).instruction,
+  ].join('\n\n');
+  const parts: GeminiPart[] = [
+    {text: context ? `Lecture context: ${bounded(context, 400)}\nExplain this slide.` : 'Explain this lecture slide.'},
+    {inlineData: parsed},
+  ];
+  const raw = await requestJson(apiKey, instructions, null, slideExplainSchema, 1024, signal, 'slide explanation', parts);
+  const explanation = bounded(asRecord(raw)?.explanation, 1000);
+  if (!explanation) fail('Gemini returned an empty slide explanation.', 'empty');
+  return explanation;
+}

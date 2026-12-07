@@ -5,7 +5,8 @@ import {
   generateNotesWithNano,
   generatePracticeWithNano,
 } from '../src/platform/chrome-ai/prompt.ts';
-import {generateSectionNotes} from '../src/platform/ai/client.ts';
+import {explainSlideWithNano} from '../src/platform/chrome-ai/vision.ts';
+import {explainCapturedSlide, generateSectionNotes} from '../src/platform/ai/client.ts';
 
 test('generateNotesWithNano generates structured notes via LanguageModel and recovers out-of-range cues', async () => {
   globalThis.LanguageModel = {
@@ -148,6 +149,38 @@ test('askLectureWithNano and generateSectionNotes route cleanly without Gemini k
     const answer = await askLectureWithNano('What is lookup time?', {captions: rows, language: 'english'});
     assert.equal(answer.found, true);
     assert.equal(answer.segments[0].cues[0].start, 4);
+  } finally {
+    delete globalThis.chrome;
+    delete globalThis.LanguageModel;
+  }
+});
+
+test('explainSlideWithNano and explainCapturedSlide analyze screenshot images with multimodal Prompt API', async () => {
+  let receivedImage = false;
+  globalThis.chrome = {
+    storage: {
+      local: {get: async () => ({aiMode: 'chrome'})},
+      session: {get: async () => ({})},
+    },
+  };
+  globalThis.LanguageModel = {
+    availability: async () => 'available',
+    create: async () => ({
+      prompt: async messages => {
+        const parts = Array.isArray(messages) ? messages[0]?.content : [];
+        receivedImage = Array.isArray(parts) && parts.some(p => p.type === 'image' && p.value instanceof Blob);
+        return 'The slide shows a **binary tree** with root node 10.';
+      },
+      destroy: () => {},
+    }),
+  };
+  try {
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const direct = await explainSlideWithNano(tinyPng, {language: 'english', context: 'Trees'});
+    assert.equal(receivedImage, true);
+    assert.match(direct, /binary tree/);
+    const routed = await explainCapturedSlide({image: tinyPng, language: 'english'});
+    assert.match(routed, /binary tree/);
   } finally {
     delete globalThis.chrome;
     delete globalThis.LanguageModel;

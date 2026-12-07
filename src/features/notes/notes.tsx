@@ -16,6 +16,7 @@ interface NoteCallbacks {
   onRateTopic?: (sectionId: number, topicIndex: number, rating: 'good' | 'bad', reason?: string) => unknown;
   onSaveUserNote?: (sectionId: number, afterTopic: number, text: string, id?: string) => unknown;
   onDeleteUserNote?: (sectionId: number, id: string) => unknown;
+  onExplainFrame?: (start: number) => Promise<string> | unknown;
 }
 
 interface SectionProps extends Link, NoteCallbacks {
@@ -198,7 +199,7 @@ function assignFramesToTopics(topics: readonly NoteTopic[] | undefined, frames: 
 
 function Topic({
   topic, topicIndex, sectionId, language, link, print, exported, ratingEntry,
-  userLines, topicFrames, onRateTopic, onSaveUserNote, onDeleteUserNote,
+  userLines, topicFrames, onRateTopic, onSaveUserNote, onDeleteUserNote, onExplainFrame,
 }: NoteCallbacks & {
   topic: NoteTopic;
   topicIndex: number;
@@ -241,7 +242,7 @@ function Topic({
       <p><FormattedText text={topic.example} /></p>
     </div>}
     {topic.diagram && <Diagram diagram={topic.diagram} link={link} print={print} exported={exported} />}
-    {!exported && topicFrames.length > 0 && <Screenshots frames={topicFrames} link={link} exported={false} label="Visual reference" />}
+    {!exported && topicFrames.length > 0 && <Screenshots frames={topicFrames} link={link} exported={false} label="Visual reference" onExplainFrame={onExplainFrame} />}
 
     {userLines.map(line => <UserNoteCard
       key={line.id}
@@ -320,9 +321,16 @@ function FrameImage({ frame, exported, eager = exported }: { frame: Screenshot; 
   </div>;
 }
 
-function Screenshots({ frames, link, exported, label = 'Screenshot' }: { frames: Screenshot[]; link: Link; exported: boolean; label?: string }) {
+function Screenshots({ frames, link, exported, label = 'Screenshot', onExplainFrame }: {
+  frames: Screenshot[];
+  link: Link;
+  exported: boolean;
+  label?: string;
+  onExplainFrame?: (start: number) => Promise<string> | unknown;
+}) {
   const [expanded, setExpanded] = useState<number | null>(() => frames[0]?.start ?? null);
   const [userClosed, setUserClosed] = useState(false);
+  const [explainingAt, setExplainingAt] = useState<number | null>(null);
   useEffect(() => {
     if (!frames.length || userClosed) return;
     if (expanded === null || !frames.some(frame => frame.start === expanded)) {
@@ -336,12 +344,26 @@ function Screenshots({ frames, link, exported, label = 'Screenshot' }: { frames:
       <summary>Screenshot at {timestamp(frame.start)}</summary>
       <figure className="frame">
         <FrameImage frame={frame} exported={exported} eager />
-        <figcaption>Jump to <TimeLink {...link} start={frame.start} /></figcaption>
+        <figcaption>
+          <span>Jump to <TimeLink {...link} start={frame.start} /></span>
+          {frame.explanation && <p className="frame-explanation"><FormattedText text={frame.explanation} /></p>}
+        </figcaption>
       </figure>
     </Disclosure>);
   }
   const activeFrame = frames.find(frame => frame.start === expanded) ?? null;
   const heading = frames.length === 1 ? label : `${label}s (${frames.length})`;
+
+  async function handleExplain(frame: Screenshot) {
+    if (!onExplainFrame || explainingAt !== null) return;
+    setExplainingAt(frame.start);
+    try {
+      await onExplainFrame(frame.start);
+    } finally {
+      setExplainingAt(null);
+    }
+  }
+
   return <Disclosure className="frame-strip" initiallyOpen>
     <summary>
       <span>{heading}</span>
@@ -355,9 +377,15 @@ function Screenshots({ frames, link, exported, label = 'Screenshot' }: { frames:
         <FrameImage frame={activeFrame} exported={false} eager />
         <figcaption>
           <span>Captured at <TimeLink {...link} start={activeFrame.start} /></span>
+          {onExplainFrame && <button type="button" className="frame-explain-btn"
+            disabled={explainingAt === activeFrame.start}
+            onClick={() => void handleExplain(activeFrame)}>
+            {explainingAt === activeFrame.start ? 'Reading slide…' : activeFrame.explanation ? 'Re-explain slide' : 'Explain slide'}
+          </button>}
           {frames.length > 1 && <button type="button" className="frame-close-btn"
             onClick={() => { setUserClosed(true); setExpanded(null); }}>Hide preview</button>}
         </figcaption>
+        {activeFrame.explanation && <p className="frame-explanation"><FormattedText text={activeFrame.explanation} /></p>}
       </figure>}
       {frames.length > 1 && <div className="frame-thumb-grid">
         {frames.map(frame => <div key={frame.start} className={expanded === frame.start ? 'frame-thumb is-active' : 'frame-thumb'}>
@@ -397,7 +425,7 @@ function Evidence({ topics, link }: { topics: NoteTopic[]; link: Link }) {
 
 export const NoteSection = memo(function NoteSection({
   entry, videoId, onJump, exported = false, print = false, initialNew = false,
-  onRateTopic, onSaveUserNote, onDeleteUserNote, onRegenerate, onUndo, onDeleteSection,
+  onRateTopic, onSaveUserNote, onDeleteUserNote, onRegenerate, onUndo, onDeleteSection, onExplainFrame,
 }: SectionProps) {
   const { id: sectionId, start, end, rows, state, topics, frames, current, language, edits, canUndo, regenerating, regenError } = entry;
   const [isNew, setIsNew] = useState(() => Boolean(initialNew && !exported && state === 'ready' && topics?.length));
@@ -486,6 +514,7 @@ export const NoteSection = memo(function NoteSection({
       onRateTopic={onRateTopic}
       onSaveUserNote={onSaveUserNote}
       onDeleteUserNote={onDeleteUserNote}
+      onExplainFrame={onExplainFrame}
     />)}
     {trailingUserLines.map(line => <UserNoteCard
       key={line.id}
@@ -531,7 +560,7 @@ export const NoteSection = memo(function NoteSection({
       </div>}
     </div>}
     {!!topics?.length && <Evidence topics={topics} link={link} />}
-    <Screenshots frames={sectionLevelFrames} link={link} exported={exported} />
+    <Screenshots frames={sectionLevelFrames} link={link} exported={exported} onExplainFrame={onExplainFrame} />
   </article>;
 }, (previous, next) => {
   const a = previous.entry;
@@ -539,6 +568,7 @@ export const NoteSection = memo(function NoteSection({
   return previous.videoId === next.videoId && previous.onJump === next.onJump &&
     previous.exported === next.exported && previous.print === next.print &&
     previous.onRegenerate === next.onRegenerate && previous.onDeleteSection === next.onDeleteSection &&
+    previous.onExplainFrame === next.onExplainFrame &&
     a.signature === b.signature && a.start === b.start && a.end === b.end && a.state === b.state &&
     a.current === b.current && a.language === b.language && a.topics === b.topics &&
     a.edits === b.edits && a.canUndo === b.canUndo && a.regenerating === b.regenerating && a.regenError === b.regenError &&

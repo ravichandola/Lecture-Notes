@@ -5,7 +5,7 @@ import { chapterAt, cleanRows, isTransientScriptError, makeSections, sectionAt, 
 import { readChapters } from '../../platform/youtube/chapters.ts';
 import { readLecture, seekLecture } from '../../platform/youtube/player.ts';
 import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
-import { generateSectionNotes } from '../../platform/ai/client.ts';
+import { explainCapturedSlide, generateSectionNotes } from '../../platform/ai/client.ts';
 import { activateChromeAi, getAiRuntimeState, setAiMode } from '../../platform/ai/router.ts';
 import type { AiMode, AiRuntimeState } from '../../platform/ai/router.ts';
 import { captureFrame, usefulFrame } from '../../platform/youtube/frames.ts';
@@ -1005,6 +1005,43 @@ export async function jumpTo(start: number, followPlayback = false) {
 
 export async function openLocalVideo() {
   await openLocalPlayerTab();
+}
+
+export async function explainFrame(start: number) {
+  const target = session;
+  if (!target || !hasReadyAi()) return '';
+  const id = Math.floor(start);
+  const existing = target.frames.get(id) ?? [...target.frames.values()].find(item => item.start === start);
+  if (!existing) return '';
+  const frameKey = Math.floor(existing.start);
+  const context = target.rows
+    .filter(row => Math.abs(row.start - existing.start) <= 20)
+    .map(row => row.text)
+    .join(' ');
+  try {
+    const explanation = await explainCapturedSlide({
+      geminiKey: key,
+      image: existing.image,
+      language: target.language,
+      context,
+    });
+    if (!explanation) return '';
+    const updated: SavedFrame = {...existing, explanation};
+    target.frames.set(frameKey, updated);
+    const {visual: _visual, ...persisted} = updated;
+    void remember(target, [['frame:' + frameKey, persisted]]);
+    if (target === session) {
+      target.frameStatus = 'Slide explanation saved at ' + timestamp(existing.start) + '.';
+      publish();
+    }
+    return explanation;
+  } catch (error) {
+    if (target === session) {
+      target.frameStatus = error instanceof Error ? error.message : 'Could not explain this slide.';
+      publish();
+    }
+    return '';
+  }
 }
 
 export function selectScope(scope: Scope) {

@@ -10,7 +10,7 @@ import { SAMPLE_CHAPTERS, SAMPLE_LECTURE, buildSampleEntries } from '../notes/sa
 import { FONT_SIZES, LINE_HEIGHTS, THEME_OPTIONS, isReducedMotion, useReadingComfort } from '../../ui/theme.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import {
-  clearAllNotes, connect, deleteSection, deleteUserNote, disconnect, exportNotes, formatSelfCheckReport, getExportRequest,
+  clearAllNotes, connect, deleteSection, deleteUserNote, disconnect, explainFrame, exportNotes, formatSelfCheckReport, getExportRequest,
   getSnapshot, jumpTo, openLocalVideo, openStudy, rateTopic, regenerateSection, resumeNotes, retryNotes, runSelfCheck,
   saveUserNote, selectChapter, selectLanguage, selectScope, setAutoFrames, startPanel, subscribe, takeFrame,
   undoRegenerate, update,
@@ -977,6 +977,7 @@ function Panel() {
                 onRegenerate={view.aiReady ? regenerateSection : undefined}
                 onUndo={undoRegenerate}
                 onDeleteSection={deleteSection}
+                onExplainFrame={view.aiReady ? explainFrame : undefined}
               />)}
             </div>
           </div>

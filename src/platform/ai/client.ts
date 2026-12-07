@@ -1,8 +1,9 @@
 import {DEFAULT_LANGUAGE} from '../../domain/languages.ts';
 import type {AnswerSegment, AskTurn, InterviewQuestion, NoteReference, NoteTopic, QuizQuestion} from '../../domain/lecture.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
-import {askLecture, generateNotes, generatePractice} from '../gemini.ts';
+import {askLecture, explainSlideWithGemini, generateNotes, generatePractice} from '../gemini.ts';
 import {askLectureWithNano, generateNotesWithNano, generatePracticeWithNano} from '../chrome-ai/prompt.ts';
+import {explainSlideWithNano} from '../chrome-ai/vision.ts';
 import {getAiRuntimeState} from './router.ts';
 import type {ActiveAiEngine} from './capabilities.ts';
 
@@ -114,6 +115,29 @@ export async function generateStudyPractice({
   }
   if (engine === 'chrome') {
     return generatePracticeWithNano(kind, language, topics, signal);
+  }
+  throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
+}
+
+export async function explainCapturedSlide({
+  geminiKey,
+  image,
+  language = DEFAULT_LANGUAGE,
+  context = '',
+  signal,
+}: {
+  geminiKey?: string;
+  image: string;
+  language?: string;
+  context?: string;
+  signal?: AbortSignal;
+}): Promise<string> {
+  const {engine, geminiKey: key} = await resolveExecutionEngine(geminiKey);
+  if (engine === 'gemini' && key) {
+    return explainSlideWithGemini(key, image, {language, context, signal});
+  }
+  if (engine === 'chrome') {
+    return explainSlideWithNano(image, {language, context, signal});
   }
   throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
 }

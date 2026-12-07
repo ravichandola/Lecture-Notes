@@ -39,6 +39,7 @@ export interface NoteTopic {
 export interface Screenshot {
   start: number;
   image: string;
+  explanation?: string;
 }
 
 export interface UserNote {
