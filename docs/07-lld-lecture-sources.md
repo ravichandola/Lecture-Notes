@@ -95,6 +95,15 @@ The panel re-checks every 2.5 s for the first 5 checks, then every 15 s, and **s
 
 The local player is a full React app: [player.tsx](../src/features/player/player.tsx) with [video-stage.tsx](../src/features/player/video-stage.tsx), [player-sidebar.tsx](../src/features/player/player-sidebar.tsx), [scrubber.tsx](../src/features/player/scrubber.tsx), [player-settings-menu.tsx](../src/features/player/player-settings-menu.tsx).
 
+### MPEG files — [mpeg-convert.ts](../src/platform/local/mpeg-convert.ts)
+
+Chrome cannot decode MPEG-1/MPEG-2 (`.mpeg`, `.mpg`, `.mpe`), so `openFile` passes these through `ensurePlayableVideo` first:
+
+1. The lecture id is still `makeLocalLectureId(original file)`, so notes, progress and the saved file handle stay tied to the `.mpeg`.
+2. A converted MP4 cached in OPFS (`converted-videos/`, newest 5 kept) is used when present.
+3. Otherwise, if a probe `<video>` cannot show frames, ffmpeg.wasm (`build/ffmpeg/`, single-threaded, about 31 MB) converts it in a worker: `yadif` (interlaced frames only), at most 1280 px wide, H.264 `ultrafast` CRF 26 plus AAC 128k, `+faststart`. The input is mounted with WORKERFS, so it is read lazily and not copied into memory.
+4. The player shows `#mpeg-conversion` with progress and a Cancel button. Playback, Whisper and screenshots then use the MP4.
+
 ### Panel ↔ player protocol
 
 ```mermaid

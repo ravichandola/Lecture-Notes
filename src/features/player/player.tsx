@@ -4,6 +4,7 @@ import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {CSSProperties} from 'react';
 import {createRoot} from 'react-dom/client';
+import {ensurePlayableVideo, isMpegFile, type ConversionProgress} from '../../platform/local/mpeg-convert.ts';
 import {localLectureId, makeLocalLectureId} from '../../domain/lecture-source.ts';
 import {parseChaptersText, parseSubtitles, toWebVtt} from '../../domain/subtitles.ts';
 import {chapterAt, cleanRows, makeSections, timestamp} from '../../domain/transcript.ts';
@@ -166,6 +167,9 @@ function LocalPlayerApp() {
   const [progress, setProgress] = useState<TranscriptionProgress | null>(null);
   const [autoStatusNote, setAutoStatusNote] = useState('');
   const [error, setError] = useState('');
+  const [conversion, setConversion] = useState<ConversionProgress | null>(null);
+  const convertAbortRef = useRef<AbortController | null>(null);
+  const openTokenRef = useRef(0);
   const [dragging, setDragging] = useState(false);
   const initialPrefs = useRef(readPlayerPrefs());
   const [playbackRate, setPlaybackRate] = useState(initialPrefs.current.playbackRate);
@@ -520,14 +524,40 @@ function LocalPlayerApp() {
 
   const openFile = useCallback(async (selected: File, handle?: FileSystemFileHandle) => {
     abortRef.current?.abort();
+    convertAbortRef.current?.abort();
+    const token = ++openTokenRef.current;
     setTranscribing(false);
     setProgress(null);
     setAutoStatusNote('');
     setError('');
+    setConversion(null);
 
+    // The lecture id always comes from the original file, so notes stay linked to it.
     const nextId = makeLocalLectureId(selected);
     const nextTitle = stripExtension(selected.name);
     if (handle) void saveLocalFileHandle(nextId, handle);
+
+    let playable = selected;
+    if (isMpegFile(selected)) {
+      const controller = new AbortController();
+      convertAbortRef.current = controller;
+      setVideoUrl('');
+      try {
+        playable = (await ensurePlayableVideo(selected, nextId, {
+          signal: controller.signal,
+          onProgress: next => { if (openTokenRef.current === token) setConversion(next); },
+        })).file;
+      } catch (err) {
+        if (openTokenRef.current !== token) return;
+        setConversion(null);
+        if (!(err instanceof DOMException && err.name === 'AbortError')) {
+          setError(err instanceof Error ? err.message : 'This MPEG file could not be converted.');
+        }
+        return;
+      }
+      if (openTokenRef.current !== token) return;
+      setConversion(null);
+    }
 
     const url = new URL(location.href);
     url.searchParams.set('video', nextId);
@@ -555,14 +585,15 @@ function LocalPlayerApp() {
       }
     }
 
+    if (openTokenRef.current !== token) return;
     const cleaned = cleanRows(restoredRows);
-    setFile(selected);
+    setFile(playable);
     setVideoId(nextId);
     setTitle(restoredTitle);
     setDuration(0);
     watchedThroughRef.current = restoredWatched;
     lastSavedProgressAtRef.current = 0;
-    setVideoUrl(URL.createObjectURL(selected));
+    setVideoUrl(URL.createObjectURL(playable));
     setRows(cleaned);
     setChapters(restoredChapters);
     setMarkers(restoredMarkers.sort((a, b) => a.start - b.start));
@@ -579,7 +610,7 @@ function LocalPlayerApp() {
 
     if (!cleaned.length) {
       void startAiTranscription({
-        targetFile: selected,
+        targetFile: playable,
         targetId: nextId,
         targetTitle: restoredTitle,
         auto: true,
@@ -590,7 +621,7 @@ function LocalPlayerApp() {
   const openFiles = useCallback(async (selectedFiles: {file: File; handle?: FileSystemFileHandle}[], appendOnly = false) => {
     const valid = sortFilesNaturally(
       selectedFiles
-        .filter(item => item.file.type.startsWith('video/') || /\.(mp4|webm|mkv|mov|m4v|avi)$/i.test(item.file.name))
+        .filter(item => item.file.type.startsWith('video/') || /\.(mp4|webm|mkv|mov|m4v|avi|mpeg|mpg|mpe)$/i.test(item.file.name))
         .map(item => ({...item, name: item.file.name})),
     );
     if (!valid.length) return;
@@ -621,7 +652,7 @@ function LocalPlayerApp() {
           multiple: true,
           types: [{
             description: 'Video files',
-            accept: {'video/*': ['.mp4', '.webm', '.mkv', '.mov', '.m4v', '.avi']},
+            accept: {'video/*': ['.mp4', '.webm', '.mkv', '.mov', '.m4v', '.avi', '.mpeg', '.mpg', '.mpe']},
           }],
         });
         if (!handles?.length) return;
@@ -1058,7 +1089,7 @@ function LocalPlayerApp() {
       ref={fileInputRef}
       id="local-video-input"
       type="file"
-      accept="video/*,.mkv,.mp4,.webm,.mov,.m4v"
+      accept="video/*,.mkv,.mp4,.webm,.mov,.m4v,.mpeg,.mpg,.mpe"
       multiple
       hidden
       onChange={event => {
@@ -1153,7 +1184,23 @@ function LocalPlayerApp() {
               </button>
             )}
           </div>
-          <span className="player-drop-hint">or drag &amp; drop MP4, WebM, MKV files here</span>
+          <span className="player-drop-hint">or drag &amp; drop MP4, WebM, MKV, MPEG files here</span>
+          {conversion && (
+            <div id="mpeg-conversion" className="player-conversion" role="status" aria-live="polite">
+              <p>
+                {conversion.ratio === null
+                  ? 'Preparing MPEG video for playback…'
+                  : `Converting MPEG video for playback… ${Math.round(conversion.ratio * 100)}%`}
+              </p>
+              <progress max={1} value={conversion.ratio ?? undefined} aria-label="MPEG conversion progress" />
+              <span>Converted on this device and kept for next time. Large lectures can take a while.</span>
+              <button id="cancel-mpeg-conversion" type="button" className="player-ghost-btn" onClick={() => {
+                openTokenRef.current++;
+                convertAbortRef.current?.abort();
+                setConversion(null);
+              }}>Cancel</button>
+            </div>
+          )}
           {error && <p className="player-error" role="alert">{error}</p>}
         </section>
 
