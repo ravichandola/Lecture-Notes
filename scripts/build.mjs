@@ -29,6 +29,14 @@ const ortAssets = [
     src: 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm',
     dest: 'build/ort/ort-wasm-simd-threaded.jsep.wasm',
   },
+  ...['worker.js', 'const.js', 'errors.js'].map(name => ({
+    src: 'node_modules/@ffmpeg/ffmpeg/dist/esm/' + name,
+    dest: 'build/ffmpeg/' + name,
+  })),
+  ...['ffmpeg-core.js', 'ffmpeg-core.wasm'].map(name => ({
+    src: 'node_modules/@ffmpeg/core/dist/esm/' + name,
+    dest: 'build/ffmpeg/' + name,
+  })),
 ];
 
 execFileSync(process.execPath, [join(root, 'node_modules/@tailwindcss/cli/dist/index.mjs'),
@@ -77,6 +85,7 @@ async function installBuild(files) {
   const sharedDir = join(outdir, 'shared');
   await mkdir(sharedDir, { recursive: true });
   await mkdir(join(outdir, 'ort'), { recursive: true });
+  await mkdir(join(outdir, 'ffmpeg'), { recursive: true });
   const staging = await mkdtemp(join(outdir, '.staging-'));
   try {
     const stagedFiles = await Promise.all(files.map(async (file, index) => {

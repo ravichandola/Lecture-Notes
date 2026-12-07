@@ -177,3 +177,14 @@ test('local player messaging helpers read, seek, and capture frames', async () =
     delete globalThis.chrome;
   }
 });
+
+test('MPEG detection, converted names and ffmpeg duration parsing', async () => {
+  const {convertedFileName, isMpegFile, parseLogDuration} = await import('../src/platform/local/mpeg-convert.ts');
+  assert.equal(isMpegFile({name: 'Lecture 1.MPEG'}), true);
+  assert.equal(isMpegFile({name: 'lecture.mpg'}), true);
+  assert.equal(isMpegFile({name: 'clip', type: 'video/mpeg'}), true);
+  assert.equal(isMpegFile({name: 'lecture.mp4', type: 'video/mp4'}), false);
+  assert.equal(convertedFileName('Week 3 - Graphs.mpeg'), 'Week 3 - Graphs.mp4');
+  assert.equal(parseLogDuration('  Duration: 01:02:03.50, start: 0.5, bitrate: 1500 kb/s'), 3723.5);
+  assert.equal(parseLogDuration('  Duration: N/A, start: 0.000000'), null);
+});
