@@ -44,6 +44,13 @@ test('ThemeFX: scene mounts per surface, animates, crossfades, Off unmounts, red
       await page.waitForSelector(`.theme-fx-layer[data-surface="${surface}"][data-skin="gotham-noir"] canvas`);
       assert.equal(await page.locator('html').getAttribute('data-fx'), 'low', 'default effects level is Low');
     }
+    assert.equal(await player.locator('html').getAttribute('data-scrubber'), 'steel');
+    // Each page body must be see-through while a scene runs, or the scene is painted over.
+    for (const page of [player, study, panel]) {
+      assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgba(0, 0, 0, 0)');
+    }
+    // Study Studio follows the skin's tokens instead of its own warm palette.
+    assert.equal(await study.evaluate(() => getComputedStyle(document.body).getPropertyValue('--purple').trim()), '#fde68a');
     const layer = player.locator('.theme-fx-layer');
     assert.equal(await layer.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
     assert.equal(await layer.evaluate(el => getComputedStyle(el).zIndex), '-1');

@@ -7,7 +7,10 @@ import {monthKey, resolveSkin, seasonalTheme} from './seasonal-calendar.ts';
 import {useReadingComfort} from './theme.ts';
 import {EFFECTS_MODES} from './reading-prefs.ts';
 
-export const themeButton = 'tw:rounded-xl tw:border tw:border-solid tw:border-line tw:bg-surface tw:px-3 tw:py-2 tw:text-sm tw:font-semibold tw:text-ink tw:cursor-pointer tw:hover:border-accent tw:focus-visible:outline-2 tw:focus-visible:outline-accent tw:disabled:opacity-50';
+const buttonShape = 'tw:rounded-xl tw:border tw:border-solid tw:px-3 tw:py-2 tw:text-sm tw:font-semibold tw:cursor-pointer tw:focus-visible:outline-2 tw:focus-visible:outline-accent tw:disabled:opacity-50';
+export const themeButton = buttonShape + ' tw:border-line tw:bg-surface tw:text-ink tw:hover:border-accent';
+/** Filled accent button. Kept separate so surface/ink utilities never compete with accent/on-accent. */
+const primaryButton = buttonShape + ' tw:border-accent tw:bg-accent tw:text-on-accent tw:hover:opacity-90';
 
 export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingComfort>}) {
   const {prefs, updatePrefs} = comfort;
@@ -74,7 +77,7 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
             <p className="tw:mb-0 tw:text-sm tw:text-muted">A clear space for your next breakthrough.</p>
             <div className="tw:mt-3 tw:h-1 tw:rounded-full tw:bg-accent" />
           </div>
-          <button id="theme-apply" type="button" className={themeButton + ' tw:bg-accent tw:text-on-accent'}
+          <button id="theme-apply" type="button" className={primaryButton}
             onClick={() => updatePrefs({skin: preview.id, seasonal: false, seasonalPinned: false}, {message: `${preview.name} applied`})}>Apply {preview.name}</button>
         </section>
       </div>

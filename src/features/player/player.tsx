@@ -18,7 +18,7 @@ import type {LectureSummary} from '../../platform/storage/history.ts';
 import {readCaption, readChapters, readScreenshot} from '../../platform/storage/record-values.ts';
 import {BrandMark} from '../../ui/brand-icon.tsx';
 import {useReadingComfort} from '../../ui/theme.ts';
-import {useThemeFx} from '../../ui/fx/use-theme-fx.ts';
+import {triggerThemeFx, useThemeFx} from '../../ui/fx/use-theme-fx.ts';
 import {PlayerIcon} from './player-icons.tsx';
 import {PlayerSettingsMenu} from './player-settings-menu.tsx';
 import {Scrubber} from './scrubber.tsx';
@@ -186,6 +186,13 @@ function LocalPlayerApp() {
   const [bufferedEnd, setBufferedEnd] = useState(0);
   const [paused, setPaused] = useState(true);
   useThemeFx('player', {playing: !paused, onDegrade: () => comfort.updatePrefs({effects: 'low'}, {message: 'Theme effects lowered to keep playback smooth'})});
+  const fxStartedRef = useRef('');
+  useEffect(() => {
+    // First play of each lecture gets the theme's one-shot entrance (e.g. a hyperspace streak).
+    if (paused || !videoId || fxStartedRef.current === videoId) return;
+    fxStartedRef.current = videoId;
+    triggerThemeFx('lecture-start');
+  }, [paused, videoId]);
   const [duration, setDuration] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);

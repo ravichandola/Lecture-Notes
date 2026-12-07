@@ -1,5 +1,5 @@
 import type {FxModule, ModuleContext} from '../types.ts';
-import {TAU, clamp, color, num, rgba, str} from '../util.ts';
+import {TAU, clamp, color, num, rgba, softBlob, str} from '../util.ts';
 
 type Shape = {x: number; w: number; h: number; lit: number[]};
 
@@ -8,6 +8,7 @@ export const parallaxSilhouette: FxModule = ctx => {
   const kind = str(ctx, 'kind', 'skyline');
   const tone = color(ctx, 'color', '#000000');
   const glow = color(ctx, 'windows', 'accent');
+  const cloudHex = color(ctx, 'color', 'ink');
   const depths = clamp(Math.round(num(ctx, 'layers', 3)), 1, 3);
   let layers: {shapes: Shape[]; span: number; offset: number; depth: number}[] = [];
   let px = 0, py = 0;
@@ -54,11 +55,10 @@ export const parallaxSilhouette: FxModule = ctx => {
         g.stroke();
       }
     } else if (kind === 'clouds') {
-      const cy = ctx.height * 0.22 + (s.h % 60);
+      // Soft overlapping puffs: radial blobs blend without the hard rims stacked ellipses produce.
+      const cy = ctx.height * (0.12 + ((s.x * 7 + s.h) % 100) / 400);
       for (let i = 0; i < 4; i++) {
-        g.beginPath();
-        g.ellipse(x + s.w * (0.2 + i * 0.2), cy - (i % 2) * 12, s.w * 0.18, s.h * 0.28, 0, 0, TAU);
-        g.fill();
+        softBlob(g, x + s.w * (0.2 + i * 0.2), cy - (i % 2) * s.w * 0.08, s.w * 0.2, s.w * 0.13, cloudHex, alpha * 0.5, ctx, 0.35);
       }
     } else {
       g.beginPath();
@@ -85,7 +85,7 @@ export const parallaxSilhouette: FxModule = ctx => {
         const a = alpha * num(ctx, 'alpha', 0.55) * (1 - layer.depth * 0.55);
         const shift = -layer.offset + px * 14 * (1 - layer.depth);
         g.globalAlpha = a;
-        g.fillStyle = kind === 'clouds' ? rgba(color(ctx, 'color', 'ink'), 0.25) : tone;
+        g.fillStyle = tone;
         g.save();
         g.translate(0, py * 8 * (1 - layer.depth));
         for (const s of layer.shapes) {

@@ -1,5 +1,5 @@
 import type {FxModule} from '../types.ts';
-import {TAU, clamp, color, glowSprite, num, rgba} from '../util.ts';
+import {TAU, clamp, color, num, rgba, softBlob} from '../util.ts';
 
 /**
  * Large soft colour blobs on slow Lissajous paths (ink swirls, frost mist, aurora light).
@@ -7,7 +7,6 @@ import {TAU, clamp, color, glowSprite, num, rgba} from '../util.ts';
  */
 export const gradientDrift: FxModule = ctx => {
   const hexes = [color(ctx, 'color', 'accent'), color(ctx, 'color2', 'secondary')];
-  const sprites = hexes.map(hex => glowSprite(ctx, hex, 128, 0.05));
   const n = clamp(Math.round(num(ctx, 'blobs', 4)), 1, 6);
   const band = clamp(num(ctx, 'band', 1), 0.2, 1);
   const blobs = Array.from({length: n}, (_, i) => ({
@@ -25,15 +24,7 @@ export const gradientDrift: FxModule = ctx => {
         const yNorm = 0.5 + (b.ay - 0.5) * Math.cos(now * b.fy * TAU + b.ph) * 1.3;
         const y = ctx.height * (1 - band + band * yNorm);
         const r = b.r * R;
-        g.globalAlpha = alpha * peak;
-        const sprite = sprites[b.tint];
-        if (sprite) g.drawImage(sprite, x - r, y - r, r * 2, r * 2);
-        else {
-          g.fillStyle = rgba(hexes[b.tint], 0.4);
-          g.beginPath();
-          g.arc(x, y, r * 0.5, 0, TAU);
-          g.fill();
-        }
+        softBlob(g, x, y, r, r, hexes[b.tint], alpha * peak, ctx);
       }
     },
   };
@@ -42,7 +33,6 @@ export const gradientDrift: FxModule = ctx => {
 /** A single slow breathing glow (e.g. tree light behind the header, controller light). Period ≥ 4 s. */
 export const glowPulse: FxModule = ctx => {
   const hex = color(ctx, 'color', 'accent');
-  const sprite = glowSprite(ctx, hex, 128, 0.08);
   const period = Math.max(4, num(ctx, 'period', 7));
   let level = 0;
   return {
@@ -50,14 +40,7 @@ export const glowPulse: FxModule = ctx => {
     draw(g, alpha) {
       const x = ctx.width * num(ctx, 'x', 0.5), y = ctx.height * num(ctx, 'y', 0.1);
       const r = Math.max(ctx.width, ctx.height) * num(ctx, 'radius', 0.45);
-      g.globalAlpha = alpha * (num(ctx, 'base', 0.18) + num(ctx, 'amp', 0.1) * level);
-      if (sprite) g.drawImage(sprite, x - r, y - r * 0.6, r * 2, r * 1.2);
-      else {
-        g.fillStyle = rgba(hex, 0.3);
-        g.beginPath();
-        g.ellipse(x, y, r, r * 0.6, 0, 0, TAU);
-        g.fill();
-      }
+      softBlob(g, x, y, r, r * 0.6, hex, alpha * (num(ctx, 'base', 0.18) + num(ctx, 'amp', 0.1) * level), ctx, 0.08);
     },
   };
 };
@@ -108,10 +91,14 @@ export const spectrumBeam: FxModule = ctx => {
   };
 };
 
-/** Faint horizontal scanlines (cached as a pattern) plus one slow bright band travelling down every ~9 s. */
+/**
+ * One slow bright band travelling down every ~9 s. Static scanlines belong in the scene's CSS still layer
+ * (free to composite); `lines` > 0 also paints them here for standalone use, at a full-screen fill per frame.
+ */
 export const scanlines: FxModule = ctx => {
   const hex = color(ctx, 'color', 'accent');
-  const tile = ctx.sprite(4, 4, g => { g.fillStyle = rgba('#000000', 0.5); g.fillRect(0, 0, 4, 1); });
+  const lines = num(ctx, 'lines', 0);
+  const tile = lines > 0 ? ctx.sprite(4, 4, g => { g.fillStyle = rgba('#000000', 0.5); g.fillRect(0, 0, 4, 1); }) : null;
   let pattern: CanvasPattern | null = null;
   let band = 0;
   return {
@@ -119,7 +106,7 @@ export const scanlines: FxModule = ctx => {
     draw(g, alpha) {
       if (tile && !pattern) pattern = g.createPattern(tile, 'repeat');
       if (pattern) {
-        g.globalAlpha = alpha * num(ctx, 'lines', 0.18);
+        g.globalAlpha = alpha * lines;
         g.fillStyle = pattern;
         g.fillRect(0, 0, ctx.width, ctx.height);
       }

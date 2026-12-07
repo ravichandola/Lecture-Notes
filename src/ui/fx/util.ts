@@ -54,3 +54,27 @@ export function glowSprite(ctx: ModuleContext, hex: string, size = 64, core = 0.
     g.fillRect(0, 0, size, size);
   });
 }
+
+/**
+ * Large soft glow drawn as a native radial gradient over only its on-screen bounding box. Far cheaper than
+ * up-scaling a sprite to viewport size, especially on software-rasterised canvases. `ry/rx` squashes it.
+ */
+export function softBlob(g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number,
+  hex: string, alpha: number, view: {width: number; height: number}, core = 0.05) {
+  if (alpha <= 0.002 || rx <= 0 || ry <= 0) return;
+  const s = ry / rx;
+  const x0 = Math.max(-rx, -x), x1 = Math.min(rx, view.width - x);
+  const y0 = Math.max(-rx, -y / s), y1 = Math.min(rx, (view.height - y) / s);
+  if (x1 <= x0 || y1 <= y0) return;
+  g.save();
+  g.translate(x, y);
+  g.scale(1, s);
+  const gradient = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+  gradient.addColorStop(0, rgba(hex, 1));
+  gradient.addColorStop(core, rgba(hex, 0.8));
+  gradient.addColorStop(1, rgba(hex, 0));
+  g.globalAlpha = alpha;
+  g.fillStyle = gradient;
+  g.fillRect(x0, y0, x1 - x0, y1 - y0);
+  g.restore();
+}

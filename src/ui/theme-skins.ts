@@ -30,6 +30,32 @@ export const THEME_SKINS = packs.map(([id, name, category, description, canvas, 
 export type ThemeSkin = typeof THEME_SKINS[number];
 export function getThemeSkin(id: unknown) { return THEME_SKINS.find(skin => skin.id === id); }
 
+/** Static, motion-free identity per theme: progress-bar style and reading-surface texture. Applied before first paint. */
+export const SCRUBBER_SKINS = ['steel', 'thread', 'gold', 'blade', 'frost', 'neon', 'ember', 'ink', 'leaf', 'pulse', 'spectrum', 'eq', 'lofi', 'sunrise', 'starlight'] as const;
+export type ScrubberSkin = typeof SCRUBBER_SKINS[number];
+export type SurfaceTexture = 'parchment' | 'frost' | 'metal' | 'glass' | 'paper';
+export const SKIN_APPEARANCE: Record<SkinId, {scrubber: ScrubberSkin; texture?: SurfaceTexture}> = {
+  'scholar-ascent': {scrubber: 'gold', texture: 'paper'},
+  'sunrise-sprint': {scrubber: 'sunrise'},
+  'cosmic-desk': {scrubber: 'starlight'},
+  'gotham-noir': {scrubber: 'steel', texture: 'metal'},
+  'web-verse': {scrubber: 'thread'},
+  'wizarding-hall': {scrubber: 'gold', texture: 'parchment'},
+  'galactic-saber': {scrubber: 'blade'},
+  'winterfell-frost': {scrubber: 'frost', texture: 'frost'},
+  'neon-edgerunner': {scrubber: 'neon', texture: 'glass'},
+  'nichirin-ember': {scrubber: 'ember'},
+  'cursed-indigo': {scrubber: 'ink'},
+  'matcha-sanctuary': {scrubber: 'leaf', texture: 'paper'},
+  'dualsense-pulse': {scrubber: 'pulse', texture: 'glass'},
+  'erdtree-gold': {scrubber: 'gold'},
+  'leviathan-frost': {scrubber: 'frost', texture: 'frost'},
+  'vice-horizon': {scrubber: 'neon'},
+  'dark-prism': {scrubber: 'spectrum'},
+  'heavy-chrome': {scrubber: 'eq', texture: 'metal'},
+  'midnight-lofi': {scrubber: 'lofi'},
+};
+
 export function skinTokens(skin: ThemeSkin): Record<string, string> {
   return {
     '--canvas': skin.canvas, '--surface': skin.surface, '--surface-raised': skin.surface,
@@ -54,8 +80,13 @@ const tokenNames = Object.keys(skinTokens(THEME_SKINS[0]));
 export function applySkin(root: HTMLElement, id: SkinId | null) {
   const skin = getThemeSkin(id);
   for (const name of tokenNames) root.style.removeProperty(name);
+  delete root.dataset.scrubber;
+  delete root.dataset.texture;
   if (!skin) { delete root.dataset.skin; return; }
   root.dataset.skin = skin.id;
+  const look = SKIN_APPEARANCE[skin.id];
+  root.dataset.scrubber = look.scrubber;
+  if (look.texture) root.dataset.texture = look.texture;
   // Keep existing dark-mode component treatments while changing their semantic tokens.
   root.dataset.theme = 'dark';
   for (const [name, value] of Object.entries(skinTokens(skin))) root.style.setProperty(name, value);

@@ -11,6 +11,20 @@ export const CROSSFADE_MS = 600;
 /** Frames slower than this (≈36 fps) count as poor; three seconds of poor frames at Full drops to Low. */
 export const POOR_FRAME_MS = 28;
 export const POOR_WINDOW_MS = 3000;
+/**
+ * Large, blurry, slow layers are pixel-fill bound (dozens of ms per frame on software-rasterised canvases).
+ * They render into an off-DOM buffer at 1/8 resolution, at most 15 times a second, and are composited with
+ * one upscaled copy beneath the detailed layers. The result is visually identical and ~20× cheaper.
+ */
+export const SOFT_MODULES: ReadonlySet<string> = new Set(['gradient-drift', 'glow-pulse']);
+export const SOFT_SCALE = 1 / 8;
+export const SOFT_INTERVAL_MS = 66;
+/**
+ * Low sleeps on a timer between frames instead of waking on every vsync and skipping: an idle rAF loop alone
+ * keeps the renderer, compositor and GPU busy at display rate. The timer ends a few ms early so the following
+ * rAF lands on the next vsync after the frame interval.
+ */
+export const LOW_SLEEP_MS = 1000 / LEVEL_PROFILE.low.fps - 8;
 
 type Canvas2D = {width: number; height: number; getContext(type: '2d'): CanvasRenderingContext2D | null};
 
@@ -19,13 +33,22 @@ export interface EngineHost {
   surface: Surface;
   raf?: (cb: (time: number) => void) => number;
   caf?: (id: number) => void;
+  timeout?: (cb: () => void, ms: number) => number;
+  clearTimeout?: (id: number) => void;
   dpr?: () => number;
   size?: () => {width: number; height: number};
   sprite?: ModuleContext['sprite'];
+  /** Off-DOM buffer for soft layers; defaults to OffscreenCanvas. Returning null draws them directly. */
+  buffer?: (width: number, height: number) => Canvas2D | null;
   onDegrade?: () => void;
 }
 
-interface LiveLayer {instance: FxInstance; ctx: ModuleContext; intensity: number; alpha: number; target: number}
+interface LiveLayer {instance: FxInstance; ctx: ModuleContext; intensity: number; alpha: number; target: number; soft: boolean}
+
+function offscreenBuffer(width: number, height: number): Canvas2D | null {
+  if (typeof OffscreenCanvas === 'undefined') return null;
+  return new OffscreenCanvas(width, height) as unknown as Canvas2D;
+}
 
 function offscreenSprite(width: number, height: number, paint: (g: CanvasRenderingContext2D) => void) {
   if (typeof OffscreenCanvas === 'undefined') return null;
@@ -51,6 +74,9 @@ export class ThemeFxEngine {
   #g: CanvasRenderingContext2D | null;
   #raf: (cb: (time: number) => void) => number;
   #caf: (id: number) => void;
+  #timeout: (cb: () => void, ms: number) => number;
+  #clearTimeout: (id: number) => void;
+  #timerId = 0;
   #level: FxLevel = 'low';
   #scene: SceneConfig | null = null;
   #palette: Palette | null = null;
@@ -67,6 +93,8 @@ export class ThemeFxEngine {
   #dpr = 1;
   #pointer = {x: 0, y: 0, active: false};
   #state = {playing: false};
+  #soft: Canvas2D | null | undefined;
+  #softAt = -Infinity;
   /** Frames actually drawn — read by tests and the E2E harness. */
   frames = 0;
 
@@ -75,10 +103,12 @@ export class ThemeFxEngine {
     this.#g = host.canvas.getContext('2d');
     this.#raf = host.raf ?? (cb => globalThis.requestAnimationFrame(cb));
     this.#caf = host.caf ?? (id => globalThis.cancelAnimationFrame(id));
+    this.#timeout = host.timeout ?? ((cb, ms) => globalThis.setTimeout(cb, ms) as unknown as number);
+    this.#clearTimeout = host.clearTimeout ?? (id => globalThis.clearTimeout(id));
     this.resize();
   }
 
-  get running() { return this.#rafId !== 0; }
+  get running() { return this.#rafId !== 0 || this.#timerId !== 0; }
   get level() { return this.#level; }
   get pauseReasons() { return [...this.#pauses]; }
   get layerCount() { return this.#layers.length; }
@@ -132,6 +162,8 @@ export class ThemeFxEngine {
     this.#dpr = clamp(this.#host.dpr?.() ?? globalThis.devicePixelRatio ?? 1, 1, LEVEL_PROFILE[this.#level].dprCap);
     this.#host.canvas.width = Math.round(this.#width * this.#dpr);
     this.#host.canvas.height = Math.round(this.#height * this.#dpr);
+    this.#soft = undefined;
+    this.#softAt = -Infinity;
     for (const layer of this.#layers) {
       layer.ctx.width = this.#width;
       layer.ctx.height = this.#height;
@@ -164,8 +196,22 @@ export class ThemeFxEngine {
   #frame = (time: number) => {
     this.#rafId = 0;
     if (!this.#shouldRun()) return;
-    this.#rafId = this.#raf(this.#frame);
-    this.step(time);
+    let drew = false;
+    try {
+      drew = this.step(time);
+    } finally {
+      // Schedule even if a module threw, so one bad frame never silently stops the scene.
+      if (this.#shouldRun() && !this.#rafId && !this.#timerId) {
+        if (drew && this.#level === 'low') {
+          this.#timerId = this.#timeout(() => {
+            this.#timerId = 0;
+            if (this.#shouldRun() && !this.#rafId) this.#rafId = this.#raf(this.#frame);
+          }, LOW_SLEEP_MS);
+        } else {
+          this.#rafId = this.#raf(this.#frame);
+        }
+      }
+    }
     if (!this.#layers.length) this.#sync();
   };
 
@@ -180,14 +226,38 @@ export class ThemeFxEngine {
     if (!g) return;
     g.setTransform(this.#dpr, 0, 0, this.#dpr, 0, 0);
     g.clearRect(0, 0, this.#width, this.#height);
-    for (const layer of this.#layers) {
-      const alpha = layer.alpha * layer.intensity;
-      if (alpha <= 0.001) continue;
-      g.save();
-      layer.instance.draw(g, alpha);
-      g.restore();
+    const softBuffer = this.#layers.some(layer => layer.soft) ? this.#softBuffer() : null;
+    if (softBuffer) {
+      const now = this.#clock * 1000;
+      if (now - this.#softAt >= SOFT_INTERVAL_MS) {
+        this.#softAt = now;
+        const sg = softBuffer.getContext('2d')!;
+        sg.setTransform(1, 0, 0, 1, 0, 0);
+        sg.clearRect(0, 0, softBuffer.width, softBuffer.height);
+        sg.setTransform(softBuffer.width / this.#width, 0, 0, softBuffer.height / this.#height, 0, 0);
+        for (const layer of this.#layers) if (layer.soft) this.#paint(sg, layer);
+      }
+      g.drawImage(softBuffer as unknown as CanvasImageSource, 0, 0, this.#width, this.#height);
     }
+    for (const layer of this.#layers) if (!softBuffer || !layer.soft) this.#paint(g, layer);
     this.frames++;
+  }
+
+  #paint(g: CanvasRenderingContext2D, layer: LiveLayer) {
+    const alpha = layer.alpha * layer.intensity;
+    if (alpha <= 0.001) return;
+    g.save();
+    layer.instance.draw(g, alpha);
+    g.restore();
+  }
+
+  #softBuffer() {
+    if (this.#soft === undefined) {
+      const make = this.#host.buffer ?? offscreenBuffer;
+      this.#soft = make(Math.max(8, Math.ceil(this.#width * SOFT_SCALE)), Math.max(8, Math.ceil(this.#height * SOFT_SCALE)));
+      if (this.#soft && !this.#soft.getContext('2d')) this.#soft = null;
+    }
+    return this.#soft;
   }
 
   #watch(elapsed: number) {
@@ -216,7 +286,7 @@ export class ThemeFxEngine {
         pointer: this.#pointer, state: this.#state,
         sprite: this.#host.sprite ?? offscreenSprite,
       };
-      live.push({instance: MODULES[layer.module](ctx), ctx, intensity, alpha, target: 1});
+      live.push({instance: MODULES[layer.module](ctx), ctx, intensity, alpha, target: 1, soft: SOFT_MODULES.has(layer.module)});
     });
     return live;
   }
@@ -225,13 +295,15 @@ export class ThemeFxEngine {
 
   #sync() {
     const run = this.#shouldRun();
-    if (run && !this.#rafId) {
+    if (run && !this.running) {
       // Restart timing so a resume never produces one giant catch-up step.
       this.#last = 0;
       this.#rafId = this.#raf(this.#frame);
-    } else if (!run && this.#rafId) {
-      this.#caf(this.#rafId);
+    } else if (!run) {
+      if (this.#rafId) this.#caf(this.#rafId);
+      if (this.#timerId) this.#clearTimeout(this.#timerId);
       this.#rafId = 0;
+      this.#timerId = 0;
     }
   }
 }

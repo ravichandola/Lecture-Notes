@@ -26,24 +26,33 @@ function fakeContext(log = {calls: 0, nonFinite: []}) {
   });
 }
 
-function harness({surface = 'player', size = {width: 1280, height: 800}, dpr = 2, onDegrade} = {}) {
+function harness({surface = 'player', size = {width: 1280, height: 800}, dpr = 2, onDegrade, buffer} = {}) {
   const frames = [];
+  const timers = [];
   const cancelled = new Set();
-  let id = 0;
+  let id = 0, now = 0, rafRequests = 0;
   const g = fakeContext();
   const canvas = {width: 0, height: 0, getContext: () => g};
   const engine = new ThemeFxEngine({
-    canvas, surface, size: () => size, dpr: () => dpr, sprite: () => null, onDegrade,
-    raf: cb => { frames.push({id: ++id, cb}); return id; },
+    canvas, surface, size: () => size, dpr: () => dpr, sprite: () => null, onDegrade, buffer: buffer ?? (() => null),
+    raf: cb => { rafRequests++; frames.push({id: ++id, cb}); return id; },
     caf: n => cancelled.add(n),
+    timeout: (cb, ms) => { timers.push({id: ++id, due: now + ms, cb}); return id; },
+    clearTimeout: n => cancelled.add(n),
   });
-  /** Runs pending rAF callbacks at `time`, like one display refresh. */
+  /** Fires timers due by `time`, then pending rAF callbacks — like one display refresh at `time`. */
   function tick(time) {
+    now = time;
+    for (const t of timers.splice(0)) {
+      if (cancelled.has(t.id)) continue;
+      if (t.due <= time) t.cb(); else timers.push(t);
+    }
     const due = frames.splice(0).filter(f => !cancelled.has(f.id));
     for (const f of due) f.cb(time);
     return due.length;
   }
-  return {engine, canvas, g, tick, pending: () => frames.filter(f => !cancelled.has(f.id)).length};
+  const live = list => list.filter(f => !cancelled.has(f.id)).length;
+  return {engine, canvas, g, tick, pending: () => live(frames) + live(timers), rafRequests: () => rafRequests};
 }
 
 const skin = THEME_SKINS.find(s => s.id === 'gotham-noir');
@@ -96,6 +105,32 @@ test('engine starts with a scene, throttles Low to 30 fps, and caps devicePixelR
   const before = engine.frames;
   for (let t = 2000; t <= 3000; t += 1000 / 60) tick(t);
   assert.ok(engine.frames - before >= 58, 'full runs at display rate');
+});
+
+test('Low sleeps on a timer between frames instead of waking every vsync', () => {
+  const low = harness();
+  low.engine.setScene(scene, palette);
+  for (let t = 0; t <= 1000; t += 1000 / 60) low.tick(t);
+  assert.ok(low.rafRequests() <= 34, `low requested ${low.rafRequests()} animation frames in 1s`);
+  assert.ok(low.engine.frames >= 29, 'still draws ~30 fps');
+
+  const full = harness();
+  full.engine.setLevel('full');
+  full.engine.setScene(scene, palette);
+  for (let t = 0; t <= 1000; t += 1000 / 60) full.tick(t);
+  assert.ok(full.rafRequests() >= 58);
+});
+
+test('soft layers render into a low-res buffer at most ~15 times a second', () => {
+  const softCalls = {count: 0};
+  const softCtx = fakeContext();
+  const buffer = (w, h) => ({width: w, height: h, getContext: () => new Proxy(softCtx, {get: (t, k) => k === 'clearRect' ? (() => softCalls.count++) : t[k]})});
+  const {engine, tick} = harness({buffer});
+  engine.setLevel('full');
+  engine.setScene(sceneFor('cursed-indigo'), paletteFor(THEME_SKINS.find(s => s.id === 'cursed-indigo')), {crossfade: false});
+  for (let t = 0; t <= 1000; t += 1000 / 60) tick(t);
+  assert.ok(softCalls.count >= 13 && softCalls.count <= 17, `soft buffer redrawn ${softCalls.count}× in 1s`);
+  assert.ok(engine.frames >= 58, 'main canvas still runs at full rate');
 });
 
 test('pause reasons stop the loop and only clear together; resume does not jump time', () => {

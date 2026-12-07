@@ -1,7 +1,7 @@
 import type {FxModule, ModuleContext, Params} from '../types.ts';
 import {TAU, color, count, glowSprite, num, str} from '../util.ts';
 
-type Shape = 'dot' | 'glow' | 'flake' | 'leaf' | 'ember' | 'candle' | 'bokeh';
+type Shape = 'dot' | 'glow' | 'flake' | 'leaf' | 'ember' | 'candle' | 'bokeh' | 'geo';
 interface Drifter {x: number; y: number; vy: number; size: number; phase: number; alpha: number; rot: number; spin: number; tint: number}
 
 /**
@@ -63,7 +63,26 @@ function drifters(defaults: Params): FxModule {
           const flick = twinkle ? 1 - twinkle * (0.5 + 0.5 * Math.sin(now * 1.1 * TAU * (0.6 + d.phase / TAU) + d.phase)) : 1;
           g.globalAlpha = alpha * d.alpha * flick;
           const sprite = sprites[d.tint];
-          if (shape === 'leaf') {
+          if (shape === 'geo') {
+            // Outlined circle / diamond / hexagon with a faint halo — generic geometry, no console glyphs.
+            const sides = [0, 4, 6][Math.floor(d.phase) % 3];
+            if (sprite) {
+              const s = d.size * 5;
+              g.globalAlpha = alpha * d.alpha * 0.35;
+              g.drawImage(sprite, d.x - s / 2, d.y - s / 2, s, s);
+              g.globalAlpha = alpha * d.alpha;
+            }
+            g.strokeStyle = colors[d.tint];
+            g.lineWidth = 1.4;
+            g.beginPath();
+            if (!sides) g.arc(d.x, d.y, d.size, 0, TAU);
+            else for (let k = 0; k <= sides; k++) {
+              const a = d.rot + (k / sides) * TAU;
+              const x = d.x + Math.cos(a) * d.size, y = d.y + Math.sin(a) * d.size;
+              if (k) g.lineTo(x, y); else g.moveTo(x, y);
+            }
+            g.stroke();
+          } else if (shape === 'leaf') {
             g.fillStyle = colors[d.tint];
             g.save();
             g.translate(d.x, d.y);

@@ -1,5 +1,10 @@
 /* ThemeFX ambient layer. Sits behind all content (z-index -1 under a transparent body) and never takes input. */
-:root[data-fx] body { background: transparent; }
+/* body.study-page is listed so this beats Study Studio's own skin-aware background rule. */
+:root[data-fx] body,
+:root[data-fx] body.study-page { background: transparent; }
+
+/* The player's video-sampled glow would otherwise flood the margins and drown the theme scene. */
+:root:is([data-fx="low"], [data-fx="full"], [data-fx="static"]) .player-video-wrap.has-ambient .player-ambient-canvas { opacity: .38; }
 
 .theme-fx-layer {
   position: fixed;
@@ -58,4 +63,147 @@
 }
 @media print {
   .theme-fx-layer { display: none; }
+}
+
+/* ── Themed scrubber ───────────────────────────────────────────────────────────────────────────
+   Each skin sets a handful of tokens; one set of rules applies them. Animated tokens only run when
+   theme effects are on (Low/Full) — Off and reduced motion get the same look, perfectly still. */
+:root[data-scrubber] .player-scrubber-segments { height: var(--scrub-height, 4px); }
+:root[data-scrubber] .player-scrubber.is-dragging .player-scrubber-segments { height: calc(var(--scrub-height, 4px) + 2px); }
+:root[data-scrubber] .player-scrubber-seg { overflow: visible; background: var(--scrub-track, rgba(255, 255, 255, .22)); }
+:root[data-scrubber] .player-scrubber-hoverfill,
+:root[data-scrubber] .player-scrubber-buffered { border-radius: 999px; }
+:root[data-scrubber] .player-scrubber-played {
+  background: var(--scrub-fill);
+  background-size: var(--scrub-size, 100% 100%);
+  box-shadow: var(--scrub-glow, none);
+}
+:root[data-scrubber] .player-scrubber-thumb {
+  width: var(--scrub-thumb-w, 13px);
+  height: var(--scrub-thumb-h, 13px);
+  border-radius: var(--scrub-thumb-radius, 50%);
+  background: var(--scrub-thumb, #fff);
+  box-shadow: var(--scrub-thumb-glow, 0 1px 4px rgba(0, 0, 0, .45));
+  clip-path: var(--scrub-thumb-clip, none);
+}
+:root:is([data-fx="low"], [data-fx="full"])[data-scrubber] .player-scrubber-played { animation: var(--scrub-anim, none); }
+
+:root[data-scrubber="steel"] {
+  --scrub-fill: linear-gradient(90deg, #475569, #cbd5e1 75%, #f1f5f9);
+  --scrub-glow: 0 0 6px rgba(203, 213, 225, .35);
+  --scrub-thumb: linear-gradient(#f1f5f9, #94a3b8); --scrub-thumb-w: 6px; --scrub-thumb-h: 16px; --scrub-thumb-radius: 2px;
+}
+:root[data-scrubber="thread"] {
+  --scrub-height: 3px;
+  --scrub-fill: linear-gradient(90deg, rgba(248, 250, 252, .55), #f8fafc);
+  --scrub-thumb-w: 9px; --scrub-thumb-h: 9px;
+  --scrub-thumb-glow: 0 0 0 3px color-mix(in srgb, var(--skin-accent) 45%, transparent), 0 0 0 6px color-mix(in srgb, var(--skin-accent) 15%, transparent);
+}
+:root[data-scrubber="gold"] {
+  --scrub-fill: linear-gradient(90deg, #b45309, #fde68a 40%, #fffbeb 50%, #fde68a 60%, #d97706);
+  --scrub-size: 220% 100%;
+  --scrub-glow: 0 0 8px rgba(253, 230, 138, .4);
+  --scrub-thumb: #fffbeb; --scrub-thumb-glow: 0 0 8px rgba(253, 230, 138, .7);
+  --scrub-anim: fx-scrub-shimmer 6s linear infinite;
+}
+:root[data-scrubber="blade"] {
+  --scrub-height: 5px;
+  --scrub-track: rgba(255, 255, 255, .12);
+  --scrub-fill: linear-gradient(to bottom, var(--skin-accent), #fff 35% 65%, var(--skin-accent));
+  --scrub-glow: 0 0 6px var(--skin-accent), 0 0 14px color-mix(in srgb, var(--skin-accent) 55%, transparent);
+  --scrub-thumb: linear-gradient(90deg, #334155, #94a3b8 45%, #334155); --scrub-thumb-w: 8px; --scrub-thumb-h: 18px; --scrub-thumb-radius: 2px;
+  --scrub-anim: fx-scrub-hum 2.6s ease-in-out infinite alternate;
+}
+:root[data-scrubber="frost"] {
+  --scrub-fill: repeating-linear-gradient(90deg, rgba(255, 255, 255, .55) 0 1px, transparent 1px 7px), linear-gradient(90deg, #7dd3fc, #e0f2fe 70%, #f8fafc);
+  --scrub-glow: 0 0 7px rgba(186, 230, 253, .5);
+  --scrub-thumb: #f8fafc; --scrub-thumb-w: 14px; --scrub-thumb-h: 14px; --scrub-thumb-radius: 0;
+  --scrub-thumb-clip: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+:root[data-scrubber="neon"] {
+  --scrub-fill: linear-gradient(90deg, var(--skin-accent), var(--skin-secondary));
+  --scrub-glow: 0 0 6px var(--skin-accent), 0 0 12px color-mix(in srgb, var(--skin-secondary) 50%, transparent);
+  --scrub-thumb-glow: 0 0 8px var(--skin-accent);
+}
+:root[data-scrubber="ember"] {
+  --scrub-fill: linear-gradient(90deg, #7f1d1d, #ea580c 55%, #fdba74);
+  --scrub-glow: 0 0 8px rgba(253, 186, 116, .5);
+  --scrub-thumb: #fff7ed; --scrub-thumb-glow: 0 0 9px rgba(249, 115, 22, .7);
+  --scrub-anim: fx-scrub-flicker 2.2s ease-in-out infinite alternate;
+}
+:root[data-scrubber="ink"] {
+  --scrub-fill: linear-gradient(90deg, #312e81, #6d28d9 55%, var(--skin-secondary));
+  --scrub-glow: 0 0 8px rgba(165, 180, 252, .45);
+  --scrub-thumb-glow: 0 0 9px rgba(167, 139, 250, .8);
+  --scrub-anim: fx-scrub-hum 3.4s ease-in-out infinite alternate;
+}
+:root[data-scrubber="leaf"] {
+  --scrub-height: 5px;
+  --scrub-fill: linear-gradient(90deg, #4d7c0f, #a3e635 70%, #bef264);
+  --scrub-thumb: #ecfccb; --scrub-thumb-w: 15px; --scrub-thumb-h: 10px; --scrub-thumb-radius: 0 100% 0 100%;
+}
+:root[data-scrubber="pulse"] {
+  --scrub-fill: linear-gradient(90deg, #1d4ed8, #93c5fd);
+  --scrub-glow: 0 0 8px rgba(147, 197, 253, .55);
+  --scrub-thumb-glow: 0 0 0 3px rgba(147, 197, 253, .35), 0 0 10px rgba(147, 197, 253, .7);
+  --scrub-anim: fx-scrub-hum 2.8s ease-in-out infinite alternate;
+}
+:root[data-scrubber="spectrum"] {
+  --scrub-fill: var(--skin-spectrum);
+  --scrub-glow: 0 0 8px rgba(216, 180, 254, .4);
+}
+:root[data-scrubber="eq"] {
+  --scrub-height: 6px;
+  --scrub-track: repeating-linear-gradient(90deg, rgba(255, 255, 255, .2) 0 4px, transparent 4px 6px);
+  --scrub-fill: repeating-linear-gradient(90deg, #e2e8f0 0 4px, transparent 4px 6px);
+  --scrub-thumb: var(--skin-secondary); --scrub-thumb-w: 4px; --scrub-thumb-h: 16px; --scrub-thumb-radius: 1px;
+}
+:root[data-scrubber="lofi"] {
+  --scrub-height: 5px;
+  --scrub-fill: linear-gradient(90deg, #c4b5fd, #f9a8d4);
+  --scrub-glow: 0 0 10px rgba(249, 168, 212, .3);
+  --scrub-thumb: #fdf2f8;
+}
+:root[data-scrubber="sunrise"] {
+  --scrub-fill: linear-gradient(90deg, #f97316, #ffca80 60%, #fda4af);
+  --scrub-glow: 0 0 8px rgba(255, 202, 128, .4);
+}
+:root[data-scrubber="starlight"] {
+  --scrub-fill: radial-gradient(circle, rgba(255, 255, 255, .9) 0 .7px, transparent 1.2px) 0 50% / 9px 100%, linear-gradient(90deg, #6366f1, #c4b5fd);
+  --scrub-glow: 0 0 7px rgba(196, 181, 253, .45);
+}
+@keyframes fx-scrub-shimmer { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+/* Slow (≤0.4 Hz) brightness drift: reads as a living light, never as flashing. */
+@keyframes fx-scrub-hum { from { filter: brightness(.94); } to { filter: brightness(1.12); } }
+@keyframes fx-scrub-flicker { 0% { filter: brightness(.95); } 40% { filter: brightness(1.08); } 100% { filter: brightness(1); } }
+
+/* ── Reading-surface textures ──────────────────────────────────────────────────────────────────
+   Background-image only (≤8 % light), layered over each surface's own colour so text contrast holds. */
+:root[data-texture] :is(.note-section, .study-context-bar, .workspace, .flashcards-workspace, .study-practice-panel,
+  .user-note-card, .player-landing, .player-sidebar, .player-header) {
+  background-image: var(--texture);
+}
+:root[data-texture="parchment"] {
+  --texture: radial-gradient(ellipse at 15% 0%, rgba(252, 211, 140, .07), transparent 60%),
+    radial-gradient(ellipse at 100% 100%, rgba(120, 53, 15, .14), transparent 55%),
+    repeating-linear-gradient(2deg, rgba(252, 211, 140, .02) 0 1px, transparent 1px 4px);
+}
+:root[data-texture="frost"] {
+  --texture: linear-gradient(180deg, rgba(248, 250, 252, .06), transparent 38%),
+    radial-gradient(ellipse at 0% 0%, rgba(186, 230, 253, .08), transparent 45%),
+    radial-gradient(ellipse at 100% 0%, rgba(186, 230, 253, .05), transparent 35%);
+}
+:root[data-texture="frost"] :is(.note-section, .study-context-bar, .workspace, .player-landing, .player-header) {
+  box-shadow: inset 0 1px 0 rgba(248, 250, 252, .08);
+}
+:root[data-texture="metal"] {
+  --texture: repeating-linear-gradient(90deg, rgba(255, 255, 255, .016) 0 1px, transparent 1px 2px, rgba(0, 0, 0, .03) 2px 3px),
+    linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 45%, rgba(255, 255, 255, .02));
+}
+:root[data-texture="glass"] {
+  --texture: linear-gradient(135deg, rgba(255, 255, 255, .06), transparent 42%),
+    linear-gradient(315deg, color-mix(in srgb, var(--skin-accent) 6%, transparent), transparent 40%);
+}
+:root[data-texture="paper"] {
+  --texture: radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--skin-accent) 7%, transparent), transparent 55%);
 }
