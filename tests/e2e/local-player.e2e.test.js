@@ -199,12 +199,28 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     await playerPage.waitForSelector('#player-shortcuts-modal', {timeout: 5000});
     await playerPage.keyboard.press('Escape');
 
-    // Left slide-over drawer is hidden by default until toggled open.
-    assert.equal(await playerPage.locator('#player-drawer').count(), 0);
+    // Left sliding drawer starts collapsed (aria-hidden) and pushes the stage beside it when opened.
+    assert.equal(await playerPage.getAttribute('#player-drawer', 'aria-hidden'), 'true');
     await playerPage.click('#player-drawer-toggle');
-    await playerPage.waitForSelector('#player-drawer', {timeout: 5000});
+    await playerPage.waitForFunction(
+      () => document.getElementById('player-drawer')?.getAttribute('aria-hidden') === 'false',
+      undefined,
+      {timeout: 5000},
+    );
+    await playerPage.waitForFunction(() => {
+      const drawer = document.getElementById('player-drawer')?.getBoundingClientRect();
+      const workspace = document.querySelector('.player-workspace')?.getBoundingClientRect();
+      return Boolean(drawer && workspace && drawer.width >= 300 && workspace.left >= drawer.right - 2);
+    }, undefined, {timeout: 5000});
+
+    // Verify tab order: Chapters -> Up next -> Transcript.
+    const tabIds = await playerPage.evaluate(() =>
+      Array.from(document.querySelectorAll('.player-sidebar-tabs button')).map(btn => btn.id),
+    );
+    assert.deepEqual(tabIds, ['player-tab-chapters', 'player-tab-playlist', 'player-tab-transcript']);
 
     // Synced transcript drawer search, click-to-seek, and non-overlapping cue row layout.
+    await playerPage.click('#player-tab-transcript');
     await playerPage.fill('#player-transcript-search', 'cleanly');
     await playerPage.waitForSelector('.player-cue-row', {timeout: 5000});
     await playerPage.click('.player-cue-row');
@@ -227,12 +243,9 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     await playerPage.click('#player-tab-playlist');
     await playerPage.waitForSelector('#player-add-queue-btn', {timeout: 5000});
     const sidebarLayoutOk = await playerPage.evaluate(() => {
-      const drawer = document.querySelector('#player-drawer');
       const aside = document.querySelector('.player-sidebar');
       const tabs = document.querySelector('.player-sidebar-tabs');
-      if (!drawer || !aside || !tabs) return false;
-      const drawerRect = drawer.getBoundingClientRect();
-      if (drawerRect.left > 2) return false;
+      if (!aside || !tabs) return false;
       const asideRect = aside.getBoundingClientRect();
       return Array.from(tabs.querySelectorAll('button')).every(btn => {
         const r = btn.getBoundingClientRect();
@@ -241,13 +254,28 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     });
     assert.equal(sidebarLayoutOk, true);
 
-    // Pressing Escape dismisses the left drawer cleanly so the player stays focused.
+    // Pressing Escape collapses the sliding drawer cleanly.
     await playerPage.keyboard.press('Escape');
-    await playerPage.waitForSelector('#player-drawer', {state: 'detached', timeout: 5000});
+    await playerPage.waitForFunction(
+      () => document.getElementById('player-drawer')?.getAttribute('aria-hidden') === 'true',
+      undefined,
+      {timeout: 5000},
+    );
 
     // Direct slide capture from player top bar adds timeline marker.
     await playerPage.click('#player-capture-btn');
     await playerPage.waitForSelector('.player-timeline-marker.is-frame', {timeout: 5000});
+
+    // End of video shows YouTube-style Replay / Browse screen when queue has no next item.
+    await playerPage.evaluate(() => {
+      const video = document.getElementById('local-video-element');
+      video?.dispatchEvent(new Event('ended'));
+    });
+    await playerPage.waitForSelector('#player-end-screen', {timeout: 5000});
+    assert.equal(await playerPage.locator('#player-end-replay').count(), 1);
+    assert.equal(await playerPage.locator('#player-end-pick-local').count(), 1);
+    await playerPage.click('#player-end-replay');
+    await playerPage.waitForSelector('#player-end-screen', {state: 'detached', timeout: 5000});
 
     // Settings popover: drill down to Playback speed, pick 1.5x, toggle switch, dismiss with Escape.
     await playerPage.click('#player-settings-btn');

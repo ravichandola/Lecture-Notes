@@ -54,20 +54,8 @@ export function PlayerSidebar({
     }
   }, [activeTab, followScroll, query, activeRow]);
 
-  return <aside className="player-sidebar" aria-label="Transcript, chapters, and playlist">
+  return <aside className="player-sidebar" aria-label="Chapters, queue, and transcript">
     <div className="player-sidebar-tabs" role="tablist">
-      <button
-        id="player-tab-transcript"
-        type="button"
-        role="tab"
-        aria-selected={activeTab === 'transcript'}
-        className={activeTab === 'transcript' ? 'is-active' : undefined}
-        onClick={() => onSelectTab('transcript')}
-      >
-        <PlayerIcon name="captions" size={14} />
-        <span className="player-tab-label">Transcript</span>
-        {rows.length > 0 && <span className="player-tab-count">{rows.length}</span>}
-      </button>
       <button
         id="player-tab-chapters"
         type="button"
@@ -94,6 +82,18 @@ export function PlayerSidebar({
           {playlistCount > 0 && <span className="player-tab-count">{playlistCount}</span>}
         </button>
       )}
+      <button
+        id="player-tab-transcript"
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'transcript'}
+        className={activeTab === 'transcript' ? 'is-active' : undefined}
+        onClick={() => onSelectTab('transcript')}
+      >
+        <PlayerIcon name="captions" size={14} />
+        <span className="player-tab-label">Transcript</span>
+        {rows.length > 0 && <span className="player-tab-count">{rows.length}</span>}
+      </button>
     </div>
 
     {activeTab === 'transcript' && (

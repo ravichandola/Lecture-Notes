@@ -21,7 +21,8 @@ export function PlayerIcon({name, size = 20}: {
     | 'chapters'
     | 'close'
     | 'menu'
-    | 'back';
+    | 'back'
+    | 'replay';
   size?: number;
 }) {
   const common = {width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true as const};
@@ -70,5 +71,7 @@ export function PlayerIcon({name, size = 20}: {
       return <svg {...common}><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" /></svg>;
     case 'back':
       return <svg {...common}><path d="M15 6l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+    case 'replay':
+      return <svg {...common}><path d="M4 12a8 8 0 102.3-5.6L4 8.5M4 4v4.5h4.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg>;
   }
 }

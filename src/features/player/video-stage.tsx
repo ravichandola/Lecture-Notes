@@ -38,6 +38,7 @@ interface VideoStageProps {
   onToggleTheater: () => void;
   onSeek: (time: number) => void;
   onCaptureSlide?: () => void;
+  onEnded?: () => void;
   renderScrubber?: (helpers: {
     currentTime: number;
     duration: number;
@@ -48,6 +49,7 @@ interface VideoStageProps {
   topRightSlot?: ReactNode;
   captionsOverlaySlot?: ReactNode;
   playlistControlsSlot?: ReactNode;
+  endOverlaySlot?: ReactNode;
 }
 
 export function VideoStage({
@@ -77,11 +79,13 @@ export function VideoStage({
   onToggleTheater,
   onSeek,
   onCaptureSlide,
+  onEnded,
   renderScrubber,
   settingsSlot,
   topRightSlot,
   captionsOverlaySlot,
   playlistControlsSlot,
+  endOverlaySlot,
 }: VideoStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -326,6 +330,7 @@ export function VideoStage({
         const video = event.currentTarget;
         if (!Number.isFinite(video.duration) && video.currentTime > 0) onDurationChange?.(video.currentTime);
         onPlayStateChange(true);
+        onEnded?.();
       }}
     >
       {trackUrl && <track kind="captions" label="Lecture transcript" src={trackUrl} default />}
@@ -359,6 +364,8 @@ export function VideoStage({
     </div>
 
     {captionsOverlaySlot}
+
+    {endOverlaySlot}
 
     {centerFlash && (
       <div className="player-center-flash" key={centerFlash + '-' + Math.floor(currentTime)} aria-hidden="true">
