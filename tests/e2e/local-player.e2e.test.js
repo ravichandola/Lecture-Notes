@@ -201,6 +201,25 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     // Direct slide capture from player top bar adds timeline marker.
     await playerPage.click('#player-capture-btn');
     await playerPage.waitForSelector('.player-timeline-marker.is-frame', {timeout: 5000});
+
+    // Settings popover: drill down to Playback speed, pick 1.5x, toggle switch, dismiss with Escape.
+    await playerPage.click('#player-settings-btn');
+    await playerPage.waitForSelector('#player-settings-menu', {timeout: 5000});
+    await playerPage.locator('#player-settings-menu button', {hasText: 'Playback speed'}).click();
+    await playerPage.locator('#player-settings-menu button', {hasText: '1.5x'}).click();
+    await playerPage.waitForFunction(() => {
+      const video = document.getElementById('local-video-element');
+      return video && Math.abs(video.playbackRate - 1.5) < 0.01;
+    }, undefined, {timeout: 5000});
+    const loopSwitch = playerPage.locator('#player-settings-menu button[role="switch"]', {hasText: 'Loop current video'});
+    await loopSwitch.click();
+    await playerPage.waitForFunction(
+      () => document.querySelector('#player-settings-menu button[role="switch"]')?.getAttribute('aria-checked') === 'true',
+      undefined,
+      {timeout: 5000},
+    );
+    await playerPage.keyboard.press('Escape');
+    await playerPage.waitForSelector('#player-settings-menu', {state: 'detached', timeout: 5000});
   } finally {
     await context.close();
     rmSync(userDataDir, {recursive: true, force: true});

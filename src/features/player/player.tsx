@@ -17,6 +17,7 @@ import {readCaption, readChapters, readScreenshot} from '../../platform/storage/
 import {BrandMark} from '../../ui/brand-icon.tsx';
 import {useTheme} from '../../ui/theme.ts';
 import {PlayerIcon} from './player-icons.tsx';
+import {PlayerSettingsMenu} from './player-settings-menu.tsx';
 import {Scrubber} from './scrubber.tsx';
 import type {TimelineMarker} from './scrubber.tsx';
 import {PlayerSidebar} from './player-sidebar.tsx';
@@ -147,6 +148,7 @@ function LocalPlayerApp() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const subtitleInputRef = useRef<HTMLInputElement | null>(null);
+  const gearWrapRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const pendingSeekRef = useRef(initialSeek);
   const currentWindowIdRef = useRef<number | undefined>(undefined);
@@ -165,6 +167,17 @@ function LocalPlayerApp() {
     rows,
     fullTrack: rows.length > 0,
   };
+
+  useEffect(() => {
+    if (!gearOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (gearWrapRef.current && !gearWrapRef.current.contains(event.target as Node)) {
+        setGearOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [gearOpen]);
 
   useEffect(() => {
     const api = (globalThis as {chrome?: {windows?: {getCurrent?: () => Promise<{id?: number}>}}}).chrome;
@@ -930,7 +943,7 @@ function LocalPlayerApp() {
               </div>
             )}
             settingsSlot={
-              <div className="player-gear-wrap">
+              <div className="player-gear-wrap" ref={gearWrapRef}>
                 <button
                   id="player-settings-btn"
                   type="button"
@@ -943,74 +956,25 @@ function LocalPlayerApp() {
                   <PlayerIcon name="settings" size={19} />
                 </button>
                 {gearOpen && (
-                  <div id="player-settings-menu" className="player-gear-menu" role="dialog" aria-label="Player settings">
-                    <div className="player-gear-section">
-                      <strong>Playback speed</strong>
-                      <div className="player-gear-pills">
-                        {PLAYBACK_SPEEDS.map(rate => (
-                          <button
-                            key={rate}
-                            type="button"
-                            className={playbackRate === rate ? 'is-active' : undefined}
-                            onClick={() => applySpeed(rate)}
-                          >
-                            {rate}x
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="player-gear-section">
-                      <strong>A–B Repeat loop</strong>
-                      <div className="player-gear-pills">
-                        <button type="button" onClick={() => setLoopAb(prev => ({...prev, start: currentTime}))}>
-                          Set A ({loopAb.start !== null ? timestamp(loopAb.start) : '—'})
-                        </button>
-                        <button type="button" onClick={() => setLoopAb(prev => ({...prev, end: currentTime, enabled: prev.start !== null && currentTime > prev.start + 0.5}))}>
-                          Set B ({loopAb.end !== null ? timestamp(loopAb.end) : '—'})
-                        </button>
-                        <button
-                          type="button"
-                          className={loopAb.enabled ? 'is-active' : undefined}
-                          disabled={loopAb.start === null || loopAb.end === null}
-                          onClick={() => setLoopAb(prev => ({...prev, enabled: !prev.enabled}))}
-                        >
-                          {loopAb.enabled ? 'Looping' : 'Off'}
-                        </button>
-                        {(loopAb.start !== null || loopAb.end !== null) && (
-                          <button type="button" onClick={() => setLoopAb({enabled: false, start: null, end: null})}>
-                            Clear
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    <div className="player-gear-section">
-                      <strong>Captions size</strong>
-                      <div className="player-gear-pills">
-                        {(['small', 'medium', 'large'] as const).map(size => (
-                          <button
-                            key={size}
-                            type="button"
-                            className={captionSize === size ? 'is-active' : undefined}
-                            onClick={() => setCaptionSize(size)}
-                          >
-                            {size[0].toUpperCase() + size.slice(1)}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <label className="player-gear-toggle">
-                      <input type="checkbox" checked={loopVideo} onChange={e => setLoopVideo(e.currentTarget.checked)} />
-                      <span>Loop current video</span>
-                    </label>
-                    <label className="player-gear-toggle">
-                      <input type="checkbox" checked={ambientGlow} onChange={e => setAmbientGlow(e.currentTarget.checked)} />
-                      <span>Ambient glow</span>
-                    </label>
-                    <label className="player-gear-toggle">
-                      <input type="checkbox" checked={autoPlayNext} onChange={e => setAutoPlayNext(e.currentTarget.checked)} />
-                      <span>Auto-play next in queue</span>
-                    </label>
-                  </div>
+                  <PlayerSettingsMenu
+                    playbackRate={playbackRate}
+                    onSelectSpeed={applySpeed}
+                    loopAb={loopAb}
+                    currentTime={currentTime}
+                    onChangeLoopAb={setLoopAb}
+                    captionSize={captionSize}
+                    onSelectCaptionSize={setCaptionSize}
+                    loopVideo={loopVideo}
+                    onToggleLoopVideo={setLoopVideo}
+                    ambientGlow={ambientGlow}
+                    onToggleAmbientGlow={setAmbientGlow}
+                    autoPlayNext={autoPlayNext}
+                    onToggleAutoPlayNext={setAutoPlayNext}
+                    onClose={() => {
+                      setGearOpen(false);
+                      gearWrapRef.current?.querySelector<HTMLButtonElement>('#player-settings-btn')?.focus();
+                    }}
+                  />
                 )}
               </div>
             }
