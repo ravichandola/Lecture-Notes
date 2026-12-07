@@ -1,8 +1,10 @@
 import {DEFAULT_LANGUAGE} from '../../domain/languages.ts';
 import type {AnswerSegment, AskTurn, InterviewQuestion, NoteReference, NoteTopic, QuizQuestion} from '../../domain/lecture.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
-import {askLecture, explainSlideWithGemini, generateNotes, generatePractice, transformTextWithGemini, translateTextWithGemini} from '../gemini.ts';
-import {askLectureWithNano, generateNotesWithNano, generatePracticeWithNano} from '../chrome-ai/prompt.ts';
+import {askLecture, explainSlideWithGemini, generateChaptersWithGemini, generateNotes, generatePractice, transformTextWithGemini, translateTextWithGemini} from '../gemini.ts';
+import {askLectureWithNano, generateNotesWithNano, generatePracticeWithNano, promptNanoJson} from '../chrome-ai/prompt.ts';
+import type {Chapter} from '../../domain/lecture.ts';
+import {asList, asRecord} from '../../domain/validation.ts';
 import {explainSlideWithNano} from '../chrome-ai/vision.ts';
 import {expandNoteWithChrome, proofreadTextWithChrome, rewriteTextWithChrome} from '../chrome-ai/writing-tools.ts';
 import {TRANSLATION_TARGETS, translateTextWithChrome} from '../chrome-ai/language.ts';
@@ -196,6 +198,70 @@ export async function translateStudyText({
     return translateTextWithChrome(text, {sourceLanguage, targetLanguage, signal});
   }
   throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
+}
+
+export async function generateSmartChapters({
+  geminiKey,
+  rows,
+  duration,
+  signal,
+}: {
+  geminiKey?: string;
+  rows: readonly CaptionRow[];
+  duration: number;
+  signal?: AbortSignal;
+}): Promise<Chapter[]> {
+  if (rows.length < 3) return [];
+  const {engine, geminiKey: key} = await resolveExecutionEngine(geminiKey);
+  let rawChapters: {title: string; start: number}[] = [];
+
+  if (engine === 'gemini' && key) {
+    rawChapters = await generateChaptersWithGemini(key, rows, duration, signal);
+  } else if (engine === 'chrome') {
+    const step = Math.max(1, Math.ceil(rows.length / 40));
+    const sampled = rows.filter((_, index) => index % step === 0).map(row => ({
+      start: Math.floor(row.start),
+      text: row.text.slice(0, 120),
+    }));
+    const schema = {
+      type: 'object',
+      required: ['chapters'],
+      properties: {
+        chapters: {
+          type: 'array',
+          maxItems: 10,
+          items: {
+            type: 'object',
+            required: ['title', 'start'],
+            properties: {title: {type: 'string'}, start: {type: 'integer', minimum: 0}},
+          },
+        },
+      },
+    };
+    const parsed = await promptNanoJson(
+      'Group this lecture transcript into 3 to 8 sequential chapters with concise 2–5 word titles and integer start seconds.',
+      JSON.stringify({duration: Math.floor(duration), transcript: sampled}),
+      schema,
+      signal,
+    );
+    rawChapters = asList(asRecord(parsed)?.chapters).flatMap(item => {
+      const ch = asRecord(item);
+      const title = typeof ch?.title === 'string' ? ch.title.trim().slice(0, 80) : '';
+      const start = typeof ch?.start === 'number' && Number.isFinite(ch.start) ? Math.max(0, Math.floor(ch.start)) : NaN;
+      return title && Number.isFinite(start) ? [{title, start}] : [];
+    });
+  } else {
+    throw new Error('Connect a Gemini API key or enable Chrome Built-in AI to generate chapters.');
+  }
+
+  const deduped = new Map<number, Chapter>();
+  for (const item of rawChapters) {
+    if (!deduped.has(item.start)) deduped.set(item.start, item);
+  }
+  const sorted = [...deduped.values()].sort((a, b) => a.start - b.start);
+  if (sorted.length < 2) return [];
+  if (sorted[0].start > 0) sorted.unshift({start: 0, title: 'Intro'});
+  return sorted.map((item, idx) => ({...item, end: sorted[idx + 1]?.start ?? Infinity}));
 }
 
 export type {TextTransformAction, TranslationTargetCode};

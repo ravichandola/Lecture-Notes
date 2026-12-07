@@ -479,7 +479,8 @@ input[type="password"] { display: block; width: 100%; margin: 3px 0 7px; padding
 .export-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 11px; }
 
 #journal { margin-top: 12px; }
-.notes-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.notes-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.notes-title-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .notes-heading h2 { font-size: 20px; line-height: 1.2; font-weight: 750; letter-spacing: -.5px; }
 .note-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
 #notes,
@@ -498,17 +499,41 @@ input[type="password"] { display: block; width: 100%; margin: 3px 0 7px; padding
 .controls-strip {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-bottom: 10px;
 }
-.language-picker-wrap { flex: none; min-width: 0; }
+.language-picker-wrap { position: relative; flex: none; min-width: 0; }
+.language-picker-wrap::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.75px solid var(--muted);
+  border-bottom: 1.75px solid var(--muted);
+  transform: translateY(-65%) rotate(45deg);
+  pointer-events: none;
+}
 .language-picker-wrap select {
-  min-height: 34px;
-  height: 34px;
-  padding: 0 8px;
-  font-size: 12.5px;
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 26px 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-size: 12px;
   font-weight: 650;
-  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+.language-picker-wrap select:hover {
+  background: var(--lavender);
+  border-color: var(--purple);
+  color: var(--purple);
 }
 .language-tabs {
   position: relative;

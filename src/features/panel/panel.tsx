@@ -761,6 +761,41 @@ function Panel() {
   const request = exportState?.sessionId === view.sessionId ? exportState?.request : null;
   useEffect(startPanel, []);
   useEffect(() => {
+    if (typeof BroadcastChannel !== 'function') return;
+    const channel = new BroadcastChannel('notestream-sidepanel');
+    let currentWindowId: number | undefined;
+    let active = true;
+    const api = (globalThis as {chrome?: {windows?: {getCurrent?: () => Promise<{id?: number}>}}}).chrome;
+    const post = (type: 'notestream:panel-opened' | 'notestream:panel-closed') => {
+      channel.postMessage({type, windowId: currentWindowId});
+    };
+    channel.onmessage = ({data}) => {
+      if (!data || (data.windowId !== undefined && currentWindowId !== undefined && data.windowId !== currentWindowId)) return;
+      if (data.type === 'notestream:panel-ping') post('notestream:panel-opened');
+      if (data.type === 'notestream:panel-close') {
+        post('notestream:panel-closed');
+        window.close();
+      }
+    };
+    void api?.windows?.getCurrent?.().then(win => {
+      if (!active) return;
+      currentWindowId = win?.id;
+      post('notestream:panel-opened');
+    }).catch(() => {
+      if (active) post('notestream:panel-opened');
+    });
+    const onHide = () => post('notestream:panel-closed');
+    window.addEventListener('pagehide', onHide);
+    window.addEventListener('beforeunload', onHide);
+    return () => {
+      active = false;
+      window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('beforeunload', onHide);
+      onHide();
+      channel.close();
+    };
+  }, []);
+  useEffect(() => {
     setExportState(null);
     setConfirmClear(false);
   }, [view.sessionId]);
@@ -960,7 +995,12 @@ function Panel() {
       {sampleOpen && <SampleNotesView onClose={() => setSampleOpen(false)} onSetup={openGemini} />}
       <section id="journal" aria-labelledby="notes-title" hidden={!view.sessionId || sampleOpen}>
         <div className="notes-heading">
-          <h2 id="notes-title">Notes</h2>
+          <div className="notes-title-group">
+            <h2 id="notes-title">Notes</h2>
+            {!view.chapters.length && !view.chapter && (
+              <LanguagePicker language={view.language} counts={view.languageCounts} note={view.languageNote} />
+            )}
+          </div>
           <div className="note-actions">
             {canFollow && <button id="pause-note-follow" className="export-button" type="button"
               onClick={() => setPausedSession(view.sessionId ?? null)} title="Pause automatic scrolling in notes">Pause follow</button>}
@@ -984,10 +1024,12 @@ function Panel() {
             <ExportMenu details={exportMenu} canExport={view.canExport} onExport={chooseExport} />
           </div>
         </div>
-        <div className="controls-strip">
-          <LanguagePicker language={view.language} counts={view.languageCounts} note={view.languageNote} />
-          <ChapterPicker key={view.sessionId} detailsRef={chapterMenu} {...view} onFollowPlayback={resumeFollow} />
-        </div>
+        {(view.chapters.length > 0 || Boolean(view.chapter)) && (
+          <div className="controls-strip">
+            <LanguagePicker language={view.language} counts={view.languageCounts} note={view.languageNote} />
+            <ChapterPicker key={view.sessionId} detailsRef={chapterMenu} {...view} onFollowPlayback={resumeFollow} />
+          </div>
+        )}
         <div id="language-panel" role="tabpanel" data-script={getLanguage(view.language).script}>
           {view.ready && !view.aiReady && (
             <div className="caption-preview-callout" role="note">
@@ -1017,6 +1059,19 @@ function Panel() {
                 </button>
               )}
             </div>
+            {view.canResumeNotes && activeScene.entries.length > 0 && (
+              <div className="caption-preview-callout" role="note">
+                <div className="caption-preview-text">
+                  <strong>Notes were cleared for earlier sections</strong>
+                  <p>Resume AI note generation whenever you’re ready.</p>
+                </div>
+                <div className="caption-preview-actions">
+                  <button type="button" className="primary" onClick={() => void resumeNotes()}>
+                    Generate notes
+                  </button>
+                </div>
+              </div>
+            )}
             <div id="notes" ref={notesContainerRef} className={activeScene.chapter ? 'chapter-notes' : undefined}>
               {activeScene.entries.map(entry => <NoteSection
                 key={entry.id}

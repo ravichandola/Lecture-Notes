@@ -196,6 +196,9 @@ test('REL-1 & REL-3 eligibility + Self-check 9 checks, 3s timeout, and sanitized
   assert.equal(store.isSectionEligible({id: 30, limit: 90, rows: [{start: 35}], end: 40}, {scope: 'follow', ended: false, watchedThrough: 40, pausedAt: 4000, activeBucket: 30, now: 9500}), false);
   assert.equal(store.isSectionEligible({id: 30, limit: 90, rows: [{start: 35}], end: 40}, {scope: 'follow', ended: false, watchedThrough: 40, pausedAt: 4000, activeBucket: 30, now: 10000}), true);
   assert.equal(store.isSectionEligible({id: 30, limit: 90, rows: [{start: 35}], end: 40}, {scope: 'follow', ended: true, watchedThrough: 40, pausedAt: 0, activeBucket: 90, now: 10000}), true);
+  // Real-time generation blocks while video is paused (unless ended)
+  assert.equal(store.isSectionEligible({id: 0, limit: 30, rows: [{start: 0}, {start: 6}], end: 6}, {scope: 'all', ended: false, paused: true, watchedThrough: 10, pausedAt: 0, activeBucket: 0, now: 10000}), false);
+  assert.equal(store.isSectionEligible({id: 0, limit: 30, start: 0, end: 6, rows: [{start: 0}, {start: 6}]}, {scope: 'follow', ended: false, paused: false, watchedThrough: 6, pausedAt: 0, activeBucket: 0, now: 10000}), true);
 
   const stop = store.startPanel();
   await new Promise(r => setTimeout(r, 70));

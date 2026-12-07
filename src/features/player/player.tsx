@@ -1,17 +1,31 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
+import type {CSSProperties} from 'react';
 import {createRoot} from 'react-dom/client';
 import {localLectureId, makeLocalLectureId} from '../../domain/lecture-source.ts';
-import {parseSubtitles, toWebVtt} from '../../domain/subtitles.ts';
-import {cleanRows, makeSections, timestamp} from '../../domain/transcript.ts';
+import {parseChaptersText, parseSubtitles, toWebVtt} from '../../domain/subtitles.ts';
+import {chapterAt, cleanRows, makeSections, timestamp} from '../../domain/transcript.ts';
 import {asList, asRecord} from '../../domain/validation.ts';
+import type {Chapter} from '../../domain/lecture.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
-import {readLocalFileHandle, saveLocalFileHandle} from '../../platform/local/file-handles.ts';
+import {generateSmartChapters} from '../../platform/ai/client.ts';
+import {readGeminiSessionKey} from '../../platform/ai/router.ts';
+import {deleteLocalFileHandle, readLocalFileHandle, saveLocalFileHandle} from '../../platform/local/file-handles.ts';
 import {resolveTranscriptionEngine, transcribeLocalVideoFile} from '../../platform/local/transcribe.ts';
 import type {TranscriptionEngine, TranscriptionProgress} from '../../platform/local/transcribe.ts';
-import {notifyHistoryChange, readHistory, writeHistory} from '../../platform/storage/history.ts';
-import {readCaption} from '../../platform/storage/record-values.ts';
+import {HISTORY_CHANNEL, deleteLecture, listLectures, notifyHistoryChange, readHistory, writeHistory} from '../../platform/storage/history.ts';
+import type {LectureSummary} from '../../platform/storage/history.ts';
+import {readCaption, readChapters, readScreenshot} from '../../platform/storage/record-values.ts';
 import {BrandMark} from '../../ui/brand-icon.tsx';
 import {useTheme} from '../../ui/theme.ts';
+import {PlayerIcon} from './player-icons.tsx';
+import {PlayerSettingsMenu} from './player-settings-menu.tsx';
+import {Scrubber} from './scrubber.tsx';
+import type {TimelineMarker} from './scrubber.tsx';
+import {PlayerSidebar} from './player-sidebar.tsx';
+import type {SidebarTab} from './player-sidebar.tsx';
+import {VideoStage} from './video-stage.tsx';
+import {PLAYBACK_SPEEDS, activeCueIndex, clampTime, shouldLoopAb, sortFilesNaturally} from './player-helpers.ts';
+import type {LoopRange} from './player-helpers.ts';
 
 type FilePickerWindow = Window & {
   showOpenFilePicker?: (options?: {
@@ -20,7 +34,41 @@ type FilePickerWindow = Window & {
   }) => Promise<FileSystemFileHandle[]>;
 };
 
-const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+const PLAYER_PREFS_KEY = 'notestream-player-prefs';
+const HERO_PHRASES = [
+  'Your Personal Study Cinema',
+  'Unlock Your Lecture Vault',
+  'Drop a Video. Spark Instant Notes.',
+  'Press Play on Smarter Learning',
+] as const;
+
+function readPlayerPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PLAYER_PREFS_KEY) || '{}') as Record<string, unknown>;
+    return {
+      volume: typeof raw.volume === 'number' && raw.volume >= 0 && raw.volume <= 1 ? raw.volume : 1,
+      muted: Boolean(raw.muted),
+      playbackRate: typeof raw.playbackRate === 'number' && PLAYBACK_SPEEDS.includes(raw.playbackRate) ? raw.playbackRate : 1,
+      theaterMode: Boolean(raw.theaterMode),
+      captionsEnabled: raw.captionsEnabled !== false,
+      captionSize: raw.captionSize === 'small' ? 'small' as const : raw.captionSize === 'large' ? 'large' as const : 'medium' as const,
+      ambientGlow: raw.ambientGlow !== false,
+      autoPlayNext: raw.autoPlayNext !== false,
+    };
+  } catch {
+    return {
+      volume: 1, muted: false, playbackRate: 1, theaterMode: false,
+      captionsEnabled: true, captionSize: 'medium' as const, ambientGlow: true, autoPlayNext: true,
+    };
+  }
+}
+
+interface PlaylistItem {
+  id: string;
+  title: string;
+  file: File;
+  handle?: FileSystemFileHandle;
+}
 
 function stripExtension(name: string): string {
   return name.replace(/\.[^/.]+$/, '') || name;
@@ -37,12 +85,44 @@ function readTrackCues(video: HTMLVideoElement): CaptionRow[] {
   return cleanRows(cues);
 }
 
-async function persistTranscriptRows(videoId: string, title: string, duration: number, rows: CaptionRow[], watchedThrough: number) {
+type DropItemWithHandle = DataTransferItem & {
+  getAsFileSystemHandle?: () => Promise<{kind?: string; getFile?: () => Promise<File>} | null>;
+};
+
+async function readDroppedFiles(dataTransfer: DataTransfer): Promise<{file: File; handle?: FileSystemFileHandle}[]> {
+  const items = [...(dataTransfer.items ?? [])];
+  if (items.length && items.some(item => typeof (item as DropItemWithHandle).getAsFileSystemHandle === 'function')) {
+    const resolved = await Promise.all(items.map(async item => {
+      try {
+        const handle = await (item as DropItemWithHandle).getAsFileSystemHandle?.();
+        if (handle?.kind === 'file' && typeof handle.getFile === 'function') {
+          return {file: await handle.getFile(), handle: handle as FileSystemFileHandle};
+        }
+      } catch {
+        // Fall back to synchronous DataTransfer File below.
+      }
+      const fallback = item.getAsFile();
+      return fallback ? {file: fallback} : null;
+    }));
+    const valid = resolved.filter((entry): entry is {file: File; handle?: FileSystemFileHandle} => entry !== null);
+    if (valid.length) return valid;
+  }
+  return [...dataTransfer.files].map(file => ({file}));
+}
+
+async function persistTranscriptRows(
+  videoId: string,
+  title: string,
+  duration: number,
+  rows: CaptionRow[],
+  watchedThrough: number,
+  chapters: readonly Chapter[] = [],
+) {
   const parts: [string, unknown][] = [
     ['progress', {
       title,
       duration: Number.isFinite(duration) ? duration : 0,
-      chapters: [],
+      chapters,
       fullTranscript: rows.length > 0,
       watchedThrough: Math.ceil(watchedThrough),
     }],
@@ -67,41 +147,141 @@ function LocalPlayerApp() {
   const [savedHandle, setSavedHandle] = useState<FileSystemFileHandle | null>(null);
   const [savedMeta, setSavedMeta] = useState<{title: string; watchedThrough: number; rowCount: number} | null>(null);
   const [rows, setRows] = useState<CaptionRow[]>([]);
+  const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [markers, setMarkers] = useState<TimelineMarker[]>([]);
+  const [chaptersBusy, setChaptersBusy] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>('chapters');
   const [trackUrl, setTrackUrl] = useState('');
   const [transcriptSource, setTranscriptSource] = useState<'none' | 'saved' | 'uploaded' | 'gemini' | 'whisper'>('none');
   const [engine, setEngine] = useState<TranscriptionEngine>('whisper');
   const [transcribing, setTranscribing] = useState(false);
   const [progress, setProgress] = useState<TranscriptionProgress | null>(null);
+  const [autoStatusNote, setAutoStatusNote] = useState('');
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState(1);
+  const initialPrefs = useRef(readPlayerPrefs());
+  const [playbackRate, setPlaybackRate] = useState(initialPrefs.current.playbackRate);
+  const [volume, setVolume] = useState(initialPrefs.current.volume);
+  const [muted, setMuted] = useState(initialPrefs.current.muted);
+  const [theaterMode, setTheaterMode] = useState(initialPrefs.current.theaterMode);
+  const [captionsEnabled, setCaptionsEnabled] = useState(initialPrefs.current.captionsEnabled);
+  const [captionSize, setCaptionSize] = useState<'small' | 'medium' | 'large'>(initialPrefs.current.captionSize);
+  const [ambientGlow, setAmbientGlow] = useState(initialPrefs.current.ambientGlow);
+  const [autoPlayNext, setAutoPlayNext] = useState(initialPrefs.current.autoPlayNext);
+  const [loopVideo, setLoopVideo] = useState(false);
+  const [loopAb, setLoopAb] = useState<LoopRange>({enabled: false, start: null, end: null});
+  const [gearOpen, setGearOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [endState, setEndState] = useState<'none' | 'countdown' | 'suggestions'>('none');
+  const [nextCountdown, setNextCountdown] = useState(4);
+  const [heroPhraseIndex, setHeroPhraseIndex] = useState(0);
+  const [playlist, setPlaylist] = useState<PlaylistItem[]>([]);
+  const [recentLectures, setRecentLectures] = useState<LectureSummary[]>([]);
+  const [recentHandles, setRecentHandles] = useState<Record<string, FileSystemFileHandle>>({});
+  const [currentTime, setCurrentTime] = useState(0);
+  const [bufferedEnd, setBufferedEnd] = useState(0);
+  const [paused, setPaused] = useState(true);
   const [duration, setDuration] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const subtitleInputRef = useRef<HTMLInputElement | null>(null);
+  const gearWrapRef = useRef<HTMLDivElement | null>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const drawerTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const panelChannelRef = useRef<BroadcastChannel | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const pendingSeekRef = useRef(initialSeek);
   const currentWindowIdRef = useRef<number | undefined>(undefined);
+  const watchedThroughRef = useRef(0);
+  const lastSavedProgressAtRef = useRef(0);
 
   const stateRef = useRef({
     videoId,
     title,
     rows,
+    chapters,
     fullTrack: rows.length > 0,
   });
   stateRef.current = {
     videoId,
     title,
     rows,
+    chapters,
     fullTrack: rows.length > 0,
   };
 
   useEffect(() => {
+    if (!gearOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (gearWrapRef.current && !gearWrapRef.current.contains(event.target as Node)) {
+        setGearOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [gearOpen]);
+
+  useEffect(() => {
+    if (drawerRef.current) drawerRef.current.inert = !drawerOpen;
+    if (!drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || gearOpen) return;
+      event.preventDefault();
+      setDrawerOpen(false);
+      drawerTriggerRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen, gearOpen, videoUrl]);
+
+  useEffect(() => {
+    if (endState !== 'countdown') return;
+    if (nextCountdown <= 0) {
+      const idx = playlist.findIndex(item => item.id === videoId);
+      if (idx >= 0 && idx < playlist.length - 1) {
+        setEndState('none');
+        pendingSeekRef.current = 0;
+        void openFile(playlist[idx + 1].file, playlist[idx + 1].handle);
+      } else {
+        setEndState('suggestions');
+      }
+      return;
+    }
+    const timer = setTimeout(() => setNextCountdown(prev => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [endState, nextCountdown, playlist, videoId]);
+
+  useEffect(() => {
+    if (videoUrl || savedMeta) return;
+    const timer = setInterval(() => {
+      setHeroPhraseIndex(prev => (prev + 1) % HERO_PHRASES.length);
+    }, 3200);
+    return () => clearInterval(timer);
+  }, [videoUrl, savedMeta]);
+
+  useEffect(() => {
     const api = (globalThis as {chrome?: {windows?: {getCurrent?: () => Promise<{id?: number}>}}}).chrome;
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('notestream-sidepanel') : null;
+    panelChannelRef.current = channel;
+    if (channel) {
+      channel.onmessage = ({data}) => {
+        if (!data) return;
+        const winId = currentWindowIdRef.current;
+        if (data.windowId !== undefined && winId !== undefined && data.windowId !== winId) return;
+        if (data.type === 'notestream:panel-opened') setPanelOpen(true);
+        else if (data.type === 'notestream:panel-closed') setPanelOpen(false);
+      };
+    }
     api?.windows?.getCurrent?.().then(win => {
       currentWindowIdRef.current = win?.id;
+      channel?.postMessage({type: 'notestream:panel-ping', windowId: win?.id});
     }).catch(() => {});
+    return () => {
+      channel?.close();
+      panelChannelRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -152,6 +332,72 @@ function LocalPlayerApp() {
     })();
     return () => { active = false; };
   }, [requestedVideoId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PLAYER_PREFS_KEY, JSON.stringify({
+        volume, muted, playbackRate, theaterMode, captionsEnabled, captionSize, ambientGlow, autoPlayNext,
+      }));
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [volume, muted, playbackRate, theaterMode, captionsEnabled, captionSize, ambientGlow, autoPlayNext]);
+
+  useEffect(() => {
+    let active = true;
+    void listLectures().then(async items => {
+      const locals = items.filter(item => Boolean(localLectureId(item.videoId))).slice(0, 6);
+      if (!active) return;
+      setRecentLectures(locals);
+      const entries = await Promise.all(locals.map(async item => {
+        const handle = await readLocalFileHandle(item.videoId);
+        return handle ? [item.videoId, handle] as const : null;
+      }));
+      if (!active) return;
+      const handleMap: Record<string, FileSystemFileHandle> = {};
+      for (const entry of entries) {
+        if (entry) handleMap[entry[0]] = entry[1];
+      }
+      setRecentHandles(handleMap);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [videoId]);
+
+  useEffect(() => {
+    if (!videoId || typeof BroadcastChannel !== 'function') return;
+    const channel = new BroadcastChannel(HISTORY_CHANNEL);
+    channel.onmessage = ({data}) => {
+      if (!data || data.videoId !== videoId) return;
+      if (data.type === 'frames-cleared') {
+        setMarkers([]);
+        return;
+      }
+      if (data.type === 'study-updated' || data.type === 'notes-updated') {
+        void readHistory(videoId).then(records => {
+          const nextMarkers: TimelineMarker[] = [];
+          for (const rec of records) {
+            if (rec.part.startsWith('frame:')) {
+              const frame = readScreenshot(rec.value);
+              if (frame) nextMarkers.push({start: frame.start, label: 'Screenshot', kind: 'frame'});
+            }
+          }
+          setMarkers(nextMarkers.sort((a, b) => a.start - b.start));
+        }).catch(() => {});
+      }
+    };
+    return () => channel.close();
+  }, [videoId]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    // Keep track cues accessible via video.textTracks without rendering duplicate native captions.
+    for (const track of video.textTracks) {
+      if (['captions', 'subtitles'].includes(track.kind)) {
+        track.mode = 'hidden';
+      }
+    }
+  }, [captionsEnabled, trackUrl]);
 
   useEffect(() => {
     return () => {
@@ -208,6 +454,7 @@ function LocalPlayerApp() {
           cues: trackCues,
           captions: [],
           transcript,
+          chapters: current.chapters,
           fullTrack: current.fullTrack || trackCues.length > 0,
         });
         return;
@@ -256,6 +503,7 @@ function LocalPlayerApp() {
     abortRef.current?.abort();
     setTranscribing(false);
     setProgress(null);
+    setAutoStatusNote('');
     setError('');
 
     const nextId = makeLocalLectureId(selected);
@@ -270,6 +518,8 @@ function LocalPlayerApp() {
 
     const records = await readHistory(nextId).catch(() => []);
     const restoredRows: CaptionRow[] = [];
+    const restoredMarkers: TimelineMarker[] = [];
+    let restoredChapters: Chapter[] = [];
     let restoredTitle = nextTitle;
     let restoredWatched = 0;
     for (const record of records) {
@@ -277,8 +527,12 @@ function LocalPlayerApp() {
         const data = asRecord(record.value);
         if (typeof data?.title === 'string' && data.title) restoredTitle = data.title;
         if (typeof data?.watchedThrough === 'number') restoredWatched = data.watchedThrough;
+        restoredChapters = readChapters(data?.chapters);
       } else if (record.part.startsWith('rows:')) {
         restoredRows.push(...asList(record.value).map(readCaption).filter(item => item !== undefined));
+      } else if (record.part.startsWith('frame:')) {
+        const frame = readScreenshot(record.value);
+        if (frame) restoredMarkers.push({start: frame.start, label: 'Screenshot', kind: 'frame'});
       }
     }
 
@@ -287,36 +541,83 @@ function LocalPlayerApp() {
     setVideoId(nextId);
     setTitle(restoredTitle);
     setDuration(0);
+    watchedThroughRef.current = restoredWatched;
+    lastSavedProgressAtRef.current = 0;
     setVideoUrl(URL.createObjectURL(selected));
     setRows(cleaned);
+    setChapters(restoredChapters);
+    setMarkers(restoredMarkers.sort((a, b) => a.start - b.start));
+    setLoopAb({enabled: false, start: null, end: null});
+    setEndState('none');
     setTranscriptSource(cleaned.length ? 'saved' : 'none');
     if (pendingSeekRef.current === 0 && restoredWatched > 5) {
       pendingSeekRef.current = restoredWatched;
     }
+    setPlaylist(prev => {
+      if (prev.some(item => item.id === nextId)) return prev;
+      return [...prev, {id: nextId, title: restoredTitle, file: selected, handle}];
+    });
+
+    if (!cleaned.length) {
+      void startAiTranscription({
+        targetFile: selected,
+        targetId: nextId,
+        targetTitle: restoredTitle,
+        auto: true,
+      });
+    }
   }, []);
 
-  async function pickVideoFile() {
+  const openFiles = useCallback(async (selectedFiles: {file: File; handle?: FileSystemFileHandle}[], appendOnly = false) => {
+    const valid = sortFilesNaturally(
+      selectedFiles
+        .filter(item => item.file.type.startsWith('video/') || /\.(mp4|webm|mkv|mov|m4v|avi)$/i.test(item.file.name))
+        .map(item => ({...item, name: item.file.name})),
+    );
+    if (!valid.length) return;
+    const items: PlaylistItem[] = valid.map(entry => ({
+      id: makeLocalLectureId(entry.file),
+      title: stripExtension(entry.file.name),
+      file: entry.file,
+      handle: entry.handle,
+    }));
+    setPlaylist(prev => {
+      const merged = appendOnly ? [...prev] : [];
+      for (const item of items) {
+        if (!merged.some(existing => existing.id === item.id)) merged.push(item);
+      }
+      return merged;
+    });
+    if (!appendOnly || !file) {
+      await openFile(items[0].file, items[0].handle);
+    }
+  }, [openFile, file]);
+
+  async function pickVideoFile(appendOnly = false) {
     setError('');
     const picker = (window as FilePickerWindow).showOpenFilePicker;
     if (picker) {
       try {
-        const [handle] = await picker({
-          multiple: false,
+        const handles = await picker({
+          multiple: true,
           types: [{
             description: 'Video files',
             accept: {'video/*': ['.mp4', '.webm', '.mkv', '.mov', '.m4v', '.avi']},
           }],
         });
-        if (!handle) return;
-        const picked = await handle.getFile();
-        await openFile(picked, handle);
+        if (!handles?.length) return;
+        const resolved = await Promise.all(handles.map(async handle => ({file: await handle.getFile(), handle})));
+        await openFiles(resolved, appendOnly);
         return;
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         // Fall back to standard file input when showOpenFilePicker is blocked.
       }
     }
-    fileInputRef.current?.click();
+    if (fileInputRef.current) {
+      fileInputRef.current.dataset.append = appendOnly ? '1' : '';
+      fileInputRef.current.click();
+    }
   }
 
   async function resumeSavedHandle() {
@@ -339,65 +640,129 @@ function LocalPlayerApp() {
 
   async function handleSubtitleFile(subFile: File) {
     setError('');
+    setAutoStatusNote('');
     const text = await subFile.text();
     const parsed = parseSubtitles(text);
     if (!parsed.length) {
       setError('No timestamped lines found in that subtitle file. Supported formats: .vtt, .srt, or timestamped .txt.');
       return;
     }
+    abortRef.current?.abort();
+    setTranscribing(false);
+    setProgress(null);
+    const parsedChapters = /chapters/i.test(subFile.name) ? parseChaptersText(text) : chapters;
     setRows(parsed);
+    if (parsedChapters.length) setChapters(parsedChapters);
     setTranscriptSource('uploaded');
     if (videoId) {
       const video = videoRef.current;
-      await persistTranscriptRows(videoId, title || 'Local video', video?.duration ?? duration, parsed, video?.currentTime ?? 0);
+      await persistTranscriptRows(videoId, title || 'Local video', video?.duration ?? duration, parsed, video?.currentTime ?? 0, parsedChapters);
     }
   }
 
-  async function startAiTranscription() {
-    if (!file || transcribing) return;
+  async function handleGenerateChapters() {
+    if (!rows.length || chaptersBusy) return;
     setError('');
+    setChaptersBusy(true);
+    try {
+      const geminiKey = await readGeminiSessionKey();
+      const generated = await generateSmartChapters({geminiKey, rows, duration: videoRef.current?.duration ?? duration});
+      if (!generated.length) {
+        setError('Need a longer transcript to split into chapters.');
+        return;
+      }
+      setChapters(generated);
+      if (videoId) {
+        await persistTranscriptRows(videoId, title || 'Local video', videoRef.current?.duration ?? duration, rows, videoRef.current?.currentTime ?? 0, generated);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not generate chapters.');
+    } finally {
+      setChaptersBusy(false);
+    }
+  }
+
+  async function startAiTranscription({
+    targetFile = file,
+    targetId = videoId,
+    targetTitle = title,
+    auto = false,
+  }: {
+    targetFile?: File | null;
+    targetId?: string;
+    targetTitle?: string;
+    auto?: boolean;
+  } = {}) {
+    if (!targetFile) return;
+    if (!auto && transcribing) return;
+    setError('');
+    setAutoStatusNote('');
     const controller = new AbortController();
     abortRef.current = controller;
     setTranscribing(true);
     setProgress(null);
 
     try {
-      const result = await transcribeLocalVideoFile(file, {
+      const result = await transcribeLocalVideoFile(targetFile, {
         signal: controller.signal,
-        onProgress: next => setProgress(next),
+        onProgress: next => {
+          if (controller.signal.aborted) return;
+          setProgress(next);
+        },
         onChunk: (allRows, next) => {
+          if (controller.signal.aborted) return;
           setRows(allRows);
           setTranscriptSource(next.engine);
-          if (videoId && allRows.length) {
+          if (targetId && allRows.length) {
             const video = videoRef.current;
-            void persistTranscriptRows(videoId, title || 'Local video', video?.duration ?? duration, allRows, video?.currentTime ?? 0);
+            void persistTranscriptRows(targetId, targetTitle || 'Local video', video?.duration ?? duration, allRows, video?.currentTime ?? 0);
           }
         },
       });
+      if (controller.signal.aborted) return;
       setRows(result.rows);
       setTranscriptSource(result.engine);
       if (!result.rows.length) {
-        setError('No spoken speech was detected in this video.');
-      } else if (videoId) {
+        if (auto) setAutoStatusNote('No speech detected — upload .vtt/.srt if available');
+        else setError('No spoken speech was detected in this video.');
+      } else if (targetId) {
         const video = videoRef.current;
-        await persistTranscriptRows(videoId, title || 'Local video', video?.duration ?? duration, result.rows, video?.currentTime ?? 0);
+        await persistTranscriptRows(targetId, targetTitle || 'Local video', video?.duration ?? duration, result.rows, video?.currentTime ?? 0);
       }
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setError(err instanceof Error ? err.message : 'Could not transcribe this video.');
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) return;
+      const message = err instanceof Error ? err.message : 'Could not transcribe this video.';
+      if (auto) setAutoStatusNote(message);
+      else setError(message);
     } finally {
-      if (abortRef.current === controller) abortRef.current = null;
-      setTranscribing(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setTranscribing(false);
+      }
     }
   }
 
-  function openSidePanel() {
+  function toggleSidePanel() {
     const api = (globalThis as {
-      chrome?: {sidePanel?: {open?: (opts: {windowId: number}) => Promise<void>}};
+      chrome?: {
+        sidePanel?: {
+          open?: (opts: {windowId: number}) => Promise<void>;
+          close?: (opts: {windowId: number}) => Promise<void>;
+        };
+      };
     }).chrome;
     const windowId = currentWindowIdRef.current;
+    if (panelOpen) {
+      setPanelOpen(false);
+      panelChannelRef.current?.postMessage({type: 'notestream:panel-close', windowId});
+      if (windowId !== undefined) {
+        void api?.sidePanel?.close?.({windowId})?.catch?.(() => {});
+      }
+      return;
+    }
     if (api?.sidePanel?.open && windowId !== undefined) {
-      void api.sidePanel.open({windowId}).catch(() => {});
+      setPanelOpen(true);
+      void api.sidePanel.open({windowId}).catch(() => setPanelOpen(false));
     }
   }
 
@@ -406,28 +771,232 @@ function LocalPlayerApp() {
     if (videoRef.current) videoRef.current.playbackRate = rate;
   }
 
-  const transcriptLabel =
-    transcriptSource === 'uploaded' ? `Uploaded transcript ready (${rows.length} lines)` :
-    transcriptSource === 'gemini' ? `Transcribed with Gemini (${rows.length} lines)` :
-    transcriptSource === 'whisper' ? `Transcribed with Local Whisper (${rows.length} lines)` :
-    transcriptSource === 'saved' ? `Saved transcript restored (${rows.length} lines)` :
-    'No transcript loaded yet — upload .vtt/.srt or transcribe audio with AI';
+  function applyVolume(nextVolume: number, nextMuted: boolean) {
+    setVolume(nextVolume);
+    setMuted(nextMuted);
+    if (videoRef.current) {
+      videoRef.current.volume = nextVolume;
+      videoRef.current.muted = nextMuted;
+    }
+  }
 
-  return <div className="player-shell">
+  function seekTo(time: number) {
+    const video = videoRef.current;
+    if (!video) return;
+    setEndState('none');
+    const clamped = clampTime(time, video.duration);
+    video.currentTime = clamped;
+    setCurrentTime(clamped);
+  }
+
+  function saveProgressCheckpoint(time: number, force = false) {
+    if (!videoId) return;
+    watchedThroughRef.current = Math.max(watchedThroughRef.current, time);
+    const now = Date.now();
+    if (!force && now - lastSavedProgressAtRef.current < 5000) return;
+    lastSavedProgressAtRef.current = now;
+    void writeHistory(videoId, [['progress', {
+      title: title || 'Local video',
+      duration: Number.isFinite(duration) ? duration : 0,
+      chapters,
+      fullTranscript: rows.length > 0,
+      watchedThrough: Math.ceil(watchedThroughRef.current),
+    }]]).catch(() => {});
+  }
+
+  async function captureCurrentSlide() {
+    const video = videoRef.current;
+    if (!video || !videoId || !video.videoWidth || video.readyState < 2) return;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(720, video.videoWidth);
+      canvas.height = Math.max(1, Math.round(canvas.width * video.videoHeight / video.videoWidth));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const start = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+      const image = canvas.toDataURL('image/jpeg', 0.79);
+      const frameId = Math.floor(start);
+      await writeHistory(videoId, [['frame:' + frameId, {start, image}]]);
+      notifyHistoryChange('study-updated', videoId);
+      setMarkers(prev => {
+        const filtered = prev.filter(item => Math.floor(item.start) !== frameId);
+        return [...filtered, {start, label: 'Screenshot', kind: 'frame' as const}].sort((a, b) => a.start - b.start);
+      });
+    } catch {
+      setError('Could not capture screenshot from this video frame.');
+    }
+  }
+
+  const playlistIndex = playlist.findIndex(item => item.id === videoId);
+  const hasPrev = playlistIndex > 0;
+  const hasNext = playlistIndex >= 0 && playlistIndex < playlist.length - 1;
+  const nextPlaylistItem = hasNext ? playlist[playlistIndex + 1] : undefined;
+  const librarySuggestions = recentLectures.filter(item => item.videoId !== videoId && !playlist.some(queued => queued.id === item.videoId)).slice(0, 4);
+  const endSuggestions = recentLectures.filter(item => item.videoId !== videoId).slice(0, 3);
+
+  function playPlaylistIndex(index: number) {
+    const target = playlist[index];
+    if (!target) return;
+    pendingSeekRef.current = 0;
+    void openFile(target.file, target.handle);
+  }
+
+  function clearSavedResume() {
+    setError('');
+    setSavedMeta(null);
+    setSavedHandle(null);
+    pendingSeekRef.current = 0;
+    const url = new URL(location.href);
+    url.searchParams.delete('video');
+    url.searchParams.delete('t');
+    history.replaceState(null, '', url);
+  }
+
+  function returnToLibrary() {
+    const video = videoRef.current;
+    if (video && videoId) saveProgressCheckpoint(video.currentTime, true);
+    abortRef.current?.abort();
+    setTranscribing(false);
+    setProgress(null);
+    setAutoStatusNote('');
+    setError('');
+    setDrawerOpen(false);
+    setGearOpen(false);
+    setEndState('none');
+    setLoopAb({enabled: false, start: null, end: null});
+    setVideoUrl(prev => {
+      if (prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return '';
+    });
+    setFile(null);
+    setVideoId('');
+    setTitle('');
+    setRows([]);
+    setChapters([]);
+    setMarkers([]);
+    setDuration(0);
+    setCurrentTime(0);
+    setBufferedEnd(0);
+    setPaused(true);
+    setSavedMeta(null);
+    setSavedHandle(null);
+    pendingSeekRef.current = 0;
+    const url = new URL(location.href);
+    url.searchParams.delete('video');
+    url.searchParams.delete('t');
+    history.replaceState(null, '', url);
+  }
+
+  async function removeRecentLecture(lecture: LectureSummary) {
+    setError('');
+    await Promise.all([
+      deleteLecture(lecture.videoId).catch(() => {}),
+      deleteLocalFileHandle(lecture.videoId),
+    ]);
+    notifyHistoryChange('deleted', lecture.videoId);
+    setRecentLectures(prev => prev.filter(item => item.videoId !== lecture.videoId));
+    setRecentHandles(prev => {
+      if (!(lecture.videoId in prev)) return prev;
+      const next = {...prev};
+      delete next[lecture.videoId];
+      return next;
+    });
+    setPlaylist(prev => prev.filter(item => item.id !== lecture.videoId));
+  }
+
+  async function openRecentLecture(lecture: LectureSummary) {
+    setError('');
+    const handle = recentHandles[lecture.videoId] ?? await readLocalFileHandle(lecture.videoId);
+    if (handle) {
+      try {
+        const granted = await (handle as FileSystemFileHandle & {
+          requestPermission?: (opts: {mode: 'read'}) => Promise<PermissionState>;
+        }).requestPermission?.({mode: 'read'});
+        if (granted !== 'denied') {
+          pendingSeekRef.current = lecture.watchedThrough || 0;
+          await openFile(await handle.getFile(), handle);
+          return;
+        }
+      } catch {
+        // Fall back to file picker with target lecture context.
+      }
+    }
+    const url = new URL(location.href);
+    url.searchParams.set('video', lecture.videoId);
+    if (lecture.watchedThrough > 0) url.searchParams.set('t', String(Math.floor(lecture.watchedThrough)));
+    history.replaceState(null, '', url);
+    setSavedMeta({
+      title: lecture.title || lecture.videoId,
+      watchedThrough: lecture.watchedThrough,
+      rowCount: lecture.captionCount,
+    });
+    setSavedHandle(handle);
+    void pickVideoFile(false);
+  }
+
+  const activeCue = captionsEnabled ? (() => {
+    const idx = activeCueIndex(rows, currentTime);
+    return idx >= 0 ? rows[idx] : undefined;
+  })() : undefined;
+
+  const transcriptLabel =
+    transcriptSource === 'uploaded' ? `${rows.length} lines · Uploaded` :
+    transcriptSource === 'gemini' ? `${rows.length} lines · Gemini` :
+    transcriptSource === 'whisper' ? `${rows.length} lines · Local Whisper` :
+    transcriptSource === 'saved' ? `${rows.length} lines · Saved` :
+    autoStatusNote || 'Preparing background transcript…';
+
+  return <div className={theaterMode ? 'player-shell is-theater' : drawerOpen ? 'player-shell has-drawer-open' : 'player-shell'}>
     <header className="player-header">
-      <div className="brand">
-        <BrandMark size={34} />
-        <div>
-          <h1>NoteStream Player</h1>
+      <div className="player-header-lead">
+        {videoUrl && (
+          <button
+            ref={drawerTriggerRef}
+            id="player-drawer-toggle"
+            type="button"
+            className={drawerOpen ? 'icon-button player-drawer-trigger is-active' : 'icon-button player-drawer-trigger'}
+            aria-label="Toggle transcript and queue drawer"
+            aria-expanded={drawerOpen}
+            aria-controls="player-drawer"
+            title="Transcript, chapters & queue"
+            onClick={() => setDrawerOpen(prev => !prev)}
+          >
+            <PlayerIcon name="menu" size={18} />
+          </button>
+        )}
+        <div className="brand">
+          <BrandMark size={34} />
+          <div>
+            <h1>NoteStream Player</h1>
+          </div>
         </div>
       </div>
       <div className="player-header-actions">
+        {videoUrl && (
+          <button
+            id="player-back-home"
+            type="button"
+            className="export-button player-back-btn"
+            onClick={returnToLibrary}
+            title="Back to recent local lectures"
+          >
+            <PlayerIcon name="back" size={14} />
+            <span>Library</span>
+          </button>
+        )}
         <button id="player-theme-toggle" className="icon-button theme-button" type="button" onClick={toggleTheme}
           aria-label={'Toggle theme (current: ' + theme + ')'} title={'Theme: ' + theme}>
           <span aria-hidden="true">{theme === 'dark' ? '☀' : theme === 'sepia' ? '◐' : '☾'}</span>
         </button>
-        <button id="player-open-panel" type="button" className="export-button" onClick={openSidePanel}>
-          Open Side Panel
+        <button
+          id="player-open-panel"
+          type="button"
+          className={panelOpen ? 'export-button is-active' : 'export-button'}
+          aria-pressed={panelOpen}
+          onClick={toggleSidePanel}
+        >
+          {panelOpen ? 'Hide Side Panel' : 'Open Side Panel'}
         </button>
         {videoUrl && <button id="player-change-video" type="button" className="export-button" onClick={() => void pickVideoFile()}>
           Change video
@@ -440,11 +1009,14 @@ function LocalPlayerApp() {
       id="local-video-input"
       type="file"
       accept="video/*,.mkv,.mp4,.webm,.mov,.m4v"
+      multiple
       hidden
       onChange={event => {
-        const picked = event.currentTarget.files?.[0];
+        const picked = [...(event.currentTarget.files ?? [])];
+        const appendOnly = event.currentTarget.dataset.append === '1';
+        event.currentTarget.dataset.append = '';
         event.currentTarget.value = '';
-        if (picked) void openFile(picked);
+        if (picked.length) void openFiles(picked.map(item => ({file: item})), appendOnly);
       }}
     />
     <input
@@ -461,123 +1033,588 @@ function LocalPlayerApp() {
     />
 
     {!videoUrl ? (
-      <section
-        className={dragging ? 'player-dropzone is-dragging' : 'player-dropzone'}
-        onDragOver={event => { event.preventDefault(); setDragging(true); }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={event => {
-          event.preventDefault();
-          setDragging(false);
-          const dropped = [...event.dataTransfer.files].find(item =>
-            item.type.startsWith('video/') || /\.(mp4|webm|mkv|mov|m4v|avi)$/i.test(item.name));
-          if (dropped) void openFile(dropped);
-        }}
-      >
-        <h2>{savedMeta ? `Resume "${savedMeta.title}"` : 'Open a local lecture video'}</h2>
-        <p>
-          {savedMeta
-            ? `Your saved progress${savedMeta.watchedThrough ? ` (${timestamp(savedMeta.watchedThrough)})` : ''} and ${savedMeta.rowCount} transcript lines are ready. Re-open the video file to continue playback.`
-            : 'Play any MP4, WebM, MOV, or MKV video directly in your browser. Open the NoteStream side panel for live AI notes and screenshots.'}
-        </p>
-        <div className="player-dropzone-actions">
-          {savedHandle && (
-            <button id="resume-saved-file" type="button" className="primary" onClick={() => void resumeSavedHandle()}>
-              Resume saved video
-            </button>
+      <div className="player-landing">
+        <section
+          className={dragging ? 'player-dropzone player-hero-card is-dragging' : 'player-dropzone player-hero-card'}
+          onDragOver={event => { event.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={event => {
+            event.preventDefault();
+            setDragging(false);
+            void readDroppedFiles(event.dataTransfer).then(items => {
+              if (items.length) void openFiles(items);
+            });
+          }}
+        >
+          <div className="player-hero-glow" aria-hidden="true" />
+          <div className="player-hero-stage-art" aria-hidden="true">
+            <div className="player-hero-eq">
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+            <div className="player-hero-badge-wrap">
+              <span className="player-hero-ring" />
+              <span className="player-hero-ring is-outer" />
+              <div className="player-hero-badge">
+                <PlayerIcon name="play" size={26} />
+              </div>
+            </div>
+            <div className="player-hero-eq is-right">
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+          </div>
+          {savedMeta ? (
+            <h2>{`Resume "${savedMeta.title}"`}</h2>
+          ) : (
+            <h2 key={heroPhraseIndex} className="player-hero-headline">
+              {HERO_PHRASES[heroPhraseIndex]}
+            </h2>
           )}
-          <button id="choose-local-video" type="button" className={savedHandle ? '' : 'primary'} onClick={() => void pickVideoFile()}>
-            Choose video file
-          </button>
-        </div>
-        {error && <p className="player-error" role="alert">{error}</p>}
-      </section>
+          <p className="player-hero-sub">
+            {savedMeta
+              ? `Your saved progress${savedMeta.watchedThrough ? ` (${timestamp(savedMeta.watchedThrough)})` : ''} and ${savedMeta.rowCount} transcript lines are ready. Re-open the file to jump straight back in.`
+              : 'Play local lectures with automatic background Whisper or Gemini transcripts, synced chapters, slide capture, and multi-file queues.'}
+          </p>
+          {!savedMeta && (
+            <div className="player-hero-chips" aria-hidden="true">
+              <span>Auto AI Transcript</span>
+              <span>Synced Chapters</span>
+              <span>Slide Capture</span>
+              <span>Multi-file Queue</span>
+            </div>
+          )}
+          <div className="player-dropzone-actions">
+            {savedHandle && (
+              <button id="resume-saved-file" type="button" className="primary player-cta-btn" onClick={() => void resumeSavedHandle()}>
+                Resume saved video
+              </button>
+            )}
+            <button id="choose-local-video" type="button" className={savedHandle ? 'player-secondary-btn' : 'primary player-cta-btn'} onClick={() => void pickVideoFile()}>
+              Choose video file(s)
+            </button>
+            {savedMeta && (
+              <button id="back-to-recent-btn" type="button" className="player-ghost-btn" onClick={clearSavedResume}>
+                ← All recent lectures
+              </button>
+            )}
+          </div>
+          <span className="player-drop-hint">or drag &amp; drop MP4, WebM, MKV files here</span>
+          {error && <p className="player-error" role="alert">{error}</p>}
+        </section>
+
+        {recentLectures.length > 0 && !savedMeta && (
+          <section className="player-recent-section" aria-label="Recent local lectures">
+            <div className="player-recent-head">
+              <h3>Recent local lectures</h3>
+              <span className="player-recent-count">{recentLectures.length}</span>
+            </div>
+            <div className="player-recent-grid">
+              {recentLectures.map((item, idx) => {
+                const ratio = item.duration > 0 ? Math.min(100, Math.round((item.watchedThrough / item.duration) * 100)) : 0;
+                const instant = Boolean(recentHandles[item.videoId]);
+                return (
+                  <div
+                    key={item.videoId}
+                    className="player-recent-card"
+                    style={{'--stagger-index': idx} as CSSProperties}
+                  >
+                    <button
+                      type="button"
+                      className="player-recent-main"
+                      onClick={() => void openRecentLecture(item)}
+                    >
+                      <div className="player-recent-top">
+                        <span className="player-recent-play" aria-hidden="true">
+                          <PlayerIcon name="play" size={13} />
+                        </span>
+                        <span className={instant ? 'player-recent-mode is-instant' : 'player-recent-mode'}>
+                          {instant ? '1-click resume' : 'Select file'}
+                        </span>
+                        {item.duration > 0 && (
+                          <span className="player-recent-pct">{ratio}%</span>
+                        )}
+                      </div>
+                      <strong className="player-recent-title" title={item.title || item.videoId}>{item.title || item.videoId}</strong>
+                      <span className="player-recent-meta">
+                        {item.watchedThrough > 0 ? `Watched ${timestamp(item.watchedThrough)}` : 'Ready to play'}
+                        {item.duration > 0 ? ` · ${timestamp(item.duration)}` : ''}
+                        {item.captionCount > 0 ? ` · ${item.captionCount} lines` : ''}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="player-recent-delete"
+                      aria-label={`Remove ${item.title || item.videoId}`}
+                      title="Remove from recent lectures"
+                      onClick={() => void removeRecentLecture(item)}
+                    >
+                      <PlayerIcon name="trash" size={14} />
+                    </button>
+                    <div className="player-recent-track" aria-hidden="true">
+                      <div
+                        className="player-recent-fill"
+                        style={{width: `${item.duration > 0 ? ratio : 0}%`}}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </div>
     ) : (
-      <main className="player-stage">
-        <div className="player-video-card">
-          <video
-            ref={videoRef}
-            id="local-video-element"
-            className="player-video"
-            src={videoUrl}
-            controls
-            playsInline
+      <div className={drawerOpen ? 'player-drawer-stage is-drawer-open' : 'player-drawer-stage'}>
+        <aside
+          ref={drawerRef}
+          id="player-drawer"
+          className={drawerOpen ? 'player-drawer is-open' : 'player-drawer'}
+          aria-hidden={!drawerOpen}
+          aria-label="Chapters, queue, and transcript drawer"
+        >
+          <div className="player-drawer-inner">
+            <div className="player-drawer-header">
+              <div className="player-drawer-brand">
+                <BrandMark size={22} />
+                <span>Study Drawer</span>
+              </div>
+              <button
+                id="player-drawer-close"
+                type="button"
+                className="icon-button player-drawer-close-btn"
+                aria-label="Close drawer"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  drawerTriggerRef.current?.focus();
+                }}
+              >
+                <PlayerIcon name="close" size={16} />
+              </button>
+            </div>
+            <PlayerSidebar
+              activeTab={sidebarTab}
+              onSelectTab={setSidebarTab}
+              rows={rows}
+              chapters={chapters}
+              currentTime={currentTime}
+              onSeek={seekTo}
+              onGenerateChapters={() => void handleGenerateChapters()}
+              chaptersBusy={chaptersBusy}
+              playlistCount={playlist.length}
+              playlistSlot={
+                <div className="player-sidebar-panel">
+                  <div className="player-queue-toolbar">
+                    <span className="player-queue-summary">
+                      {playlist.length} {playlist.length === 1 ? 'video' : 'videos'} in queue
+                    </span>
+                    <button id="player-add-queue-btn" type="button" className="player-queue-add-btn" onClick={() => void pickVideoFile(true)}>
+                      + Add videos
+                    </button>
+                  </div>
+                  <div className="player-queue-list">
+                    {playlist.map((item, idx) => {
+                      const isActive = item.id === videoId;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={isActive ? 'player-queue-row is-active' : 'player-queue-row'}
+                          onClick={() => playPlaylistIndex(idx)}
+                        >
+                          <span className="player-chapter-index">{idx + 1}</span>
+                          <span className="player-queue-title" title={item.title}>{item.title}</span>
+                          {isActive && <span className="player-queue-playing">Playing</span>}
+                        </button>
+                      );
+                    })}
+                    {librarySuggestions.length > 0 && (
+                      <div className="player-queue-subhead">
+                        <span>From your library</span>
+                      </div>
+                    )}
+                    {librarySuggestions.map(item => (
+                      <button
+                        key={item.videoId}
+                        type="button"
+                        className="player-queue-row is-library"
+                        onClick={() => void openRecentLecture(item)}
+                      >
+                        <span className="player-chapter-index">
+                          <PlayerIcon name="play" size={10} />
+                        </span>
+                        <span className="player-queue-title" title={item.title || item.videoId}>{item.title || item.videoId}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              }
+            />
+          </div>
+        </aside>
+        <main className={theaterMode ? 'player-workspace is-theater' : 'player-workspace'}>
+        <div className="player-stage">
+          <VideoStage
+            videoRef={videoRef}
+            videoUrl={videoUrl}
+            trackUrl={trackUrl}
+            title={title}
+            activeChapterTitle={chapters.length ? chapterAt(chapters, currentTime)?.title : undefined}
+            currentTime={currentTime}
+            duration={duration}
+            bufferedEnd={bufferedEnd}
+            paused={paused}
+            volume={volume}
+            muted={muted}
+            playbackRate={playbackRate}
+            captionsEnabled={captionsEnabled}
+            hasCaptions={rows.length > 0}
+            theaterMode={theaterMode}
+            ambientGlow={ambientGlow}
+            onTimeUpdate={(time, buf) => {
+              setCurrentTime(time);
+              setBufferedEnd(buf);
+              saveProgressCheckpoint(time);
+              const abTarget = shouldLoopAb(time, loopAb);
+              if (abTarget !== null) {
+                seekTo(abTarget);
+              }
+            }}
+            onEnded={() => {
+              if (loopVideo) {
+                seekTo(0);
+                void videoRef.current?.play().catch(() => {});
+              } else if (autoPlayNext && hasNext) {
+                setNextCountdown(4);
+                setEndState('countdown');
+              } else {
+                setEndState('suggestions');
+              }
+            }}
+            onDurationChange={nextDuration => {
+              setDuration(prev => (Math.abs(prev - nextDuration) > 0.05 ? nextDuration : prev));
+            }}
             onLoadedMetadata={event => {
               const video = event.currentTarget;
-              const nextDuration = Number.isFinite(video.duration) ? video.duration : 0;
-              setDuration(nextDuration);
               video.playbackRate = playbackRate;
+              video.volume = volume;
+              video.muted = muted;
+              setPaused(video.paused);
+              const rawDuration = video.duration;
+              if (!Number.isFinite(rawDuration)) {
+                const resumeTarget = pendingSeekRef.current;
+                pendingSeekRef.current = 0;
+                const finishResolve = () => {
+                  const resolved = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : video.currentTime;
+                  if (resolved > 0) setDuration(resolved);
+                  const target = resumeTarget > 0 && resumeTarget < resolved ? resumeTarget : 0;
+                  video.currentTime = target;
+                  setCurrentTime(target);
+                };
+                video.addEventListener('seeked', finishResolve, {once: true});
+                video.currentTime = 1e10;
+                return;
+              }
+              const nextDuration = rawDuration > 0 ? rawDuration : 0;
+              if (nextDuration > 0) setDuration(nextDuration);
               if (pendingSeekRef.current > 0 && pendingSeekRef.current < nextDuration) {
                 video.currentTime = pendingSeekRef.current;
+                setCurrentTime(pendingSeekRef.current);
               }
               pendingSeekRef.current = 0;
             }}
-          >
-            {trackUrl && <track kind="captions" label="Lecture transcript" src={trackUrl} default />}
-          </video>
-        </div>
+            onPlayStateChange={nextPaused => {
+              setPaused(nextPaused);
+              if (!nextPaused) setEndState('none');
+              if (nextPaused && videoRef.current) saveProgressCheckpoint(videoRef.current.currentTime, true);
+            }}
+            endOverlaySlot={endState !== 'none' && (
+              <div
+                id="player-end-screen"
+                className="player-end-screen"
+                role="dialog"
+                aria-label={endState === 'countdown' ? 'Up next countdown' : 'Playback finished'}
+                onClick={event => event.stopPropagation()}
+              >
+                {endState === 'countdown' && nextPlaylistItem ? (
+                  <div className="player-end-countdown">
+                    <span className="player-end-eyebrow">Up next in {nextCountdown}s</span>
+                    <h3 className="player-end-next-title">{nextPlaylistItem.title}</h3>
+                    <div className="player-end-countdown-actions">
+                      <button
+                        id="player-end-play-next"
+                        type="button"
+                        className="player-end-primary"
+                        onClick={() => playPlaylistIndex(playlistIndex + 1)}
+                      >
+                        <PlayerIcon name="play" size={16} />
+                        <span>Play now</span>
+                      </button>
+                      <button
+                        id="player-end-cancel-next"
+                        type="button"
+                        className="player-end-secondary"
+                        onClick={() => setEndState('suggestions')}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="player-end-card">
+                    <div className="player-end-head">
+                      <div>
+                        <span className="player-end-eyebrow">Lecture complete</span>
+                        <h3>Watch another or replay</h3>
+                      </div>
+                      <button
+                        id="player-end-dismiss"
+                        type="button"
+                        className="player-chrome-btn"
+                        aria-label="Close end screen"
+                        onClick={() => setEndState('none')}
+                      >
+                        <PlayerIcon name="close" size={17} />
+                      </button>
+                    </div>
+                    <div className="player-end-grid">
+                      <button
+                        id="player-end-replay"
+                        type="button"
+                        className="player-end-tile is-replay"
+                        onClick={() => {
+                          setEndState('none');
+                          seekTo(0);
+                          void videoRef.current?.play().catch(() => {});
+                        }}
+                      >
+                        <span className="player-end-tile-icon">
+                          <PlayerIcon name="replay" size={20} />
+                        </span>
+                        <strong>Replay lecture</strong>
+                        <span>Watch "{title}" again</span>
+                      </button>
+                      {endSuggestions.map(item => {
+                        const pct = item.duration > 0 ? Math.min(100, Math.round((item.watchedThrough / item.duration) * 100)) : 0;
+                        return (
+                          <button
+                            key={item.videoId}
+                            type="button"
+                            className="player-end-tile"
+                            onClick={() => void openRecentLecture(item)}
+                          >
+                            <span className="player-end-tile-icon">
+                              <PlayerIcon name="play" size={18} />
+                            </span>
+                            <strong title={item.title || item.videoId}>{item.title || item.videoId}</strong>
+                            <span>{pct > 0 ? `${pct}% watched · Resume` : 'From your library'}</span>
+                          </button>
+                        );
+                      })}
+                      <button
+                        id="player-end-pick-local"
+                        type="button"
+                        className="player-end-tile is-browse"
+                        onClick={() => void pickVideoFile(false)}
+                      >
+                        <span className="player-end-tile-icon">
+                          <PlayerIcon name="list" size={18} />
+                        </span>
+                        <strong>Browse local file…</strong>
+                        <span>Open another video from computer</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+            onVolumeChange={applyVolume}
+            onChangeSpeed={applySpeed}
+            onToggleCaptions={() => setCaptionsEnabled(prev => !prev)}
+            onToggleTheater={() => setTheaterMode(prev => !prev)}
+            onSeek={seekTo}
+            onCaptureSlide={() => void captureCurrentSlide()}
+            topRightSlot={
+              <button
+                id="player-capture-btn"
+                type="button"
+                className="player-chrome-btn"
+                title="Capture slide screenshot (s)"
+                aria-label="Capture slide screenshot"
+                onClick={event => {
+                  event.stopPropagation();
+                  void captureCurrentSlide();
+                }}
+              >
+                <PlayerIcon name="camera" size={18} />
+              </button>
+            }
+            playlistControlsSlot={playlist.length > 1 && (
+              <div className="player-playlist-nav">
+                <button
+                  id="player-prev-btn"
+                  type="button"
+                  className="player-chrome-btn"
+                  disabled={!hasPrev}
+                  onClick={() => playPlaylistIndex(playlistIndex - 1)}
+                  title="Previous video"
+                  aria-label="Previous video"
+                >
+                  <PlayerIcon name="prev" size={18} />
+                </button>
+                <button
+                  id="player-next-btn"
+                  type="button"
+                  className="player-chrome-btn"
+                  disabled={!hasNext}
+                  onClick={() => playPlaylistIndex(playlistIndex + 1)}
+                  title="Next video"
+                  aria-label="Next video"
+                >
+                  <PlayerIcon name="next" size={18} />
+                </button>
+              </div>
+            )}
+            settingsSlot={
+              <div className="player-gear-wrap" ref={gearWrapRef}>
+                <button
+                  id="player-settings-btn"
+                  type="button"
+                  className={gearOpen ? 'player-chrome-btn is-active' : 'player-chrome-btn'}
+                  onClick={() => setGearOpen(prev => !prev)}
+                  title="Player settings"
+                  aria-label="Player settings"
+                  aria-expanded={gearOpen}
+                >
+                  <PlayerIcon name="settings" size={19} />
+                </button>
+                {gearOpen && (
+                  <PlayerSettingsMenu
+                    playbackRate={playbackRate}
+                    onSelectSpeed={applySpeed}
+                    loopAb={loopAb}
+                    currentTime={currentTime}
+                    onChangeLoopAb={setLoopAb}
+                    captionSize={captionSize}
+                    onSelectCaptionSize={setCaptionSize}
+                    loopVideo={loopVideo}
+                    onToggleLoopVideo={setLoopVideo}
+                    ambientGlow={ambientGlow}
+                    onToggleAmbientGlow={setAmbientGlow}
+                    autoPlayNext={autoPlayNext}
+                    onToggleAutoPlayNext={setAutoPlayNext}
+                    onClose={() => {
+                      setGearOpen(false);
+                      gearWrapRef.current?.querySelector<HTMLButtonElement>('#player-settings-btn')?.focus();
+                    }}
+                  />
+                )}
+              </div>
+            }
+            captionsOverlaySlot={activeCue && (
+              <div id="player-cc-overlay" className={`player-cc-overlay is-${captionSize}`} aria-live="polite">
+                <span>{activeCue.text}</span>
+              </div>
+            )}
+            renderScrubber={({currentTime: cur, duration: dur, bufferedEnd: buf, onSeek: seekFn}) => (
+              <Scrubber
+                videoUrl={videoUrl}
+                currentTime={cur}
+                duration={dur}
+                bufferedEnd={buf}
+                chapters={chapters}
+                markers={markers}
+                onSeek={seekFn}
+              />
+            )}
+          />
 
-        <section className="player-info-card" aria-label="Video and transcript controls">
-          <div className="player-title-row">
-            <div>
-              <h2 id="local-video-title">{title}</h2>
-              <div className="player-meta-row">
-                {duration > 0 && <span>Duration: {timestamp(duration)}</span>}
-                <span>AI Engine: {engine === 'gemini' ? 'Gemini Audio (key connected)' : 'Local Whisper (in-browser)'}</span>
+          <section className="player-info-card" aria-label="Video and transcript controls">
+            <div className="player-title-row">
+              <div className="player-title-col">
+                <h2 id="local-video-title">{title}</h2>
+                <div className="player-meta-row">
+                  {duration > 0 && <span className="player-meta-item">{timestamp(duration)}</span>}
+                  <span id="player-ai-engine" className="player-meta-item">
+                    {engine === 'gemini' ? 'Gemini Audio' : 'Local Whisper'}
+                  </span>
+                  <span
+                    id="transcript-status-text"
+                    className={
+                      rows.length
+                        ? 'player-meta-pill is-ready'
+                        : transcribing
+                          ? 'player-meta-pill is-busy'
+                          : 'player-meta-pill'
+                    }
+                    role="status"
+                  >
+                    {transcribing && progress
+                      ? `${progress.message}${progress.totalChunks > 0 ? ` (${Math.round((progress.completedChunks / progress.totalChunks) * 100)}%)` : ''}`
+                      : transcriptLabel}
+                  </span>
+                </div>
+              </div>
+              <div className="player-transcript-actions">
+                <button
+                  id="player-open-drawer-btn"
+                  type="button"
+                  className={drawerOpen ? 'is-active' : undefined}
+                  aria-expanded={drawerOpen}
+                  aria-controls="player-drawer"
+                  onClick={() => setDrawerOpen(prev => !prev)}
+                >
+                  <PlayerIcon name="list" size={14} />
+                  <span>Chapters &amp; Queue</span>
+                </button>
+                <button id="upload-transcript-btn" type="button" onClick={() => subtitleInputRef.current?.click()}>
+                  {rows.length ? 'Replace .vtt / .srt' : 'Upload .vtt / .srt'}
+                </button>
+                {rows.length >= 3 && (
+                  <button id="auto-chapters-btn" type="button" onClick={() => void handleGenerateChapters()} disabled={chaptersBusy || transcribing}>
+                    {chaptersBusy ? 'Generating…' : chapters.length ? 'Refresh chapters' : '✨ Auto chapters'}
+                  </button>
+                )}
+                {transcribing && (
+                  <button
+                    id="cancel-transcribe-btn"
+                    type="button"
+                    className="danger-ghost"
+                    onClick={() => {
+                      abortRef.current?.abort();
+                      setTranscribing(false);
+                      setProgress(null);
+                      setAutoStatusNote('Auto-transcription cancelled');
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
+                {!transcribing && !rows.length && autoStatusNote && (
+                  <button id="retry-transcribe-btn" type="button" onClick={() => void startAiTranscription()}>
+                    Retry transcribe
+                  </button>
+                )}
               </div>
             </div>
-            <div className="player-transcript-actions">
-              <button id="upload-transcript-btn" type="button" onClick={() => subtitleInputRef.current?.click()} disabled={transcribing}>
-                {rows.length ? 'Replace transcript (.vtt / .srt)' : 'Upload transcript (.vtt / .srt)'}
-              </button>
-              {transcribing ? (
-                <button id="cancel-transcribe-btn" type="button" className="danger-ghost" onClick={() => abortRef.current?.abort()}>
-                  Cancel transcription
-                </button>
-              ) : (
-                <button id="ai-transcribe-btn" type="button" className="primary" onClick={() => void startAiTranscription()}>
-                  {engine === 'gemini' ? 'Transcribe with Gemini' : 'Transcribe with Local Whisper'}
-                </button>
-              )}
-            </div>
-          </div>
 
-          <div className="player-status-banner" data-tone={rows.length ? 'ok' : 'warn'} role="status">
-            <span id="transcript-status-text">{transcribing && progress ? progress.message : transcriptLabel}</span>
-            {transcribing && progress && progress.totalChunks > 0 && (
-              <span>{Math.round((progress.completedChunks / progress.totalChunks) * 100)}%</span>
+            {transcribing && progress && (
+              <progress
+                className="player-progress-bar"
+                max={progress.stage === 'loading-model' ? 100 : Math.max(1, progress.totalChunks)}
+                value={progress.stage === 'loading-model' ? (progress.modelProgress ?? 0) : progress.completedChunks}
+              />
             )}
-          </div>
 
-          {transcribing && progress && (
-            <progress
-              className="player-progress-bar"
-              max={progress.stage === 'loading-model' ? 100 : Math.max(1, progress.totalChunks)}
-              value={progress.stage === 'loading-model' ? (progress.modelProgress ?? 0) : progress.completedChunks}
-            />
-          )}
-
-          {error && <p className="player-error" role="alert">{error}</p>}
-
-          <div className="player-controls-bar">
-            <div className="player-speed-group" role="group" aria-label="Playback speed">
-              <span>Speed:</span>
-              {SPEEDS.map(rate => (
-                <button
-                  key={rate}
-                  type="button"
-                  className={playbackRate === rate ? 'is-active' : undefined}
-                  onClick={() => applySpeed(rate)}
-                >
-                  {rate}x
-                </button>
-              ))}
-            </div>
-            <p className="player-hint">
-              Tip: Open the NoteStream side panel from Chrome’s toolbar (or click Open Side Panel) to generate live notes & screenshots.
-            </p>
-          </div>
-        </section>
+            {error && <p className="player-error" role="alert">{error}</p>}
+          </section>
+        </div>
       </main>
+      </div>
     )}
   </div>;
 }

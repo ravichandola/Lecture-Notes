@@ -459,6 +459,11 @@ export async function update(retry = false) {
       publish();
       return;
     }
+    if (localId && 'chapters' in snapshot && Array.isArray(snapshot.chapters) && snapshot.chapters.length &&
+      JSON.stringify(target.chapters) !== JSON.stringify(snapshot.chapters)) {
+      target.chapterSource = 'native';
+      target.chapters = snapshot.chapters;
+    }
     target.attempted = true;
     pollFailStreak = 0;
     updateSources(target, snapshot);
@@ -471,6 +476,7 @@ export async function update(retry = false) {
     }
     if (snapshot.paused && !snapshot.ad && !snapshot.seeking) {
       if (!target.pausedAt || snapshot.time !== previous?.time) target.pausedAt = Date.now();
+      if (!snapshot.ended) cancelAiJobs();
     } else {
       target.pausedAt = 0;
     }
@@ -618,7 +624,9 @@ function createView() {
   const canExport = allEntries.some(hasNotes) || hasSavedLanguageNotes;
   const hasVisibleContent = entries.length > 0 || allEntries.some(hasNotes) || Boolean(session?.frames.size);
   const canClearNotes = Boolean(session && (canExport || hasVisibleContent));
-  const notesCleared = Boolean(session && (session.languages[language]?.notesClearedUntil ?? -1) >= 0 && !entries.length && !hasSavedLanguageNotes);
+  const clearedFlag = (session?.languages[language]?.notesClearedUntil ?? -1) >= 0;
+  const notesCleared = Boolean(session && clearedFlag && !entries.length && !hasSavedLanguageNotes);
+  const hasClearedNotesToResume = Boolean(session && clearedFlag && !hasSavedLanguageNotes);
   const revisionEntries = session ? sectionEntries(session, true) : [];
   const state = session?.languages[language];
   const flashcardsList = session ? buildFlashcards({
@@ -659,9 +667,10 @@ function createView() {
     selfCheckBusy,
     frameStatus: session?.frameStatus ?? '', historyStatus: session?.historyStatus ?? '',
     canRetry: Boolean(hasReadyAi() && failure && !failure.until),
-    canResumeNotes: Boolean(hasReadyAi() && ready && notesCleared),
+    canResumeNotes: Boolean(hasReadyAi() && ready && hasClearedNotesToResume),
     canResume: Boolean(lecture && !lecture.ad && !lecture.ended && !finished && resumeAt - lecture.time >= 5),
     emptyMessage: notesCleared ? 'Notes cleared' :
+      waiting && lecture?.paused && !lecture.ended ? 'Paused — press Play to generate ' + languageLabel(language) + ' notes' :
       waiting ? 'Waiting for ' + languageLabel(language) + ' notes' :
         chapter ? 'No notes for this chapter yet' : ready ? 'No notes yet' : 'Waiting for captions',
     flashcards: { dueCount: dailyDeck(flashcardsList, reviewedToday(state?.revision.cards)).length },
@@ -682,21 +691,22 @@ function cancelAiJobs() {
   aiJobs.clear();
 }
 
-export function isSectionEligible(item: NoteSection, { scope, ended, watchedThrough, pausedAt, activeBucket, now = Date.now() }: {
-  scope: Scope; ended?: boolean; watchedThrough: number; pausedAt: number; activeBucket: number; now?: number;
+export function isSectionEligible(item: NoteSection, { scope, ended, paused: isPaused = false, watchedThrough, pausedAt, activeBucket, now = Date.now() }: {
+  scope: Scope; ended?: boolean; paused?: boolean; watchedThrough: number; pausedAt: number; activeBucket: number; now?: number;
 }) {
+  if (isPaused && !ended) return false;
   const paused = Boolean(pausedAt && now - pausedAt >= 6000);
   return scope === 'all' ||
     Boolean(ended) ||
     watchedThrough >= (item.limit ?? Infinity) + 2 ||
     (paused && item.id === activeBucket) ||
-    (item.id === activeBucket && item.rows.length >= 2 && (item.end - item.start) >= 15);
+    (item.id === activeBucket && item.rows.length >= 2 && (item.end - item.start) >= 5);
 }
 
 function summarizeReady() {
   const target = session;
   const lecture = target?.lecture;
-  if (!hasReadyAi() || !target || !lecture || lecture.ad || lecture.seeking) return;
+  if (!hasReadyAi() || !target || !lecture || lecture.ad || lecture.seeking || (lecture.paused && !lecture.ended)) return;
   const { language } = target;
   const state = target.languages[language];
   const { failure, summaries } = state;
@@ -717,6 +727,7 @@ function summarizeReady() {
       return isSectionEligible(item, {
         scope: target.scope,
         ended: lecture.ended,
+        paused: lecture.paused,
         watchedThrough: target.watchedThrough,
         pausedAt: target.pausedAt,
         activeBucket,
@@ -1393,7 +1404,7 @@ export async function clearAllNotes() {
   regenJob = undefined;
   const clearedUntil = target.scope === 'all' && target.fullTranscript
     ? Math.max(target.lecture?.duration || 0, target.rows.at(-1)?.start ?? 0, 1e9)
-    : Math.max(target.watchedThrough ?? 0, target.lecture?.time ?? 0, target.rows.at(-1)?.start ?? 0, 0);
+    : Math.max(target.watchedThrough ?? 0, target.lecture?.time ?? 0, 0);
   for (const id of LANGUAGE_IDS) {
     const langState = target.languages[id];
     langState.summaries.clear();

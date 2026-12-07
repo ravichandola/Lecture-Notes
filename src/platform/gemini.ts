@@ -538,3 +538,43 @@ export async function translateTextWithGemini(
   if (!translated) fail('Gemini returned an empty translation.', 'empty');
   return translated;
 }
+
+const chapterSchema = {
+  type: 'object',
+  required: ['chapters'],
+  properties: {
+    chapters: {
+      type: 'array',
+      maxItems: 12,
+      items: {
+        type: 'object',
+        required: ['title', 'start'],
+        properties: {
+          title: string,
+          start: {type: 'integer', minimum: 0},
+        },
+      },
+    },
+  },
+};
+
+export async function generateChaptersWithGemini(
+  apiKey: string,
+  rows: readonly CaptionRow[],
+  duration: number,
+  signal?: AbortSignal,
+): Promise<{title: string; start: number}[]> {
+  const step = Math.max(1, Math.ceil(rows.length / 80));
+  const sampled = rows.filter((_, index) => index % step === 0).map(row => ({
+    start: Math.floor(row.start),
+    text: bounded(row.text, 140),
+  }));
+  const instructions = 'Group this lecture transcript into 3 to 10 clear sequential chapters. Each chapter needs a concise 2–6 word `title` and an integer `start` second matching where that topic begins (starting at 0).';
+  const raw = await requestJson(apiKey, instructions, {duration: Math.floor(duration), transcript: sampled}, chapterSchema, 1024, signal, 'chapter generation');
+  return asList(asRecord(raw)?.chapters).flatMap(item => {
+    const ch = asRecord(item);
+    const title = bounded(ch?.title, 80);
+    const start = typeof ch?.start === 'number' && Number.isFinite(ch.start) ? Math.max(0, Math.floor(ch.start)) : NaN;
+    return title && Number.isFinite(start) ? [{title, start}] : [];
+  });
+}
