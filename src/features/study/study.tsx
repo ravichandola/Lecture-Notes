@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { GEMINI_ORIGIN, askLecture, generatePractice } from '../../platform/gemini.ts';
+import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
+import { answerLectureQuestion, generateStudyPractice } from '../../platform/ai/client.ts';
+import { getAiRuntimeState } from '../../platform/ai/router.ts';
+import type { AiRuntimeState } from '../../platform/ai/router.ts';
 import { changeRevision, HISTORY_CHANNEL, listLectures, notifyHistoryChange, readHistory, writeHistory } from '../../platform/storage/history.ts';
 import { DEFAULT_LANGUAGE, LANGUAGES, LANGUAGE_IDS, getLanguage, isSupportedLanguage } from '../../domain/languages.ts';
 import { cleanRows, timestamp, videoLink } from '../../domain/transcript.ts';
@@ -114,6 +117,7 @@ function StudyApp() {
   const [records, setRecords] = useState<HistoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [geminiKey, setGeminiKey] = useState('');
+  const [aiState, setAiState] = useState<AiRuntimeState | null>(null);
   const [apiInput, setApiInput] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState('');
@@ -155,9 +159,11 @@ function StudyApp() {
   const loadKey = useCallback(async () => {
     try {
       const stored = await extensionApi()?.storage?.session?.get?.('geminiKey');
-      if (typeof stored?.geminiKey === 'string') setGeminiKey(stored.geminiKey);
+      const nextKey = typeof stored?.geminiKey === 'string' ? stored.geminiKey : '';
+      if (nextKey) setGeminiKey(nextKey);
+      setAiState(await getAiRuntimeState(nextKey));
     } catch {
-      // Ignore unavailable session storage.
+      setAiState(await getAiRuntimeState('').catch(() => null));
     }
   }, []);
 
@@ -394,8 +400,11 @@ function StudyApp() {
       return;
     }
 
-    if (!geminiKey) {
-      setAskError('Connect Gemini to ask questions. Open the Connect Gemini button below to get started.');
+    const runtime = aiState ?? await getAiRuntimeState(geminiKey);
+    setAiState(runtime);
+    const hasAi = runtime.engine === 'gemini' ? Boolean(geminiKey) : runtime.engine === 'chrome' && runtime.chromeReady;
+    if (!hasAi) {
+      setAskError('Connect Gemini or enable Chrome Built-in AI to ask questions.');
       settingsRef.current?.showModal();
       return;
     }
@@ -410,18 +419,18 @@ function StudyApp() {
     }, 45000);
 
     try {
-      const result = await askLecture(
+      const result = await answerLectureQuestion({
         geminiKey,
         question,
-        {
+        context: {
           language: parsed.language,
           history: parsed.chat.slice(-4),
           captions: retrieved.rows,
           notes: retrieved.notes,
           chapterTitle: parsed.chapters[0]?.title || '',
         },
-        controller.signal,
-      );
+        signal: controller.signal,
+      });
       if (!controller.signal.aborted) {
         const turn = {
           id: crypto.randomUUID(),
@@ -457,8 +466,11 @@ function StudyApp() {
 
   async function handleGeneratePractice(kind: PracticeTab) {
     if (!parsed || practiceBusy) return;
-    if (!geminiKey) {
-      setPracticeError('Connect Gemini to generate ' + (kind === 'quiz' ? 'a quiz.' : 'interview questions.'));
+    const runtime = aiState ?? await getAiRuntimeState(geminiKey);
+    setAiState(runtime);
+    const hasAi = runtime.engine === 'gemini' ? Boolean(geminiKey) : runtime.engine === 'chrome' && runtime.chromeReady;
+    if (!hasAi) {
+      setPracticeError('Connect Gemini or enable Chrome Built-in AI to generate ' + (kind === 'quiz' ? 'a quiz.' : 'interview questions.'));
       settingsRef.current?.showModal();
       return;
     }
@@ -486,7 +498,7 @@ function StudyApp() {
     }, 45000);
 
     try {
-      const questions = await generatePractice(geminiKey, kind, parsed.language, topics, controller.signal);
+      const questions = await generateStudyPractice({geminiKey, kind, language: parsed.language, topics, signal: controller.signal});
       if (!controller.signal.aborted) {
         const result = {
           kind,

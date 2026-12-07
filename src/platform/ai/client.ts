@@ -1,0 +1,119 @@
+import {DEFAULT_LANGUAGE} from '../../domain/languages.ts';
+import type {AnswerSegment, AskTurn, InterviewQuestion, NoteReference, NoteTopic, QuizQuestion} from '../../domain/lecture.ts';
+import type {CaptionRow} from '../../domain/timeline.ts';
+import {askLecture, generateNotes, generatePractice} from '../gemini.ts';
+import {askLectureWithNano, generateNotesWithNano, generatePracticeWithNano} from '../chrome-ai/prompt.ts';
+import {getAiRuntimeState} from './router.ts';
+import type {ActiveAiEngine} from './capabilities.ts';
+
+interface AskNote extends NoteReference {
+  text: string;
+}
+
+interface AskContext {
+  language?: string;
+  history?: readonly AskTurn[];
+  captions?: readonly CaptionRow[];
+  notes?: readonly AskNote[];
+  chapterTitle?: string;
+}
+
+type PracticeTopic = NoteTopic & {chapter?: string};
+
+export async function resolveExecutionEngine(geminiKey?: string): Promise<{engine: ActiveAiEngine; geminiKey: string}> {
+  const key = (geminiKey ?? '').trim();
+  const state = await getAiRuntimeState(key);
+  return {engine: state.engine, geminiKey: key};
+}
+
+export async function generateSectionNotes({
+  geminiKey,
+  rows,
+  previousHeadings,
+  signal,
+  chapterTitle,
+  language = DEFAULT_LANGUAGE,
+  hint = '',
+}: {
+  geminiKey?: string;
+  rows: readonly CaptionRow[];
+  previousHeadings?: readonly string[];
+  signal?: AbortSignal;
+  chapterTitle?: string;
+  language?: string;
+  hint?: string;
+}): Promise<NoteTopic[]> {
+  const {engine, geminiKey: key} = await resolveExecutionEngine(geminiKey);
+  if (engine === 'gemini' && key) {
+    return generateNotes(key, rows, previousHeadings, signal, chapterTitle, language, hint);
+  }
+  if (engine === 'chrome') {
+    return generateNotesWithNano(rows, previousHeadings, signal, chapterTitle, language, hint);
+  }
+  throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
+}
+
+export async function answerLectureQuestion({
+  geminiKey,
+  question,
+  context,
+  signal,
+}: {
+  geminiKey?: string;
+  question: string;
+  context: AskContext;
+  signal?: AbortSignal;
+}): Promise<{found: boolean; segments: AnswerSegment[]}> {
+  const {engine, geminiKey: key} = await resolveExecutionEngine(geminiKey);
+  if (engine === 'gemini' && key) {
+    return askLecture(key, question, context, signal);
+  }
+  if (engine === 'chrome') {
+    return askLectureWithNano(question, context, signal);
+  }
+  throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
+}
+
+export function generateStudyPractice(args: {
+  geminiKey?: string;
+  kind: 'quiz';
+  language: string;
+  topics: readonly PracticeTopic[];
+  signal?: AbortSignal;
+}): Promise<QuizQuestion[]>;
+export function generateStudyPractice(args: {
+  geminiKey?: string;
+  kind: 'interview';
+  language: string;
+  topics: readonly PracticeTopic[];
+  signal?: AbortSignal;
+}): Promise<InterviewQuestion[]>;
+export function generateStudyPractice(args: {
+  geminiKey?: string;
+  kind: 'quiz' | 'interview';
+  language: string;
+  topics: readonly PracticeTopic[];
+  signal?: AbortSignal;
+}): Promise<(QuizQuestion | InterviewQuestion)[]>;
+export async function generateStudyPractice({
+  geminiKey,
+  kind,
+  language,
+  topics,
+  signal,
+}: {
+  geminiKey?: string;
+  kind: 'quiz' | 'interview';
+  language: string;
+  topics: readonly PracticeTopic[];
+  signal?: AbortSignal;
+}): Promise<(QuizQuestion | InterviewQuestion)[]> {
+  const {engine, geminiKey: key} = await resolveExecutionEngine(geminiKey);
+  if (engine === 'gemini' && key) {
+    return generatePractice(key, kind, language, topics, signal);
+  }
+  if (engine === 'chrome') {
+    return generatePracticeWithNano(kind, language, topics, signal);
+  }
+  throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
+}

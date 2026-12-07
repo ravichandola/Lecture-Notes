@@ -974,7 +974,7 @@ function Panel() {
                 onRateTopic={rateTopic}
                 onSaveUserNote={saveUserNote}
                 onDeleteUserNote={deleteUserNote}
-                onRegenerate={view.connected ? regenerateSection : undefined}
+                onRegenerate={view.aiReady ? regenerateSection : undefined}
                 onUndo={undoRegenerate}
                 onDeleteSection={deleteSection}
               />)}

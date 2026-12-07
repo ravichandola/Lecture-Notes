@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  askLectureWithNano,
+  generateNotesWithNano,
+  generatePracticeWithNano,
+} from '../src/platform/chrome-ai/prompt.ts';
+import {generateSectionNotes} from '../src/platform/ai/client.ts';
+
+test('generateNotesWithNano generates structured notes via LanguageModel and recovers out-of-range cues', async () => {
+  globalThis.LanguageModel = {
+    availability: async () => 'available',
+    create: async () => ({
+      prompt: async () => JSON.stringify({
+        topics: [{
+          heading: 'Binary Search',
+          explanation: 'Binary search halves the sorted array each step.',
+          cue: 99,
+          points: [{text: 'Time complexity is O(log n).', cue: 0}],
+        }],
+      }),
+      destroy: () => {},
+    }),
+  };
+  try {
+    const rows = [
+      {start: 10, text: 'Binary search works on sorted arrays.'},
+      {start: 20, text: 'Each comparison cuts the range in half.'},
+    ];
+    const topics = await generateNotesWithNano(rows, [], undefined, 'Searching', 'english');
+    assert.equal(topics.length, 1);
+    assert.equal(topics[0].heading, 'Binary Search');
+    assert.equal(topics[0].caption.start, 10);
+    assert.equal(topics[0].points[0].evidence.start, 10);
+  } finally {
+    delete globalThis.LanguageModel;
+  }
+});
+
+test('generateNotesWithNano falls back to Summarizer API when LanguageModel throws', async () => {
+  globalThis.LanguageModel = {
+    availability: async () => 'available',
+    create: async () => ({
+      prompt: async () => { throw new Error('Malformed output'); },
+      destroy: () => {},
+    }),
+  };
+  globalThis.Summarizer = {
+    availability: async () => 'available',
+    create: async () => ({
+      summarize: async () => '- Stacks follow LIFO order.\n- Push and pop run in O(1) time.',
+      destroy: () => {},
+    }),
+  };
+  try {
+    const rows = [
+      {start: 5, text: 'Stacks are LIFO data structures.'},
+      {start: 12, text: 'Push and pop happen at the top in constant time.'},
+    ];
+    const topics = await generateNotesWithNano(rows, [], undefined, 'Stacks', 'english');
+    assert.equal(topics.length, 1);
+    assert.match(topics[0].heading, /Stacks/);
+    assert.equal(topics[0].explanation, 'Stacks follow LIFO order.');
+    assert.equal(topics[0].points[0].text, 'Push and pop run in O(1) time.');
+  } finally {
+    delete globalThis.LanguageModel;
+    delete globalThis.Summarizer;
+  }
+});
+
+test('generatePracticeWithNano batches long topic lists and deduplicates quiz questions', async () => {
+  let promptCalls = 0;
+  globalThis.LanguageModel = {
+    availability: async () => 'available',
+    create: async () => ({
+      prompt: async () => {
+        promptCalls++;
+        return JSON.stringify({
+          questions: [
+            {
+              question: `Question from batch ${promptCalls}?`,
+              source: 0,
+              options: ['Option A', 'Option B', 'Option C', 'Option D'],
+              correctIndex: 1,
+              explanation: 'Option B is correct.',
+            },
+            {
+              question: 'Duplicate question?',
+              source: 0,
+              options: ['1', '2', '3', '4'],
+              correctIndex: 0,
+              explanation: '1 is correct.',
+            },
+          ],
+        });
+      },
+      destroy: () => {},
+    }),
+  };
+  try {
+    const topics = Array.from({length: 9}, (_, idx) => ({
+      heading: `Topic ${idx + 1}`,
+      explanation: `Explanation ${idx + 1}`,
+      caption: {start: idx * 30, text: `Caption ${idx + 1}`},
+      points: [{text: `Point ${idx + 1}`, evidence: {start: idx * 30, text: `Caption ${idx + 1}`}}],
+    }));
+    const questions = await generatePracticeWithNano('quiz', 'english', topics);
+    assert.equal(promptCalls, 2);
+    assert.equal(questions.length, 3);
+  } finally {
+    delete globalThis.LanguageModel;
+  }
+});
+
+test('askLectureWithNano and generateSectionNotes route cleanly without Gemini key when Chrome AI is active', async () => {
+  globalThis.chrome = {
+    storage: {
+      local: {get: async () => ({aiMode: 'auto'})},
+      session: {get: async () => ({})},
+    },
+  };
+  globalThis.LanguageModel = {
+    availability: async () => 'available',
+    create: async () => ({
+      prompt: async input => {
+        if (input.includes('"question"')) {
+          return JSON.stringify({
+            found: true,
+            segments: [{text: 'Hashing gives O(1) average lookup.', cues: [0]}],
+          });
+        }
+        return JSON.stringify({
+          topics: [{
+            heading: 'Hashing',
+            explanation: 'Hash tables map keys to buckets.',
+            cue: 0,
+            points: [{text: 'Average lookup is O(1).', cue: 0}],
+          }],
+        });
+      },
+      destroy: () => {},
+    }),
+  };
+  try {
+    const rows = [{start: 4, text: 'Hash tables provide O(1) average lookup.'}];
+    const notes = await generateSectionNotes({rows, language: 'english'});
+    assert.equal(notes[0].heading, 'Hashing');
+    const answer = await askLectureWithNano('What is lookup time?', {captions: rows, language: 'english'});
+    assert.equal(answer.found, true);
+    assert.equal(answer.segments[0].cues[0].start, 4);
+  } finally {
+    delete globalThis.chrome;
+    delete globalThis.LanguageModel;
+  }
+});
