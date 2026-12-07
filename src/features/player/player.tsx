@@ -36,10 +36,10 @@ type FilePickerWindow = Window & {
 
 const PLAYER_PREFS_KEY = 'notestream-player-prefs';
 const HERO_PHRASES = [
-  'Open a local lecture',
-  'Open from your treasure',
-  'Turn videos into instant notes',
-  'Unlock your lecture vault',
+  'Your Personal Study Cinema',
+  'Unlock Your Lecture Vault',
+  'Drop a Video. Spark Instant Notes.',
+  'Press Play on Smarter Learning',
 ] as const;
 
 function readPlayerPrefs() {
@@ -172,6 +172,7 @@ function LocalPlayerApp() {
   const [loopAb, setLoopAb] = useState<LoopRange>({enabled: false, start: null, end: null});
   const [gearOpen, setGearOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [endState, setEndState] = useState<'none' | 'countdown' | 'suggestions'>('none');
   const [nextCountdown, setNextCountdown] = useState(4);
   const [heroPhraseIndex, setHeroPhraseIndex] = useState(0);
@@ -189,6 +190,7 @@ function LocalPlayerApp() {
   const gearWrapRef = useRef<HTMLDivElement | null>(null);
   const drawerRef = useRef<HTMLElement | null>(null);
   const drawerTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const panelChannelRef = useRef<BroadcastChannel | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const pendingSeekRef = useRef(initialSeek);
   const currentWindowIdRef = useRef<number | undefined>(undefined);
@@ -261,9 +263,25 @@ function LocalPlayerApp() {
 
   useEffect(() => {
     const api = (globalThis as {chrome?: {windows?: {getCurrent?: () => Promise<{id?: number}>}}}).chrome;
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('notestream-sidepanel') : null;
+    panelChannelRef.current = channel;
+    if (channel) {
+      channel.onmessage = ({data}) => {
+        if (!data) return;
+        const winId = currentWindowIdRef.current;
+        if (data.windowId !== undefined && winId !== undefined && data.windowId !== winId) return;
+        if (data.type === 'notestream:panel-opened') setPanelOpen(true);
+        else if (data.type === 'notestream:panel-closed') setPanelOpen(false);
+      };
+    }
     api?.windows?.getCurrent?.().then(win => {
       currentWindowIdRef.current = win?.id;
+      channel?.postMessage({type: 'notestream:panel-ping', windowId: win?.id});
     }).catch(() => {});
+    return () => {
+      channel?.close();
+      panelChannelRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -724,13 +742,27 @@ function LocalPlayerApp() {
     }
   }
 
-  function openSidePanel() {
+  function toggleSidePanel() {
     const api = (globalThis as {
-      chrome?: {sidePanel?: {open?: (opts: {windowId: number}) => Promise<void>}};
+      chrome?: {
+        sidePanel?: {
+          open?: (opts: {windowId: number}) => Promise<void>;
+          close?: (opts: {windowId: number}) => Promise<void>;
+        };
+      };
     }).chrome;
     const windowId = currentWindowIdRef.current;
+    if (panelOpen) {
+      setPanelOpen(false);
+      panelChannelRef.current?.postMessage({type: 'notestream:panel-close', windowId});
+      if (windowId !== undefined) {
+        void api?.sidePanel?.close?.({windowId})?.catch?.(() => {});
+      }
+      return;
+    }
     if (api?.sidePanel?.open && windowId !== undefined) {
-      void api.sidePanel.open({windowId}).catch(() => {});
+      setPanelOpen(true);
+      void api.sidePanel.open({windowId}).catch(() => setPanelOpen(false));
     }
   }
 
@@ -957,8 +989,14 @@ function LocalPlayerApp() {
           aria-label={'Toggle theme (current: ' + theme + ')'} title={'Theme: ' + theme}>
           <span aria-hidden="true">{theme === 'dark' ? '☀' : theme === 'sepia' ? '◐' : '☾'}</span>
         </button>
-        <button id="player-open-panel" type="button" className="export-button" onClick={openSidePanel}>
-          Open Side Panel
+        <button
+          id="player-open-panel"
+          type="button"
+          className={panelOpen ? 'export-button is-active' : 'export-button'}
+          aria-pressed={panelOpen}
+          onClick={toggleSidePanel}
+        >
+          {panelOpen ? 'Hide Side Panel' : 'Open Side Panel'}
         </button>
         {videoUrl && <button id="player-change-video" type="button" className="export-button" onClick={() => void pickVideoFile()}>
           Change video
