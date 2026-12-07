@@ -1,6 +1,7 @@
 import {localLectureId} from '../../domain/lecture-source.ts';
 import {cleanRows, isTransientScriptError} from '../../domain/transcript.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
+import type {Chapter} from '../../domain/lecture.ts';
 
 export interface LocalLectureSnapshot {
   id: string;
@@ -14,6 +15,7 @@ export interface LocalLectureSnapshot {
   cues: CaptionRow[];
   captions: CaptionRow[];
   transcript: CaptionRow[];
+  chapters?: Chapter[];
   fullTrack: boolean;
 }
 

@@ -630,6 +630,16 @@ export const NoteSection = memo(function NoteSection({
         </form>
       </div>}
     </div>}
+    {!exported && !topics?.length && state !== 'pending' && !(current && state === 'waiting') && state !== 'captions' && onRegenerate && (rows.length > 0 || frames.length > 0) && (
+      <div className="section-edit-wrap">
+        <div className="section-edit-bar">
+          <button type="button" onClick={() => onRegenerate(sectionId, '')} disabled={regenerating}>
+            {regenerating ? 'Generating…' : '✨ Generate notes'}
+          </button>
+        </div>
+        {regenError && <p className="section-regen-error" role="status">{regenError}</p>}
+      </div>
+    )}
     {!!topics?.length && <Evidence topics={topics} link={link} />}
     <Screenshots frames={sectionLevelFrames} link={link} exported={exported} onExplainFrame={onExplainFrame} />
   </article>;

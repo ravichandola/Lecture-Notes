@@ -199,12 +199,14 @@ function LocalPlayerApp() {
     videoId,
     title,
     rows,
+    chapters,
     fullTrack: rows.length > 0,
   });
   stateRef.current = {
     videoId,
     title,
     rows,
+    chapters,
     fullTrack: rows.length > 0,
   };
 
@@ -434,6 +436,7 @@ function LocalPlayerApp() {
           cues: trackCues,
           captions: [],
           transcript,
+          chapters: current.chapters,
           fullTrack: current.fullTrack || trackCues.length > 0,
         });
         return;

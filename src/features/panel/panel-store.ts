@@ -459,6 +459,11 @@ export async function update(retry = false) {
       publish();
       return;
     }
+    if (localId && 'chapters' in snapshot && Array.isArray(snapshot.chapters) && snapshot.chapters.length &&
+      JSON.stringify(target.chapters) !== JSON.stringify(snapshot.chapters)) {
+      target.chapterSource = 'native';
+      target.chapters = snapshot.chapters;
+    }
     target.attempted = true;
     pollFailStreak = 0;
     updateSources(target, snapshot);
@@ -618,7 +623,9 @@ function createView() {
   const canExport = allEntries.some(hasNotes) || hasSavedLanguageNotes;
   const hasVisibleContent = entries.length > 0 || allEntries.some(hasNotes) || Boolean(session?.frames.size);
   const canClearNotes = Boolean(session && (canExport || hasVisibleContent));
-  const notesCleared = Boolean(session && (session.languages[language]?.notesClearedUntil ?? -1) >= 0 && !entries.length && !hasSavedLanguageNotes);
+  const clearedFlag = (session?.languages[language]?.notesClearedUntil ?? -1) >= 0;
+  const notesCleared = Boolean(session && clearedFlag && !entries.length && !hasSavedLanguageNotes);
+  const hasClearedNotesToResume = Boolean(session && clearedFlag && !hasSavedLanguageNotes);
   const revisionEntries = session ? sectionEntries(session, true) : [];
   const state = session?.languages[language];
   const flashcardsList = session ? buildFlashcards({
@@ -659,7 +666,7 @@ function createView() {
     selfCheckBusy,
     frameStatus: session?.frameStatus ?? '', historyStatus: session?.historyStatus ?? '',
     canRetry: Boolean(hasReadyAi() && failure && !failure.until),
-    canResumeNotes: Boolean(hasReadyAi() && ready && notesCleared),
+    canResumeNotes: Boolean(hasReadyAi() && ready && hasClearedNotesToResume),
     canResume: Boolean(lecture && !lecture.ad && !lecture.ended && !finished && resumeAt - lecture.time >= 5),
     emptyMessage: notesCleared ? 'Notes cleared' :
       waiting ? 'Waiting for ' + languageLabel(language) + ' notes' :
@@ -1393,7 +1400,7 @@ export async function clearAllNotes() {
   regenJob = undefined;
   const clearedUntil = target.scope === 'all' && target.fullTranscript
     ? Math.max(target.lecture?.duration || 0, target.rows.at(-1)?.start ?? 0, 1e9)
-    : Math.max(target.watchedThrough ?? 0, target.lecture?.time ?? 0, target.rows.at(-1)?.start ?? 0, 0);
+    : Math.max(target.watchedThrough ?? 0, target.lecture?.time ?? 0, 0);
   for (const id of LANGUAGE_IDS) {
     const langState = target.languages[id];
     langState.summaries.clear();

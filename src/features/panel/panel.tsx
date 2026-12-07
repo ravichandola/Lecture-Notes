@@ -1017,6 +1017,19 @@ function Panel() {
                 </button>
               )}
             </div>
+            {view.canResumeNotes && activeScene.entries.length > 0 && (
+              <div className="caption-preview-callout" role="note">
+                <div className="caption-preview-text">
+                  <strong>Notes were cleared for earlier sections</strong>
+                  <p>Resume AI note generation whenever you’re ready.</p>
+                </div>
+                <div className="caption-preview-actions">
+                  <button type="button" className="primary" onClick={() => void resumeNotes()}>
+                    Generate notes
+                  </button>
+                </div>
+              </div>
+            )}
             <div id="notes" ref={notesContainerRef} className={activeScene.chapter ? 'chapter-notes' : undefined}>
               {activeScene.entries.map(entry => <NoteSection
                 key={entry.id}
