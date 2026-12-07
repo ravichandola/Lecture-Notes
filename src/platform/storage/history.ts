@@ -55,11 +55,18 @@ function isHistoryRecord(value: unknown): value is HistoryRecord {
 
 export const HISTORY_CHANNEL = 'lecture-notes-library';
 
+/** Identifies this page, so a page can tell its own change messages from those of other open pages. */
+const PAGE_ID = Math.random().toString(36).slice(2);
+
+export function isOwnHistoryChange(data: unknown) {
+  return (data as {origin?: unknown} | null)?.origin === PAGE_ID;
+}
+
 export function notifyHistoryChange(type: HistoryChange, videoId: string) {
   let channel: BroadcastChannel | undefined;
   try {
     channel = new BroadcastChannel(HISTORY_CHANNEL);
-    channel.postMessage({type, videoId});
+    channel.postMessage({type, videoId, origin: PAGE_ID});
   } catch {
     // The data is already saved. A view can still refresh it from IndexedDB.
   } finally {

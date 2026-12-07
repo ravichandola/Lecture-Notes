@@ -11,7 +11,7 @@ import type { TextTransformAction, TranslationTargetCode } from '../../platform/
 import { activateChromeAi, getAiRuntimeState, setAiMode } from '../../platform/ai/router.ts';
 import type { AiMode, AiRuntimeState } from '../../platform/ai/router.ts';
 import { captureFrame, usefulFrame } from '../../platform/youtube/frames.ts';
-import { deleteLectureNotes, deleteSectionRecords, HISTORY_CHANNEL, notifyHistoryChange, readHistory, writeHistory } from '../../platform/storage/history.ts';
+import { deleteLectureNotes, deleteSectionRecords, HISTORY_CHANNEL, isOwnHistoryChange, notifyHistoryChange, readHistory, writeHistory } from '../../platform/storage/history.ts';
 import {
   DEFAULT_LANGUAGE, LANGUAGE_IDS, createLanguageMap, isSupportedLanguage, languageLabel,
 } from '../../domain/languages.ts';
@@ -271,6 +271,30 @@ async function syncStudyData(target: PanelSession) {
   } catch (error) {
     console.warn(error);
   }
+}
+
+/**
+ * Picks up notes another open page (Study Studio, another panel) saved for this lecture, e.g. after a language
+ * switch there. Only sections this panel has nothing for are filled, so in-flight or newer local notes win.
+ */
+async function mergeSavedNotes(target: PanelSession) {
+  let changed = false;
+  try {
+    for (const { part, value } of await readHistory(target.videoId)) {
+      const [kind, language, id] = part.split(':');
+      if (kind !== 'notes' || !isSupportedLanguage(language)) continue;
+      const summaries = target.languages[language].summaries;
+      const sectionId = Number(id);
+      if (summaries.has(sectionId)) continue;
+      const summary = readStoredSummary(value, sectionId);
+      if (!summary) continue;
+      summaries.set(sectionId, summary);
+      changed = true;
+    }
+  } catch (error) {
+    console.warn(error);
+  }
+  return changed;
 }
 
 async function remember(target: PanelSession, parts: readonly HistoryPart[]) {
@@ -1547,6 +1571,18 @@ export function startPanel() {
     channel.onmessage = ({ data }) => {
       const id = data?.videoId;
       if (!id) return;
+      if (data.type === 'notes-updated') {
+        if (isOwnHistoryChange(data)) return;
+        // Cached sessions count too: while the learner is in Study Studio the panel shows another tab, and it
+        // must not bring back stale notes when they return to the video.
+        for (const target of new Set([...sessions.values(), ...(session ? [session] : [])])) {
+          if (target.videoId !== id) continue;
+          void mergeSavedNotes(target).then(changed => {
+            if (changed && session === target) publish();
+          });
+        }
+        return;
+      }
       if (data.type === 'study-updated' || data.type === 'revision-updated' || data.type === 'frames-cleared') {
         if (session && session.videoId === id) {
           void syncStudyData(session).then(() => {
