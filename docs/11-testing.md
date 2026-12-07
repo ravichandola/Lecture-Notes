@@ -1,0 +1,76 @@
+# 11. Testing & CI
+
+## 11.1 Test pyramid
+
+```mermaid
+flowchart TB
+    E2E["Playwright e2e — tests/e2e/*.e2e.test.js<br/>real Chromium + unpacked extension,<br/>YouTube and Gemini routed to fixtures"]
+    UNIT["Node unit/integration — tests/*.test.js<br/>node --test, imports src/*.ts directly,<br/>mock chrome / IndexedDB / BroadcastChannel"]
+    TYPES["tsc strict — npm run typecheck"]
+    E2E --- UNIT --- TYPES
+```
+
+No test needs a real Gemini key or network access.
+
+## 11.2 Running
+
+```sh
+npm test                                   # all Node tests (seconds)
+node --test tests/flashcards.test.js       # one file
+npx playwright-core install chromium       # once
+npm run test:e2e                           # browser tests (needs a display or headless Chromium)
+npm run verify                             # everything, same as CI
+```
+
+Node ≥ 22.18 runs the `.ts` sources directly via type stripping — this is why `tsconfig.json` enables `erasableSyntaxOnly` and `allowImportingTsExtensions` (imports always end in `.ts`/`.tsx`; avoid `enum`, `namespace`, parameter properties).
+
+## 11.3 Node test suites
+
+| File | Covers |
+| --- | --- |
+| `fixtures.test.js` | Caption ingestion and chapter discovery from recorded YouTube JSON fixtures; injected functions run without closures |
+| `transcript-and-export.test.js` | Transcript parsing, sections, Markdown/HTML export |
+| `udemy.test.js` | Udemy URL matching, lecture identity, links, text tracks, overlay captions, seeking |
+| `local-video.test.js` | Local ids, subtitle parsing (VTT/SRT/TXT), WebVTT generation, local bridge |
+| `gemini-and-e2e.test.js` | Gemini request/response validation, retry, diagnostics |
+| `note-language-guard.test.js`, `notes-language.test.js`, `study-language-notes.test.js` | Language detection, retry on wrong language, Studio backfill planning |
+| `ai-capabilities.test.js`, `chrome-ai.test.js` | Engine routing and Chrome built-in AI wrappers |
+| `flashcards.test.js` | Card ids, prompts, quiz-miss archive, DST-safe midnights, daily quota, retries, mastery, Anki TSV |
+| `history-and-comfort.test.js` | Legacy record decoding, reading prefs |
+| `playback-notes.test.js` | Auto-follow selection |
+| `screenshots.test.js` | Frame usefulness / similarity policy |
+| `player-ui.test.js` | Local player helpers |
+| `stress-20-lectures.test.js` | Cross-lecture export at scale |
+| `theme-*.test.js`, `seasonal-calendar.test.js`, `xp.test.js` | Skins, scenes schema, FX engine budget, moments, seasonal rotation, XP rules |
+
+Helper: [tests/helpers/mock-env.js](../tests/helpers/mock-env.js) `installMockEnv({...})` installs fake `chrome.*`, an in-memory IndexedDB, `BroadcastChannel`, and a programmable Gemini handler, then returns handles to inspect what was written/posted.
+
+## 11.4 E2E suites
+
+| File | Scenario |
+| --- | --- |
+| `extension.e2e.test.js` | Full panel flow: captions, notes, screenshots, practice, persistence, recall shortcuts, auto-scroll, reduced motion, narrow layout |
+| `study-studio.e2e.test.js`, `study-language.e2e.test.js`, `cross-page-language.e2e.test.js` | Studio tabs and language switching across pages |
+| `local-player.e2e.test.js` | Local video player |
+| `chrome-ai.e2e.test.js` | Built-in AI path with stubbed globals |
+| `themes`, `theme-fx`, `theme-moments`, `theme-contrast` | Skins, ambient FX, celebrations, WCAG AA contrast over live scenes (writes images/reports into `output/`) |
+
+[tests/e2e/fixtures.js](../tests/e2e/fixtures.js) builds a fake YouTube watch page (`watchHtml`) with player, transcript and chapter markers, launches Chromium with the extension loaded from the repo root, and routes `youtube.com` + Gemini requests to fixtures.
+
+## 11.5 CI
+
+[.github/workflows/ci.yml](../.github/workflows/ci.yml): on push to `main`/`master` and on every PR → Node 22, `npm ci`, `npx playwright-core install --with-deps chromium`, `npm run verify`. A failing stage stops the pipeline.
+
+## 11.6 Manual release checklist
+
+Automated tests use fixtures; before a release also check against live sites (see [PROJECT_HANDOFF.md → Manual release checks](../PROJECT_HANDOFF.md#manual-release-checks)):
+
+1. Reopen a saved lecture after updating: notes per language, quiz answers, screenshots, review state, **Resume at**.
+2. Live YouTube with and without chapters: chapter picker, auto-scroll, pause, seek, ads, **Follow playback**.
+3. Gemini in all three languages; regenerate; partial sections.
+4. Manual + auto screenshots; flashcard with a nearby frame.
+5. Ask, interview, quiz → misses appear as flashcards.
+6. Every export format, all notes and single chapter.
+7. Library search, sort, bulk export, deletes; keyboard review; reduced motion; narrow panel.
+8. Signed-in Udemy lecture with CC.
+9. Local video: subtitles upload, Whisper transcription (no key), Gemini transcription (with key), reopen from Library.
