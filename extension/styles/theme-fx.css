@@ -396,6 +396,11 @@
   color: var(--skin-on-accent);
   box-shadow: 0 10px 24px color-mix(in srgb, var(--skin-accent) 25%, transparent);
 }
+:root[data-skin] .reading-segmented button[aria-pressed="true"] {
+  background: var(--skin-accent);
+  border-color: var(--skin-accent);
+  color: var(--skin-on-accent);
+}
 :root[data-skin] .primary:hover,
 :root[data-skin] .study-page .primary:not(.ask-form button):hover,
 :root[data-skin] .player-cta-btn:hover {

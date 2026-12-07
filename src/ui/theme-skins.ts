@@ -60,7 +60,7 @@ export function skinTokens(skin: ThemeSkin): Record<string, string> {
   return {
     '--canvas': skin.canvas, '--surface': skin.surface, '--surface-raised': skin.surface,
     '--surface-subtle': skin.canvas, '--header-bg': skin.surface,
-    '--ink': skin.ink, '--body': '#e2e8f0', '--muted': skin.muted,
+    '--ink': skin.ink, '--body': '#e2e8f0', '--muted': `color-mix(in srgb, ${skin.muted} 88%, ${skin.ink})`,
     '--purple': skin.accent, '--purple-hover': skin.secondary,
     '--line': `color-mix(in srgb, ${skin.accent} 25%, ${skin.surface})`,
     '--line-strong': `color-mix(in srgb, ${skin.accent} 55%, ${skin.surface})`,
