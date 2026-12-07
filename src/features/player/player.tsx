@@ -12,6 +12,8 @@ import {notifyHistoryChange, readHistory, writeHistory} from '../../platform/sto
 import {readCaption} from '../../platform/storage/record-values.ts';
 import {BrandMark} from '../../ui/brand-icon.tsx';
 import {useTheme} from '../../ui/theme.ts';
+import {VideoStage} from './video-stage.tsx';
+import {PLAYBACK_SPEEDS, clampTime} from './player-helpers.ts';
 
 type FilePickerWindow = Window & {
   showOpenFilePicker?: (options?: {
@@ -20,7 +22,22 @@ type FilePickerWindow = Window & {
   }) => Promise<FileSystemFileHandle[]>;
 };
 
-const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+const PLAYER_PREFS_KEY = 'notestream-player-prefs';
+
+function readPlayerPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PLAYER_PREFS_KEY) || '{}') as Record<string, unknown>;
+    return {
+      volume: typeof raw.volume === 'number' && raw.volume >= 0 && raw.volume <= 1 ? raw.volume : 1,
+      muted: Boolean(raw.muted),
+      playbackRate: typeof raw.playbackRate === 'number' && PLAYBACK_SPEEDS.includes(raw.playbackRate) ? raw.playbackRate : 1,
+      theaterMode: Boolean(raw.theaterMode),
+      captionsEnabled: raw.captionsEnabled !== false,
+    };
+  } catch {
+    return {volume: 1, muted: false, playbackRate: 1, theaterMode: false, captionsEnabled: true};
+  }
+}
 
 function stripExtension(name: string): string {
   return name.replace(/\.[^/.]+$/, '') || name;
@@ -74,7 +91,15 @@ function LocalPlayerApp() {
   const [progress, setProgress] = useState<TranscriptionProgress | null>(null);
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState(1);
+  const initialPrefs = useRef(readPlayerPrefs());
+  const [playbackRate, setPlaybackRate] = useState(initialPrefs.current.playbackRate);
+  const [volume, setVolume] = useState(initialPrefs.current.volume);
+  const [muted, setMuted] = useState(initialPrefs.current.muted);
+  const [theaterMode, setTheaterMode] = useState(initialPrefs.current.theaterMode);
+  const [captionsEnabled, setCaptionsEnabled] = useState(initialPrefs.current.captionsEnabled);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [bufferedEnd, setBufferedEnd] = useState(0);
+  const [paused, setPaused] = useState(true);
   const [duration, setDuration] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -152,6 +177,26 @@ function LocalPlayerApp() {
     })();
     return () => { active = false; };
   }, [requestedVideoId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PLAYER_PREFS_KEY, JSON.stringify({
+        volume, muted, playbackRate, theaterMode, captionsEnabled,
+      }));
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [volume, muted, playbackRate, theaterMode, captionsEnabled]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    for (const track of video.textTracks) {
+      if (['captions', 'subtitles'].includes(track.kind)) {
+        track.mode = captionsEnabled ? 'showing' : 'hidden';
+      }
+    }
+  }, [captionsEnabled, trackUrl]);
 
   useEffect(() => {
     return () => {
@@ -406,6 +451,23 @@ function LocalPlayerApp() {
     if (videoRef.current) videoRef.current.playbackRate = rate;
   }
 
+  function applyVolume(nextVolume: number, nextMuted: boolean) {
+    setVolume(nextVolume);
+    setMuted(nextMuted);
+    if (videoRef.current) {
+      videoRef.current.volume = nextVolume;
+      videoRef.current.muted = nextMuted;
+    }
+  }
+
+  function seekTo(time: number) {
+    const video = videoRef.current;
+    if (!video) return;
+    const clamped = clampTime(time, video.duration);
+    video.currentTime = clamped;
+    setCurrentTime(clamped);
+  }
+
   const transcriptLabel =
     transcriptSource === 'uploaded' ? `Uploaded transcript ready (${rows.length} lines)` :
     transcriptSource === 'gemini' ? `Transcribed with Gemini (${rows.length} lines)` :
@@ -413,7 +475,7 @@ function LocalPlayerApp() {
     transcriptSource === 'saved' ? `Saved transcript restored (${rows.length} lines)` :
     'No transcript loaded yet — upload .vtt/.srt or transcribe audio with AI';
 
-  return <div className="player-shell">
+  return <div className={theaterMode ? 'player-shell is-theater' : 'player-shell'}>
     <header className="player-header">
       <div className="brand">
         <BrandMark size={34} />
@@ -493,28 +555,46 @@ function LocalPlayerApp() {
       </section>
     ) : (
       <main className="player-stage">
-        <div className="player-video-card">
-          <video
-            ref={videoRef}
-            id="local-video-element"
-            className="player-video"
-            src={videoUrl}
-            controls
-            playsInline
-            onLoadedMetadata={event => {
-              const video = event.currentTarget;
-              const nextDuration = Number.isFinite(video.duration) ? video.duration : 0;
-              setDuration(nextDuration);
-              video.playbackRate = playbackRate;
-              if (pendingSeekRef.current > 0 && pendingSeekRef.current < nextDuration) {
-                video.currentTime = pendingSeekRef.current;
-              }
-              pendingSeekRef.current = 0;
-            }}
-          >
-            {trackUrl && <track kind="captions" label="Lecture transcript" src={trackUrl} default />}
-          </video>
-        </div>
+        <VideoStage
+          videoRef={videoRef}
+          videoUrl={videoUrl}
+          trackUrl={trackUrl}
+          title={title}
+          currentTime={currentTime}
+          duration={duration}
+          bufferedEnd={bufferedEnd}
+          paused={paused}
+          volume={volume}
+          muted={muted}
+          playbackRate={playbackRate}
+          captionsEnabled={captionsEnabled}
+          hasCaptions={rows.length > 0}
+          theaterMode={theaterMode}
+          onTimeUpdate={(time, buf) => {
+            setCurrentTime(time);
+            setBufferedEnd(buf);
+          }}
+          onLoadedMetadata={event => {
+            const video = event.currentTarget;
+            const nextDuration = Number.isFinite(video.duration) ? video.duration : 0;
+            setDuration(nextDuration);
+            video.playbackRate = playbackRate;
+            video.volume = volume;
+            video.muted = muted;
+            setPaused(video.paused);
+            if (pendingSeekRef.current > 0 && pendingSeekRef.current < nextDuration) {
+              video.currentTime = pendingSeekRef.current;
+              setCurrentTime(pendingSeekRef.current);
+            }
+            pendingSeekRef.current = 0;
+          }}
+          onPlayStateChange={setPaused}
+          onVolumeChange={applyVolume}
+          onChangeSpeed={applySpeed}
+          onToggleCaptions={() => setCaptionsEnabled(prev => !prev)}
+          onToggleTheater={() => setTheaterMode(prev => !prev)}
+          onSeek={seekTo}
+        />
 
         <section className="player-info-card" aria-label="Video and transcript controls">
           <div className="player-title-row">
@@ -561,7 +641,7 @@ function LocalPlayerApp() {
           <div className="player-controls-bar">
             <div className="player-speed-group" role="group" aria-label="Playback speed">
               <span>Speed:</span>
-              {SPEEDS.map(rate => (
+              {PLAYBACK_SPEEDS.map(rate => (
                 <button
                   key={rate}
                   type="button"
@@ -573,7 +653,7 @@ function LocalPlayerApp() {
               ))}
             </div>
             <p className="player-hint">
-              Tip: Open the NoteStream side panel from Chrome’s toolbar (or click Open Side Panel) to generate live notes & screenshots.
+              Shortcuts: Space/K play · J/L ±10s · T theater · F fullscreen · ? all shortcuts
             </p>
           </div>
         </section>
