@@ -1075,23 +1075,30 @@ function LocalPlayerApp() {
           playlistCount={playlist.length}
           playlistSlot={
             <div className="player-sidebar-panel">
-              <div className="player-transcript-toolbar">
-                <button id="player-add-queue-btn" type="button" onClick={() => void pickVideoFile(true)}>
-                  + Add videos to queue
+              <div className="player-queue-toolbar">
+                <span className="player-queue-summary">
+                  {playlist.length} {playlist.length === 1 ? 'video' : 'videos'} in queue
+                </span>
+                <button id="player-add-queue-btn" type="button" className="player-queue-add-btn" onClick={() => void pickVideoFile(true)}>
+                  + Add videos
                 </button>
               </div>
-              <div className="player-chapters-list">
-                {playlist.map((item, idx) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={item.id === videoId ? 'player-chapter-row is-active' : 'player-chapter-row'}
-                    onClick={() => playPlaylistIndex(idx)}
-                  >
-                    <span className="player-chapter-index">{idx + 1}</span>
-                    <span className="player-chapter-title">{item.title}</span>
-                  </button>
-                ))}
+              <div className="player-queue-list">
+                {playlist.map((item, idx) => {
+                  const isActive = item.id === videoId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={isActive ? 'player-queue-row is-active' : 'player-queue-row'}
+                      onClick={() => playPlaylistIndex(idx)}
+                    >
+                      <span className="player-chapter-index">{idx + 1}</span>
+                      <span className="player-queue-title" title={item.title}>{item.title}</span>
+                      {isActive && <span className="player-queue-playing">Playing</span>}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           }

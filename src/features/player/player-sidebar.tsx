@@ -64,8 +64,8 @@ export function PlayerSidebar({
         className={activeTab === 'transcript' ? 'is-active' : undefined}
         onClick={() => onSelectTab('transcript')}
       >
-        <PlayerIcon name="captions" size={16} />
-        <span>Transcript</span>
+        <PlayerIcon name="captions" size={14} />
+        <span className="player-tab-label">Transcript</span>
         {rows.length > 0 && <span className="player-tab-count">{rows.length}</span>}
       </button>
       <button
@@ -76,8 +76,8 @@ export function PlayerSidebar({
         className={activeTab === 'chapters' ? 'is-active' : undefined}
         onClick={() => onSelectTab('chapters')}
       >
-        <PlayerIcon name="chapters" size={16} />
-        <span>Chapters</span>
+        <PlayerIcon name="chapters" size={14} />
+        <span className="player-tab-label">Chapters</span>
         {chapters.length > 0 && <span className="player-tab-count">{chapters.length}</span>}
       </button>
       {playlistSlot && (
@@ -89,8 +89,8 @@ export function PlayerSidebar({
           className={activeTab === 'playlist' ? 'is-active' : undefined}
           onClick={() => onSelectTab('playlist')}
         >
-          <PlayerIcon name="list" size={16} />
-          <span>Up next</span>
+          <PlayerIcon name="list" size={14} />
+          <span className="player-tab-label">Up next</span>
           {playlistCount > 0 && <span className="player-tab-count">{playlistCount}</span>}
         </button>
       )}

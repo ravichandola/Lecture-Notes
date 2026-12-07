@@ -198,6 +198,21 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     await playerPage.waitForSelector('.player-cue-row', {timeout: 5000});
     await playerPage.click('.player-cue-row');
 
+    // Sidebar tabs and Up next queue fit inside sidebar bounds without horizontal overflow/clipping.
+    await playerPage.click('#player-tab-playlist');
+    await playerPage.waitForSelector('#player-add-queue-btn', {timeout: 5000});
+    const sidebarLayoutOk = await playerPage.evaluate(() => {
+      const aside = document.querySelector('.player-sidebar');
+      const tabs = document.querySelector('.player-sidebar-tabs');
+      if (!aside || !tabs) return false;
+      const asideRect = aside.getBoundingClientRect();
+      return Array.from(tabs.querySelectorAll('button')).every(btn => {
+        const r = btn.getBoundingClientRect();
+        return r.left >= asideRect.left && r.right <= asideRect.right + 0.5 && r.height < 48;
+      });
+    });
+    assert.equal(sidebarLayoutOk, true);
+
     // Direct slide capture from player top bar adds timeline marker.
     await playerPage.click('#player-capture-btn');
     await playerPage.waitForSelector('.player-timeline-marker.is-frame', {timeout: 5000});
