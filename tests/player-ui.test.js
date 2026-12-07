@@ -7,6 +7,8 @@ import {
   chapterSegments,
   clampTime,
   filterCaptionRows,
+  shouldLoopAb,
+  sortFilesNaturally,
   stepPlaybackSpeed,
 } from '../src/features/player/player-helpers.ts';
 import {parseChaptersText} from '../src/domain/subtitles.ts';
@@ -53,4 +55,18 @@ test('activeCueIndex and filterCaptionRows track live captions and search querie
   assert.equal(filterCaptionRows(rows, 'queue').length, 1);
   assert.equal(filterCaptionRows(rows, 'USES').length, 2);
   assert.equal(filterCaptionRows(rows, '').length, 3);
+});
+
+test('shouldLoopAb and sortFilesNaturally handle A-B repeats and numbered lecture queues', () => {
+  assert.equal(shouldLoopAb(15, {enabled: false, start: 10, end: 20}), null);
+  assert.equal(shouldLoopAb(15, {enabled: true, start: 10, end: 20}), null);
+  assert.equal(shouldLoopAb(20.1, {enabled: true, start: 10, end: 20}), 10);
+  assert.equal(shouldLoopAb(8, {enabled: true, start: 10, end: 20}), 10);
+
+  const sorted = sortFilesNaturally([
+    {name: 'Lecture 10.mp4'},
+    {name: 'Lecture 2.mp4'},
+    {name: 'Lecture 1.mp4'},
+  ]);
+  assert.deepEqual(sorted.map(f => f.name), ['Lecture 1.mp4', 'Lecture 2.mp4', 'Lecture 10.mp4']);
 });

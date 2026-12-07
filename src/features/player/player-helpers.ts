@@ -63,6 +63,23 @@ export function filterCaptionRows(rows: readonly CaptionRow[], query: string): C
   return rows.filter(row => row.text.toLowerCase().includes(needle));
 }
 
+export interface LoopRange {
+  enabled: boolean;
+  start: number | null;
+  end: number | null;
+}
+
+export function shouldLoopAb(currentTime: number, loop: LoopRange): number | null {
+  if (!loop.enabled || loop.start === null || loop.end === null) return null;
+  if (loop.end <= loop.start + 0.5) return null;
+  if (currentTime >= loop.end || currentTime < loop.start - 0.5) return loop.start;
+  return null;
+}
+
+export function sortFilesNaturally<T extends {name: string}>(files: readonly T[]): T[] {
+  return [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'}));
+}
+
 export function clampTime(value: number, duration: number): number {
   if (!Number.isFinite(value)) return 0;
   if (!Number.isFinite(duration) || duration <= 0) return Math.max(0, value);

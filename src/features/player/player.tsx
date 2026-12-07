@@ -11,16 +11,19 @@ import {readGeminiSessionKey} from '../../platform/ai/router.ts';
 import {readLocalFileHandle, saveLocalFileHandle} from '../../platform/local/file-handles.ts';
 import {resolveTranscriptionEngine, transcribeLocalVideoFile} from '../../platform/local/transcribe.ts';
 import type {TranscriptionEngine, TranscriptionProgress} from '../../platform/local/transcribe.ts';
-import {notifyHistoryChange, readHistory, writeHistory} from '../../platform/storage/history.ts';
+import {notifyHistoryChange, listLectures, readHistory, writeHistory} from '../../platform/storage/history.ts';
+import type {LectureSummary} from '../../platform/storage/history.ts';
 import {readCaption, readChapters, readScreenshot} from '../../platform/storage/record-values.ts';
 import {BrandMark} from '../../ui/brand-icon.tsx';
 import {useTheme} from '../../ui/theme.ts';
+import {PlayerIcon} from './player-icons.tsx';
 import {Scrubber} from './scrubber.tsx';
 import type {TimelineMarker} from './scrubber.tsx';
 import {PlayerSidebar} from './player-sidebar.tsx';
 import type {SidebarTab} from './player-sidebar.tsx';
 import {VideoStage} from './video-stage.tsx';
-import {PLAYBACK_SPEEDS, activeCueIndex, clampTime} from './player-helpers.ts';
+import {PLAYBACK_SPEEDS, activeCueIndex, clampTime, shouldLoopAb, sortFilesNaturally} from './player-helpers.ts';
+import type {LoopRange} from './player-helpers.ts';
 
 type FilePickerWindow = Window & {
   showOpenFilePicker?: (options?: {
@@ -40,10 +43,23 @@ function readPlayerPrefs() {
       playbackRate: typeof raw.playbackRate === 'number' && PLAYBACK_SPEEDS.includes(raw.playbackRate) ? raw.playbackRate : 1,
       theaterMode: Boolean(raw.theaterMode),
       captionsEnabled: raw.captionsEnabled !== false,
+      captionSize: raw.captionSize === 'small' ? 'small' as const : raw.captionSize === 'large' ? 'large' as const : 'medium' as const,
+      ambientGlow: raw.ambientGlow !== false,
+      autoPlayNext: raw.autoPlayNext !== false,
     };
   } catch {
-    return {volume: 1, muted: false, playbackRate: 1, theaterMode: false, captionsEnabled: true};
+    return {
+      volume: 1, muted: false, playbackRate: 1, theaterMode: false,
+      captionsEnabled: true, captionSize: 'medium' as const, ambientGlow: true, autoPlayNext: true,
+    };
   }
+}
+
+interface PlaylistItem {
+  id: string;
+  title: string;
+  file: File;
+  handle?: FileSystemFileHandle;
 }
 
 function stripExtension(name: string): string {
@@ -115,6 +131,14 @@ function LocalPlayerApp() {
   const [muted, setMuted] = useState(initialPrefs.current.muted);
   const [theaterMode, setTheaterMode] = useState(initialPrefs.current.theaterMode);
   const [captionsEnabled, setCaptionsEnabled] = useState(initialPrefs.current.captionsEnabled);
+  const [captionSize, setCaptionSize] = useState<'small' | 'medium' | 'large'>(initialPrefs.current.captionSize);
+  const [ambientGlow, setAmbientGlow] = useState(initialPrefs.current.ambientGlow);
+  const [autoPlayNext, setAutoPlayNext] = useState(initialPrefs.current.autoPlayNext);
+  const [loopVideo, setLoopVideo] = useState(false);
+  const [loopAb, setLoopAb] = useState<LoopRange>({enabled: false, start: null, end: null});
+  const [gearOpen, setGearOpen] = useState(false);
+  const [playlist, setPlaylist] = useState<PlaylistItem[]>([]);
+  const [recentLectures, setRecentLectures] = useState<LectureSummary[]>([]);
   const [currentTime, setCurrentTime] = useState(0);
   const [bufferedEnd, setBufferedEnd] = useState(0);
   const [paused, setPaused] = useState(true);
@@ -199,12 +223,18 @@ function LocalPlayerApp() {
   useEffect(() => {
     try {
       localStorage.setItem(PLAYER_PREFS_KEY, JSON.stringify({
-        volume, muted, playbackRate, theaterMode, captionsEnabled,
+        volume, muted, playbackRate, theaterMode, captionsEnabled, captionSize, ambientGlow, autoPlayNext,
       }));
     } catch {
       // Ignore storage errors.
     }
-  }, [volume, muted, playbackRate, theaterMode, captionsEnabled]);
+  }, [volume, muted, playbackRate, theaterMode, captionsEnabled, captionSize, ambientGlow, autoPlayNext]);
+
+  useEffect(() => {
+    void listLectures().then(items => {
+      setRecentLectures(items.filter(item => Boolean(localLectureId(item.videoId))).slice(0, 6));
+    }).catch(() => {});
+  }, [videoId]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -361,34 +391,67 @@ function LocalPlayerApp() {
     setRows(cleaned);
     setChapters(restoredChapters);
     setMarkers(restoredMarkers.sort((a, b) => a.start - b.start));
+    setLoopAb({enabled: false, start: null, end: null});
     setTranscriptSource(cleaned.length ? 'saved' : 'none');
     if (pendingSeekRef.current === 0 && restoredWatched > 5) {
       pendingSeekRef.current = restoredWatched;
     }
+    setPlaylist(prev => {
+      if (prev.some(item => item.id === nextId)) return prev;
+      return [...prev, {id: nextId, title: restoredTitle, file: selected, handle}];
+    });
   }, []);
 
-  async function pickVideoFile() {
+  const openFiles = useCallback(async (selectedFiles: {file: File; handle?: FileSystemFileHandle}[], appendOnly = false) => {
+    const valid = sortFilesNaturally(
+      selectedFiles
+        .filter(item => item.file.type.startsWith('video/') || /\.(mp4|webm|mkv|mov|m4v|avi)$/i.test(item.file.name))
+        .map(item => ({...item, name: item.file.name})),
+    );
+    if (!valid.length) return;
+    const items: PlaylistItem[] = valid.map(entry => ({
+      id: makeLocalLectureId(entry.file),
+      title: stripExtension(entry.file.name),
+      file: entry.file,
+      handle: entry.handle,
+    }));
+    setPlaylist(prev => {
+      const merged = appendOnly ? [...prev] : [];
+      for (const item of items) {
+        if (!merged.some(existing => existing.id === item.id)) merged.push(item);
+      }
+      return merged;
+    });
+    if (!appendOnly || !file) {
+      await openFile(items[0].file, items[0].handle);
+    }
+  }, [openFile, file]);
+
+  async function pickVideoFile(appendOnly = false) {
     setError('');
     const picker = (window as FilePickerWindow).showOpenFilePicker;
     if (picker) {
       try {
-        const [handle] = await picker({
-          multiple: false,
+        const handles = await picker({
+          multiple: true,
           types: [{
             description: 'Video files',
             accept: {'video/*': ['.mp4', '.webm', '.mkv', '.mov', '.m4v', '.avi']},
           }],
         });
-        if (!handle) return;
-        const picked = await handle.getFile();
-        await openFile(picked, handle);
+        if (!handles?.length) return;
+        const resolved = await Promise.all(handles.map(async handle => ({file: await handle.getFile(), handle})));
+        await openFiles(resolved, appendOnly);
         return;
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         // Fall back to standard file input when showOpenFilePicker is blocked.
       }
     }
-    fileInputRef.current?.click();
+    if (fileInputRef.current) {
+      fileInputRef.current.dataset.append = appendOnly ? '1' : '';
+      fileInputRef.current.click();
+    }
   }
 
   async function resumeSavedHandle() {
@@ -519,6 +582,47 @@ function LocalPlayerApp() {
     setCurrentTime(clamped);
   }
 
+  const playlistIndex = playlist.findIndex(item => item.id === videoId);
+  const hasPrev = playlistIndex > 0;
+  const hasNext = playlistIndex >= 0 && playlistIndex < playlist.length - 1;
+
+  function playPlaylistIndex(index: number) {
+    const target = playlist[index];
+    if (!target) return;
+    pendingSeekRef.current = 0;
+    void openFile(target.file, target.handle);
+  }
+
+  async function openRecentLecture(lecture: LectureSummary) {
+    setError('');
+    const handle = await readLocalFileHandle(lecture.videoId);
+    if (handle) {
+      try {
+        const granted = await (handle as FileSystemFileHandle & {
+          requestPermission?: (opts: {mode: 'read'}) => Promise<PermissionState>;
+        }).requestPermission?.({mode: 'read'});
+        if (granted !== 'denied') {
+          pendingSeekRef.current = lecture.watchedThrough || 0;
+          await openFile(await handle.getFile(), handle);
+          return;
+        }
+      } catch {
+        // Fall back to file picker with target lecture context.
+      }
+    }
+    const url = new URL(location.href);
+    url.searchParams.set('video', lecture.videoId);
+    if (lecture.watchedThrough > 0) url.searchParams.set('t', String(Math.floor(lecture.watchedThrough)));
+    history.replaceState(null, '', url);
+    setSavedMeta({
+      title: lecture.title || lecture.videoId,
+      watchedThrough: lecture.watchedThrough,
+      rowCount: lecture.captionCount,
+    });
+    setSavedHandle(handle);
+    void pickVideoFile(false);
+  }
+
   const activeCue = captionsEnabled ? (() => {
     const idx = activeCueIndex(rows, currentTime);
     return idx >= 0 ? rows[idx] : undefined;
@@ -558,11 +662,14 @@ function LocalPlayerApp() {
       id="local-video-input"
       type="file"
       accept="video/*,.mkv,.mp4,.webm,.mov,.m4v"
+      multiple
       hidden
       onChange={event => {
-        const picked = event.currentTarget.files?.[0];
+        const picked = [...(event.currentTarget.files ?? [])];
+        const appendOnly = event.currentTarget.dataset.append === '1';
+        event.currentTarget.dataset.append = '';
         event.currentTarget.value = '';
-        if (picked) void openFile(picked);
+        if (picked.length) void openFiles(picked.map(item => ({file: item})), appendOnly);
       }}
     />
     <input
@@ -586,16 +693,15 @@ function LocalPlayerApp() {
         onDrop={event => {
           event.preventDefault();
           setDragging(false);
-          const dropped = [...event.dataTransfer.files].find(item =>
-            item.type.startsWith('video/') || /\.(mp4|webm|mkv|mov|m4v|avi)$/i.test(item.name));
-          if (dropped) void openFile(dropped);
+          const dropped = [...event.dataTransfer.files];
+          if (dropped.length) void openFiles(dropped.map(item => ({file: item})));
         }}
       >
         <h2>{savedMeta ? `Resume "${savedMeta.title}"` : 'Open a local lecture video'}</h2>
         <p>
           {savedMeta
             ? `Your saved progress${savedMeta.watchedThrough ? ` (${timestamp(savedMeta.watchedThrough)})` : ''} and ${savedMeta.rowCount} transcript lines are ready. Re-open the video file to continue playback.`
-            : 'Play any MP4, WebM, MOV, or MKV video directly in your browser. Open the NoteStream side panel for live AI notes and screenshots.'}
+            : 'Play single videos or select multiple lecture files as a playlist. Open the NoteStream side panel for live AI notes and screenshots.'}
         </p>
         <div className="player-dropzone-actions">
           {savedHandle && (
@@ -604,10 +710,35 @@ function LocalPlayerApp() {
             </button>
           )}
           <button id="choose-local-video" type="button" className={savedHandle ? '' : 'primary'} onClick={() => void pickVideoFile()}>
-            Choose video file
+            Choose video file(s)
           </button>
         </div>
         {error && <p className="player-error" role="alert">{error}</p>}
+        {recentLectures.length > 0 && !savedMeta && (
+          <div className="player-recent-wrap">
+            <h3>Recent local lectures</h3>
+            <div className="player-recent-grid">
+              {recentLectures.map(item => {
+                const ratio = item.duration > 0 ? Math.min(100, Math.round((item.watchedThrough / item.duration) * 100)) : 0;
+                return (
+                  <button
+                    key={item.videoId}
+                    type="button"
+                    className="player-recent-card"
+                    onClick={() => void openRecentLecture(item)}
+                  >
+                    <strong>{item.title || item.videoId}</strong>
+                    <span>
+                      {item.watchedThrough > 0 ? `Watched ${timestamp(item.watchedThrough)}` : 'Ready'}
+                      {item.duration > 0 ? ` / ${timestamp(item.duration)} (${ratio}%)` : ''}
+                    </span>
+                    {item.duration > 0 && <progress max={item.duration} value={Math.min(item.watchedThrough, item.duration)} />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
     ) : (
       <main className={theaterMode ? 'player-workspace is-theater' : 'player-workspace'}>
@@ -628,9 +759,23 @@ function LocalPlayerApp() {
             captionsEnabled={captionsEnabled}
             hasCaptions={rows.length > 0}
             theaterMode={theaterMode}
+            ambientGlow={ambientGlow}
             onTimeUpdate={(time, buf) => {
               setCurrentTime(time);
               setBufferedEnd(buf);
+              const abTarget = shouldLoopAb(time, loopAb);
+              if (abTarget !== null) {
+                seekTo(abTarget);
+                return;
+              }
+              if (videoRef.current?.ended) {
+                if (loopVideo) {
+                  seekTo(0);
+                  void videoRef.current.play().catch(() => {});
+                } else if (autoPlayNext && hasNext) {
+                  playPlaylistIndex(playlistIndex + 1);
+                }
+              }
             }}
             onLoadedMetadata={event => {
               const video = event.currentTarget;
@@ -652,8 +797,119 @@ function LocalPlayerApp() {
             onToggleCaptions={() => setCaptionsEnabled(prev => !prev)}
             onToggleTheater={() => setTheaterMode(prev => !prev)}
             onSeek={seekTo}
+            playlistControlsSlot={playlist.length > 1 && (
+              <div className="player-playlist-nav">
+                <button
+                  id="player-prev-btn"
+                  type="button"
+                  className="player-chrome-btn"
+                  disabled={!hasPrev}
+                  onClick={() => playPlaylistIndex(playlistIndex - 1)}
+                  title="Previous video"
+                  aria-label="Previous video"
+                >
+                  <PlayerIcon name="prev" size={18} />
+                </button>
+                <button
+                  id="player-next-btn"
+                  type="button"
+                  className="player-chrome-btn"
+                  disabled={!hasNext}
+                  onClick={() => playPlaylistIndex(playlistIndex + 1)}
+                  title="Next video"
+                  aria-label="Next video"
+                >
+                  <PlayerIcon name="next" size={18} />
+                </button>
+              </div>
+            )}
+            settingsSlot={
+              <div className="player-gear-wrap">
+                <button
+                  id="player-settings-btn"
+                  type="button"
+                  className={gearOpen ? 'player-chrome-btn is-active' : 'player-chrome-btn'}
+                  onClick={() => setGearOpen(prev => !prev)}
+                  title="Player settings"
+                  aria-label="Player settings"
+                  aria-expanded={gearOpen}
+                >
+                  <PlayerIcon name="settings" size={19} />
+                </button>
+                {gearOpen && (
+                  <div id="player-settings-menu" className="player-gear-menu" role="dialog" aria-label="Player settings">
+                    <div className="player-gear-section">
+                      <strong>Playback speed</strong>
+                      <div className="player-gear-pills">
+                        {PLAYBACK_SPEEDS.map(rate => (
+                          <button
+                            key={rate}
+                            type="button"
+                            className={playbackRate === rate ? 'is-active' : undefined}
+                            onClick={() => applySpeed(rate)}
+                          >
+                            {rate}x
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="player-gear-section">
+                      <strong>A–B Repeat loop</strong>
+                      <div className="player-gear-pills">
+                        <button type="button" onClick={() => setLoopAb(prev => ({...prev, start: currentTime}))}>
+                          Set A ({loopAb.start !== null ? timestamp(loopAb.start) : '—'})
+                        </button>
+                        <button type="button" onClick={() => setLoopAb(prev => ({...prev, end: currentTime, enabled: prev.start !== null && currentTime > prev.start + 0.5}))}>
+                          Set B ({loopAb.end !== null ? timestamp(loopAb.end) : '—'})
+                        </button>
+                        <button
+                          type="button"
+                          className={loopAb.enabled ? 'is-active' : undefined}
+                          disabled={loopAb.start === null || loopAb.end === null}
+                          onClick={() => setLoopAb(prev => ({...prev, enabled: !prev.enabled}))}
+                        >
+                          {loopAb.enabled ? 'Looping' : 'Off'}
+                        </button>
+                        {(loopAb.start !== null || loopAb.end !== null) && (
+                          <button type="button" onClick={() => setLoopAb({enabled: false, start: null, end: null})}>
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="player-gear-section">
+                      <strong>Captions size</strong>
+                      <div className="player-gear-pills">
+                        {(['small', 'medium', 'large'] as const).map(size => (
+                          <button
+                            key={size}
+                            type="button"
+                            className={captionSize === size ? 'is-active' : undefined}
+                            onClick={() => setCaptionSize(size)}
+                          >
+                            {size[0].toUpperCase() + size.slice(1)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <label className="player-gear-toggle">
+                      <input type="checkbox" checked={loopVideo} onChange={e => setLoopVideo(e.currentTarget.checked)} />
+                      <span>Loop current video</span>
+                    </label>
+                    <label className="player-gear-toggle">
+                      <input type="checkbox" checked={ambientGlow} onChange={e => setAmbientGlow(e.currentTarget.checked)} />
+                      <span>Ambient glow</span>
+                    </label>
+                    <label className="player-gear-toggle">
+                      <input type="checkbox" checked={autoPlayNext} onChange={e => setAutoPlayNext(e.currentTarget.checked)} />
+                      <span>Auto-play next in queue</span>
+                    </label>
+                  </div>
+                )}
+              </div>
+            }
             captionsOverlaySlot={activeCue && (
-              <div id="player-cc-overlay" className="player-cc-overlay" aria-live="polite">
+              <div id="player-cc-overlay" className={`player-cc-overlay is-${captionSize}`} aria-live="polite">
                 <span>{activeCue.text}</span>
               </div>
             )}
@@ -746,6 +1002,29 @@ function LocalPlayerApp() {
           onSeek={seekTo}
           onGenerateChapters={() => void handleGenerateChapters()}
           chaptersBusy={chaptersBusy}
+          playlistCount={playlist.length}
+          playlistSlot={
+            <div className="player-sidebar-panel">
+              <div className="player-transcript-toolbar">
+                <button id="player-add-queue-btn" type="button" onClick={() => void pickVideoFile(true)}>
+                  + Add videos to queue
+                </button>
+              </div>
+              <div className="player-chapters-list">
+                {playlist.map((item, idx) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={item.id === videoId ? 'player-chapter-row is-active' : 'player-chapter-row'}
+                    onClick={() => playPlaylistIndex(idx)}
+                  >
+                    <span className="player-chapter-index">{idx + 1}</span>
+                    <span className="player-chapter-title">{item.title}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          }
         />
       </main>
     )}
