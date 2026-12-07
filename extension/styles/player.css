@@ -1,3 +1,8 @@
+:root:has(body.local-player-page),
+.local-player-page {
+  overflow-x: clip;
+}
+
 .local-player-page {
   min-height: 100vh;
   background: var(--canvas);
@@ -1432,18 +1437,63 @@
   }
 }
 
+.player-video-wrap {
+  position: relative;
+}
+
+.player-video-wrap::before {
+  content: '';
+  position: absolute;
+  inset: -14px -8px;
+  z-index: 0;
+  border-radius: 28px;
+  background: radial-gradient(ellipse at 50% 45%, rgba(124, 58, 237, 0.32), rgba(20, 184, 166, 0.16) 55%, transparent 78%);
+  filter: blur(28px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 380ms ease;
+}
+
+.player-video-wrap.has-ambient::before {
+  opacity: 0.78;
+}
+
+.player-ambient-canvas {
+  position: absolute;
+  inset: -18px -10px;
+  width: calc(100% + 20px);
+  height: calc(100% + 38px);
+  z-index: 0;
+  border-radius: 28px;
+  pointer-events: none;
+  filter: blur(44px) saturate(1.55);
+  opacity: 0;
+  transform: scale(1.02);
+  transition: opacity 380ms ease;
+}
+
+.player-video-wrap.has-ambient .player-ambient-canvas {
+  opacity: 0.74;
+}
+
+[data-theme="dark"] .player-video-wrap.has-ambient .player-ambient-canvas {
+  opacity: 0.88;
+}
+
 .player-video-card {
   position: relative;
+  z-index: 1;
   background: #07060b;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
   box-shadow: var(--card-shadow);
   user-select: none;
+  transition: box-shadow 380ms ease;
 }
 
 .player-video-card.has-ambient {
-  box-shadow: 0 18px 48px -12px rgba(92, 50, 223, 0.34), var(--card-shadow);
+  box-shadow: 0 22px 58px -10px rgba(107, 66, 246, 0.44), var(--card-shadow);
 }
 
 .player-video-card.is-theater .player-video {

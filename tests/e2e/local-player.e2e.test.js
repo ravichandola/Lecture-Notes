@@ -200,17 +200,26 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
 
     // Narrow split-pane responsive check (520px): header actions & info-card buttons stay inside bounds.
     await playerPage.setViewportSize({ width: 520, height: 720 });
-    const responsiveOk = await playerPage.evaluate(() => {
-      if (document.documentElement.scrollWidth > window.innerWidth + 1) return false;
+    const responsiveMetrics = await playerPage.evaluate(() => {
+      const scrollWidth = document.documentElement.scrollWidth;
+      const innerWidth = window.innerWidth;
       const card = document.querySelector('.player-info-card')?.getBoundingClientRect();
       const header = document.querySelector('.player-header')?.getBoundingClientRect();
-      if (!card || !header) return false;
-      const cardBtns = Array.from(document.querySelectorAll('.player-transcript-actions button'));
-      const headerBtns = Array.from(document.querySelectorAll('.player-header-actions button'));
-      return cardBtns.every(btn => btn.getBoundingClientRect().right <= card.right + 0.5) &&
-        headerBtns.every(btn => btn.getBoundingClientRect().right <= header.right + 0.5);
+      const cardOverflows = card ? Array.from(document.querySelectorAll('.player-transcript-actions button'))
+        .filter(btn => btn.getBoundingClientRect().right > card.right + 0.5)
+        .map(btn => ({id: btn.id, right: btn.getBoundingClientRect().right, cardRight: card.right})) : ['no-card'];
+      const headerOverflows = header ? Array.from(document.querySelectorAll('.player-header-actions button'))
+        .filter(btn => btn.getBoundingClientRect().right > header.right + 0.5)
+        .map(btn => ({id: btn.id, right: btn.getBoundingClientRect().right, headerRight: header.right})) : ['no-header'];
+      return {
+        scrollWidth,
+        innerWidth,
+        cardOverflows,
+        headerOverflows,
+        ok: scrollWidth <= innerWidth + 1 && cardOverflows.length === 0 && headerOverflows.length === 0,
+      };
     });
-    assert.equal(responsiveOk, true);
+    assert.equal(responsiveMetrics.ok, true, JSON.stringify(responsiveMetrics));
     await playerPage.setViewportSize({ width: 1280, height: 720 });
 
     // Hover scrubber shows preview card once duration > 0 is resolved.
@@ -322,6 +331,13 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
       undefined,
       { timeout: 5000 },
     );
+    // Toggling Ambient glow off removes the ambient canvas class & fades glow away; toggling on restores it.
+    assert.equal(await playerPage.locator('.player-video-wrap.has-ambient').count(), 1);
+    const ambientSwitch = playerPage.locator('#player-settings-menu button[role="switch"]', {hasText: 'Ambient glow'});
+    await ambientSwitch.click();
+    await playerPage.waitForFunction(() => document.querySelectorAll('.player-video-wrap.has-ambient').length === 0, undefined, {timeout: 5000});
+    await ambientSwitch.click();
+    await playerPage.waitForFunction(() => document.querySelectorAll('.player-video-wrap.has-ambient').length === 1, undefined, {timeout: 5000});
     await playerPage.keyboard.press('Escape');
     await playerPage.waitForSelector('#player-settings-menu', { state: 'detached', timeout: 5000 });
 

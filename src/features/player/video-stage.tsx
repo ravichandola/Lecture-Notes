@@ -88,6 +88,7 @@ export function VideoStage({
   endOverlaySlot,
 }: VideoStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const ambientCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const osdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -129,6 +130,32 @@ export function VideoStage({
       if (videoRef.current && !videoRef.current.paused) setIdle(true);
     }, 2400);
   }, [videoRef]);
+
+  const sampleAmbient = useCallback(() => {
+    const video = videoRef.current;
+    const canvas = ambientCanvasRef.current;
+    if (!ambientGlow || !video || !canvas || video.readyState < 2 || !video.videoWidth) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    try {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    } catch {
+      // Ignore transient frame read failures.
+    }
+  }, [ambientGlow, videoRef]);
+
+  useEffect(() => {
+    if (!ambientGlow) {
+      const canvas = ambientCanvasRef.current;
+      const ctx = canvas?.getContext('2d');
+      if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+    sampleAmbient();
+    if (paused) return;
+    const timer = setInterval(sampleAmbient, 260);
+    return () => clearInterval(timer);
+  }, [ambientGlow, paused, videoUrl, sampleAmbient]);
 
   useEffect(() => {
     if (paused) {
@@ -296,17 +323,26 @@ export function VideoStage({
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const bufferedPct = duration > 0 ? Math.min(100, (bufferedEnd / duration) * 100) : 0;
 
-  return <div
-    ref={stageRef}
-    className={[
-      'player-video-card',
-      theaterMode ? 'is-theater' : '',
-      ambientGlow ? 'has-ambient' : '',
-      idle && !paused ? 'is-idle' : '',
-    ].filter(Boolean).join(' ')}
-    onMouseMove={bumpActivity}
-    onMouseLeave={() => { if (!paused) setIdle(true); }}
-  >
+  return <div className={ambientGlow ? 'player-video-wrap has-ambient' : 'player-video-wrap'}>
+    <canvas
+      ref={ambientCanvasRef}
+      id="player-ambient-canvas"
+      className="player-ambient-canvas"
+      width={24}
+      height={14}
+      aria-hidden="true"
+    />
+    <div
+      ref={stageRef}
+      className={[
+        'player-video-card',
+        theaterMode ? 'is-theater' : '',
+        ambientGlow ? 'has-ambient' : '',
+        idle && !paused ? 'is-idle' : '',
+      ].filter(Boolean).join(' ')}
+      onMouseMove={bumpActivity}
+      onMouseLeave={() => { if (!paused) setIdle(true); }}
+    >
     <video
       ref={videoRef}
       id="local-video-element"
@@ -314,6 +350,8 @@ export function VideoStage({
       src={videoUrl}
       playsInline
       onLoadedMetadata={onLoadedMetadata}
+      onLoadedData={sampleAmbient}
+      onSeeked={sampleAmbient}
       onDurationChange={event => {
         const d = event.currentTarget.duration;
         if (Number.isFinite(d) && d > 0) onDurationChange?.(d);
@@ -521,5 +559,6 @@ export function VideoStage({
         </div>
       </div>
     </div>
+  </div>
   </div>;
 }
