@@ -26,6 +26,9 @@ import {
 import { useReadingComfort } from '../../ui/theme.ts';
 import {useThemeFx} from '../../ui/fx/use-theme-fx.ts';
 import {useThemeMoments} from '../../ui/fx/moments.ts';
+import {XpBadge} from '../../ui/xp-badge.tsx';
+import {recordStudy} from '../../ui/fx/xp-store.ts';
+import {quizKey} from '../../ui/fx/xp.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import { StudyIllustration, StudioIcon } from './studio-art.tsx';
 import type { StudioIconName } from './studio-art.tsx';
@@ -307,6 +310,8 @@ function StudyApp() {
           }),
           save: async record => {
             await writeHistory(target, [record]);
+            const sectionId = Number(record[0].split(':')[2]);
+            if (asList(asRecord(record[1])?.topics).length) void recordStudy({ type: 'notes', videoId: target, language, sectionId });
             if (!signal.aborted && currentVideo.current === target) setRecords(await readHistory(target));
             notifyHistoryChange('notes-updated', target);
           },
@@ -630,6 +635,8 @@ function StudyApp() {
       parsed.archive, Date.now(), !graded);
     const updates: StudyPart[] = [...misses, ['practice:' + parsed.language + ':quiz', nextResult]];
     if (graded) {
+      const correct = questions.filter((question, i) => answers[i] === question.correctIndex).length;
+      void recordStudy({ type: 'quiz', videoId, language: parsed.language, key: quizKey(questions), correct, total: questions.length });
       const revision = await changeRevision(videoId, parsed.language, current => ({
         ...current,
         weakTopics: recordQuizWeakTopics(current.weakTopics, parsed.entries, nextResult)
@@ -666,6 +673,7 @@ function StudyApp() {
   }
 
   function handleReviewCard(card: Flashcard, rating: Rating) {
+    void recordStudy({ type: 'flashcard', cardId: (card.videoId ?? videoId) + ':' + card.id });
     return updateRevision(current => rateRevision(current, card, rating));
   }
 
@@ -733,6 +741,7 @@ function StudyApp() {
         <h1><span className="studio-brand-name">NoteStream <span className="studio-brand-slash">/</span> </span><span className="studio-brand-title">Study Studio</span></h1>
       </div>
       <div className="header-actions">
+        <XpBadge comfort={comfort} />
         <ThemeGallery comfort={comfort} />
         <button className="icon-button theme-button" type="button" onClick={toggleTheme}
           aria-label={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}

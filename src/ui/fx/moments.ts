@@ -72,7 +72,26 @@ export function spawnBurst(style: BurstStyle, x: number, y: number, scale = 1) {
   return count;
 }
 
-function toast(eyebrow: string, title: string) {
+let toastFreeAt = 0;
+
+/**
+ * Shows a toast. Milestones replace whatever is showing (the newest progress matters); queued toasts
+ * (level-ups, achievements) wait for the current one so they never hide a milestone.
+ */
+function toast(eyebrow: string, title: string, {queue = false} = {}) {
+  const now = Date.now();
+  if (!queue) {
+    toastFreeAt = Math.max(toastFreeAt, now + TOAST_MS);
+    showToast(eyebrow, title);
+    return;
+  }
+  const wait = toastFreeAt - now;
+  toastFreeAt = Math.max(now, toastFreeAt) + TOAST_MS;
+  if (wait > 0) setTimeout(() => showToast(eyebrow, title), wait);
+  else showToast(eyebrow, title);
+}
+
+function showToast(eyebrow: string, title: string) {
   let el = document.querySelector<HTMLElement>('.theme-moment-toast');
   if (!el) {
     el = document.createElement('div');
@@ -114,6 +133,18 @@ export function celebrateMilestone(milestone: number, anchor?: Element | null) {
   playSound(moments.sound, done ? 'complete' : 'milestone');
   triggerThemeFx('milestone');
   return true;
+}
+
+/** Announces a level-up or achievement in the theme's style (queued after any visible toast). */
+export function announceMoment(eyebrow: string, title: string, {burst = true} = {}) {
+  if (!state.motivation || typeof document === 'undefined') return;
+  const wait = Math.max(0, toastFreeAt - Date.now());
+  toast(eyebrow, title, {queue: true});
+  setTimeout(() => {
+    const moments = momentsFor(root().dataset.skin);
+    if (burst) spawnBurst(moments.burst, innerWidth / 2, innerHeight - 60, 0.8);
+    playSound(moments.sound, 'complete');
+  }, wait);
 }
 
 export function playThemeSound(cue: SoundCue, options?: {force?: boolean}) {

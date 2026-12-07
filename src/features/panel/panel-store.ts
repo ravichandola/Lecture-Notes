@@ -11,6 +11,7 @@ import type { TextTransformAction, TranslationTargetCode } from '../../platform/
 import { activateChromeAi, getAiRuntimeState, setAiMode } from '../../platform/ai/router.ts';
 import type { AiMode, AiRuntimeState } from '../../platform/ai/router.ts';
 import { captureFrame, usefulFrame } from '../../platform/youtube/frames.ts';
+import { recordStudy } from '../../ui/fx/xp-store.ts';
 import { deleteLectureNotes, deleteSectionRecords, HISTORY_CHANNEL, isOwnHistoryChange, notifyHistoryChange, readHistory, writeHistory } from '../../platform/storage/history.ts';
 import {
   DEFAULT_LANGUAGE, LANGUAGE_IDS, createLanguageMap, isSupportedLanguage, languageLabel,
@@ -806,6 +807,7 @@ async function runAiJob(job: NotesJob, entry: NoteSection, previousHeadings: str
       const summary = { topics, signature: entry.signature, first: entry.rows[0].start, last: (entry.rows.at(-1)?.start ?? entry.start) };
       summaries.set(entry.id, summary);
       void remember(target, [['notes:' + language + ':' + entry.id, summary]]);
+      if (topics.length) void recordStudy({ type: 'notes', videoId: target.videoId, language, sectionId: entry.id });
       state.failure = undefined;
       if (target === session && target.language === language) feedback = '';
     }

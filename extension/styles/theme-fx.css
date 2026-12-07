@@ -428,3 +428,9 @@
   animation: fx-error-in 360ms cubic-bezier(.3, 1.4, .5, 1);
 }
 @keyframes fx-error-in { 0% { opacity: 0; transform: translateX(-6px); } 100% { opacity: 1; transform: none; } }
+
+/* ─── XP badge (Story 9): compact in the narrow side panel ─────────────────────────────────────── */
+@media (max-width: 420px) {
+  .xp-badge :is(.xp-badge-bar, .xp-badge-streak, .xp-badge-lv) { display: none !important; }
+  #xp-badge { gap: 0; min-width: 28px; justify-content: center; padding: 4px 6px; }
+}

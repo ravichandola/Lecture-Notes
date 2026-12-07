@@ -103,11 +103,20 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
       const probe = document.createElement('span'); probe.style.color = hex; document.body.append(probe);
       const value = getComputedStyle(probe).color; probe.remove(); return value;
     }, accent));
+    // XP: three milestones (3 × 10) and the finish (40) = 70 XP → level 2, plus the first-finish achievement.
+    await player.locator('#xp-badge', { hasText: 'Lv 2' }).waitFor({ timeout: 5000 });
+    assert.match(await player.locator('#xp-badge').getAttribute('aria-label'), /Level 2, 20 of 150 XP.*1-day streak/);
     await player.waitForTimeout(1300);
     await player.screenshot({ path: 'output/theme-moments-end-screen.png' });
+    await player.locator('#xp-badge').click();
+    assert.equal(await player.locator('[data-achievement="first-finish"]').getAttribute('data-unlocked'), 'true');
+    assert.equal(await player.locator('[data-achievement="quiz-ace"]').getAttribute('data-unlocked'), 'false');
+    await player.screenshot({ path: 'output/theme-xp-card.png' });
+    await player.keyboard.press('Escape');
     const [study] = await Promise.all([context.waitForEvent('page'), studyButton.click()]);
     await study.waitForLoadState('domcontentloaded');
     assert.match(study.url(), /study\.html\?video=local%3A[^&]+&tab=notes/);
+    await study.locator('#xp-badge', { hasText: 'Lv 2' }).waitFor({ timeout: 5000 });
     await study.close();
 
     // Motivation off: a fresh viewing celebrates nothing.
@@ -119,6 +128,9 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
     await loadAndPlay(player, videoPath);
     await player.locator('#player-end-screen').waitFor({ timeout: 15000 });
     assert.equal(await player.evaluate(() => window.__toasts), 0);
+    assert.equal(await player.locator('#xp-badge').count(), 0, 'XP is hidden with the motivational extras');
+    const stored = await player.evaluate(async () => (await chrome.storage.local.get('notestreamProgress')).notestreamProgress);
+    assert.equal(stored.xp, 70, 'no XP was earned while hidden');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

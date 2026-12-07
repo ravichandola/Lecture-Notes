@@ -100,8 +100,8 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
         <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-ink tw:cursor-pointer">
           <input type="checkbox" id="theme-motivation" checked={prefs.motivation} className="tw:accent-accent"
             onChange={event => updatePrefs({motivation: event.currentTarget.checked},
-              {message: event.currentTarget.checked ? 'Milestone celebrations on' : 'Milestone celebrations off'})} />
-          Milestone celebrations
+              {message: event.currentTarget.checked ? 'Celebrations and XP on' : 'Celebrations and XP hidden'})} />
+          Celebrations &amp; XP
         </label>
         <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-ink tw:cursor-pointer">
           <input type="checkbox" id="theme-sounds" checked={prefs.sounds} className="tw:accent-accent"

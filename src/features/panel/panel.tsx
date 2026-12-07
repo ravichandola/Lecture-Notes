@@ -12,6 +12,8 @@ import { FONT_SIZES, LINE_HEIGHTS, THEME_OPTIONS, isReducedMotion, useReadingCom
 import {useThemeFx} from '../../ui/fx/use-theme-fx.ts';
 import {celebrateMilestone, useThemeMoments} from '../../ui/fx/moments.ts';
 import {MilestoneTracker} from '../../ui/fx/milestones.ts';
+import {XpBadge} from '../../ui/xp-badge.tsx';
+import {recordStudy} from '../../ui/fx/xp-store.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import {
   clearAllNotes, connect, deleteSection, deleteUserNote, disconnect, enableBuiltInAi, explainFrame, exportNotes, formatSelfCheckReport, getExportRequest,
@@ -761,7 +763,10 @@ function Panel() {
     if (!playback || playback.ad || !view.videoId) return;
     if (milestones.current.lectureId !== view.videoId) milestones.current = new MilestoneTracker(view.videoId);
     const milestone = milestones.current.update(playback.time, playback.duration, {playing: !playback.paused, rate: 2, ended: playback.ended});
-    if (milestone) celebrateMilestone(milestone, null);
+    if (milestone) {
+      celebrateMilestone(milestone, null);
+      void recordStudy({type: 'milestone', videoId: view.videoId, milestone});
+    }
   }, [view.videoId, playback?.time, playback?.duration, playback?.paused, playback?.ended, playback?.ad]);
   const [justConnected, setJustConnected] = useState(0);
   const settings = useRef<HTMLDetailsElement>(null);
@@ -956,6 +961,7 @@ function Panel() {
     <header className="app-header" ref={headerRef}>
       <div className="brand"><BrandMark size={34} /><h1>NoteStream</h1></div>
       <div className="header-actions">
+        <XpBadge comfort={comfort} />
         <ThemeGallery comfort={comfort} />
         <button id="theme-toggle" className="icon-button theme-button" type="button" onClick={comfort.cycleQuickTheme}
           aria-label={'Cycle theme (current: ' + comfort.resolvedTheme + ')'}

@@ -1,4 +1,6 @@
 import {ThemeGallery} from '../../ui/theme-gallery.tsx';
+import {XpBadge} from '../../ui/xp-badge.tsx';
+import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {CSSProperties} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -803,7 +805,10 @@ function LocalPlayerApp() {
     if (milestonesRef.current.lectureId !== videoId) milestonesRef.current = new MilestoneTracker(videoId);
     const total = duration > 0 ? duration : video?.duration ?? 0;
     const milestone = milestonesRef.current.update(time, total, {playing: !video?.paused, rate: video?.playbackRate ?? 1, ended});
-    if (milestone) celebrateMilestone(milestone, document.getElementById('player-seek-bar'));
+    if (milestone) {
+      celebrateMilestone(milestone, document.getElementById('player-seek-bar'));
+      void recordStudy({type: 'milestone', videoId, milestone});
+    }
   }
 
   function openStudyStudio() {
@@ -1016,6 +1021,7 @@ function LocalPlayerApp() {
         </div>
       </div>
       <div className="player-header-actions">
+        <XpBadge comfort={comfort} />
         <ThemeGallery comfort={comfort} />
         {videoUrl && (
           <button
