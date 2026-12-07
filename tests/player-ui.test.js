@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
   KEYBOARD_SHORTCUTS,
   PLAYBACK_SPEEDS,
+  activeCueIndex,
   chapterSegments,
   clampTime,
+  filterCaptionRows,
   stepPlaybackSpeed,
 } from '../src/features/player/player-helpers.ts';
 import {parseChaptersText} from '../src/domain/subtitles.ts';
@@ -34,4 +36,21 @@ test('parseChaptersText and chapterSegments normalize chapter timelines cleanly'
   assert.equal(segments.length, 4);
   const totalWidth = segments.reduce((sum, seg) => sum + seg.widthPct, 0);
   assert.ok(Math.abs(totalWidth - 100) < 0.01);
+});
+
+test('activeCueIndex and filterCaptionRows track live captions and search queries', () => {
+  const rows = [
+    {start: 2, text: 'Welcome to graph traversal'},
+    {start: 8, text: 'BFS uses a queue'},
+    {start: 18, text: 'DFS uses a stack or recursion'},
+  ];
+  assert.equal(activeCueIndex(rows, 1), -1);
+  assert.equal(activeCueIndex(rows, 4), 0);
+  assert.equal(activeCueIndex(rows, 9.5), 1);
+  assert.equal(activeCueIndex(rows, 20), 2);
+  assert.equal(activeCueIndex(rows, 40), -1);
+
+  assert.equal(filterCaptionRows(rows, 'queue').length, 1);
+  assert.equal(filterCaptionRows(rows, 'USES').length, 2);
+  assert.equal(filterCaptionRows(rows, '').length, 3);
 });

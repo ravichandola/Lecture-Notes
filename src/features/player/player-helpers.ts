@@ -1,4 +1,5 @@
 import type {Chapter} from '../../domain/lecture.ts';
+import type {CaptionRow} from '../../domain/timeline.ts';
 
 export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5];
 
@@ -31,6 +32,35 @@ export function chapterSegments(chapters: readonly Chapter[], duration: number):
       };
     })
     .filter(seg => seg.widthPct > 0);
+}
+
+/**
+ * Finds the index of the active caption row for `currentTime` (within a 6s display window).
+ */
+export function activeCueIndex(rows: readonly CaptionRow[], currentTime: number): number {
+  if (!rows.length || !Number.isFinite(currentTime) || currentTime < 0) return -1;
+  let low = 0;
+  let high = rows.length - 1;
+  let candidate = -1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (rows[mid].start <= currentTime + 0.05) {
+      candidate = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  if (candidate === -1) return -1;
+  const nextStart = rows[candidate + 1]?.start ?? Infinity;
+  const maxEnd = Math.min(nextStart, rows[candidate].start + 8);
+  return currentTime <= maxEnd ? candidate : -1;
+}
+
+export function filterCaptionRows(rows: readonly CaptionRow[], query: string): CaptionRow[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [...rows];
+  return rows.filter(row => row.text.toLowerCase().includes(needle));
 }
 
 export function clampTime(value: number, duration: number): number {

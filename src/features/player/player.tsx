@@ -17,8 +17,10 @@ import {BrandMark} from '../../ui/brand-icon.tsx';
 import {useTheme} from '../../ui/theme.ts';
 import {Scrubber} from './scrubber.tsx';
 import type {TimelineMarker} from './scrubber.tsx';
+import {PlayerSidebar} from './player-sidebar.tsx';
+import type {SidebarTab} from './player-sidebar.tsx';
 import {VideoStage} from './video-stage.tsx';
-import {PLAYBACK_SPEEDS, clampTime} from './player-helpers.ts';
+import {PLAYBACK_SPEEDS, activeCueIndex, clampTime} from './player-helpers.ts';
 
 type FilePickerWindow = Window & {
   showOpenFilePicker?: (options?: {
@@ -99,6 +101,7 @@ function LocalPlayerApp() {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [markers, setMarkers] = useState<TimelineMarker[]>([]);
   const [chaptersBusy, setChaptersBusy] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>('transcript');
   const [trackUrl, setTrackUrl] = useState('');
   const [transcriptSource, setTranscriptSource] = useState<'none' | 'saved' | 'uploaded' | 'gemini' | 'whisper'>('none');
   const [engine, setEngine] = useState<TranscriptionEngine>('whisper');
@@ -206,9 +209,10 @@ function LocalPlayerApp() {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    // Keep track cues accessible via video.textTracks without rendering duplicate native captions.
     for (const track of video.textTracks) {
       if (['captions', 'subtitles'].includes(track.kind)) {
-        track.mode = captionsEnabled ? 'showing' : 'hidden';
+        track.mode = 'hidden';
       }
     }
   }, [captionsEnabled, trackUrl]);
@@ -515,6 +519,11 @@ function LocalPlayerApp() {
     setCurrentTime(clamped);
   }
 
+  const activeCue = captionsEnabled ? (() => {
+    const idx = activeCueIndex(rows, currentTime);
+    return idx >= 0 ? rows[idx] : undefined;
+  })() : undefined;
+
   const transcriptLabel =
     transcriptSource === 'uploaded' ? `Uploaded transcript ready (${rows.length} lines)` :
     transcriptSource === 'gemini' ? `Transcribed with Gemini (${rows.length} lines)` :
@@ -601,61 +610,67 @@ function LocalPlayerApp() {
         {error && <p className="player-error" role="alert">{error}</p>}
       </section>
     ) : (
-      <main className="player-stage">
-        <VideoStage
-          videoRef={videoRef}
-          videoUrl={videoUrl}
-          trackUrl={trackUrl}
-          title={title}
-          activeChapterTitle={chapters.length ? chapterAt(chapters, currentTime)?.title : undefined}
-          currentTime={currentTime}
-          duration={duration}
-          bufferedEnd={bufferedEnd}
-          paused={paused}
-          volume={volume}
-          muted={muted}
-          playbackRate={playbackRate}
-          captionsEnabled={captionsEnabled}
-          hasCaptions={rows.length > 0}
-          theaterMode={theaterMode}
-          onTimeUpdate={(time, buf) => {
-            setCurrentTime(time);
-            setBufferedEnd(buf);
-          }}
-          onLoadedMetadata={event => {
-            const video = event.currentTarget;
-            const nextDuration = Number.isFinite(video.duration) ? video.duration : 0;
-            setDuration(nextDuration);
-            video.playbackRate = playbackRate;
-            video.volume = volume;
-            video.muted = muted;
-            setPaused(video.paused);
-            if (pendingSeekRef.current > 0 && pendingSeekRef.current < nextDuration) {
-              video.currentTime = pendingSeekRef.current;
-              setCurrentTime(pendingSeekRef.current);
-            }
-            pendingSeekRef.current = 0;
-          }}
-          onPlayStateChange={setPaused}
-          onVolumeChange={applyVolume}
-          onChangeSpeed={applySpeed}
-          onToggleCaptions={() => setCaptionsEnabled(prev => !prev)}
-          onToggleTheater={() => setTheaterMode(prev => !prev)}
-          onSeek={seekTo}
-          renderScrubber={({currentTime: cur, duration: dur, bufferedEnd: buf, onSeek: seekFn}) => (
-            <Scrubber
-              videoUrl={videoUrl}
-              currentTime={cur}
-              duration={dur}
-              bufferedEnd={buf}
-              chapters={chapters}
-              markers={markers}
-              onSeek={seekFn}
-            />
-          )}
-        />
+      <main className={theaterMode ? 'player-workspace is-theater' : 'player-workspace'}>
+        <div className="player-stage">
+          <VideoStage
+            videoRef={videoRef}
+            videoUrl={videoUrl}
+            trackUrl={trackUrl}
+            title={title}
+            activeChapterTitle={chapters.length ? chapterAt(chapters, currentTime)?.title : undefined}
+            currentTime={currentTime}
+            duration={duration}
+            bufferedEnd={bufferedEnd}
+            paused={paused}
+            volume={volume}
+            muted={muted}
+            playbackRate={playbackRate}
+            captionsEnabled={captionsEnabled}
+            hasCaptions={rows.length > 0}
+            theaterMode={theaterMode}
+            onTimeUpdate={(time, buf) => {
+              setCurrentTime(time);
+              setBufferedEnd(buf);
+            }}
+            onLoadedMetadata={event => {
+              const video = event.currentTarget;
+              const nextDuration = Number.isFinite(video.duration) ? video.duration : 0;
+              setDuration(nextDuration);
+              video.playbackRate = playbackRate;
+              video.volume = volume;
+              video.muted = muted;
+              setPaused(video.paused);
+              if (pendingSeekRef.current > 0 && pendingSeekRef.current < nextDuration) {
+                video.currentTime = pendingSeekRef.current;
+                setCurrentTime(pendingSeekRef.current);
+              }
+              pendingSeekRef.current = 0;
+            }}
+            onPlayStateChange={setPaused}
+            onVolumeChange={applyVolume}
+            onChangeSpeed={applySpeed}
+            onToggleCaptions={() => setCaptionsEnabled(prev => !prev)}
+            onToggleTheater={() => setTheaterMode(prev => !prev)}
+            onSeek={seekTo}
+            captionsOverlaySlot={activeCue && (
+              <div id="player-cc-overlay" className="player-cc-overlay" aria-live="polite">
+                <span>{activeCue.text}</span>
+              </div>
+            )}
+            renderScrubber={({currentTime: cur, duration: dur, bufferedEnd: buf, onSeek: seekFn}) => (
+              <Scrubber
+                videoUrl={videoUrl}
+                currentTime={cur}
+                duration={dur}
+                bufferedEnd={buf}
+                chapters={chapters}
+                markers={markers}
+                onSeek={seekFn}
+              />
+            )}
+          />
 
-        <section className="player-info-card" aria-label="Video and transcript controls">
+          <section className="player-info-card" aria-label="Video and transcript controls">
           <div className="player-title-row">
             <div>
               <h2 id="local-video-title">{title}</h2>
@@ -721,6 +736,17 @@ function LocalPlayerApp() {
             </p>
           </div>
         </section>
+        </div>
+        <PlayerSidebar
+          activeTab={sidebarTab}
+          onSelectTab={setSidebarTab}
+          rows={rows}
+          chapters={chapters}
+          currentTime={currentTime}
+          onSeek={seekTo}
+          onGenerateChapters={() => void handleGenerateChapters()}
+          chaptersBusy={chaptersBusy}
+        />
       </main>
     )}
   </div>;
