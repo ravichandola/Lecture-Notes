@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   KEYBOARD_SHORTCUTS,
   PLAYBACK_SPEEDS,
+  chapterSegments,
   clampTime,
   stepPlaybackSpeed,
 } from '../src/features/player/player-helpers.ts';
+import {parseChaptersText} from '../src/domain/subtitles.ts';
 
 test('player time clamping and playback speed stepping work across bounds', () => {
   assert.equal(clampTime(-5, 120), 0);
@@ -18,4 +20,18 @@ test('player time clamping and playback speed stepping work across bounds', () =
   assert.equal(stepPlaybackSpeed(PLAYBACK_SPEEDS[0], -1), PLAYBACK_SPEEDS[0]);
   assert.equal(stepPlaybackSpeed(PLAYBACK_SPEEDS.at(-1), 1), PLAYBACK_SPEEDS.at(-1));
   assert.ok(KEYBOARD_SHORTCUTS.length >= 10);
+});
+
+test('parseChaptersText and chapterSegments normalize chapter timelines cleanly', () => {
+  const chapters = parseChaptersText('00:15 Arrays\n01:30 Linked Lists\n03:00 Trees');
+  assert.equal(chapters.length, 4);
+  assert.equal(chapters[0].title, 'Intro');
+  assert.equal(chapters[1].title, 'Arrays');
+  assert.equal(chapters[1].start, 15);
+  assert.equal(chapters[1].end, 90);
+
+  const segments = chapterSegments(chapters, 240);
+  assert.equal(segments.length, 4);
+  const totalWidth = segments.reduce((sum, seg) => sum + seg.widthPct, 0);
+  assert.ok(Math.abs(totalWidth - 100) < 0.01);
 });

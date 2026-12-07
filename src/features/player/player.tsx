@@ -1,17 +1,22 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {localLectureId, makeLocalLectureId} from '../../domain/lecture-source.ts';
-import {parseSubtitles, toWebVtt} from '../../domain/subtitles.ts';
-import {cleanRows, makeSections, timestamp} from '../../domain/transcript.ts';
+import {parseChaptersText, parseSubtitles, toWebVtt} from '../../domain/subtitles.ts';
+import {chapterAt, cleanRows, makeSections, timestamp} from '../../domain/transcript.ts';
 import {asList, asRecord} from '../../domain/validation.ts';
+import type {Chapter} from '../../domain/lecture.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
+import {generateSmartChapters} from '../../platform/ai/client.ts';
+import {readGeminiSessionKey} from '../../platform/ai/router.ts';
 import {readLocalFileHandle, saveLocalFileHandle} from '../../platform/local/file-handles.ts';
 import {resolveTranscriptionEngine, transcribeLocalVideoFile} from '../../platform/local/transcribe.ts';
 import type {TranscriptionEngine, TranscriptionProgress} from '../../platform/local/transcribe.ts';
 import {notifyHistoryChange, readHistory, writeHistory} from '../../platform/storage/history.ts';
-import {readCaption} from '../../platform/storage/record-values.ts';
+import {readCaption, readChapters, readScreenshot} from '../../platform/storage/record-values.ts';
 import {BrandMark} from '../../ui/brand-icon.tsx';
 import {useTheme} from '../../ui/theme.ts';
+import {Scrubber} from './scrubber.tsx';
+import type {TimelineMarker} from './scrubber.tsx';
 import {VideoStage} from './video-stage.tsx';
 import {PLAYBACK_SPEEDS, clampTime} from './player-helpers.ts';
 
@@ -54,12 +59,19 @@ function readTrackCues(video: HTMLVideoElement): CaptionRow[] {
   return cleanRows(cues);
 }
 
-async function persistTranscriptRows(videoId: string, title: string, duration: number, rows: CaptionRow[], watchedThrough: number) {
+async function persistTranscriptRows(
+  videoId: string,
+  title: string,
+  duration: number,
+  rows: CaptionRow[],
+  watchedThrough: number,
+  chapters: readonly Chapter[] = [],
+) {
   const parts: [string, unknown][] = [
     ['progress', {
       title,
       duration: Number.isFinite(duration) ? duration : 0,
-      chapters: [],
+      chapters,
       fullTranscript: rows.length > 0,
       watchedThrough: Math.ceil(watchedThrough),
     }],
@@ -84,6 +96,9 @@ function LocalPlayerApp() {
   const [savedHandle, setSavedHandle] = useState<FileSystemFileHandle | null>(null);
   const [savedMeta, setSavedMeta] = useState<{title: string; watchedThrough: number; rowCount: number} | null>(null);
   const [rows, setRows] = useState<CaptionRow[]>([]);
+  const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [markers, setMarkers] = useState<TimelineMarker[]>([]);
+  const [chaptersBusy, setChaptersBusy] = useState(false);
   const [trackUrl, setTrackUrl] = useState('');
   const [transcriptSource, setTranscriptSource] = useState<'none' | 'saved' | 'uploaded' | 'gemini' | 'whisper'>('none');
   const [engine, setEngine] = useState<TranscriptionEngine>('whisper');
@@ -315,6 +330,8 @@ function LocalPlayerApp() {
 
     const records = await readHistory(nextId).catch(() => []);
     const restoredRows: CaptionRow[] = [];
+    const restoredMarkers: TimelineMarker[] = [];
+    let restoredChapters: Chapter[] = [];
     let restoredTitle = nextTitle;
     let restoredWatched = 0;
     for (const record of records) {
@@ -322,8 +339,12 @@ function LocalPlayerApp() {
         const data = asRecord(record.value);
         if (typeof data?.title === 'string' && data.title) restoredTitle = data.title;
         if (typeof data?.watchedThrough === 'number') restoredWatched = data.watchedThrough;
+        restoredChapters = readChapters(data?.chapters);
       } else if (record.part.startsWith('rows:')) {
         restoredRows.push(...asList(record.value).map(readCaption).filter(item => item !== undefined));
+      } else if (record.part.startsWith('frame:')) {
+        const frame = readScreenshot(record.value);
+        if (frame) restoredMarkers.push({start: frame.start, label: 'Screenshot', kind: 'frame'});
       }
     }
 
@@ -334,6 +355,8 @@ function LocalPlayerApp() {
     setDuration(0);
     setVideoUrl(URL.createObjectURL(selected));
     setRows(cleaned);
+    setChapters(restoredChapters);
+    setMarkers(restoredMarkers.sort((a, b) => a.start - b.start));
     setTranscriptSource(cleaned.length ? 'saved' : 'none');
     if (pendingSeekRef.current === 0 && restoredWatched > 5) {
       pendingSeekRef.current = restoredWatched;
@@ -390,11 +413,35 @@ function LocalPlayerApp() {
       setError('No timestamped lines found in that subtitle file. Supported formats: .vtt, .srt, or timestamped .txt.');
       return;
     }
+    const parsedChapters = /chapters/i.test(subFile.name) ? parseChaptersText(text) : chapters;
     setRows(parsed);
+    if (parsedChapters.length) setChapters(parsedChapters);
     setTranscriptSource('uploaded');
     if (videoId) {
       const video = videoRef.current;
-      await persistTranscriptRows(videoId, title || 'Local video', video?.duration ?? duration, parsed, video?.currentTime ?? 0);
+      await persistTranscriptRows(videoId, title || 'Local video', video?.duration ?? duration, parsed, video?.currentTime ?? 0, parsedChapters);
+    }
+  }
+
+  async function handleGenerateChapters() {
+    if (!rows.length || chaptersBusy) return;
+    setError('');
+    setChaptersBusy(true);
+    try {
+      const geminiKey = await readGeminiSessionKey();
+      const generated = await generateSmartChapters({geminiKey, rows, duration: videoRef.current?.duration ?? duration});
+      if (!generated.length) {
+        setError('Need a longer transcript to split into chapters.');
+        return;
+      }
+      setChapters(generated);
+      if (videoId) {
+        await persistTranscriptRows(videoId, title || 'Local video', videoRef.current?.duration ?? duration, rows, videoRef.current?.currentTime ?? 0, generated);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not generate chapters.');
+    } finally {
+      setChaptersBusy(false);
     }
   }
 
@@ -560,6 +607,7 @@ function LocalPlayerApp() {
           videoUrl={videoUrl}
           trackUrl={trackUrl}
           title={title}
+          activeChapterTitle={chapters.length ? chapterAt(chapters, currentTime)?.title : undefined}
           currentTime={currentTime}
           duration={duration}
           bufferedEnd={bufferedEnd}
@@ -594,6 +642,17 @@ function LocalPlayerApp() {
           onToggleCaptions={() => setCaptionsEnabled(prev => !prev)}
           onToggleTheater={() => setTheaterMode(prev => !prev)}
           onSeek={seekTo}
+          renderScrubber={({currentTime: cur, duration: dur, bufferedEnd: buf, onSeek: seekFn}) => (
+            <Scrubber
+              videoUrl={videoUrl}
+              currentTime={cur}
+              duration={dur}
+              bufferedEnd={buf}
+              chapters={chapters}
+              markers={markers}
+              onSeek={seekFn}
+            />
+          )}
         />
 
         <section className="player-info-card" aria-label="Video and transcript controls">
@@ -609,6 +668,11 @@ function LocalPlayerApp() {
               <button id="upload-transcript-btn" type="button" onClick={() => subtitleInputRef.current?.click()} disabled={transcribing}>
                 {rows.length ? 'Replace transcript (.vtt / .srt)' : 'Upload transcript (.vtt / .srt)'}
               </button>
+              {rows.length >= 3 && (
+                <button id="auto-chapters-btn" type="button" onClick={() => void handleGenerateChapters()} disabled={chaptersBusy || transcribing}>
+                  {chaptersBusy ? 'Generating chapters…' : chapters.length ? 'Refresh AI chapters' : '✨ Auto chapters'}
+                </button>
+              )}
               {transcribing ? (
                 <button id="cancel-transcribe-btn" type="button" className="danger-ghost" onClick={() => abortRef.current?.abort()}>
                   Cancel transcription

@@ -1,4 +1,37 @@
+import type {Chapter} from '../../domain/lecture.ts';
+
 export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5];
+
+export interface ChapterSegment {
+  title: string;
+  start: number;
+  end: number;
+  leftPct: number;
+  widthPct: number;
+}
+
+export function chapterSegments(chapters: readonly Chapter[], duration: number): ChapterSegment[] {
+  if (!Number.isFinite(duration) || duration <= 0) return [];
+  if (chapters.length < 2) {
+    return [{title: '', start: 0, end: duration, leftPct: 0, widthPct: 100}];
+  }
+  const sorted = [...chapters].sort((a, b) => a.start - b.start);
+  return sorted
+    .map((chapter, index) => {
+      const start = Math.max(0, Math.min(duration, chapter.start));
+      const nextStart = sorted[index + 1]?.start;
+      const rawEnd = Number.isFinite(chapter.end) ? chapter.end! : (nextStart ?? duration);
+      const end = Math.max(start, Math.min(duration, rawEnd));
+      return {
+        title: chapter.title,
+        start,
+        end,
+        leftPct: (start / duration) * 100,
+        widthPct: ((end - start) / duration) * 100,
+      };
+    })
+    .filter(seg => seg.widthPct > 0);
+}
 
 export function clampTime(value: number, duration: number): number {
   if (!Number.isFinite(value)) return 0;

@@ -1,4 +1,5 @@
 import {cleanRows} from './transcript.ts';
+import type {Chapter} from './lecture.ts';
 import type {CaptionRow} from './timeline.ts';
 
 /**
@@ -99,4 +100,24 @@ export function toWebVtt(rows: readonly CaptionRow[], duration = 0): string {
     lines.push(format(row.start) + ' --> ' + format(end), row.text, '');
   }
   return lines.join('\n');
+}
+
+/**
+ * Parses chapter markers from WebVTT or timestamped plain-text chapter lists.
+ */
+export function parseChaptersText(content: string): Chapter[] {
+  const rows = parseSubtitles(content);
+  if (rows.length < 2) return [];
+  const list = rows.map(row => ({start: Math.floor(row.start), title: row.text.slice(0, 100)}));
+  const deduped = new Map<number, Chapter>();
+  for (const item of list) {
+    if (!deduped.has(item.start) && item.title) deduped.set(item.start, item);
+  }
+  const sorted = [...deduped.values()].sort((a, b) => a.start - b.start);
+  if (sorted.length < 2) return [];
+  if (sorted[0].start > 0) sorted.unshift({start: 0, title: 'Intro'});
+  return sorted.map((item, index) => ({
+    ...item,
+    end: sorted[index + 1]?.start ?? Infinity,
+  }));
 }
