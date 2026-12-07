@@ -1,6 +1,6 @@
 # Lecture Notes
 
-Lecture Notes is a desktop Chrome extension for learning from YouTube and Udemy lectures. Keep its side panel open while the video plays to collect captions, generate timestamped notes with Gemini, and capture useful frames on YouTube. You can return to saved lectures, practice in Study Studio, and export what you have collected.
+Lecture Notes is a desktop Chrome extension for learning from YouTube and Udemy lectures. Keep its side panel open while the video plays to collect captions, generate timestamped notes with Gemini, and capture useful frames. You can return to saved lectures, practice in Study Studio, and export what you have collected.
 
 [Developer handoff and architecture](PROJECT_HANDOFF.md)
 
@@ -65,7 +65,7 @@ Use desktop Chrome 114 or newer. The extension appears as **Lecture Notes** on C
 | The timer moves and captions are missing | Confirm that Udemy itself displays subtitles, let the lecture play through several lines, then click **Retry captions** if shown. If the panel stays empty, record the lecture URL and whether the player visibly shows CC when reporting the issue. |
 | Captions appear and generated notes are missing | Check the Gemini connection and selected language, then let playback continue long enough to collect a note section. |
 
-With on-screen captions, collection starts while the panel is open and captures lines as they appear. The panel groups notes by time on Udemy. Native chapter detection, screenshot capture, and the player Self-check are available on YouTube. Links opened from Library or exports go to the Udemy lecture page. Timestamp seeking is available within the active lecture in the side panel.
+With on-screen captions, collection starts while the panel is open and captures lines as they appear. The panel groups notes by time on Udemy. Manual and automatic screenshots work on both YouTube and Udemy. Native chapter detection and the player Self-check are available on YouTube. Links opened from Library or exports go to the Udemy lecture page. Timestamp seeking is available within the active lecture in the side panel.
 
 ### Update an existing installation
 
@@ -139,7 +139,7 @@ Use **+ My note** beneath a topic to add a clarification or reminder. **Edit** a
 2. In **Notes**, click **Screenshot**.
 3. Open the screenshot preview in the corresponding notes section and click the timestamp to return to that frame in the lecture.
 
-The extension first tries to read the video frame directly. If the player blocks that read, Chrome can capture the visible player as a fallback. Use the active YouTube tab, keep most of the video visible, and open the panel from the extension’s toolbar icon so Chrome can grant access. A flashcard can show a nearby saved screenshot from the same note section after you check its answer. A Gemini-generated diagram uses caption evidence and is available independently of screenshot capture.
+The extension first tries to read the video frame directly. If the player blocks that read, Chrome can capture the visible player as a fallback. Use the active YouTube or Udemy lecture tab, keep most of the video visible, and open the panel from the extension’s toolbar icon so Chrome can grant access. Captures are checked against the lecture identity before saving and appear under **Study Studio → Notes**, including for lectures without saved captions. If the player produces a blank capture, the extension reports it instead of saving an empty image. A flashcard can show a nearby saved screenshot from the same note section after you check its answer. A Gemini-generated diagram uses caption evidence and is available independently of screenshot capture.
 
 ## Study Studio
 
@@ -254,7 +254,7 @@ On YouTube, open **Note settings → Self-check** to run nine read-only checks c
 | Captions appear and AI notes are missing | Connect Gemini, check the selected language, and wait for an eligible section. Pause for several seconds for a partial section. If shown, use **Retry Gemini**. |
 | Only the current language has notes | Select the language you want and let it generate. Switch back to see previously saved material. |
 | Auto-scroll did not move | Return to **Follow playback** after manual scrolling or chapter browsing. The panel continues following as captions or a ready note become available. |
-| Screenshots are missing | Open the extension from its toolbar icon on the active YouTube tab. Keep the player visible, try **Screenshot** at the desired moment, and check **Auto screenshots** under Note settings. |
+| Screenshots are missing | Open the extension from its toolbar icon on the active YouTube or Udemy lecture tab. Keep the player visible, try **Screenshot** at the desired moment, and check **Auto screenshots** under Note settings. |
 | Saved lecture seems missing | Check the original unpacked installation, Chrome profile and video. Open **Library → Refresh** to reload the saved index. |
 | **This export has expired** or an older `print.js` import error | Update the complete unpacked extension folder, reload it, close the older preview, then start a fresh export. Current PDF exports open `pdf-preview.html`. |
 | Flashcards are empty or there are no cards due | Generate notes or grade a quiz to build the deck. If Due is empty, check **All**, the daily count, or the next review day. |

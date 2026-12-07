@@ -1,4 +1,5 @@
 import { isTransientScriptError } from '../../domain/transcript.ts';
+import { udemyLecturePath } from '../../domain/lecture-source.ts';
 import type { Screenshot } from '../../domain/lecture.ts';
 
 interface PlayerRegion {
@@ -22,12 +23,21 @@ export interface CapturedFrame extends Screenshot {
 }
 
 
-function inspectPlayer(expectedId: string, readPixels: boolean): PlayerFrame | null {
-  if (location.pathname !== '/watch' || new URL(location.href).searchParams.get('v') !== expectedId) return null;
-  const player = document.querySelector('#movie_player');
-  const video = player?.querySelector<HTMLVideoElement>('video.html5-main-video, video');
-  if (!player || !video?.videoWidth || video.readyState < 2 || video.seeking ||
-    player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting')) return null;
+// Injected into the lecture tab: keep this function independent of module closures.
+function inspectPlayer(expectedId: string, readPixels: boolean, udemyPath: string | null): PlayerFrame | null {
+  let video: HTMLVideoElement | null | undefined;
+  if (udemyPath) {
+    if (location.origin !== 'https://www.udemy.com' || location.pathname.replace(/\/$/, '') !== udemyPath) return null;
+    video = [...document.querySelectorAll('video')]
+      .filter(item => item.getClientRects().length && item.videoWidth > 0 && item.readyState >= 2)
+      .sort((a, b) => (b.videoWidth * b.videoHeight) - (a.videoWidth * a.videoHeight))[0];
+  } else {
+    if (location.origin !== 'https://www.youtube.com' || location.pathname !== '/watch' || new URL(location.href).searchParams.get('v') !== expectedId) return null;
+    const player = document.querySelector('#movie_player');
+    if (!player || player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting')) return null;
+    video = player.querySelector<HTMLVideoElement>('video.html5-main-video, video');
+  }
+  if (!video?.videoWidth || video.readyState < 2 || video.seeking || !Number.isFinite(video.currentTime)) return null;
   const start = video.currentTime;
   const box = video.getBoundingClientRect();
   const left = Math.max(0, box.left);
@@ -55,7 +65,7 @@ function inspectPlayer(expectedId: string, readPixels: boolean): PlayerFrame | n
 
 async function readPlayer(tabId: number, videoId: string, readPixels: boolean) {
   try {
-    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: inspectPlayer, args: [videoId, readPixels] });
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: inspectPlayer, args: [videoId, readPixels, udemyLecturePath(videoId)] });
     return result;
   } catch (error) {
     if (isTransientScriptError(error)) {
@@ -153,11 +163,17 @@ export async function captureFrame(tabId: number, windowId: number, videoId: str
   const { start, region, image } = player;
   if (image) {
     const frame = await decodeFrame(start, image);
+    const after = await readPlayer(tabId, videoId, false);
+    if (!after || Math.abs(start - after.start) >= 3 || !await isActive(tabId, windowId)) return null;
     if (frame.visual.pixels.some(pixel => pixel > 10)) return frame;
   }
   if (!region) return null;
   const screenshot = await chrome.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 85 });
   const after = await readPlayer(tabId, videoId, false);
   if (!sameRegion(region, after?.region) || !await isActive(tabId, windowId)) return null;
-  return decodeFrame(start, screenshot, region);
+  const frame = await decodeFrame(start, screenshot, region);
+  if (!frame.visual.pixels.some(pixel => pixel > 10)) {
+    throw new Error('The video capture is blank. Pause on a visible slide and try again. This player may restrict screenshots.');
+  }
+  return frame;
 }

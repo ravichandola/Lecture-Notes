@@ -527,15 +527,27 @@ test('notes scroll to the cited topic during playback and resume after manual sc
     await panel.waitForFunction(isReadable, 'Later topic', { timeout: 8000 });
 
     await panel.bringToFront();
-    await panel.mouse.move(190, 320);
-    await panel.mouse.wheel(0, -800);
+    await panel.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await panel.keyboard.press('PageUp');
+    await panel.keyboard.press('PageUp');
     const resume = panel.locator('#resume-note-follow');
     await resume.waitFor({ timeout: 8000 });
     await panel.waitForFunction(heading => {
       const title = [...document.querySelectorAll('#notes .topic-header')].find(node => node.querySelector('h3').textContent === heading);
       return title.getBoundingClientRect().top >= innerHeight;
     }, 'Later topic', { timeout: 8000 });
-    const pausedAt = await panel.evaluate(() => window.scrollY);
+    const pausedAt = await panel.evaluate(() => new Promise(resolve => {
+      let last = window.scrollY;
+      let stable = 0;
+      function check() {
+        const current = window.scrollY;
+        stable = current === last ? stable + 1 : 0;
+        last = current;
+        if (stable >= 4) resolve(current);
+        else requestAnimationFrame(check);
+      }
+      requestAnimationFrame(check);
+    }));
     await video.evaluate(() => { document.querySelector('video').currentTime = 4; });
     await panel.waitForFunction(() => document.querySelector('.sync-fab-time')?.textContent === '00:04', undefined, { timeout: 8000 });
     assert.equal(await panel.evaluate(() => window.scrollY), pausedAt);
