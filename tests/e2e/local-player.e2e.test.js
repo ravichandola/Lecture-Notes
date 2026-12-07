@@ -56,7 +56,10 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
   const videoPath = join(workDir, 'sample-lecture.webm');
   const vttPath = join(workDir, 'sample-lecture.vtt');
 
-  writeFileSync(vttPath, `WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nLocal playback works cleanly inside Chrome.\n`);
+  writeFileSync(
+    vttPath,
+    `WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nLocal playback works cleanly inside Chrome.\n\n00:00:02.000 --> 00:00:05.000\nMulti-line lecture transcripts wrap neatly without overlapping the next timestamped row inside the sidebar.\n`,
+  );
 
   const context = await chromium.launchPersistentContext(userDataDir, {
     channel: 'chromium',
@@ -193,10 +196,24 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     await playerPage.waitForSelector('#player-shortcuts-modal', {timeout: 5000});
     await playerPage.keyboard.press('Escape');
 
-    // Synced transcript drawer search & click-to-seek.
+    // Synced transcript drawer search, click-to-seek, and non-overlapping cue row layout.
     await playerPage.fill('#player-transcript-search', 'cleanly');
     await playerPage.waitForSelector('.player-cue-row', {timeout: 5000});
     await playerPage.click('.player-cue-row');
+    await playerPage.fill('#player-transcript-search', '');
+    await playerPage.waitForFunction(() => document.querySelectorAll('.player-cue-row').length >= 2, undefined, {timeout: 5000});
+    const transcriptRowsOk = await playerPage.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll('.player-cue-row'));
+      if (rows.length < 2) return false;
+      for (let i = 0; i < rows.length; i++) {
+        const rowRect = rows[i].getBoundingClientRect();
+        const text = rows[i].querySelector('.player-cue-text');
+        if (!text || rowRect.height < text.getBoundingClientRect().height - 0.5) return false;
+        if (i > 0 && rowRect.top < rows[i - 1].getBoundingClientRect().bottom - 0.5) return false;
+      }
+      return true;
+    });
+    assert.equal(transcriptRowsOk, true);
 
     // Sidebar tabs and Up next queue fit inside sidebar bounds without horizontal overflow/clipping.
     await playerPage.click('#player-tab-playlist');

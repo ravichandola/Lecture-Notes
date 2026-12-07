@@ -461,6 +461,7 @@
 }
 
 .player-sidebar-tabs {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -530,6 +531,7 @@
 }
 
 .player-transcript-toolbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -572,14 +574,19 @@
 .player-transcript-list,
 .player-chapters-list,
 .player-queue-list {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
   padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .player-queue-toolbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -615,24 +622,34 @@
 .player-cue-row,
 .player-chapter-row,
 .player-queue-row {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   width: 100%;
+  height: auto;
   min-height: 0;
-  padding: 9px 11px;
+  padding: 10px 12px;
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
   color: var(--body);
   text-align: left;
   cursor: pointer;
-  font-size: 0.85rem;
-  line-height: 1.4;
+  font-size: 0.855rem;
+  line-height: 1.5;
+  white-space: normal;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .player-cue-row {
   align-items: flex-start;
+}
+
+.player-cue-row:not(:disabled):active,
+.player-chapter-row:not(:disabled):active,
+.player-queue-row:not(:disabled):active {
+  transform: none;
 }
 
 .player-cue-row:hover,
@@ -640,14 +657,31 @@
 .player-queue-row:hover {
   background: var(--surface-subtle);
   border-color: transparent;
+  color: var(--ink);
 }
 
 .player-cue-row.is-active,
 .player-chapter-row.is-active,
 .player-queue-row.is-active {
   background: var(--lavender);
-  border-color: var(--line-strong);
+  border-color: rgba(139, 92, 246, 0.28);
+  box-shadow: inset 3px 0 0 var(--purple);
   color: var(--ink);
+}
+
+.player-cue-row.is-active .player-cue-text {
+  font-weight: 500;
+}
+
+.player-cue-row.is-active .player-cue-time {
+  background: var(--purple);
+  color: #ffffff;
+}
+
+.player-cue-row:focus-visible,
+.player-chapter-row:focus-visible,
+.player-queue-row:focus-visible {
+  outline-offset: -2px;
 }
 
 .player-queue-title {
@@ -671,13 +705,17 @@
 
 .player-cue-time {
   flex-shrink: 0;
-  padding: 1px 6px;
+  min-width: 46px;
+  margin-top: 1px;
+  padding: 2px 7px;
   border-radius: 6px;
   background: var(--surface-subtle);
   color: var(--purple);
-  font-size: 0.76rem;
-  font-weight: 600;
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .player-cue-text,
@@ -685,6 +723,7 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  line-height: 1.52;
 }
 
 .player-chapter-index {
