@@ -5,7 +5,8 @@ import { chapterAt, cleanRows, isTransientScriptError, makeSections, sectionAt, 
 import { readChapters } from '../../platform/youtube/chapters.ts';
 import { readLecture, seekLecture } from '../../platform/youtube/player.ts';
 import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
-import { explainCapturedSlide, generateSectionNotes } from '../../platform/ai/client.ts';
+import { explainCapturedSlide, generateSectionNotes, transformStudyText } from '../../platform/ai/client.ts';
+import type { TextTransformAction } from '../../platform/ai/client.ts';
 import { activateChromeAi, getAiRuntimeState, setAiMode } from '../../platform/ai/router.ts';
 import type { AiMode, AiRuntimeState } from '../../platform/ai/router.ts';
 import { captureFrame, usefulFrame } from '../../platform/youtube/frames.ts';
@@ -1005,6 +1006,65 @@ export async function jumpTo(start: number, followPlayback = false) {
 
 export async function openLocalVideo() {
   await openLocalPlayerTab();
+}
+
+export async function transformUserNote(text: string, action: TextTransformAction, sectionId?: number): Promise<string> {
+  const target = session;
+  if (!target || !hasReadyAi()) return text;
+  const entry = sectionId !== undefined ? sectionEntries(target, true).find(item => item.id === sectionId) : undefined;
+  const context = entry?.rows?.map(row => row.text).join(' ') || entry?.topics?.map(t => `${t.heading}: ${t.explanation}`).join(' ') || '';
+  return transformStudyText({
+    geminiKey: key,
+    text,
+    action,
+    language: target.language,
+    context,
+  });
+}
+
+export async function rewriteSectionNotes(sectionId: number, style: 'shorter' | 'longer' | 'simpler' | 'formal') {
+  const target = session;
+  if (!target || !hasReadyAi() || regenJob) return;
+  const language = target.language;
+  const state = target.languages[language];
+  if (!state) return;
+  const current = state.summaries.get(sectionId);
+  const previousSummary = current?.status === 'pending' ? current.previous : current;
+  if (!previousSummary?.topics?.length) return;
+
+  const controller = new AbortController();
+  const job = { target, language, sectionId, controller };
+  regenJob = job;
+  state.regenErrors.delete(sectionId);
+  publish();
+  try {
+    const entry = sectionEntries(target, true).find(item => item.id === sectionId);
+    const context = entry?.rows?.map(row => row.text).join(' ') ?? '';
+    const rewrittenTopics = await Promise.all(previousSummary.topics.map(async topic => ({
+      ...topic,
+      explanation: await transformStudyText({
+        geminiKey: key,
+        text: topic.explanation,
+        action: style,
+        language,
+        context,
+        signal: controller.signal,
+      }),
+    })));
+    if (!controller.signal.aborted) {
+      state.undo.set(sectionId, previousSummary);
+      const summary = { ...previousSummary, topics: rewrittenTopics };
+      state.summaries.set(sectionId, summary);
+      void remember(target, [['notes:' + language + ':' + sectionId, summary]]);
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      state.regenErrors.set(sectionId, (error instanceof Error ? error.message : 'Could not rewrite notes.') + ' Kept previous notes.');
+    }
+  } finally {
+    if (regenJob === job) regenJob = undefined;
+    publish();
+  }
 }
 
 export async function explainFrame(start: number) {

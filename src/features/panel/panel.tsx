@@ -11,9 +11,9 @@ import { FONT_SIZES, LINE_HEIGHTS, THEME_OPTIONS, isReducedMotion, useReadingCom
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import {
   clearAllNotes, connect, deleteSection, deleteUserNote, disconnect, explainFrame, exportNotes, formatSelfCheckReport, getExportRequest,
-  getSnapshot, jumpTo, openLocalVideo, openStudy, rateTopic, regenerateSection, resumeNotes, retryNotes, runSelfCheck,
+  getSnapshot, jumpTo, openLocalVideo, openStudy, rateTopic, regenerateSection, resumeNotes, retryNotes, rewriteSectionNotes, runSelfCheck,
   saveUserNote, selectChapter, selectLanguage, selectScope, setAutoFrames, startPanel, subscribe, takeFrame,
-  undoRegenerate, update,
+  transformUserNote, undoRegenerate, update,
 } from './panel-store.ts';
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, RefObject, SyntheticEvent } from 'react';
 import type { Language } from '../../domain/languages.ts';
@@ -975,9 +975,11 @@ function Panel() {
                 onSaveUserNote={saveUserNote}
                 onDeleteUserNote={deleteUserNote}
                 onRegenerate={view.aiReady ? regenerateSection : undefined}
+                onRewriteSection={view.aiReady ? rewriteSectionNotes : undefined}
                 onUndo={undoRegenerate}
                 onDeleteSection={deleteSection}
                 onExplainFrame={view.aiReady ? explainFrame : undefined}
+                onTransformNote={view.aiReady ? transformUserNote : undefined}
               />)}
             </div>
           </div>

@@ -496,3 +496,32 @@ export async function explainSlideWithGemini(
   if (!explanation) fail('Gemini returned an empty slide explanation.', 'empty');
   return explanation;
 }
+
+const textTransformSchema = {
+  type: 'object',
+  required: ['text'],
+  properties: {text: string},
+};
+
+export async function transformTextWithGemini(
+  apiKey: string,
+  text: string,
+  action: 'expand' | 'proofread' | 'shorter' | 'longer' | 'simpler' | 'formal',
+  {language = DEFAULT_LANGUAGE, context = '', signal}: {language?: string; context?: string; signal?: AbortSignal} = {},
+): Promise<string> {
+  const directives: Record<typeof action, string> = {
+    expand: 'Expand this rough study note into a clear 2–4 sentence explanation using the supplied lecture context.',
+    proofread: 'Fix grammar, spelling, punctuation, and readability without altering the technical meaning.',
+    shorter: 'Rewrite this note to be much shorter and more concise while preserving key concepts.',
+    longer: 'Elaborate slightly on this note with clearer explanation and a brief concrete detail.',
+    simpler: 'Rewrite this note in simpler, beginner-friendly wording.',
+    formal: 'Rewrite this note in a clean, formal academic tone.',
+  };
+  const instructions = [directives[action], action === 'proofread' ? '' : getLanguage(language).instruction]
+    .filter(Boolean)
+    .join('\n\n');
+  const raw = await requestJson(apiKey, instructions, {text: bounded(text, 2000), context: bounded(context, 600)}, textTransformSchema, 1024, signal, 'text update');
+  const updated = bounded(asRecord(raw)?.text, 2500);
+  if (!updated) fail('Gemini returned an empty response.', 'empty');
+  return updated;
+}

@@ -1,9 +1,11 @@
 import {DEFAULT_LANGUAGE} from '../../domain/languages.ts';
 import type {AnswerSegment, AskTurn, InterviewQuestion, NoteReference, NoteTopic, QuizQuestion} from '../../domain/lecture.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
-import {askLecture, explainSlideWithGemini, generateNotes, generatePractice} from '../gemini.ts';
+import {askLecture, explainSlideWithGemini, generateNotes, generatePractice, transformTextWithGemini} from '../gemini.ts';
 import {askLectureWithNano, generateNotesWithNano, generatePracticeWithNano} from '../chrome-ai/prompt.ts';
 import {explainSlideWithNano} from '../chrome-ai/vision.ts';
+import {expandNoteWithChrome, proofreadTextWithChrome, rewriteTextWithChrome} from '../chrome-ai/writing-tools.ts';
+import type {TextTransformAction} from '../chrome-ai/writing-tools.ts';
 import {getAiRuntimeState} from './router.ts';
 import type {ActiveAiEngine} from './capabilities.ts';
 
@@ -141,3 +143,32 @@ export async function explainCapturedSlide({
   }
   throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
 }
+
+export async function transformStudyText({
+  geminiKey,
+  text,
+  action,
+  language = DEFAULT_LANGUAGE,
+  context = '',
+  signal,
+}: {
+  geminiKey?: string;
+  text: string;
+  action: TextTransformAction;
+  language?: string;
+  context?: string;
+  signal?: AbortSignal;
+}): Promise<string> {
+  const {engine, geminiKey: key} = await resolveExecutionEngine(geminiKey);
+  if (engine === 'gemini' && key) {
+    return transformTextWithGemini(key, text, action, {language, context, signal});
+  }
+  if (engine === 'chrome') {
+    if (action === 'expand') return expandNoteWithChrome(text, {sharedContext: context, language, signal});
+    if (action === 'proofread') return proofreadTextWithChrome(text, {signal});
+    return rewriteTextWithChrome(text, {style: action, sharedContext: context, language, signal});
+  }
+  throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
+}
+
+export type {TextTransformAction};

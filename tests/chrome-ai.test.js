@@ -6,7 +6,12 @@ import {
   generatePracticeWithNano,
 } from '../src/platform/chrome-ai/prompt.ts';
 import {explainSlideWithNano} from '../src/platform/chrome-ai/vision.ts';
-import {explainCapturedSlide, generateSectionNotes} from '../src/platform/ai/client.ts';
+import {
+  expandNoteWithChrome,
+  proofreadTextWithChrome,
+  rewriteTextWithChrome,
+} from '../src/platform/chrome-ai/writing-tools.ts';
+import {explainCapturedSlide, generateSectionNotes, transformStudyText} from '../src/platform/ai/client.ts';
 
 test('generateNotesWithNano generates structured notes via LanguageModel and recovers out-of-range cues', async () => {
   globalThis.LanguageModel = {
@@ -181,6 +186,49 @@ test('explainSlideWithNano and explainCapturedSlide analyze screenshot images wi
     assert.match(direct, /binary tree/);
     const routed = await explainCapturedSlide({image: tinyPng, language: 'english'});
     assert.match(routed, /binary tree/);
+  } finally {
+    delete globalThis.chrome;
+    delete globalThis.LanguageModel;
+  }
+});
+
+test('Writer, Rewriter, and Proofreader APIs run natively when available and fall back to Prompt API', async () => {
+  globalThis.Writer = {
+    availability: async () => 'available',
+    create: async () => ({write: async () => 'Expanded explanation via Writer API.', destroy: () => {}}),
+  };
+  globalThis.Rewriter = {
+    availability: async () => 'available',
+    create: async () => ({rewrite: async () => 'Concise text via Rewriter API.', destroy: () => {}}),
+  };
+  globalThis.Proofreader = {
+    availability: async () => 'available',
+    create: async () => ({proofread: async () => ({correctedInput: 'Fixed text via Proofreader API.'}), destroy: () => {}}),
+  };
+  try {
+    assert.equal(await expandNoteWithChrome('Rough note'), 'Expanded explanation via Writer API.');
+    assert.equal(await rewriteTextWithChrome('Long text', {style: 'shorter'}), 'Concise text via Rewriter API.');
+    assert.equal(await proofreadTextWithChrome('teh note'), 'Fixed text via Proofreader API.');
+  } finally {
+    delete globalThis.Writer;
+    delete globalThis.Rewriter;
+    delete globalThis.Proofreader;
+  }
+
+  // Fallback to LanguageModel when Writer/Rewriter/Proofreader are absent.
+  globalThis.chrome = {
+    storage: {
+      local: {get: async () => ({aiMode: 'chrome'})},
+      session: {get: async () => ({})},
+    },
+  };
+  globalThis.LanguageModel = {
+    availability: async () => 'available',
+    create: async () => ({prompt: async input => `Fallback: ${input}`, destroy: () => {}}),
+  };
+  try {
+    const out = await transformStudyText({text: 'draft note', action: 'proofread', language: 'english'});
+    assert.equal(out, 'Fallback: draft note');
   } finally {
     delete globalThis.chrome;
     delete globalThis.LanguageModel;
