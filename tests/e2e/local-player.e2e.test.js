@@ -152,23 +152,23 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
 
     // Bring player tab active so side panel tracks it: while paused no notes generate; playing triggers real-time notes.
     await playerPage.bringToFront();
-    await panelPage.reload({waitUntil: 'domcontentloaded'});
+    await panelPage.reload({ waitUntil: 'domcontentloaded' });
     await panelPage.waitForFunction(
       () => (document.getElementById('title')?.textContent || '').includes('sample-lecture'),
       undefined,
-      {timeout: 10000},
+      { timeout: 10000 },
     );
     await panelPage.waitForFunction(
       () => /Paused/.test(document.getElementById('empty-title')?.textContent || ''),
       undefined,
-      {timeout: 5000},
+      { timeout: 5000 },
     );
     assert.equal(await panelPage.locator('#notes .topic').count(), 0);
     await playerPage.click('#player-play-toggle');
     await panelPage.waitForFunction(
       () => (document.getElementById('notes')?.textContent || '').includes('Local Playback Basics'),
       undefined,
-      {timeout: 15000},
+      { timeout: 15000 },
     );
 
     await panelPage.click('#capture');
