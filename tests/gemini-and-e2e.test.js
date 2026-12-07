@@ -199,6 +199,9 @@ test('REL-1 & REL-3 eligibility + Self-check 9 checks, 3s timeout, and sanitized
   // Real-time generation blocks while video is paused (unless ended)
   assert.equal(store.isSectionEligible({id: 0, limit: 30, rows: [{start: 0}, {start: 6}], end: 6}, {scope: 'all', ended: false, paused: true, watchedThrough: 10, pausedAt: 0, activeBucket: 0, now: 10000}), false);
   assert.equal(store.isSectionEligible({id: 0, limit: 30, start: 0, end: 6, rows: [{start: 0}, {start: 6}]}, {scope: 'follow', ended: false, paused: false, watchedThrough: 6, pausedAt: 0, activeBucket: 0, now: 10000}), true);
+  // Paused: the live section waits, but already-watched sections can be (re)generated, e.g. in a new language.
+  assert.equal(store.isSectionEligible({id: 30, limit: 90, rows: [{start: 35}], end: 40}, {scope: 'follow', ended: false, paused: true, watchedThrough: 40, pausedAt: 4000, activeBucket: 30, now: 20000}), false);
+  assert.equal(store.isSectionEligible({id: 0, limit: 30, rows: [{start: 5}], end: 25}, {scope: 'follow', ended: false, paused: true, watchedThrough: 60, pausedAt: 4000, activeBucket: 30, now: 20000}), true);
 
   const stop = store.startPanel();
   await new Promise(r => setTimeout(r, 70));

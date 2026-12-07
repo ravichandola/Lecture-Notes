@@ -91,7 +91,8 @@ interface PanelSession {
 }
 
 interface PanelJob { target: PanelSession; language: Language; controller: AbortController }
-interface NotesJob extends PanelJob { entryId: number; previous?: SavedSummary; apiKey?: string }
+/** `live` jobs cover the section being watched right now; pausing cancels only those. */
+interface NotesJob extends PanelJob { entryId: number; previous?: SavedSummary; apiKey?: string; live: boolean }
 
 function restoreFrame(value: unknown): SavedFrame | undefined {
   const frame = readScreenshot(value);
@@ -476,7 +477,9 @@ export async function update(retry = false) {
     }
     if (snapshot.paused && !snapshot.ad && !snapshot.seeking) {
       if (!target.pausedAt || snapshot.time !== previous?.time) target.pausedAt = Date.now();
-      if (!snapshot.ended) cancelAiJobs();
+      // Stop live note generation for the section being watched; backfill of already-watched
+      // sections (e.g. after switching note language) keeps running.
+      if (!snapshot.ended) cancelAiJobs(job => job.live);
     } else {
       target.pausedAt = 0;
     }
@@ -679,26 +682,30 @@ function createView() {
 
 export type PanelView = ReturnType<typeof createView>;
 
-function cancelAiJobs() {
+function cancelAiJobs(which: (job: NotesJob) => boolean = () => true) {
   for (const job of aiJobs) {
+    if (!which(job)) continue;
     job.controller.abort();
+    aiJobs.delete(job);
     const summaries = job.target?.languages[job.language]?.summaries;
     if (summaries?.get(job.entryId)?.status === 'pending') {
       if (job.previous) summaries.set(job.entryId, job.previous);
       else summaries.delete(job.entryId);
     }
   }
-  aiJobs.clear();
 }
 
 export function isSectionEligible(item: NoteSection, { scope, ended, paused: isPaused = false, watchedThrough, pausedAt, activeBucket, now = Date.now() }: {
   scope: Scope; ended?: boolean; paused?: boolean; watchedThrough: number; pausedAt: number; activeBucket: number; now?: number;
 }) {
-  if (isPaused && !ended) return false;
+  const watched = watchedThrough >= (item.limit ?? Infinity) + 2;
+  // While paused, no new live notes are generated; sections already watched can still be filled in,
+  // which is what makes switching the note language while paused work.
+  if (isPaused && !ended) return watched;
   const paused = Boolean(pausedAt && now - pausedAt >= 6000);
   return scope === 'all' ||
     Boolean(ended) ||
-    watchedThrough >= (item.limit ?? Infinity) + 2 ||
+    watched ||
     (paused && item.id === activeBucket) ||
     (item.id === activeBucket && item.rows.length >= 2 && (item.end - item.start) >= 5);
 }
@@ -706,7 +713,7 @@ export function isSectionEligible(item: NoteSection, { scope, ended, paused: isP
 function summarizeReady() {
   const target = session;
   const lecture = target?.lecture;
-  if (!hasReadyAi() || !target || !lecture || lecture.ad || lecture.seeking || (lecture.paused && !lecture.ended)) return;
+  if (!hasReadyAi() || !target || !lecture || lecture.ad || lecture.seeking) return;
   const { language } = target;
   const state = target.languages[language];
   const { failure, summaries } = state;
@@ -743,7 +750,8 @@ function summarizeReady() {
     const controller = new AbortController();
     const current = summaries.get(entry.id);
     const previous = current?.status === 'pending' ? current.previous : current;
-    const job = { target, language, entryId: entry.id, previous, controller, apiKey: key };
+    const live = !lecture.ended && target.watchedThrough < (entry.limit ?? Infinity) + 2;
+    const job = { target, language, entryId: entry.id, previous, controller, apiKey: key, live };
     aiJobs.add(job);
     summaries.set(entry.id, { status: 'pending', previous });
     started = true;
