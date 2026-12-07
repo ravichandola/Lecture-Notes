@@ -154,7 +154,7 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
           <option value="all" disabled={!view.fullTranscript}>Full lecture</option>
         </select>
       </div>
-      <div className="screenshot-settings" hidden={!view.sessionId || view.udemy}>
+      <div className="screenshot-settings" hidden={!view.sessionId}>
         <label className="check"><input id="auto-frames" type="checkbox" checked={view.autoFrames}
           onChange={event => setAutoFrames(event.currentTarget.checked)} /> Auto screenshots</label>
       </div>

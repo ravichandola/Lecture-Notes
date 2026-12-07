@@ -752,13 +752,6 @@ export async function takeFrame(manual = false) {
   const target = session;
   const lecture = target?.lecture;
   if (!target || !tab || !lecture || lecture.ad || lecture.seeking) return;
-  if (udemyLecturePath(target.videoId)) {
-    if (manual) {
-      target.frameStatus = 'Screenshots are currently available for YouTube lectures.';
-      publish();
-    }
-    return;
-  }
   if (target.frameBusy) {
     if (manual) {
       target.captureQueued = true;
@@ -809,6 +802,8 @@ export async function takeFrame(manual = false) {
       console.warn(error);
     } else if (/activeTab|all_urls|permission/i.test(error instanceof Error ? error.message : String(error))) {
       target.frameStatus = 'For screenshots, open NoteStream from Chrome’s toolbar on the video tab.';
+    } else if (manual && error instanceof Error && error.message.startsWith('The video capture is blank.')) {
+      target.frameStatus = error.message;
     } else if (manual) {
       target.frameStatus = 'Could not capture this video frame. Try again when the video is ready.';
     }
