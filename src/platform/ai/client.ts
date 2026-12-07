@@ -1,11 +1,13 @@
 import {DEFAULT_LANGUAGE} from '../../domain/languages.ts';
 import type {AnswerSegment, AskTurn, InterviewQuestion, NoteReference, NoteTopic, QuizQuestion} from '../../domain/lecture.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
-import {askLecture, explainSlideWithGemini, generateNotes, generatePractice, transformTextWithGemini} from '../gemini.ts';
+import {askLecture, explainSlideWithGemini, generateNotes, generatePractice, transformTextWithGemini, translateTextWithGemini} from '../gemini.ts';
 import {askLectureWithNano, generateNotesWithNano, generatePracticeWithNano} from '../chrome-ai/prompt.ts';
 import {explainSlideWithNano} from '../chrome-ai/vision.ts';
 import {expandNoteWithChrome, proofreadTextWithChrome, rewriteTextWithChrome} from '../chrome-ai/writing-tools.ts';
+import {TRANSLATION_TARGETS, translateTextWithChrome} from '../chrome-ai/language.ts';
 import type {TextTransformAction} from '../chrome-ai/writing-tools.ts';
+import type {TranslationTargetCode} from '../chrome-ai/language.ts';
 import {getAiRuntimeState} from './router.ts';
 import type {ActiveAiEngine} from './capabilities.ts';
 
@@ -171,4 +173,29 @@ export async function transformStudyText({
   throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
 }
 
-export type {TextTransformAction};
+export async function translateStudyText({
+  geminiKey,
+  text,
+  targetLanguage,
+  sourceLanguage,
+  signal,
+}: {
+  geminiKey?: string;
+  text: string;
+  targetLanguage: TranslationTargetCode;
+  sourceLanguage?: string;
+  signal?: AbortSignal;
+}): Promise<string> {
+  const key = (geminiKey ?? '').trim();
+  const state = await getAiRuntimeState(key);
+  if (state.engine === 'gemini' && key) {
+    const label = TRANSLATION_TARGETS.find(item => item.code === targetLanguage)?.label ?? targetLanguage;
+    return translateTextWithGemini(key, text, label, signal);
+  }
+  if (state.engine === 'chrome' || (state.mode !== 'gemini' && state.capabilities.translator)) {
+    return translateTextWithChrome(text, {sourceLanguage, targetLanguage, signal});
+  }
+  throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
+}
+
+export type {TextTransformAction, TranslationTargetCode};

@@ -525,3 +525,16 @@ export async function transformTextWithGemini(
   if (!updated) fail('Gemini returned an empty response.', 'empty');
   return updated;
 }
+
+export async function translateTextWithGemini(
+  apiKey: string,
+  text: string,
+  targetLanguageLabel: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const instructions = `Translate the supplied study note text into ${bounded(targetLanguageLabel, 40)}. Keep technical identifiers, code, and formulas intact.`;
+  const raw = await requestJson(apiKey, instructions, {text: bounded(text, 2500)}, textTransformSchema, 1024, signal, 'translation');
+  const translated = bounded(asRecord(raw)?.text, 2500);
+  if (!translated) fail('Gemini returned an empty translation.', 'empty');
+  return translated;
+}

@@ -11,7 +11,12 @@ import {
   proofreadTextWithChrome,
   rewriteTextWithChrome,
 } from '../src/platform/chrome-ai/writing-tools.ts';
-import {explainCapturedSlide, generateSectionNotes, transformStudyText} from '../src/platform/ai/client.ts';
+import {
+  detectLanguageWithChrome,
+  translateCaptionsForNano,
+  translateTextWithChrome,
+} from '../src/platform/chrome-ai/language.ts';
+import {explainCapturedSlide, generateSectionNotes, transformStudyText, translateStudyText} from '../src/platform/ai/client.ts';
 
 test('generateNotesWithNano generates structured notes via LanguageModel and recovers out-of-range cues', async () => {
   globalThis.LanguageModel = {
@@ -232,5 +237,46 @@ test('Writer, Rewriter, and Proofreader APIs run natively when available and fal
   } finally {
     delete globalThis.chrome;
     delete globalThis.LanguageModel;
+  }
+});
+
+test('LanguageDetector and Translator detect caption language, pre-translate captions, and route section translations', async () => {
+  globalThis.chrome = {
+    storage: {
+      local: {get: async () => ({aiMode: 'chrome'})},
+      session: {get: async () => ({})},
+    },
+  };
+  globalThis.LanguageDetector = {
+    availability: async () => 'available',
+    create: async () => ({
+      detect: async () => [{detectedLanguage: 'es', confidence: 0.96}],
+      destroy: () => {},
+    }),
+  };
+  globalThis.Translator = {
+    availability: async () => 'available',
+    create: async ({sourceLanguage, targetLanguage}) => ({
+      translate: async text => `[${sourceLanguage}->${targetLanguage}] ${text}`,
+      destroy: () => {},
+    }),
+  };
+  try {
+    const detected = await detectLanguageWithChrome('Hola clase, hoy vamos a estudiar algoritmos.');
+    assert.equal(detected?.language, 'es');
+
+    const translatedRows = await translateCaptionsForNano([{start: 14, text: 'Hola algoritmos'}], 'en');
+    assert.deepEqual(translatedRows, [{start: 14, text: '[es->en] Hola algoritmos'}]);
+
+    const noteOut = await translateStudyText({text: 'Binary search', targetLanguage: 'es', sourceLanguage: 'en'});
+    assert.equal(noteOut, '[en->es] Binary search');
+
+    // Direct call with detected source
+    const autoOut = await translateTextWithChrome('Hola mundo', {targetLanguage: 'en'});
+    assert.equal(autoOut, '[es->en] Hola mundo');
+  } finally {
+    delete globalThis.chrome;
+    delete globalThis.LanguageDetector;
+    delete globalThis.Translator;
   }
 });

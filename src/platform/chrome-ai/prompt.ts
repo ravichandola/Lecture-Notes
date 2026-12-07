@@ -5,6 +5,7 @@ import {asList, asRecord, isInteger} from '../../domain/validation.ts';
 import {chromeAiGlobals} from '../ai/capabilities.ts';
 import {validateAskResponse, validateNotes} from '../gemini.ts';
 import {extractBulletLines, isSummarizerAvailable, summarizeWithChrome} from './summarizer.ts';
+import {translateCaptionsForNano} from './language.ts';
 
 interface AskNote extends NoteReference {
   text: string;
@@ -233,6 +234,9 @@ export async function generateNotesWithNano(
   hint = '',
 ): Promise<NoteTopic[]> {
   if (!rows.length) return [];
+  const sourceRows = language === 'english'
+    ? await translateCaptionsForNano(rows, 'en', signal)
+    : rows;
   const langInstruction = language === 'english'
     ? getLanguage('english').instruction
     : `${getLanguage(language).instruction} (If needed for clarity, keep technical explanations crisp and readable.)`;
@@ -248,7 +252,7 @@ export async function generateNotesWithNano(
   const input = {
     chapter: chapterTitle,
     previousHeadings: previousHeadings.slice(-3),
-    captions: rows.map(({text}, id) => ({id, text})),
+    captions: sourceRows.map(({text}, id) => ({id, text})),
   };
 
   try {
@@ -256,7 +260,7 @@ export async function generateNotesWithNano(
     return validateNotes(recoverCues(raw, rows), rows);
   } catch (error) {
     if (signal?.aborted) throw error;
-    const fallback = await summarizeSectionFallback(rows, chapterTitle, signal).catch(() => []);
+    const fallback = await summarizeSectionFallback(sourceRows, chapterTitle, signal).catch(() => []);
     if (fallback.length) return fallback;
     throw error;
   }

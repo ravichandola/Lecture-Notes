@@ -5,8 +5,9 @@ import { chapterAt, cleanRows, isTransientScriptError, makeSections, sectionAt, 
 import { readChapters } from '../../platform/youtube/chapters.ts';
 import { readLecture, seekLecture } from '../../platform/youtube/player.ts';
 import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
-import { explainCapturedSlide, generateSectionNotes, transformStudyText } from '../../platform/ai/client.ts';
-import type { TextTransformAction } from '../../platform/ai/client.ts';
+import { explainCapturedSlide, generateSectionNotes, transformStudyText, translateStudyText } from '../../platform/ai/client.ts';
+import { detectLanguageWithChrome } from '../../platform/chrome-ai/language.ts';
+import type { TextTransformAction, TranslationTargetCode } from '../../platform/ai/client.ts';
 import { activateChromeAi, getAiRuntimeState, setAiMode } from '../../platform/ai/router.ts';
 import type { AiMode, AiRuntimeState } from '../../platform/ai/router.ts';
 import { captureFrame, usefulFrame } from '../../platform/youtube/frames.ts';
@@ -85,6 +86,8 @@ interface PanelSession {
   manualCapture?: boolean;
   captureQueued?: boolean;
   lastFrameSample?: number;
+  detectedLanguage?: string;
+  detectChecked?: boolean;
 }
 
 interface PanelJob { target: PanelSession; language: Language; controller: AbortController }
@@ -383,6 +386,16 @@ function updateSources(target: PanelSession, snapshot: NonNullable<Awaited<Retur
   const live = missingCaptions(captions, target.cues, target.fullTrack ? 8 : 3);
   const current = cleanRows([...target.transcript, ...cues, ...live]);
   target.rows = cleanRows([...current, ...missingCaptions(target.archivedRows, current)]);
+  if (!target.detectChecked && target.rows.length >= 2) {
+    target.detectChecked = true;
+    const sample = target.rows.slice(0, 6).map(row => row.text).join(' ');
+    void detectLanguageWithChrome(sample).then(detected => {
+      if (detected && target === session) {
+        target.detectedLanguage = detected.language;
+        publish();
+      }
+    }).catch(() => {});
+  }
 }
 
 export async function update(retry = false) {
@@ -637,6 +650,7 @@ function createView() {
     chromeAiNeedsDownload: aiState.needsDownload,
     chromeAiCapabilities: aiState.capabilities,
     aiDownloadProgress,
+    detectedLanguage: session?.detectedLanguage,
     feedback, playbackError, requiresExtension, canExport, canClearNotes, notesCleared,
     pollFailStreak,
     showSelfCheckHint: Boolean(pollFailStreak >= 3 || (session?.attempted && !ready && !session?.lecture?.ad &&
@@ -1022,7 +1036,11 @@ export async function transformUserNote(text: string, action: TextTransformActio
   });
 }
 
-export async function rewriteSectionNotes(sectionId: number, style: 'shorter' | 'longer' | 'simpler' | 'formal') {
+async function transformSectionTopics(
+  sectionId: number,
+  fallbackError: string,
+  mapTopic: (topic: NoteTopic, context: string, language: Language, signal: AbortSignal) => Promise<NoteTopic>,
+) {
   const target = session;
   if (!target || !hasReadyAi() || regenJob) return;
   const language = target.language;
@@ -1040,31 +1058,50 @@ export async function rewriteSectionNotes(sectionId: number, style: 'shorter' | 
   try {
     const entry = sectionEntries(target, true).find(item => item.id === sectionId);
     const context = entry?.rows?.map(row => row.text).join(' ') ?? '';
-    const rewrittenTopics = await Promise.all(previousSummary.topics.map(async topic => ({
-      ...topic,
-      explanation: await transformStudyText({
-        geminiKey: key,
-        text: topic.explanation,
-        action: style,
-        language,
-        context,
-        signal: controller.signal,
-      }),
-    })));
+    const updatedTopics = await Promise.all(
+      previousSummary.topics.map(topic => mapTopic(topic, context, language, controller.signal)),
+    );
     if (!controller.signal.aborted) {
       state.undo.set(sectionId, previousSummary);
-      const summary = { ...previousSummary, topics: rewrittenTopics };
+      const summary = { ...previousSummary, topics: updatedTopics };
       state.summaries.set(sectionId, summary);
       void remember(target, [['notes:' + language + ':' + sectionId, summary]]);
     }
   } catch (error) {
     if (!controller.signal.aborted) {
-      state.regenErrors.set(sectionId, (error instanceof Error ? error.message : 'Could not rewrite notes.') + ' Kept previous notes.');
+      state.regenErrors.set(sectionId, (error instanceof Error ? error.message : fallbackError) + ' Kept previous notes.');
     }
   } finally {
     if (regenJob === job) regenJob = undefined;
     publish();
   }
+}
+
+export async function rewriteSectionNotes(sectionId: number, style: 'shorter' | 'longer' | 'simpler' | 'formal') {
+  await transformSectionTopics(sectionId, 'Could not rewrite notes.', async (topic, context, language, signal) => ({
+    ...topic,
+    explanation: await transformStudyText({
+      geminiKey: key,
+      text: topic.explanation,
+      action: style,
+      language,
+      context,
+      signal,
+    }),
+  }));
+}
+
+export async function translateSectionNotes(sectionId: number, targetLanguage: TranslationTargetCode) {
+  const sourceLanguage = session?.detectedLanguage;
+  await transformSectionTopics(sectionId, 'Could not translate notes.', async (topic, _context, _language, signal) => ({
+    ...topic,
+    heading: await translateStudyText({geminiKey: key, text: topic.heading, targetLanguage, sourceLanguage, signal}),
+    explanation: await translateStudyText({geminiKey: key, text: topic.explanation, targetLanguage, sourceLanguage, signal}),
+    points: await Promise.all(topic.points.map(async point => ({
+      ...point,
+      text: await translateStudyText({geminiKey: key, text: point.text, targetLanguage, sourceLanguage, signal}),
+    }))),
+  }));
 }
 
 export async function explainFrame(start: number) {

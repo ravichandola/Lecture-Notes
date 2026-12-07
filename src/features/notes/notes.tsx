@@ -10,6 +10,8 @@ import type { Language } from '../../domain/languages.ts';
 import type { CaptionRow } from '../../domain/timeline.ts';
 import type { TimeLinkProps } from './note-content.tsx';
 import type { RewriteStyle, TextTransformAction } from '../../platform/chrome-ai/writing-tools.ts';
+import { TRANSLATION_TARGETS } from '../../platform/chrome-ai/language.ts';
+import type { TranslationTargetCode } from '../../platform/chrome-ai/language.ts';
 
 type Link = Omit<TimeLinkProps, 'start' | 'title' | 'label'>;
 
@@ -28,6 +30,7 @@ interface SectionProps extends Link, NoteCallbacks {
   initialNew?: boolean;
   onRegenerate?: (sectionId: number, hint: string) => unknown;
   onRewriteSection?: (sectionId: number, style: RewriteStyle) => unknown;
+  onTranslateSection?: (sectionId: number, targetLanguage: TranslationTargetCode) => unknown;
   onUndo?: (sectionId: number) => unknown;
   onDeleteSection?: (sectionId: number) => unknown;
 }
@@ -483,7 +486,7 @@ function Evidence({ topics, link }: { topics: NoteTopic[]; link: Link }) {
 
 export const NoteSection = memo(function NoteSection({
   entry, videoId, onJump, exported = false, print = false, initialNew = false,
-  onRateTopic, onSaveUserNote, onDeleteUserNote, onRegenerate, onRewriteSection, onUndo, onDeleteSection, onExplainFrame, onTransformNote,
+  onRateTopic, onSaveUserNote, onDeleteUserNote, onRegenerate, onRewriteSection, onTranslateSection, onUndo, onDeleteSection, onExplainFrame, onTransformNote,
 }: SectionProps) {
   const { id: sectionId, start, end, rows, state, topics, frames, current, language, edits, canUndo, regenerating, regenError } = entry;
   const [isNew, setIsNew] = useState(() => Boolean(initialNew && !exported && state === 'ready' && topics?.length));
@@ -608,6 +611,10 @@ export const NoteSection = memo(function NoteSection({
             onClick={() => { setRegenOpen(false); void onRewriteSection(sectionId, item.style); }}>
             Rewrite: {item.label}
           </button>)}
+          {onTranslateSection && TRANSLATION_TARGETS.slice(0, 4).map(item => <button key={'tr-' + item.code} type="button"
+            onClick={() => { setRegenOpen(false); void onTranslateSection(sectionId, item.code); }}>
+            Translate: {item.code.toUpperCase()}
+          </button>)}
         </div>
         <form className="regen-custom-form" onSubmit={event => {
           event.preventDefault();
@@ -632,7 +639,7 @@ export const NoteSection = memo(function NoteSection({
   return previous.videoId === next.videoId && previous.onJump === next.onJump &&
     previous.exported === next.exported && previous.print === next.print &&
     previous.onRegenerate === next.onRegenerate && previous.onRewriteSection === next.onRewriteSection &&
-    previous.onDeleteSection === next.onDeleteSection &&
+    previous.onTranslateSection === next.onTranslateSection && previous.onDeleteSection === next.onDeleteSection &&
     previous.onExplainFrame === next.onExplainFrame && previous.onTransformNote === next.onTransformNote &&
     a.signature === b.signature && a.start === b.start && a.end === b.end && a.state === b.state &&
     a.current === b.current && a.language === b.language && a.topics === b.topics &&

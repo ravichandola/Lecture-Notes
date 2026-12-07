@@ -13,7 +13,7 @@ import {
   clearAllNotes, connect, deleteSection, deleteUserNote, disconnect, explainFrame, exportNotes, formatSelfCheckReport, getExportRequest,
   getSnapshot, jumpTo, openLocalVideo, openStudy, rateTopic, regenerateSection, resumeNotes, retryNotes, rewriteSectionNotes, runSelfCheck,
   saveUserNote, selectChapter, selectLanguage, selectScope, setAutoFrames, startPanel, subscribe, takeFrame,
-  transformUserNote, undoRegenerate, update,
+  transformUserNote, translateSectionNotes, undoRegenerate, update,
 } from './panel-store.ts';
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, RefObject, SyntheticEvent } from 'react';
 import type { Language } from '../../domain/languages.ts';
@@ -976,6 +976,7 @@ function Panel() {
                 onDeleteUserNote={deleteUserNote}
                 onRegenerate={view.aiReady ? regenerateSection : undefined}
                 onRewriteSection={view.aiReady ? rewriteSectionNotes : undefined}
+                onTranslateSection={view.aiReady ? translateSectionNotes : undefined}
                 onUndo={undoRegenerate}
                 onDeleteSection={deleteSection}
                 onExplainFrame={view.aiReady ? explainFrame : undefined}
