@@ -1,0 +1,90 @@
+import {useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
+import {useReadingComfort} from './theme.ts';
+import {ACHIEVEMENTS, currentStreak, levelProgress} from './fx/xp.ts';
+import type {AchievementId} from './fx/xp.ts';
+import {resetProgress, useXp} from './fx/xp-store.ts';
+
+/**
+ * Compact level chip for the page header, with a mini XP bar; opens a small card with streak and
+ * achievements. Renders nothing when the motivational extras are off, so hiding it is one switch.
+ */
+export function XpBadge({comfort}: {comfort: ReturnType<typeof useReadingComfort>}) {
+  const xp = useXp();
+  const [open, setOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<{top: number; right: number} | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    // The card is portalled to <body> so headers with their own stacking context cannot clip it.
+    const place = () => {
+      const rect = wrap.current?.getBoundingClientRect();
+      if (rect) setAnchor({top: rect.bottom + 8, right: Math.max(8, innerWidth - rect.right)});
+    };
+    place();
+    addEventListener('resize', place);
+    addEventListener('scroll', place, true);
+    const close = (event: Event) => {
+      const target = event.target as Node;
+      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !wrap.current?.contains(target) && !card.current?.contains(target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      removeEventListener('resize', place);
+      removeEventListener('scroll', place, true);
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+  if (!comfort.prefs.motivation) return null;
+  const {level, into, span, ratio} = levelProgress(xp.xp);
+  const streak = currentStreak(xp);
+  const label = `Level ${level}, ${into} of ${span} XP to the next level` + (streak ? `, ${streak}-day streak` : '');
+  return <div ref={wrap} className="xp-badge tw:relative">
+    <button type="button" id="xp-badge" aria-expanded={open} aria-controls="xp-card" aria-label={label} title={label}
+      onClick={() => { setOpen(value => !value); setConfirmReset(false); }}
+      className="tw:flex tw:items-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-line tw:bg-surface tw:px-2.5 tw:py-1.5 tw:text-xs tw:font-bold tw:text-ink tw:cursor-pointer tw:hover:border-accent">
+      <span><span className="xp-badge-lv">Lv </span>{level}</span>
+      <span aria-hidden="true" className="xp-badge-bar tw:block tw:h-1.5 tw:w-10 tw:overflow-hidden tw:rounded-full tw:bg-canvas">
+        <span className="tw:block tw:h-full tw:rounded-full tw:bg-accent" style={{width: Math.round(ratio * 100) + '%'}} />
+      </span>
+      {streak > 0 && <span className="xp-badge-streak tw:text-accent">{streak}d</span>}
+    </button>
+    {open && anchor && createPortal(<div ref={card} id="xp-card" role="dialog" aria-label="Study progress"
+      style={{top: anchor.top, right: anchor.right}}
+      className="xp-card tw:fixed tw:z-[2147482000] tw:w-72 tw:max-w-[calc(100vw-16px)] tw:rounded-2xl tw:border tw:border-solid tw:border-line tw:bg-surface tw:p-4 tw:text-left tw:text-sm tw:text-ink tw:shadow-2xl">
+      <div className="tw:flex tw:items-baseline tw:justify-between">
+        <strong className="tw:text-base">Level {level}</strong>
+        <span className="tw:text-muted">{xp.xp} XP</span>
+      </div>
+      <div className="tw:mt-2 tw:h-2 tw:overflow-hidden tw:rounded-full tw:bg-canvas" role="progressbar" aria-label="Progress to next level"
+        aria-valuemin={0} aria-valuemax={span} aria-valuenow={into}>
+        <div className="tw:h-full tw:rounded-full tw:bg-accent" style={{width: Math.round(ratio * 100) + '%'}} />
+      </div>
+      <p className="tw:mt-1 tw:mb-3 tw:text-xs tw:text-muted">{span - into} XP to level {level + 1}</p>
+      <p className="tw:my-0 tw:text-sm">{streak ? `${streak}-day streak` : 'No streak yet. Study today to start one.'}
+        {xp.best > 1 && <span className="tw:text-muted"> · best {xp.best}</span>}</p>
+      <ul className="tw:mt-3 tw:mb-0 tw:grid tw:list-none tw:gap-1.5 tw:p-0" aria-label="Achievements">
+        {(Object.keys(ACHIEVEMENTS) as AchievementId[]).map(id => {
+          const done = Boolean(xp.achievements[id]);
+          return <li key={id} data-achievement={id} data-unlocked={done}
+            className={'tw:flex tw:flex-col tw:rounded-lg tw:border tw:border-solid tw:px-2.5 tw:py-1.5 ' + (done ? 'tw:border-accent' : 'tw:border-line tw:border-dashed')}>
+            <span className={'tw:text-xs tw:font-bold ' + (done ? 'tw:text-ink' : 'tw:text-muted')}>{done ? '★ ' : ''}{ACHIEVEMENTS[id].title}</span>
+            <span className="tw:text-xs tw:text-muted">{ACHIEVEMENTS[id].detail}</span>
+          </li>;
+        })}
+      </ul>
+      <div className="tw:mt-3 tw:flex tw:flex-wrap tw:gap-2">
+        <button type="button" className="tw:rounded-lg tw:border tw:border-solid tw:border-line tw:bg-transparent tw:px-2 tw:py-1 tw:text-xs tw:text-muted tw:cursor-pointer"
+          onClick={() => comfort.updatePrefs({motivation: false}, {message: 'Celebrations and XP hidden. Turn them back on in Themes.'})}>Hide XP</button>
+        <button type="button" className="tw:rounded-lg tw:border tw:border-solid tw:border-line tw:bg-transparent tw:px-2 tw:py-1 tw:text-xs tw:text-muted tw:cursor-pointer"
+          onClick={() => { if (confirmReset) { void resetProgress(); setConfirmReset(false); } else setConfirmReset(true); }}>
+          {confirmReset ? 'Confirm reset' : 'Reset progress'}</button>
+      </div>
+      <p className="tw:mt-2 tw:mb-0 tw:text-xs tw:text-muted">Stored only on this device.</p>
+    </div>, document.body)}
+  </div>;
+}

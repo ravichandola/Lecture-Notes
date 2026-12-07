@@ -45,3 +45,36 @@ export function languageLabel(id: unknown) {
 export function createLanguageMap<T>(factory: (id: Language) => T): Record<Language, T> {
   return Object.fromEntries(LANGUAGE_IDS.map(id => [id, factory(id)])) as Record<Language, T>;
 }
+
+/** Common Hindi function words as written in Roman script; their density separates Hinglish from English. */
+const HINGLISH_MARKERS = new Set([
+  'hai', 'hain', 'ka', 'ki', 'ke', 'ko', 'se', 'mein', 'aur', 'yeh', 'ye', 'woh', 'wo', 'kya', 'kaise', 'kyun',
+  'hota', 'hoti', 'hote', 'karta', 'karti', 'karte', 'karna', 'karo', 'kar', 'liye', 'bhi', 'nahi', 'nahin',
+  'jab', 'tab', 'sakte', 'sakta', 'sakti', 'wala', 'wali', 'wale', 'iska', 'uska', 'iski', 'uski', 'apne', 'agar',
+  'matlab', 'jaise', 'hum', 'aap', 'isse', 'usse', 'kuch', 'sab', 'raha', 'rahi', 'rahe', 'gaya', 'gayi', 'diya',
+  'jata', 'jati', 'jate', 'milta', 'milti', 'pehle', 'baad', 'sirf', 'zyada', 'kam', 'tarah', 'ek', 'dono', 'hoga',
+]);
+
+export type DetectedNoteLanguage = Language | 'unknown';
+
+/**
+ * Cheap script/lexicon check for generated notes. Code spans are ignored because identifiers are English in
+ * every language. Returns 'unknown' when there is too little prose to judge, so short notes are never rejected.
+ */
+export function detectNoteLanguage(text: string): DetectedNoteLanguage {
+  const prose = text.replace(/`[^`]*`/g, ' ').replace(/https?:\/\/\S+/g, ' ');
+  const devanagari = (prose.match(/[ऀ-ॿ]/g) ?? []).length;
+  const latin = (prose.match(/[A-Za-z]/g) ?? []).length;
+  if (devanagari + latin < 24) return 'unknown';
+  if (devanagari / (devanagari + latin) >= 0.3) return 'hindi';
+  const words = prose.toLowerCase().match(/[a-z]{2,}/g) ?? [];
+  if (words.length < 8) return 'unknown';
+  const markers = words.filter(word => HINGLISH_MARKERS.has(word)).length;
+  return markers >= 4 || markers / words.length >= 0.08 ? 'hinglish' : 'english';
+}
+
+/** Whether generated text is (or may be) in the requested note language. */
+export function matchesNoteLanguage(text: string, language: unknown) {
+  const detected = detectNoteLanguage(text);
+  return detected === 'unknown' || detected === (isSupportedLanguage(language) ? language : DEFAULT_LANGUAGE);
+}

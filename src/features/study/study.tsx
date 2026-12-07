@@ -1,7 +1,9 @@
+import {ThemeGallery} from '../../ui/theme-gallery.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
-import { answerLectureQuestion, generateStudyPractice } from '../../platform/ai/client.ts';
+import { answerLectureQuestion, generateSectionNotes, generateStudyPractice } from '../../platform/ai/client.ts';
+import { generateLanguageNotes, planLanguageNotes } from './language-notes.ts';
 import { activateChromeAi, getAiRuntimeState, setAiMode } from '../../platform/ai/router.ts';
 import type { AiMode, AiRuntimeState } from '../../platform/ai/router.ts';
 import { changeRevision, HISTORY_CHANNEL, listLectures, notifyHistoryChange, readHistory, writeHistory } from '../../platform/storage/history.ts';
@@ -21,7 +23,12 @@ import {
   buildFlashcards, exportAnkiTsv, dailyDeck, reviewedToday, listWeakTopics, quizMissParts, recordQuizWeakTopics, rateRevision, sortReviewDeck,
   resolveTopic,
 } from './revision.ts';
-import { useTheme } from '../../ui/theme.ts';
+import { useReadingComfort } from '../../ui/theme.ts';
+import {useThemeFx} from '../../ui/fx/use-theme-fx.ts';
+import {useThemeMoments} from '../../ui/fx/moments.ts';
+import {XpBadge} from '../../ui/xp-badge.tsx';
+import {recordStudy} from '../../ui/fx/xp-store.ts';
+import {quizKey} from '../../ui/fx/xp.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import { StudyIllustration, StudioIcon } from './studio-art.tsx';
 import type { StudioIconName } from './studio-art.tsx';
@@ -41,6 +48,17 @@ type StudyTab = 'notes' | 'ask' | 'interview' | 'quiz' | 'flashcards';
 type PracticeTab = Extract<StudyTab, 'interview' | 'quiz'>;
 type StudyTurn = AskTurn & { refusal?: string };
 type StudyPart = [part: string, value: unknown];
+/** Progress of creating notes in the selected language from saved captions. */
+interface LanguageNotesState {
+  status: 'idle' | 'generating' | 'needs-ai' | 'error' | 'done';
+  done: number;
+  total: number;
+  source?: Language;
+  withoutCaptions?: number;
+  error?: string;
+}
+const SECTION_TIMEOUT_MS = 150_000;
+const IDLE_LANGUAGE_NOTES: LanguageNotesState = { status: 'idle', done: 0, total: 0 };
 
 function readTurn(value: unknown): StudyTurn | undefined {
   const turn = asRecord(value);
@@ -101,8 +119,42 @@ function parseStudyRecords(videoId: string, records: HistoryRecord[], preferredL
   return { ...built, scope, watchedThrough: built.lecture.watchedThrough, chapters, rows: cleanRows(rows), chat };
 }
 
+function LanguageNotesStatus({ state, language, showing, builtInAi, onConnect, onRetry }: {
+  state: LanguageNotesState; language: Language; showing?: Language; builtInAi: boolean;
+  onConnect: () => void; onRetry: () => void;
+}) {
+  const label = getLanguage(language).label;
+  const meanwhile = showing ? ` Showing your ${getLanguage(showing).label} notes until they're ready.` : '';
+  let message = '';
+  let action: { label: string; run: () => void } | undefined;
+  if (state.status === 'generating') {
+    message = `Creating ${label} notes… ${state.done} of ${state.total} sections ready.` + meanwhile;
+    if (builtInAi) message += ' Chrome built-in AI runs on your device, so each section can take up to a minute.'
+      + (language === 'hinglish' ? ' It cannot write Hinglish well; connect Gemini for natural Hinglish.' : '');
+  } else if (state.status === 'needs-ai') {
+    message = `${label} notes haven't been created for ${state.total} section${state.total === 1 ? '' : 's'} yet. Connect Gemini or enable Chrome built-in AI to create them.` + (showing ? ` Showing your ${getLanguage(showing).label} notes for now.` : '');
+    action = { label: 'Connect AI', run: onConnect };
+  } else if (state.status === 'error') {
+    message = `Couldn't finish the ${label} notes (${state.done} of ${state.total} done): ${state.error}`;
+    action = { label: 'Retry', run: onRetry };
+  } else if (showing && state.withoutCaptions) {
+    message = `Captions for this lecture weren't saved, so ${label} notes can't be created here. Showing your ${getLanguage(showing).label} notes. Open the lecture with the side panel in ${label} to generate them.`;
+  }
+  if (!message) return null;
+  return <div role="status" aria-live="polite" data-language-notes={state.status}
+    className="tw:mb-4 tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:rounded-xl tw:border tw:border-solid tw:border-line tw:bg-surface tw:px-4 tw:py-3 tw:text-sm tw:text-ink">
+    {state.status === 'generating' && <span aria-hidden="true" className="tw:inline-block tw:size-2 tw:rounded-full tw:bg-accent tw:animate-pulse" />}
+    <span className="tw:min-w-0 tw:flex-1">{message}</span>
+    {action && <button type="button" onClick={action.run}
+      className="tw:rounded-lg tw:border tw:border-solid tw:border-accent tw:bg-transparent tw:px-3 tw:py-1 tw:text-sm tw:font-semibold tw:text-accent tw:cursor-pointer">{action.label}</button>}
+  </div>;
+}
+
 function StudyApp() {
-  const [theme, toggleTheme] = useTheme();
+  const comfort = useReadingComfort();
+  const {resolvedTheme: theme, cycleQuickTheme: toggleTheme} = comfort;
+  useThemeFx('study', {onDegrade: () => comfort.updatePrefs({effects: 'low'}, {message: 'Theme effects lowered to keep things smooth'})});
+  useThemeMoments(comfort.prefs);
   const initialParams = useMemo(() => new URLSearchParams(location.search), []);
   const savedWorkspace = useMemo(readWorkspace, []);
   const initialTab = TABS.find(t => t.id === (initialParams.get('tab') || savedWorkspace.tab))?.id ?? 'notes';
@@ -131,6 +183,8 @@ function StudyApp() {
   const [managerOpen, setManagerOpen] = useState(false);
   const [noteQuestion, setNoteQuestion] = useState('');
   const [focusSection, setFocusSection] = useState<number | null>(null);
+  const [languageNotes, setLanguageNotes] = useState<LanguageNotesState>(IDLE_LANGUAGE_NOTES);
+  const [languageNotesRun, setLanguageNotesRun] = useState(0);
 
   const askAbortRef = useRef<AbortController | null>(null);
   const practiceAbortRef = useRef<AbortController | null>(null);
@@ -226,6 +280,55 @@ function StudyApp() {
     };
     return () => channel.close();
   }, [videoId, language, loadLecturesAndActive]);
+
+  // Switching language must give notes in that language: sections studied in another language are generated
+  // from the saved captions with the same AI engine as the side panel, and saved in the panel's format.
+  useEffect(() => {
+    if (loading || !videoId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const target = videoId;
+    setLanguageNotes(IDLE_LANGUAGE_NOTES);
+    void (async () => {
+      const plan = planLanguageNotes(await readHistory(target), language);
+      if (signal.aborted) return;
+      const base = { done: 0, total: plan.missing.length, source: plan.sourceLanguage, withoutCaptions: plan.withoutCaptions };
+      if (!plan.missing.length) { setLanguageNotes({ ...base, status: 'idle' }); return; }
+      const runtime = await getAiRuntimeState(geminiKey);
+      if (signal.aborted) return;
+      setAiState(runtime);
+      const hasAi = runtime.engine === 'gemini' ? Boolean(geminiKey) : runtime.engine === 'chrome' && runtime.chromeReady;
+      if (!hasAi) { setLanguageNotes({ ...base, status: 'needs-ai' }); return; }
+      try {
+        await generateLanguageNotes({
+          language, plan, signal,
+          concurrency: runtime.engine === 'chrome' ? 1 : 2,
+          // A hung on-device model must not leave the progress stuck forever: give each section a time limit.
+          generate: (section, previousHeadings) => generateSectionNotes({
+            geminiKey, rows: section.rows, previousHeadings, chapterTitle: section.chapterTitle, language,
+            signal: AbortSignal.any([signal, AbortSignal.timeout(SECTION_TIMEOUT_MS)]),
+          }),
+          save: async record => {
+            await writeHistory(target, [record]);
+            const sectionId = Number(record[0].split(':')[2]);
+            if (asList(asRecord(record[1])?.topics).length) void recordStudy({ type: 'notes', videoId: target, language, sectionId });
+            if (!signal.aborted && currentVideo.current === target) setRecords(await readHistory(target));
+            notifyHistoryChange('notes-updated', target);
+          },
+          onProgress: (done, total) => { if (!signal.aborted) setLanguageNotes({ ...base, status: 'generating', done, total }); },
+        });
+        if (!signal.aborted) setLanguageNotes({ ...base, status: 'done', done: base.total });
+      } catch (error) {
+        if (signal.aborted) return;
+        setLanguageNotes(previous => ({
+          ...base, status: 'error', done: previous.done,
+          error: error instanceof DOMException && error.name === 'TimeoutError' ? 'A section took too long.' :
+            error instanceof TypeError ? 'Could not reach the AI service.' : error instanceof Error ? error.message : 'Something went wrong.',
+        }));
+      }
+    })();
+    return () => controller.abort();
+  }, [loading, videoId, language, geminiKey, languageNotesRun]);
 
   async function refreshSavedData() {
     const version = loadVersion.current;
@@ -532,6 +635,8 @@ function StudyApp() {
       parsed.archive, Date.now(), !graded);
     const updates: StudyPart[] = [...misses, ['practice:' + parsed.language + ':quiz', nextResult]];
     if (graded) {
+      const correct = questions.filter((question, i) => answers[i] === question.correctIndex).length;
+      void recordStudy({ type: 'quiz', videoId, language: parsed.language, key: quizKey(questions), correct, total: questions.length });
       const revision = await changeRevision(videoId, parsed.language, current => ({
         ...current,
         weakTopics: recordQuizWeakTopics(current.weakTopics, parsed.entries, nextResult)
@@ -568,6 +673,7 @@ function StudyApp() {
   }
 
   function handleReviewCard(card: Flashcard, rating: Rating) {
+    void recordStudy({ type: 'flashcard', cardId: (card.videoId ?? videoId) + ':' + card.id });
     return updateRevision(current => rateRevision(current, card, rating));
   }
 
@@ -635,6 +741,8 @@ function StudyApp() {
         <h1><span className="studio-brand-name">NoteStream <span className="studio-brand-slash">/</span> </span><span className="studio-brand-title">Study Studio</span></h1>
       </div>
       <div className="header-actions">
+        <XpBadge comfort={comfort} />
+        <ThemeGallery comfort={comfort} />
         <button className="icon-button theme-button" type="button" onClick={toggleTheme}
           aria-label={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}
           title={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}>
@@ -760,6 +868,10 @@ function StudyApp() {
         </nav>
 
         <section id="study-tool-panel" className="study-stage practice-pane" role="tabpanel" tabIndex={0} aria-labelledby={`study-tab-${activeTab}`} data-script={getLanguage(language).script}>
+          {activeTab === 'notes' && <LanguageNotesStatus state={languageNotes} language={language}
+            showing={parsed && parsed.language !== language ? parsed.language : undefined}
+            builtInAi={aiState?.engine === 'chrome'}
+            onConnect={() => settingsRef.current?.showModal()} onRetry={() => setLanguageNotesRun(n => n + 1)} />}
           {activeTab === 'notes' && parsed && <StudyNotes key={videoId + language} notes={parsed} focusSection={focusSection}
             onExplain={question => { selectTab('ask'); setNoteQuestion(question); }}
             onPractice={selectTab} onRefresh={refreshSavedData} onExportAnki={handleExportAnki} />}

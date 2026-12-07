@@ -254,13 +254,19 @@ async function requestJson(apiKey: string, instructions: string, input: unknown,
   throw lastError;
 }
 
-export async function generateNotes(apiKey: string, rows: readonly CaptionRow[], previousHeadings?: readonly string[], signal?: AbortSignal, chapterTitle?: string, language: string = DEFAULT_LANGUAGE, hint = '') {
-  const parts = [noteInstructions, getLanguage(language).instruction];
+export async function generateNotes(apiKey: string, rows: readonly CaptionRow[], previousHeadings?: readonly string[], signal?: AbortSignal, chapterTitle?: string, language: string = DEFAULT_LANGUAGE, hint = '', languageRetry = false) {
+  const target = getLanguage(language);
+  // The output language is stated first and last: with English captions, a single mid-prompt line is
+  // sometimes ignored and the model drifts back to English.
+  const parts = [`Output language: ${target.label}.`, noteInstructions, target.instruction];
+  if (languageRetry) parts.push(`Your previous answer was not written in ${target.label}. Rewrite every heading, explanation, point, takeaway and example in ${target.label}.`);
   if (hint) {
     parts.push('Regeneration focus requested by the learner (style preference only; still cite only supplied cue IDs): ' + bounded(hint, 160));
   }
+  parts.push(`Reminder: write the notes in ${target.label}, whatever language the captions use.`);
   const instructions = parts.join('\n\n');
   const input = {
+    outputLanguage: target.label,
     chapter: chapterTitle, previousHeadings,
     captions: rows.map(({text}, id) => ({id, text})),
   };

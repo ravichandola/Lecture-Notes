@@ -211,6 +211,12 @@ export function Scrubber({
         />
       ))}
 
+      {duration > 0 && [25, 50, 75].map(milestone => (
+        <span key={milestone} aria-hidden="true" data-milestone={milestone}
+          className={progressPct >= milestone ? 'player-milestone-tick is-reached' : 'player-milestone-tick'}
+          style={{left: `${milestone}%`}} />
+      ))}
+
       <div className="player-scrubber-thumb" style={{left: `${progressPct}%`}} />
     </div>
   </div>;

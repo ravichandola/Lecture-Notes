@@ -31,6 +31,13 @@
   --purple: #b595ff; --purple-hover: #ceb7ff; --lavender: #352747; --tab-track: #28232f;
   background: radial-gradient(ellipse at 5% 8%, #36244844, transparent 40%), var(--canvas);
 }
+/* A theme skin sets its tokens on <html>; Study Studio must inherit them instead of its own warm palette. */
+:root[data-skin] .study-page {
+  --canvas: inherit; --surface: inherit; --surface-raised: inherit; --surface-subtle: inherit;
+  --line: inherit; --line-strong: inherit; --ink: inherit; --body: inherit; --muted: inherit;
+  --purple: inherit; --purple-hover: inherit; --lavender: inherit; --tab-track: inherit;
+  background: var(--canvas);
+}
 .study-page button, .study-page a, .study-page select { -webkit-tap-highlight-color: transparent; }
 .study-page :focus-visible { outline: 3px solid var(--purple); outline-offset: 4px; }
 .study-page button:disabled { cursor: not-allowed; }

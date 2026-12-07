@@ -2235,6 +2235,33 @@
   border-color: rgba(196, 181, 253, 0.72);
 }
 
+.player-end-recap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-end-recap:empty {
+  display: none;
+}
+
+.player-end-recap li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.player-end-study {
+  align-self: flex-start;
+}
+
 .player-end-tile-icon {
   width: 34px;
   height: 34px;

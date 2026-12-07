@@ -31,6 +31,7 @@ test('CMF Reading Comfort: defaults, clock-based Auto theme windows, and malform
   assert.deepEqual(normalizePrefs(null), DEFAULT_READING_PREFS);
   assert.deepEqual(normalizePrefs({theme: 'invalid', fontSize: 99, lineHeight: 3.1}), DEFAULT_READING_PREFS);
   assert.deepEqual(normalizePrefs({theme: 'sepia', fontSize: 20, lineHeight: 1.9, reduceMotion: true}), {
+    ...DEFAULT_READING_PREFS,
     theme: 'sepia',
     autoMethod: 'time',
     fontSize: 20,

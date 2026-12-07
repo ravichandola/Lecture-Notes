@@ -1,0 +1,162 @@
+import {useEffect, useRef} from 'react';
+import {getThemeSkin} from '../theme-skins.ts';
+import type {ThemeFxEngine} from './engine.ts';
+import {paletteFor, sceneFor} from './scenes.ts';
+import type {Surface} from './types.ts';
+
+/** With no input for this long, and nothing playing, the scene freezes on its last frame. */
+export const IDLE_MS = 45_000;
+const TRIGGER_EVENT = 'themefx:trigger';
+
+/** Fire a one-shot scene effect (e.g. 'lecture-start') on every mounted surface in this page. */
+export function triggerThemeFx(name: string) {
+  globalThis.dispatchEvent?.(new CustomEvent(TRIGGER_EVENT, {detail: name}));
+}
+
+interface Options {
+  /** Player surface: whether the lecture is playing. Playing keeps the scene alive without input. */
+  playing?: boolean;
+  /** Called once when sustained poor frame rate forces the scene down from Full. */
+  onDegrade?: () => void;
+}
+
+/**
+ * Mounts the ambient scene for one surface. It follows `data-skin` and `data-fx` on <html>, which the
+ * reading-prefs pipeline sets (including seasonal changes and cross-tab sync), so it needs no props for theme.
+ * Off loads nothing; reduced motion shows a still CSS scene; Low/Full lazy-load the engine chunk.
+ */
+export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Options = {}) {
+  const engineRef = useRef<ThemeFxEngine | null>(null);
+  const playingRef = useRef(playing);
+  const degradeRef = useRef(onDegrade);
+  const activityRef = useRef<() => void>(() => {});
+  degradeRef.current = onDegrade;
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const layer = document.createElement('div');
+    layer.className = 'theme-fx-layer';
+    layer.dataset.surface = surface;
+    layer.setAttribute('aria-hidden', 'true');
+    let canvas: HTMLCanvasElement | null = null;
+    let skinId: string | undefined;
+    let loading = 0;
+    let lastInput = performance.now();
+    let disposed = false;
+
+    function destroyEngine() {
+      engineRef.current?.destroy();
+      engineRef.current = null;
+      canvas?.remove();
+      canvas = null;
+      skinId = undefined;
+      loading++;
+    }
+
+    function sync() {
+      const skin = getThemeSkin(root.dataset.skin);
+      const mode = root.dataset.fx;
+      const scene = skin ? sceneFor(skin.id) : null;
+      if (!skin || !scene || !mode || mode === 'off') {
+        destroyEngine();
+        layer.classList.remove('is-ready');
+        layer.remove();
+        return;
+      }
+      if (!layer.isConnected) document.body.prepend(layer);
+      layer.dataset.mode = mode;
+      layer.dataset.skin = skin.id;
+      layer.style.setProperty('--fx-static', scene.staticScene);
+      layer.style.setProperty('--fx-vignette', String(scene.scrim.vignette));
+      layer.style.setProperty('--fx-under-text', String(scene.scrim.underText));
+      requestAnimationFrame(() => layer.classList.add('is-ready'));
+      if (mode === 'static') { destroyEngine(); return; }
+
+      const level = mode === 'full' ? 'full' : 'low';
+      const engine = engineRef.current;
+      if (engine) {
+        engine.setLevel(level);
+        if (skinId !== skin.id) { skinId = skin.id; engine.setScene(scene, paletteFor(skin)); }
+        return;
+      }
+      const token = ++loading;
+      void import('./engine.ts').then(({ThemeFxEngine}) => {
+        if (disposed || token !== loading) return;
+        canvas = document.createElement('canvas');
+        canvas.className = 'theme-fx-canvas';
+        layer.append(canvas);
+        const created = new ThemeFxEngine({
+          canvas, surface,
+          onDegrade: () => degradeRef.current?.(),
+        });
+        engineRef.current = created;
+        created.setLevel(level);
+        created.setPlaying(playingRef.current);
+        if (document.hidden) created.pause('hidden');
+        if (document.fullscreenElement) created.pause('fullscreen');
+        skinId = skin.id;
+        created.setScene(scene, paletteFor(skin));
+        // The newest state may have changed while the chunk loaded.
+        sync();
+      });
+    }
+
+    const observer = new MutationObserver(sync);
+    observer.observe(root, {attributes: true, attributeFilter: ['data-skin', 'data-fx']});
+
+    const onVisibility = () => document.hidden ? engineRef.current?.pause('hidden') : engineRef.current?.resume('hidden');
+    const onFullscreen = () => document.fullscreenElement ? engineRef.current?.pause('fullscreen') : engineRef.current?.resume('fullscreen');
+    const onResize = () => engineRef.current?.resize();
+    const onActivity = () => {
+      lastInput = performance.now();
+      engineRef.current?.resume('idle');
+    };
+    activityRef.current = onActivity;
+    const onPointer = (event: PointerEvent) => {
+      onActivity();
+      engineRef.current?.setPointer(event.clientX, event.clientY, true);
+    };
+    const onLeave = () => engineRef.current?.setPointer(0, 0, false);
+    const onTrigger = (event: Event) => {
+      const name = (event as CustomEvent<string>).detail;
+      if (typeof name === 'string') { onActivity(); engineRef.current?.trigger(name); }
+    };
+    const idleTimer = setInterval(() => {
+      if (!playingRef.current && performance.now() - lastInput > IDLE_MS) engineRef.current?.pause('idle');
+    }, 5_000);
+
+    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('fullscreenchange', onFullscreen);
+    document.addEventListener('pointerleave', onLeave);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('pointermove', onPointer, {passive: true});
+    window.addEventListener(TRIGGER_EVENT, onTrigger);
+    for (const type of ['keydown', 'wheel', 'scroll', 'pointerdown', 'touchstart'] as const) {
+      window.addEventListener(type, onActivity, {passive: true, capture: true});
+    }
+    sync();
+
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      clearInterval(idleTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('fullscreenchange', onFullscreen);
+      document.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener(TRIGGER_EVENT, onTrigger);
+      for (const type of ['keydown', 'wheel', 'scroll', 'pointerdown', 'touchstart'] as const) {
+        window.removeEventListener(type, onActivity, {capture: true});
+      }
+      destroyEngine();
+      layer.remove();
+    };
+  }, [surface]);
+
+  useEffect(() => {
+    playingRef.current = playing;
+    engineRef.current?.setPlaying(playing);
+    if (playing) activityRef.current();
+  }, [playing]);
+}
