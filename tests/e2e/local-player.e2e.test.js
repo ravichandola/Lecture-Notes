@@ -199,6 +199,11 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     await playerPage.waitForSelector('#player-shortcuts-modal', {timeout: 5000});
     await playerPage.keyboard.press('Escape');
 
+    // Left slide-over drawer is hidden by default until toggled open.
+    assert.equal(await playerPage.locator('#player-drawer').count(), 0);
+    await playerPage.click('#player-drawer-toggle');
+    await playerPage.waitForSelector('#player-drawer', {timeout: 5000});
+
     // Synced transcript drawer search, click-to-seek, and non-overlapping cue row layout.
     await playerPage.fill('#player-transcript-search', 'cleanly');
     await playerPage.waitForSelector('.player-cue-row', {timeout: 5000});
@@ -222,9 +227,12 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     await playerPage.click('#player-tab-playlist');
     await playerPage.waitForSelector('#player-add-queue-btn', {timeout: 5000});
     const sidebarLayoutOk = await playerPage.evaluate(() => {
+      const drawer = document.querySelector('#player-drawer');
       const aside = document.querySelector('.player-sidebar');
       const tabs = document.querySelector('.player-sidebar-tabs');
-      if (!aside || !tabs) return false;
+      if (!drawer || !aside || !tabs) return false;
+      const drawerRect = drawer.getBoundingClientRect();
+      if (drawerRect.left > 2) return false;
       const asideRect = aside.getBoundingClientRect();
       return Array.from(tabs.querySelectorAll('button')).every(btn => {
         const r = btn.getBoundingClientRect();
@@ -232,6 +240,10 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
       });
     });
     assert.equal(sidebarLayoutOk, true);
+
+    // Pressing Escape dismisses the left drawer cleanly so the player stays focused.
+    await playerPage.keyboard.press('Escape');
+    await playerPage.waitForSelector('#player-drawer', {state: 'detached', timeout: 5000});
 
     // Direct slide capture from player top bar adds timeline marker.
     await playerPage.click('#player-capture-btn');

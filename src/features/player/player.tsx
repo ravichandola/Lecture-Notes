@@ -139,6 +139,7 @@ function LocalPlayerApp() {
   const [loopVideo, setLoopVideo] = useState(false);
   const [loopAb, setLoopAb] = useState<LoopRange>({enabled: false, start: null, end: null});
   const [gearOpen, setGearOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [playlist, setPlaylist] = useState<PlaylistItem[]>([]);
   const [recentLectures, setRecentLectures] = useState<LectureSummary[]>([]);
   const [currentTime, setCurrentTime] = useState(0);
@@ -150,6 +151,7 @@ function LocalPlayerApp() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const subtitleInputRef = useRef<HTMLInputElement | null>(null);
   const gearWrapRef = useRef<HTMLDivElement | null>(null);
+  const drawerTriggerRef = useRef<HTMLButtonElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const pendingSeekRef = useRef(initialSeek);
   const currentWindowIdRef = useRef<number | undefined>(undefined);
@@ -179,6 +181,18 @@ function LocalPlayerApp() {
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
   }, [gearOpen]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || gearOpen) return;
+      event.preventDefault();
+      setDrawerOpen(false);
+      drawerTriggerRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen, gearOpen]);
 
   useEffect(() => {
     const api = (globalThis as {chrome?: {windows?: {getCurrent?: () => Promise<{id?: number}>}}}).chrome;
@@ -755,10 +769,27 @@ function LocalPlayerApp() {
 
   return <div className={theaterMode ? 'player-shell is-theater' : 'player-shell'}>
     <header className="player-header">
-      <div className="brand">
-        <BrandMark size={34} />
-        <div>
-          <h1>NoteStream Player</h1>
+      <div className="player-header-lead">
+        {videoUrl && (
+          <button
+            ref={drawerTriggerRef}
+            id="player-drawer-toggle"
+            type="button"
+            className={drawerOpen ? 'icon-button player-drawer-trigger is-active' : 'icon-button player-drawer-trigger'}
+            aria-label="Toggle transcript and queue drawer"
+            aria-expanded={drawerOpen}
+            aria-controls="player-drawer"
+            title="Transcript, chapters & queue"
+            onClick={() => setDrawerOpen(prev => !prev)}
+          >
+            <PlayerIcon name="menu" size={18} />
+          </button>
+        )}
+        <div className="brand">
+          <BrandMark size={34} />
+          <div>
+            <h1>NoteStream Player</h1>
+          </div>
         </div>
       </div>
       <div className="player-header-actions">
@@ -1060,6 +1091,17 @@ function LocalPlayerApp() {
                 </div>
               </div>
               <div className="player-transcript-actions">
+                <button
+                  id="player-open-drawer-btn"
+                  type="button"
+                  className={drawerOpen ? 'is-active' : undefined}
+                  aria-expanded={drawerOpen}
+                  aria-controls="player-drawer"
+                  onClick={() => setDrawerOpen(prev => !prev)}
+                >
+                  <PlayerIcon name="list" size={14} />
+                  <span>Transcript &amp; Queue</span>
+                </button>
                 <button id="upload-transcript-btn" type="button" onClick={() => subtitleInputRef.current?.click()}>
                   {rows.length ? 'Replace .vtt / .srt' : 'Upload .vtt / .srt'}
                 </button>
@@ -1102,47 +1144,86 @@ function LocalPlayerApp() {
             {error && <p className="player-error" role="alert">{error}</p>}
           </section>
         </div>
-        <PlayerSidebar
-          activeTab={sidebarTab}
-          onSelectTab={setSidebarTab}
-          rows={rows}
-          chapters={chapters}
-          currentTime={currentTime}
-          onSeek={seekTo}
-          onGenerateChapters={() => void handleGenerateChapters()}
-          chaptersBusy={chaptersBusy}
-          playlistCount={playlist.length}
-          playlistSlot={
-            <div className="player-sidebar-panel">
-              <div className="player-queue-toolbar">
-                <span className="player-queue-summary">
-                  {playlist.length} {playlist.length === 1 ? 'video' : 'videos'} in queue
-                </span>
-                <button id="player-add-queue-btn" type="button" className="player-queue-add-btn" onClick={() => void pickVideoFile(true)}>
-                  + Add videos
-                </button>
-              </div>
-              <div className="player-queue-list">
-                {playlist.map((item, idx) => {
-                  const isActive = item.id === videoId;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={isActive ? 'player-queue-row is-active' : 'player-queue-row'}
-                      onClick={() => playPlaylistIndex(idx)}
-                    >
-                      <span className="player-chapter-index">{idx + 1}</span>
-                      <span className="player-queue-title" title={item.title}>{item.title}</span>
-                      {isActive && <span className="player-queue-playing">Playing</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          }
-        />
       </main>
+    )}
+
+    {videoUrl && drawerOpen && (
+      <div
+        id="player-drawer-backdrop"
+        className="player-drawer-backdrop"
+        onClick={() => {
+          setDrawerOpen(false);
+          drawerTriggerRef.current?.focus();
+        }}
+      >
+        <aside
+          id="player-drawer"
+          className="player-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Transcript, chapters, and queue"
+          onClick={event => event.stopPropagation()}
+        >
+          <div className="player-drawer-header">
+            <div className="player-drawer-brand">
+              <BrandMark size={24} />
+              <span>Lecture Drawer</span>
+            </div>
+            <button
+              id="player-drawer-close"
+              type="button"
+              className="icon-button player-drawer-close-btn"
+              aria-label="Close drawer"
+              onClick={() => {
+                setDrawerOpen(false);
+                drawerTriggerRef.current?.focus();
+              }}
+            >
+              <PlayerIcon name="close" size={16} />
+            </button>
+          </div>
+          <PlayerSidebar
+            activeTab={sidebarTab}
+            onSelectTab={setSidebarTab}
+            rows={rows}
+            chapters={chapters}
+            currentTime={currentTime}
+            onSeek={seekTo}
+            onGenerateChapters={() => void handleGenerateChapters()}
+            chaptersBusy={chaptersBusy}
+            playlistCount={playlist.length}
+            playlistSlot={
+              <div className="player-sidebar-panel">
+                <div className="player-queue-toolbar">
+                  <span className="player-queue-summary">
+                    {playlist.length} {playlist.length === 1 ? 'video' : 'videos'} in queue
+                  </span>
+                  <button id="player-add-queue-btn" type="button" className="player-queue-add-btn" onClick={() => void pickVideoFile(true)}>
+                    + Add videos
+                  </button>
+                </div>
+                <div className="player-queue-list">
+                  {playlist.map((item, idx) => {
+                    const isActive = item.id === videoId;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={isActive ? 'player-queue-row is-active' : 'player-queue-row'}
+                        onClick={() => playPlaylistIndex(idx)}
+                      >
+                        <span className="player-chapter-index">{idx + 1}</span>
+                        <span className="player-queue-title" title={item.title}>{item.title}</span>
+                        {isActive && <span className="player-queue-playing">Playing</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            }
+          />
+        </aside>
+      </div>
     )}
   </div>;
 }
