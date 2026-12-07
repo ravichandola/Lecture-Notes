@@ -1,5 +1,6 @@
 import { probeChaptersDom } from '../../platform/youtube/chapters.ts';
 import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
+import { getAiRuntimeState } from '../../platform/ai/router.ts';
 import { readHistory } from '../../platform/storage/history.ts';
 import { probeLectureDom } from '../../platform/youtube/player.ts';
 import { asRecord } from '../../domain/validation.ts';
@@ -131,9 +132,12 @@ export async function checkLectureEnvironment({ target, tab, hasGeminiKey, timeo
       .catch(error => ({ ok: false as const, error }))
     : Promise.resolve({ na: true as const });
 
-  const geminiPromise: Promise<Probe<{ originGranted?: boolean }>> = withCheckTimeout((async () => {
-    const originGranted = await globalThis.chrome?.permissions?.contains?.({ origins: [GEMINI_ORIGIN] });
-    return { originGranted };
+  const geminiPromise: Promise<Probe<{ originGranted?: boolean; aiState?: Awaited<ReturnType<typeof getAiRuntimeState>> }>> = withCheckTimeout((async () => {
+    const [originGranted, aiState] = await Promise.all([
+      globalThis.chrome?.permissions?.contains?.({ origins: [GEMINI_ORIGIN] }),
+      getAiRuntimeState(hasGeminiKey ? 'present' : ''),
+    ]);
+    return { originGranted, aiState };
   })(), timeoutMs)
     .then(data => ({ ok: true as const, data }))
     .catch(error => ({ ok: false as const, error }));
@@ -325,7 +329,7 @@ export async function checkLectureEnvironment({ target, tab, hasGeminiKey, timeo
     }
   }
 
-  // 7. Gemini
+  // 7. Gemini / Built-in AI
   if (!geminiRes.ok) {
     items.push({
       id: 'gemini', label: 'Gemini', status: 'fail',
@@ -334,13 +338,30 @@ export async function checkLectureEnvironment({ target, tab, hasGeminiKey, timeo
       errorCode: 'TIMEOUT',
     });
   } else if (!hasGeminiKey) {
-    items.push({
-      id: 'gemini', label: 'Gemini', status: 'warn',
-      message: 'Gemini is not connected.',
-      nextStep: 'Paste your Gemini API key in Settings or the 3-step setup guide.',
-      technical: 'No API key stored in memory or session storage.',
-      errorCode: 'GEMINI_NO_KEY',
-    });
+    const ai = geminiRes.data.aiState;
+    if (ai?.engine === 'chrome' && ai.chromeReady) {
+      items.push({
+        id: 'gemini', label: 'AI Engine', status: 'ok',
+        message: 'Chrome Built-in AI (on-device) is active.',
+        nextStep: '',
+      });
+    } else if (ai?.chromeSupported && ai.needsDownload) {
+      items.push({
+        id: 'gemini', label: 'AI Engine', status: 'warn',
+        message: 'Chrome Built-in AI needs one-time download.',
+        nextStep: 'Click Enable Chrome Built-in AI in Settings or paste a Gemini API key.',
+        technical: `languageModel=${ai.capabilities.languageModel}, summarizer=${ai.capabilities.summarizer}`,
+        errorCode: 'CHROME_AI_DOWNLOADABLE',
+      });
+    } else {
+      items.push({
+        id: 'gemini', label: 'Gemini', status: 'warn',
+        message: 'Gemini is not connected.',
+        nextStep: 'Paste your Gemini API key in Settings or the 3-step setup guide.',
+        technical: 'No API key stored in memory or session storage.',
+        errorCode: 'GEMINI_NO_KEY',
+      });
+    }
   } else if (geminiRes.data.originGranted === false) {
     items.push({
       id: 'gemini', label: 'Gemini', status: 'fail',
