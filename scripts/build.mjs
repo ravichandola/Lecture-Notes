@@ -1,16 +1,16 @@
-import {build} from 'esbuild';
-import {execFileSync} from 'node:child_process';
-import {cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {dirname, join, relative} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import { build } from 'esbuild';
+import { execFileSync } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const outdir = join(root, 'build');
 const entryPoints = {
   panel: 'src/features/panel/panel.tsx',
   print: 'src/features/exports/print.tsx',
-  library: 'src/features/library/library.tsx',
+  library: 'src/features/library/legacy-library.ts',
   study: 'src/features/study/study.tsx',
   history: 'src/platform/storage/history.ts',
   'legacy-cards': 'src/features/exports/html-export.tsx',
@@ -49,17 +49,17 @@ const bootstrap = await build({
   write: false,
   logLevel: 'info',
 });
-const files = [...result.outputFiles, ...bootstrap.outputFiles].map(file => ({name: relative(root, file.path), contents: file.contents}));
+const files = [...result.outputFiles, ...bootstrap.outputFiles].map(file => ({ name: relative(root, file.path), contents: file.contents }));
 
 async function installBuild(files) {
   const sharedDir = join(outdir, 'shared');
-  await mkdir(sharedDir, {recursive: true});
+  await mkdir(sharedDir, { recursive: true });
   const staging = await mkdtemp(join(outdir, '.staging-'));
   try {
     const stagedFiles = await Promise.all(files.map(async (file, index) => {
       const staged = join(staging, String(index));
       await writeFile(staged, file.contents);
-      return {...file, staged};
+      return { ...file, staged };
     }));
     // Publish the shared chunks before the stable filenames that load them.
     const isChunk = file => dirname(join(root, file.name)) === sharedDir;
@@ -69,33 +69,34 @@ async function installBuild(files) {
     const activeFiles = new Set(files.map(file => join(root, file.name)));
     for (const filename of await readdir(sharedDir)) {
       const path = join(sharedDir, filename);
-      if (/^chunk-[A-Z0-9]+\.js$/.test(filename) && !activeFiles.has(path)) await rm(path, {force: true});
+      if (/^chunk-[A-Z0-9]+\.js$/.test(filename) && !activeFiles.has(path)) await rm(path, { force: true });
     }
   } finally {
-    await rm(staging, {recursive: true, force: true});
+    await rm(staging, { recursive: true, force: true });
   }
 }
 
 async function packageBuild(files) {
-  const staging = await mkdtemp(join(tmpdir(), 'lecture-notes-build-'));
+  const staging = await mkdtemp(join(tmpdir(), 'notestream-build-'));
   try {
-    const release = join(staging, 'LectureNotes');
-    await mkdir(release, {recursive: true});
+    const release = join(staging, 'NoteStream');
+    await mkdir(release, { recursive: true });
     for (const asset of runtimeAssets) {
-      await cp(join(root, asset), join(release, asset), {recursive: true});
+      await cp(join(root, asset), join(release, asset), { recursive: true });
     }
     for (const file of files) {
       const destination = join(release, file.name);
-      await mkdir(dirname(destination), {recursive: true});
+      await mkdir(dirname(destination), { recursive: true });
       await writeFile(destination, file.contents);
     }
-    const filename = 'LectureNotes-Chrome-' + manifest.version + '.zip';
+    const filename = 'NoteStream-Chrome-' + manifest.version + '.zip';
     const archive = join(staging, filename);
-    execFileSync('zip', ['-q', '-r', archive, 'LectureNotes'], {cwd: staging});
+    // Package from inside release/ so manifest.json sits at the ZIP root (required by Chrome Web Store).
+    execFileSync('zip', ['-q', '-r', archive, '.', '-x', '*.DS_Store', 'icons/*.svg'], { cwd: release });
     await cp(archive, join(root, filename));
     console.log(filename);
   } finally {
-    await rm(staging, {recursive: true, force: true});
+    await rm(staging, { recursive: true, force: true });
   }
 }
 

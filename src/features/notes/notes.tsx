@@ -1,14 +1,14 @@
-import {memo, useEffect, useRef, useState} from 'react';
-import {getLanguage} from '../../domain/languages.ts';
-import {captionPassages, timestamp} from '../../domain/transcript.ts';
-import {chapterGroups} from '../exports/notes-export.ts';
+import { memo, useEffect, useRef, useState } from 'react';
+import { getLanguage } from '../../domain/languages.ts';
+import { captionPassages, timestamp } from '../../domain/transcript.ts';
+import { chapterGroups } from '../exports/notes-export.ts';
 
-import {FormattedText, TimeLink} from './note-content.tsx';
-import type {FormEvent, ReactNode} from 'react';
-import type {DiagramStep as Step, Lecture, NoteEdits, NoteSection as Section, NoteTopic, Screenshot, UserNote} from '../../domain/lecture.ts';
-import type {Language} from '../../domain/languages.ts';
-import type {CaptionRow} from '../../domain/timeline.ts';
-import type {TimeLinkProps} from './note-content.tsx';
+import { FormattedText, TimeLink } from './note-content.tsx';
+import type { FormEvent, ReactNode } from 'react';
+import type { DiagramStep as Step, Lecture, NoteEdits, NoteSection as Section, NoteTopic, Screenshot, UserNote } from '../../domain/lecture.ts';
+import type { Language } from '../../domain/languages.ts';
+import type { CaptionRow } from '../../domain/timeline.ts';
+import type { TimeLinkProps } from './note-content.tsx';
 
 type Link = Omit<TimeLinkProps, 'start' | 'title' | 'label'>;
 
@@ -29,18 +29,18 @@ interface SectionProps extends Link, NoteCallbacks {
 }
 
 
-function CaptionLink({row, ...link}: Link & {row: CaptionRow}) {
+function CaptionLink({ row, ...link }: Link & { row: CaptionRow }) {
   return <TimeLink {...link} start={row.start} title={row.text} />;
 }
 
-function Disclosure({className, initiallyOpen = false, children}: {className: string; initiallyOpen?: boolean; children: ReactNode}) {
+function Disclosure({ className, initiallyOpen = false, children }: { className: string; initiallyOpen?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(initiallyOpen);
   return <details className={className} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     {children}
   </details>;
 }
 
-function DiagramStep({step, index, flow, link, print, exported}: {step: Step; index: number; flow: boolean; link: Link; print: boolean; exported: boolean}) {
+function DiagramStep({ step, index, flow, link, print, exported }: { step: Step; index: number; flow: boolean; link: Link; print: boolean; exported: boolean }) {
   const [open, setOpen] = useState(print);
   const labelContent = <>
     <span className="diagram-step-index" aria-hidden="true">{flow ? index + 1 : '◆'}</span>
@@ -65,7 +65,7 @@ function DiagramStep({step, index, flow, link, print, exported}: {step: Step; in
   </div>;
 }
 
-function Diagram({diagram, link, print, exported}: {diagram: NonNullable<NoteTopic['diagram']>; link: Link; print: boolean; exported: boolean}) {
+function Diagram({ diagram, link, print, exported }: { diagram: NonNullable<NoteTopic['diagram']>; link: Link; print: boolean; exported: boolean }) {
   const flow = diagram.kind === 'flow';
   return <figure className={'diagram ' + diagram.kind}>
     <figcaption>{flow ? 'Process flow' : 'Side-by-side comparison'}</figcaption>
@@ -78,7 +78,7 @@ function Diagram({diagram, link, print, exported}: {diagram: NonNullable<NoteTop
   </figure>;
 }
 
-function CodeBlock({code, exported}: {code: NonNullable<NoteTopic['code']>; exported: boolean}) {
+function CodeBlock({ code, exported }: { code: NonNullable<NoteTopic['code']>; exported: boolean }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -99,19 +99,19 @@ function CodeBlock({code, exported}: {code: NonNullable<NoteTopic['code']>; expo
 }
 
 const BAD_REASONS = [
-  {id: 'explanation', label: 'Incorrect explanation'},
-  {id: 'timestamp', label: 'Wrong timestamp'},
-  {id: 'unclear', label: 'Unclear explanation'},
+  { id: 'explanation', label: 'Incorrect explanation' },
+  { id: 'timestamp', label: 'Wrong timestamp' },
+  { id: 'unclear', label: 'Unclear explanation' },
 ];
 
 const REGEN_HINTS = [
-  {label: 'Default', hint: ''},
-  {label: 'Simpler', hint: 'Make the explanation simpler and easier for a beginner.'},
-  {label: 'Add example', hint: 'Include a clear, concrete practical example.'},
-  {label: 'Shorter', hint: 'Make the explanation and points shorter and more concise.'},
+  { label: 'Default', hint: '' },
+  { label: 'Simpler', hint: 'Make the explanation simpler and easier for a beginner.' },
+  { label: 'Add example', hint: 'Include a clear, concrete practical example.' },
+  { label: 'Shorter', hint: 'Make the explanation and points shorter and more concise.' },
 ];
 
-function UserNoteCard({line, sectionId, exported, onSaveUserNote, onDeleteUserNote}: NoteCallbacks & {line: UserNote; sectionId: number; exported: boolean}) {
+function UserNoteCard({ line, sectionId, exported, onSaveUserNote, onDeleteUserNote }: NoteCallbacks & { line: UserNote; sectionId: number; exported: boolean }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(line.text);
 
@@ -126,7 +126,7 @@ function UserNoteCard({line, sectionId, exported, onSaveUserNote, onDeleteUserNo
     <div className="user-note-head">
       <span className="callout-badge user-note-badge">My note</span>
       {!exported && onSaveUserNote && <div className="user-note-actions">
-        <button type="button" onClick={() => {setDraft(line.text); setEditing(value => !value);}}>
+        <button type="button" onClick={() => { setDraft(line.text); setEditing(value => !value); }}>
           {editing ? 'Cancel' : 'Edit'}
         </button>
         <button type="button" onClick={() => onDeleteUserNote?.(sectionId, line.id)}>Delete</button>
@@ -141,7 +141,7 @@ function UserNoteCard({line, sectionId, exported, onSaveUserNote, onDeleteUserNo
   </div>;
 }
 
-function UserNoteComposer({sectionId, afterTopic, onSaveUserNote, onClose}: {sectionId: number; afterTopic: number; onSaveUserNote: NonNullable<NoteCallbacks['onSaveUserNote']>; onClose: () => void}) {
+function UserNoteComposer({ sectionId, afterTopic, onSaveUserNote, onClose }: { sectionId: number; afterTopic: number; onSaveUserNote: NonNullable<NoteCallbacks['onSaveUserNote']>; onClose: () => void }) {
   const [text, setText] = useState('');
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -167,9 +167,38 @@ function UserNoteComposer({sectionId, afterTopic, onSaveUserNote, onClose}: {sec
   </form>;
 }
 
+function topicAnchorTime(topic: NoteTopic) {
+  const times = [
+    topic.caption.start,
+    ...topic.points.map(point => point.evidence.start),
+    ...(topic.diagram?.steps.map(step => step.evidence.start) ?? []),
+  ].filter(Number.isFinite);
+  if (!times.length) return topic.caption.start;
+  return times.reduce((sum, t) => sum + t, 0) / times.length;
+}
+
+function assignFramesToTopics(topics: readonly NoteTopic[] | undefined, frames: readonly Screenshot[]): Screenshot[][] {
+  if (!topics?.length || !frames.length) return [];
+  const buckets: Screenshot[][] = topics.map(() => []);
+  const anchors = topics.map(topicAnchorTime);
+  for (const frame of frames) {
+    let bestIndex = 0;
+    let bestDistance = Infinity;
+    for (let i = 0; i < anchors.length; i++) {
+      const distance = Math.abs(frame.start - anchors[i]);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = i;
+      }
+    }
+    buckets[bestIndex].push(frame);
+  }
+  return buckets;
+}
+
 function Topic({
   topic, topicIndex, sectionId, language, link, print, exported, ratingEntry,
-  userLines, onRateTopic, onSaveUserNote, onDeleteUserNote,
+  userLines, topicFrames, onRateTopic, onSaveUserNote, onDeleteUserNote,
 }: NoteCallbacks & {
   topic: NoteTopic;
   topicIndex: number;
@@ -180,6 +209,7 @@ function Topic({
   exported: boolean;
   ratingEntry?: NonNullable<NoteEdits['ratings']>[string];
   userLines: UserNote[];
+  topicFrames: Screenshot[];
 }) {
   const [composing, setComposing] = useState(false);
   const currentRating = ratingEntry?.rating;
@@ -202,7 +232,7 @@ function Topic({
     </ul>}
     {topic.code?.snippet && <CodeBlock code={topic.code} exported={exported} />}
     {!!topic.terms?.length && <dl className="terms">
-      {topic.terms.map(({term, meaning}, index) => <div key={index} className="term-item">
+      {topic.terms.map(({ term, meaning }, index) => <div key={index} className="term-item">
         <dt>{term}</dt><dd><FormattedText text={meaning} /></dd>
       </div>)}
     </dl>}
@@ -211,6 +241,7 @@ function Topic({
       <p><FormattedText text={topic.example} /></p>
     </div>}
     {topic.diagram && <Diagram diagram={topic.diagram} link={link} print={print} exported={exported} />}
+    {!exported && topicFrames.length > 0 && <Screenshots frames={topicFrames} link={link} exported={false} label="Visual reference" />}
 
     {userLines.map(line => <UserNoteCard
       key={line.id}
@@ -222,35 +253,35 @@ function Topic({
     />)}
 
     {!exported && (onRateTopic || onSaveUserNote) && <div className={(currentRating || composing) ? 'topic-feedback-wrap has-active' : 'topic-feedback-wrap'}>
-        <div className="topic-feedback-bar">
-          {onRateTopic && <>
-            <button
-              type="button"
-              className={currentRating === 'good' ? 'topic-rate-btn is-good' : 'topic-rate-btn'}
-              aria-pressed={currentRating === 'good'}
-              onClick={() => onRateTopic(sectionId, topicIndex, 'good')}
-              title="Helpful — keep & lock section"
-            >
-              👍 {currentRating === 'good' ? 'Helpful' : ''}
-            </button>
-            <button
-              type="button"
-              className={currentRating === 'bad' ? 'topic-rate-btn is-bad' : 'topic-rate-btn'}
-              aria-pressed={currentRating === 'bad'}
-              onClick={() => onRateTopic(sectionId, topicIndex, 'bad', currentReason)}
-              title="Incorrect — exclude from practice"
-            >
-              👎 {currentRating === 'bad' ? 'Incorrect' : ''}
-            </button>
-          </>}
-          {onSaveUserNote && <button
+      <div className="topic-feedback-bar">
+        {onRateTopic && <>
+          <button
             type="button"
-            className="topic-rate-btn"
-            onClick={() => setComposing(value => !value)}
+            className={currentRating === 'good' ? 'topic-rate-btn is-good' : 'topic-rate-btn'}
+            aria-pressed={currentRating === 'good'}
+            onClick={() => onRateTopic(sectionId, topicIndex, 'good')}
+            title="Helpful — keep & lock section"
           >
-            + My note
-          </button>}
-        </div>
+            👍 {currentRating === 'good' ? 'Helpful' : ''}
+          </button>
+          <button
+            type="button"
+            className={currentRating === 'bad' ? 'topic-rate-btn is-bad' : 'topic-rate-btn'}
+            aria-pressed={currentRating === 'bad'}
+            onClick={() => onRateTopic(sectionId, topicIndex, 'bad', currentReason)}
+            title="Incorrect — exclude from practice"
+          >
+            👎 {currentRating === 'bad' ? 'Incorrect' : ''}
+          </button>
+        </>}
+        {onSaveUserNote && <button
+          type="button"
+          className="topic-rate-btn"
+          onClick={() => setComposing(value => !value)}
+        >
+          + My note
+        </button>}
+      </div>
       {currentRating === 'bad' && onRateTopic && <div className="bad-reasons" role="group" aria-label="Reason">
         {BAD_REASONS.map(reason => <button
           key={reason.id}
@@ -271,7 +302,7 @@ function Topic({
   </article>;
 }
 
-function FrameImage({frame, exported}: {frame: Screenshot; exported: boolean}) {
+function FrameImage({ frame, exported, eager = exported }: { frame: Screenshot; exported: boolean; eager?: boolean }) {
   const [loaded, setLoaded] = useState(Boolean(exported));
   const imageRef = useRef<HTMLImageElement>(null);
   useEffect(() => {
@@ -282,64 +313,74 @@ function FrameImage({frame, exported}: {frame: Screenshot; exported: boolean}) {
       ref={imageRef}
       src={frame.image}
       alt={'Lecture video frame at ' + timestamp(frame.start)}
-      loading={exported ? 'eager' : 'lazy'}
+      loading={eager ? 'eager' : 'lazy'}
       className={loaded ? 'loaded' : undefined}
       onLoad={() => setLoaded(true)}
     />
   </div>;
 }
 
-function Screenshots({frames, link, exported}: {frames: Screenshot[]; link: Link; exported: boolean}) {
-  const [expanded, setExpanded] = useState<number | null>(null);
+function Screenshots({ frames, link, exported, label = 'Screenshot' }: { frames: Screenshot[]; link: Link; exported: boolean; label?: string }) {
+  const [expanded, setExpanded] = useState<number | null>(() => frames[0]?.start ?? null);
+  const [userClosed, setUserClosed] = useState(false);
+  useEffect(() => {
+    if (!frames.length || userClosed) return;
+    if (expanded === null || !frames.some(frame => frame.start === expanded)) {
+      setExpanded(frames[0].start);
+    }
+  }, [frames, expanded, userClosed]);
+
   if (!frames.length) return null;
   if (exported) {
     return frames.map(frame => <Disclosure key={frame.start} className="frame-preview" initiallyOpen>
       <summary>Screenshot at {timestamp(frame.start)}</summary>
       <figure className="frame">
-        <FrameImage frame={frame} exported={exported} />
+        <FrameImage frame={frame} exported={exported} eager />
         <figcaption>Jump to <TimeLink {...link} start={frame.start} /></figcaption>
       </figure>
     </Disclosure>);
   }
   const activeFrame = frames.find(frame => frame.start === expanded) ?? null;
-  return <Disclosure className="frame-strip">
+  const heading = frames.length === 1 ? label : `${label}s (${frames.length})`;
+  return <Disclosure className="frame-strip" initiallyOpen>
     <summary>
-      <span>{frames.length === 1 ? 'Screenshot' : `Screenshots (${frames.length})`}</span>
+      <span>{heading}</span>
       <span className="frame-strip-times">
         {frames.slice(0, 3).map(frame => timestamp(frame.start)).join(', ')}
         {frames.length > 3 ? ` +${frames.length - 3}` : ''}
       </span>
     </summary>
     <div className="frame-strip-body">
-      <div className="frame-thumb-grid">
+      {activeFrame && <figure className="frame frame-expanded">
+        <FrameImage frame={activeFrame} exported={false} eager />
+        <figcaption>
+          <span>Captured at <TimeLink {...link} start={activeFrame.start} /></span>
+          {frames.length > 1 && <button type="button" className="frame-close-btn"
+            onClick={() => { setUserClosed(true); setExpanded(null); }}>Hide preview</button>}
+        </figcaption>
+      </figure>}
+      {frames.length > 1 && <div className="frame-thumb-grid">
         {frames.map(frame => <div key={frame.start} className={expanded === frame.start ? 'frame-thumb is-active' : 'frame-thumb'}>
           <button
             type="button"
             className="frame-thumb-btn"
-            onClick={() => setExpanded(prev => (prev === frame.start ? null : frame.start))}
+            onClick={() => { setUserClosed(false); setExpanded(prev => (prev === frame.start ? null : frame.start)); }}
             aria-label={'Preview screenshot at ' + timestamp(frame.start)}
           >
-            <FrameImage frame={frame} exported={false} />
+            <FrameImage frame={frame} exported={false} eager />
           </button>
           <div className="frame-thumb-meta">
             <TimeLink {...link} start={frame.start} />
           </div>
         </div>)}
-      </div>
-      {activeFrame && <figure className="frame frame-expanded">
-        <FrameImage frame={activeFrame} exported={false} />
-        <figcaption>
-          <span>Captured at <TimeLink {...link} start={activeFrame.start} /></span>
-          <button type="button" className="frame-close-btn" onClick={() => setExpanded(null)}>Close preview</button>
-        </figcaption>
-      </figure>}
+      </div>}
     </div>
   </Disclosure>;
 }
 
-function Evidence({topics, link}: {topics: NoteTopic[]; link: Link}) {
+function Evidence({ topics, link }: { topics: NoteTopic[]; link: Link }) {
   const cited = topics.flatMap(topic => [topic.caption, ...topic.points.map(point => point.evidence),
-    ...(topic.diagram?.steps.map(step => step.evidence) ?? [])]);
+  ...(topic.diagram?.steps.map(step => step.evidence) ?? [])]);
   const passages = [...new Set(cited)].sort((a, b) => a.start - b.start);
   return <Disclosure className="evidence source-proof">
     <summary className="source-proof-summary" title="Every timestamp is verified against original video captions — click to view source">
@@ -358,7 +399,7 @@ export const NoteSection = memo(function NoteSection({
   entry, videoId, onJump, exported = false, print = false, initialNew = false,
   onRateTopic, onSaveUserNote, onDeleteUserNote, onRegenerate, onUndo, onDeleteSection,
 }: SectionProps) {
-  const {id: sectionId, start, end, rows, state, topics, frames, current, language, edits, canUndo, regenerating, regenError} = entry;
+  const { id: sectionId, start, end, rows, state, topics, frames, current, language, edits, canUndo, regenerating, regenError } = entry;
   const [isNew, setIsNew] = useState(() => Boolean(initialNew && !exported && state === 'ready' && topics?.length));
   const [regenOpen, setRegenOpen] = useState(false);
   const [customHint, setCustomHint] = useState('');
@@ -368,12 +409,12 @@ export const NoteSection = memo(function NoteSection({
     if (!exported && !previousReady.current && readyNow) setIsNew(true);
     previousReady.current = readyNow;
   }, [exported, state, topics]);
-  const link = {videoId, onJump};
+  const link = { videoId, onJump };
   const label = regenerating ? 'Regenerating…' :
     state === 'pending' ? (topics?.length ? 'Updating…' : 'Writing notes…') :
-    current && state === 'waiting' && !exported ? 'Live captions…' :
-    state === 'captions' ? 'Caption highlights' :
-    current && !exported ? 'Playing now' : '';
+      current && state === 'waiting' && !exported ? 'Live captions…' :
+        state === 'captions' ? 'Caption highlights' :
+          current && !exported ? 'Playing now' : '';
   const liveTail = current && !exported && !topics?.length && rows.length > 0 ? rows.slice(-2) : [];
   const classNames = ['note-section'];
   if (current && !exported) classNames.push('current');
@@ -382,6 +423,8 @@ export const NoteSection = memo(function NoteSection({
   const ratings = edits?.ratings ?? {};
   const maxTopic = (topics?.length ?? 0) - 1;
   const trailingUserLines = userLines.filter(line => (line.afterTopic ?? -1) < 0 || (line.afterTopic ?? -1) > maxTopic);
+  const topicFrameBuckets = assignFramesToTopics(topics, frames);
+  const sectionLevelFrames = !exported && topics?.length ? [] : frames;
 
   function triggerRegen(hint: string) {
     setRegenOpen(false);
@@ -439,6 +482,7 @@ export const NoteSection = memo(function NoteSection({
       exported={exported}
       ratingEntry={ratings[String(index)]}
       userLines={userLines.filter(line => line.afterTopic === index)}
+      topicFrames={!exported ? (topicFrameBuckets[index] ?? []) : []}
       onRateTopic={onRateTopic}
       onSaveUserNote={onSaveUserNote}
       onDeleteUserNote={onDeleteUserNote}
@@ -487,7 +531,7 @@ export const NoteSection = memo(function NoteSection({
       </div>}
     </div>}
     {!!topics?.length && <Evidence topics={topics} link={link} />}
-    <Screenshots frames={frames} link={link} exported={exported} />
+    <Screenshots frames={sectionLevelFrames} link={link} exported={exported} />
   </article>;
 }, (previous, next) => {
   const a = previous.entry;
@@ -501,7 +545,7 @@ export const NoteSection = memo(function NoteSection({
     a.frames.length === b.frames.length && a.frames.every((frame, index) => frame === b.frames[index]);
 });
 
-export function VisualNotes({lecture, entries, print = false}: {lecture: Lecture; entries: readonly Section[]; print?: boolean}) {
+export function VisualNotes({ lecture, entries, print = false }: { lecture: Lecture; entries: readonly Section[]; print?: boolean }) {
   return <main>
     <h1>{lecture.title}</h1>
     {[...chapterGroups(entries)].map(group => {

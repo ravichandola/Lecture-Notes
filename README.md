@@ -48,7 +48,7 @@ Use desktop Chrome 114 or newer. The extension appears as **Lecture Notes** on C
 2. Click the **Lecture Notes** toolbar icon while that video tab is active. The side panel opens next to the video.
 3. Keep the panel open and confirm that **Caption Preview** or caption highlights appear. Use **Try Sample Lecture** for an example of generated notes, diagrams and language switching.
 4. [Connect Gemini](#connect-gemini) and choose **English**, **Hinglish** or **Hindi** above **Notes**. Let the video play. As enough caption material arrives, generated sections appear and the panel follows the relevant topic.
-5. Click **Screenshot** when a frame is worth saving. Use **Study Studio** to review saved material and **Library** to find the lecture again. Use **Export** when you want a copy of the notes.
+5. Click **Screenshot** when a frame is worth saving. Use **Study Studio** to find saved lectures in the Library sidebar and review their notes and study material. Use **Export** when you want a copy of the notes.
 
 ### Use it on Udemy
 
@@ -143,7 +143,7 @@ The extension first tries to read the video frame directly. If the player blocks
 
 ## Study Studio
 
-Open **Study Studio** from the panel header or from a lecture card in Library. Select the lecture and language at the top. The tabs use the saved material for that lecture. Generating new study material requires a connected Gemini key.
+Open **Study Studio** from the panel header. Its **Lecture Library** sidebar searches saved lecture titles, notes, and terms. Select a lecture to use **Notes**, **Ask this lecture**, **Interview questions**, **Quiz**, and **Flashcards** in the same workspace. Use **Change lecture** to open the sidebar; long lecture titles wrap within the header. The **Library** button collapses or reopens the sidebar. Each lecture remembers its selected tab and language. Existing Library bookmarks redirect here. Generating new study material requires a connected Gemini key.
 
 ### Ask this lecture
 
@@ -168,7 +168,7 @@ Interview and quiz generation use the completed saved notes available for the se
 
 ## Flashcards and weak topics
 
-Open **Study Studio → Flashcards**, or open **Read notes → Flashcards** for a lecture in Library. The deck is built locally from saved terms, concepts, named diagram steps and missed quiz questions. For example, a term card asks **Transformer kya hai?** in Hinglish when the notes include a definition. Generic topic titles and glossary entries without a useful definition are skipped.
+Open **Study Studio → Flashcards** for a lecture in the Library sidebar. The deck is built locally from saved terms, concepts, named diagram steps and missed quiz questions. For example, a term card asks **Transformer kya hai?** in Hinglish when the notes include a definition. Generic topic titles and glossary entries without a useful definition are skipped.
 
 1. Use **Due** for scheduled review, **Weak** when available for weak-topic cards, or **All** to browse the deck.
 2. Type what you remember for a concept card, or choose an option on a quiz card.
@@ -191,12 +191,12 @@ Flashcard answer drafts stay in memory. Review ratings, schedules and weak topic
 
 ## Saved Library and resume
 
-**Library** lists lectures saved in this Chrome profile. Search by lecture title, chapter, note text or term. Matches show a snippet or definition and a source timestamp. Sort by **Most notes**, **Largest size**, **Furthest watched**, or **Title (A–Z)**. **Refresh** reloads records and storage estimates.
+The **Lecture Library** sidebar in **Study Studio** lists lectures saved in this Chrome profile. Search by lecture title, chapter, note text or term. Open **Manage library** for detailed search matches, storage estimates, bulk export and deletion. Sort by **Most notes**, **Largest size**, **Furthest watched**, or **Title (A–Z)**. **Refresh** in the manager reloads records and storage estimates.
 
 | Library action | What it does |
 | --- | --- |
-| **Read notes** | Open saved notes and screenshots, switch languages, review flashcards, and export the lecture. |
-| **Study Studio ↗** | Open the saved lecture’s study tools. |
+| **Open notes** | Open the lecture’s Notes tab in the same workspace, with saved notes, screenshots and exports. |
+| **Notes / Ask / Interview / Quiz / Flashcards** | Switch between the selected lecture’s notes and study tools. |
 | **Resume lecture ↗** | Open YouTube at the furthest saved playback position or reopen the Udemy lecture page. |
 | **Clear screenshots** | Remove the lecture’s saved frames. Its notes and practice are retained. |
 | **Delete lecture** | Remove the lecture’s local records across languages, including captions, progress, notes, screenshots, chat, practice and review state, after confirmation. |
@@ -224,15 +224,15 @@ The Library shows lecture and screenshot counts, estimated saved size, and brows
 
 ### From Library and Study Studio
 
-- **Library → Read notes** offers PDF, HTML, Markdown, Notion ZIP and Anki for the saved lecture. Set the language in the reader.
-- **Library → Export library** lets you choose the entire library or selected lectures, choose languages, and download a **Library ZIP** or **Anki TSV**. The ZIP can include one Markdown file per available language, images, Anki cards, and a manifest listing the exported lectures. The export panel shows progress and offers **Cancel export**.
+- **Study Studio → Notes → Export notes** offers PDF, HTML, Markdown, Notion ZIP and Anki for the saved lecture. Set the language in the lecture header.
+- **Lecture Library → Manage library → Export library** lets you choose the entire library or selected lectures, choose languages, and download a **Library ZIP** or **Anki TSV**. The ZIP can include one Markdown file per available language, images, Anki cards, and a manifest listing the exported lectures. The export panel shows progress and offers **Cancel export**.
 - **Flashcards → Export Anki (.tsv)** exports the current lecture and language’s review deck, including archived quiz misses present in the deck. The lecture export and bulk export build cards from available notes and saved quiz or interview sets.
 
 For Anki import, pick the downloaded `.tsv` and use tab-separated fields. The file supplies **Front**, **Back**, **Source**, and **Tags**, with HTML enabled and source timestamps in the answer field. For Basic cards, map Front and Back to the matching fields. Map Source if your note type has a matching field. Select Anki’s Cloze note type for rows that contain cloze placeholders and map the prompt to its Text field. If an export mixes Basic and Cloze rows, import each group with its own note type. The TSV contains card content and references, while the extension’s review schedule is stored locally.
 
 ## Reading Comfort
 
-Open **Note settings → Reading**. The options are saved for the Chrome profile and applied across the panel, Study Studio and Library.
+Open **Note settings → Reading**. The options are saved for the Chrome profile and applied across the panel and Study Studio.
 
 | Setting | Options |
 | --- | --- |

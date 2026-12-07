@@ -1,34 +1,40 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {createRoot} from 'react-dom/client';
-import {GEMINI_ORIGIN, askLecture, generatePractice} from '../../platform/gemini.ts';
-import {changeRevision, HISTORY_CHANNEL, listLectures, notifyHistoryChange, readHistory, writeHistory} from '../../platform/storage/history.ts';
-import {DEFAULT_LANGUAGE, LANGUAGES, LANGUAGE_IDS, getLanguage, isSupportedLanguage} from '../../domain/languages.ts';
-import {cleanRows, timestamp, videoLink} from '../../domain/transcript.ts';
-import {AskLecture} from './ask.tsx';
-import {buildSuggestedQuestions, retrieveLectureContext} from './ask-retrieval.ts';
-import {FlashcardsDeck, useReviewClock} from './flashcards.tsx';
-import {buildLectureNotes} from '../library/library-data.ts';
-import {InterviewQuestions, Quiz} from './practice.tsx';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { GEMINI_ORIGIN, askLecture, generatePractice } from '../../platform/gemini.ts';
+import { changeRevision, HISTORY_CHANNEL, listLectures, notifyHistoryChange, readHistory, writeHistory } from '../../platform/storage/history.ts';
+import { DEFAULT_LANGUAGE, LANGUAGES, LANGUAGE_IDS, getLanguage, isSupportedLanguage } from '../../domain/languages.ts';
+import { cleanRows, timestamp, videoLink } from '../../domain/transcript.ts';
+import { AskLecture } from './ask.tsx';
+import { buildSuggestedQuestions, retrieveLectureContext } from './ask-retrieval.ts';
+import { FlashcardsDeck, useReviewClock } from './flashcards.tsx';
+import { buildLectureNotes } from '../library/library-data.ts';
+import { LibraryManager } from '../library/library.tsx';
+import { LectureSidebar } from './lecture-sidebar.tsx';
+import { StudyNotes } from './study-notes.tsx';
+import { InterviewQuestions, Quiz } from './practice.tsx';
 import {
   buildFlashcards, exportAnkiTsv, dailyDeck, reviewedToday, listWeakTopics, quizMissParts, recordQuizWeakTopics, rateRevision, sortReviewDeck,
   resolveTopic,
 } from './revision.ts';
-import {useTheme} from '../../ui/theme.ts';
-import {downloadFile} from '../../platform/download.ts';
-import type {FormEvent} from 'react';
-import type {Language} from '../../domain/languages.ts';
-import type {AnswerSegment, AskTurn, Chapter, QuizQuestion, Revision} from '../../domain/lecture.ts';
-import type {Rating} from '../../domain/review-schedule.ts';
-import type {CaptionRow} from '../../domain/timeline.ts';
-import {asList, asRecord} from '../../domain/validation.ts';
-import {extensionApi} from '../../platform/extension-api.ts';
-import type {HistoryRecord, LectureSummary} from '../../platform/storage/history.ts';
-import {readCaption, readChapters} from '../../platform/storage/record-values.ts';
-import type {Flashcard} from './revision.ts';
+import { useTheme } from '../../ui/theme.ts';
+import { BrandMark } from '../../ui/brand-icon.tsx';
+import { StudyIllustration, StudioIcon } from './studio-art.tsx';
+import type { StudioIconName } from './studio-art.tsx';
+import { downloadFile } from '../../platform/download.ts';
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { Language } from '../../domain/languages.ts';
+import type { AnswerSegment, AskTurn, Chapter, QuizQuestion, Revision } from '../../domain/lecture.ts';
+import type { Rating } from '../../domain/review-schedule.ts';
+import type { CaptionRow } from '../../domain/timeline.ts';
+import { asList, asRecord } from '../../domain/validation.ts';
+import { extensionApi } from '../../platform/extension-api.ts';
+import type { HistoryRecord, LectureSummary } from '../../platform/storage/history.ts';
+import { readCaption, readChapters } from '../../platform/storage/record-values.ts';
+import type { Flashcard } from './revision.ts';
 
-type StudyTab = 'ask' | 'interview' | 'quiz' | 'flashcards';
+type StudyTab = 'notes' | 'ask' | 'interview' | 'quiz' | 'flashcards';
 type PracticeTab = Extract<StudyTab, 'interview' | 'quiz'>;
-type StudyTurn = AskTurn & {refusal?: string};
+type StudyTurn = AskTurn & { refusal?: string };
 type StudyPart = [part: string, value: unknown];
 
 function readTurn(value: unknown): StudyTurn | undefined {
@@ -42,7 +48,7 @@ function readTurn(value: unknown): StudyTurn | undefined {
       text: segment.text,
       cues: asList(segment.cues).map(readCaption).filter(cue => cue !== undefined),
       noteRef: typeof note?.sectionId === 'number' && typeof note.heading === 'string' && typeof note.start === 'number'
-        ? {sectionId: note.sectionId, heading: note.heading, start: note.start} : undefined,
+        ? { sectionId: note.sectionId, heading: note.heading, start: note.start } : undefined,
     } satisfies AnswerSegment];
   });
   return {
@@ -55,12 +61,18 @@ function readTurn(value: unknown): StudyTurn | undefined {
 
 
 const MAX_CHAT_TURNS = 50;
-const TABS: {id: StudyTab; label: string}[] = [
-  {id: 'ask', label: 'Ask this lecture'},
-  {id: 'interview', label: 'Interview questions'},
-  {id: 'quiz', label: 'Quiz'},
-  {id: 'flashcards', label: 'Flashcards'},
+const TABS: { id: StudyTab; label: string; icon: StudioIconName }[] = [
+  { id: 'notes', label: 'Notes', icon: 'library' },
+  { id: 'ask', label: 'Ask this lecture', icon: 'chat' },
+  { id: 'interview', label: 'Interview questions', icon: 'sparkles' },
+  { id: 'quiz', label: 'Quiz', icon: 'quiz' },
+  { id: 'flashcards', label: 'Flashcards', icon: 'cards' },
 ];
+
+function readWorkspace() {
+  try { return asRecord(JSON.parse(localStorage.getItem('notestream-study-workspace') || '{}')) ?? {}; }
+  catch { return {}; }
+}
 
 function parseStudyRecords(videoId: string, records: HistoryRecord[], preferredLanguage: Language) {
   const built = buildLectureNotes(videoId, records, preferredLanguage);
@@ -68,7 +80,7 @@ function parseStudyRecords(videoId: string, records: HistoryRecord[], preferredL
   let chapters: Chapter[] = [];
   const rows: CaptionRow[] = [];
   let chat: StudyTurn[] = [];
-  for (const {part, value} of records) {
+  for (const { part, value } of records) {
     const [kind, language] = part.split(':');
     const data = asRecord(value);
     if (kind === 'progress') {
@@ -81,16 +93,17 @@ function parseStudyRecords(videoId: string, records: HistoryRecord[], preferredL
       chat = asList(value).slice(-MAX_CHAT_TURNS).map(readTurn).filter(turn => turn !== undefined);
     }
   }
-  return {...built, scope, watchedThrough: built.lecture.watchedThrough, chapters, rows: cleanRows(rows), chat};
+  return { ...built, scope, watchedThrough: built.lecture.watchedThrough, chapters, rows: cleanRows(rows), chat };
 }
 
 function StudyApp() {
   const [theme, toggleTheme] = useTheme();
   const initialParams = useMemo(() => new URLSearchParams(location.search), []);
-  const initialTab = TABS.find(t => t.id === initialParams.get('tab'))?.id ?? 'ask';
-  const requestedLanguage = initialParams.get('lang');
+  const savedWorkspace = useMemo(readWorkspace, []);
+  const initialTab = TABS.find(t => t.id === (initialParams.get('tab') || savedWorkspace.tab))?.id ?? 'notes';
+  const requestedLanguage = initialParams.get('lang') || (!initialParams.has('video') ? savedWorkspace.language : undefined);
   const initialLang = isSupportedLanguage(requestedLanguage) ? requestedLanguage : undefined;
-  const initialVideo = initialParams.get('video') || '';
+  const initialVideo = initialParams.get('video') || (typeof savedWorkspace.videoId === 'string' ? savedWorkspace.videoId : '');
 
   const [lectures, setLectures] = useState<LectureSummary[]>([]);
   const [videoId, setVideoId] = useState(initialVideo);
@@ -106,9 +119,36 @@ function StudyApp() {
   const [practiceError, setPracticeError] = useState('');
   const [askPending, setAskPending] = useState(false);
   const [askError, setAskError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [libraryOpen, setLibraryOpen] = useState(() => window.innerWidth > 760 && savedWorkspace.libraryOpen !== false);
+  const [managerOpen, setManagerOpen] = useState(false);
+  const [noteQuestion, setNoteQuestion] = useState('');
+  const [focusSection, setFocusSection] = useState<number | null>(null);
 
   const askAbortRef = useRef<AbortController | null>(null);
   const practiceAbortRef = useRef<AbortController | null>(null);
+  const settingsRef = useRef<HTMLDialogElement>(null);
+  const managerRef = useRef<HTMLDialogElement>(null);
+  const loadVersion = useRef(0);
+  const currentVideo = useRef(initialVideo);
+  const lecturePreferences = useRef(asRecord(savedWorkspace.lectures) ?? {});
+
+  useEffect(() => {
+    if (managerOpen) managerRef.current?.showModal();
+  }, [managerOpen]);
+
+  useEffect(() => {
+    if (loading || loadError) return;
+    const url = new URL(location.href);
+    if (videoId) url.searchParams.set('video', videoId);
+    else url.searchParams.delete('video');
+    url.searchParams.set('lang', language);
+    url.searchParams.set('tab', activeTab);
+    history.replaceState(null, '', url);
+    if (videoId) lecturePreferences.current[videoId] = { language, tab: activeTab };
+    try { localStorage.setItem('notestream-study-workspace', JSON.stringify({ videoId, language, tab: activeTab, libraryOpen, lectures: lecturePreferences.current })); }
+    catch { /* Storage may be unavailable. The URL still preserves this workspace. */ }
+  }, [loading, loadError, videoId, language, activeTab, libraryOpen]);
 
   const loadKey = useCallback(async () => {
     try {
@@ -120,18 +160,30 @@ function StudyApp() {
   }, []);
 
   const loadLecturesAndActive = useCallback(async (targetVideoId: string, targetLang?: Language) => {
+    const version = ++loadVersion.current;
+    currentVideo.current = targetVideoId;
+    askAbortRef.current?.abort();
+    practiceAbortRef.current?.abort();
     setLoading(true);
+    setLoadError('');
+    setRecords([]);
+    setNoteQuestion('');
+    setFocusSection(null);
     try {
       const items = await listLectures();
+      if (version !== loadVersion.current) return;
       setLectures(items);
       const chosenId = (targetVideoId && items.some(item => item.videoId === targetVideoId))
         ? targetVideoId
         : items[0]?.videoId || '';
       setVideoId(chosenId);
+      currentVideo.current = chosenId;
       if (chosenId) {
         const recs = await readHistory(chosenId);
+        if (version !== loadVersion.current) return;
         setRecords(recs);
-        if (!targetLang) {
+        if (targetLang) setLanguage(targetLang);
+        else {
           const viewRec = asRecord(recs.find(r => r.part === 'view')?.value);
           const summaryPreferred = items.find(i => i.videoId === chosenId)?.preferredLanguage;
           const resolved = isSupportedLanguage(viewRec?.language) ? viewRec.language : (summaryPreferred || DEFAULT_LANGUAGE);
@@ -140,8 +192,10 @@ function StudyApp() {
       } else {
         setRecords([]);
       }
+    } catch {
+      if (version === loadVersion.current) setLoadError('Could not load your saved lectures. Please try again.');
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
   }, []);
 
@@ -153,16 +207,39 @@ function StudyApp() {
   useEffect(() => {
     const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(HISTORY_CHANNEL) : null;
     if (!channel) return;
-    channel.onmessage = ({data}) => {
+    channel.onmessage = ({ data }) => {
       if (!data?.videoId) return;
       if (data.type === 'deleted') {
         void loadLecturesAndActive(data.videoId === videoId ? '' : videoId, language);
-      } else if (data.videoId === videoId) {
-        void readHistory(videoId).then(setRecords);
+      } else {
+        void refreshSavedData();
       }
     };
     return () => channel.close();
   }, [videoId, language, loadLecturesAndActive]);
+
+  async function refreshSavedData() {
+    const version = loadVersion.current;
+    const selected = currentVideo.current;
+    try {
+      const items = await listLectures();
+      if (version !== loadVersion.current) return;
+      setLectures(items);
+      if (!items.some(item => item.videoId === selected)) {
+        await loadLecturesAndActive('');
+        return;
+      }
+      const next = await readHistory(selected);
+      if (version === loadVersion.current && currentVideo.current === selected) setRecords(next);
+      if (version === loadVersion.current) setLoadError('');
+    } catch { setLoadError('Could not refresh your saved lectures. Please try again.'); }
+  }
+
+  useEffect(() => {
+    const onFocus = () => void refreshSavedData();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [loadLecturesAndActive]);
 
   useEffect(() => {
     askAbortRef.current?.abort();
@@ -174,7 +251,7 @@ function StudyApp() {
   }, [videoId, language]);
 
   const parsed = useMemo(() => {
-    if (!videoId || !records.length) return null;
+    if (!videoId || !records.length || records[0].videoId !== videoId) return null;
     return parseStudyRecords(videoId, records, language);
   }, [videoId, records, language]);
 
@@ -199,22 +276,19 @@ function StudyApp() {
     language: parsed.language,
   }) : []), [parsed]);
 
-  async function selectLecture(nextId: string) {
-    setVideoId(nextId);
-    if (!nextId) {
-      setRecords([]);
-      return;
-    }
-    const recs = await readHistory(nextId);
-    setRecords(recs);
-    const url = new URL(location.href);
-    url.searchParams.set('video', nextId);
-    history.replaceState(null, '', url);
+  async function selectLecture(nextId: string, tab?: StudyTab) {
+    if (window.innerWidth <= 760) setLibraryOpen(false);
+    const saved = asRecord(lecturePreferences.current[nextId]);
+    const nextTab = tab || TABS.find(item => item.id === saved?.tab)?.id;
+    if (nextTab) setActiveTab(nextTab);
+    await loadLecturesAndActive(nextId, isSupportedLanguage(saved?.language) ? saved.language : undefined);
   }
 
   function selectLang(nextLang: string) {
     if (!isSupportedLanguage(nextLang)) return;
     setLanguage(nextLang);
+    setNoteQuestion('');
+    setFocusSection(null);
     const url = new URL(location.href);
     url.searchParams.set('lang', nextLang);
     history.replaceState(null, '', url);
@@ -222,6 +296,8 @@ function StudyApp() {
 
   function selectTab(nextTab: StudyTab) {
     setActiveTab(nextTab);
+    if (nextTab !== 'ask') setNoteQuestion('');
+    if (nextTab !== 'notes') setFocusSection(null);
     const url = new URL(location.href);
     url.searchParams.set('tab', nextTab);
     history.replaceState(null, '', url);
@@ -230,18 +306,25 @@ function StudyApp() {
   async function connectGemini(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = apiInput.trim();
-    if (!trimmed || connecting) return;
+    if (connecting) return;
+    if (!trimmed) {
+      setConnectError('Error: Paste your Gemini API key before connecting.');
+      return;
+    }
     setConnecting(true);
     setConnectError('');
     try {
-      const granted = await extensionApi()?.permissions?.request?.({origins: [GEMINI_ORIGIN]});
+      const granted = await extensionApi()?.permissions?.request?.({ origins: [GEMINI_ORIGIN] });
       if (granted === false) {
         setConnectError('Allow Gemini access to connect.');
         return;
       }
-      await extensionApi()?.storage?.session?.set?.({geminiKey: trimmed});
+      await extensionApi()?.storage?.session?.set?.({ geminiKey: trimmed });
       setGeminiKey(trimmed);
       setApiInput('');
+      setAskError('');
+      setPracticeError('');
+      settingsRef.current?.close();
     } catch {
       setConnectError('Could not connect Gemini. Try again.');
     } finally {
@@ -252,7 +335,7 @@ function StudyApp() {
   async function jumpToVideo(start: number) {
     const url = videoLink(videoId, start);
     const tabs = extensionApi()?.tabs;
-    if (tabs?.create) await tabs.create({url});
+    if (tabs?.create) await tabs.create({ url });
     else window.open(url, '_blank', 'noopener');
   }
 
@@ -261,8 +344,8 @@ function StudyApp() {
       ? quizMissParts(parsed.language, parsed.entries, parsed.quizResult, parsed.archive, Date.now(), true) : [];
     const updates: StudyPart[] = [...misses, [part, value]];
     await writeHistory(videoId, updates);
-    setRecords(prev => [...prev.filter(row => !updates.some(([key]) => key === row.part)),
-      ...updates.map(([part, value]) => ({videoId, part, value}))]);
+    if (currentVideo.current === videoId) setRecords(prev => [...prev.filter(row => !updates.some(([key]) => key === row.part)),
+      ...updates.map(([part, value]) => ({ videoId, part, value }))]);
     notifyHistoryChange('study-updated', videoId);
   }
 
@@ -306,7 +389,8 @@ function StudyApp() {
     }
 
     if (!geminiKey) {
-      setAskError('Connect Gemini above to ask questions.');
+      setAskError('Connect Gemini to ask questions. Open the Connect Gemini button below to get started.');
+      settingsRef.current?.showModal();
       return;
     }
 
@@ -368,7 +452,8 @@ function StudyApp() {
   async function handleGeneratePractice(kind: PracticeTab) {
     if (!parsed || practiceBusy) return;
     if (!geminiKey) {
-      setPracticeError('Connect Gemini above to generate ' + (kind === 'quiz' ? 'a quiz.' : 'interview questions.'));
+      setPracticeError('Connect Gemini to generate ' + (kind === 'quiz' ? 'a quiz.' : 'interview questions.'));
+      settingsRef.current?.showModal();
       return;
     }
     const readyEntries = parsed.entries.filter(entry => entry.state === 'ready' && entry.topics?.length);
@@ -376,7 +461,7 @@ function StudyApp() {
       const ratings = entry.edits?.ratings ?? {};
       return (entry.topics ?? []).flatMap((topic, index) => {
         if (ratings[String(index)]?.rating === 'bad') return [];
-        return [{...topic, chapter: entry.chapter?.title}];
+        return [{ ...topic, chapter: entry.chapter?.title }];
       });
     });
     if (!topics.length) {
@@ -422,21 +507,29 @@ function StudyApp() {
 
   async function handleSaveQuiz(answers: (number | null | undefined)[], graded: boolean, questions: QuizQuestion[]) {
     if (!parsed?.quizResult || parsed.quizResult.questions !== questions || (graded && parsed.quizResult.graded)) return;
-    const nextResult = {...parsed.quizResult, answers, graded};
+    const nextResult = { ...parsed.quizResult, answers, graded };
     const misses = quizMissParts(parsed.language, parsed.entries, graded ? nextResult : parsed.quizResult,
       parsed.archive, Date.now(), !graded);
     const updates: StudyPart[] = [...misses, ['practice:' + parsed.language + ':quiz', nextResult]];
     if (graded) {
-      const revision = await changeRevision(videoId, parsed.language, current => ({...current,
-        weakTopics: recordQuizWeakTopics(current.weakTopics, parsed.entries, nextResult)}), updates);
+      const revision = await changeRevision(videoId, parsed.language, current => ({
+        ...current,
+        weakTopics: recordQuizWeakTopics(current.weakTopics, parsed.entries, nextResult)
+      }), updates);
       updates.push(['revision:' + parsed.language, revision]);
+      setRecords(prev => {
+        if (currentVideo.current !== videoId) return prev;
+        const filtered = prev.filter(item => !updates.some(([part]) => item.part === part));
+        return [...filtered, ...updates.map(([part, value]) => ({ videoId, part, value }))];
+      });
     } else {
+      setRecords(prev => {
+        if (currentVideo.current !== videoId) return prev;
+        const filtered = prev.filter(item => !updates.some(([part]) => item.part === part));
+        return [...filtered, ...updates.map(([part, value]) => ({ videoId, part, value }))];
+      });
       await writeHistory(videoId, updates);
     }
-    setRecords(prev => {
-      const filtered = prev.filter(item => !updates.some(([part]) => item.part === part));
-      return [...filtered, ...updates.map(([part, value]) => ({videoId, part, value}))];
-    });
     notifyHistoryChange('study-updated', videoId);
   }
 
@@ -450,7 +543,7 @@ function StudyApp() {
       return next;
     });
     setRecords(prev => prev.some(row => row.videoId === videoId)
-      ? [...prev.filter(row => row.part !== part), {videoId, part, value}] : prev);
+      ? [...prev.filter(row => row.part !== part), { videoId, part, value }] : prev);
     return changed;
   }
 
@@ -468,87 +561,146 @@ function StudyApp() {
     downloadFile(exportAnkiTsv(flashcards, parsed.lecture.title), 'text/tab-separated-values;charset=utf-8', 'tsv', filename);
   }
 
-  async function openLibraryPage() {
-    const url = extensionApi()?.runtime?.getURL?.('library.html') ?? 'library.html';
-    const tabs = extensionApi()?.tabs;
-    if (tabs?.create) await tabs.create({url});
-    else window.open(url, '_blank', 'noopener');
-  }
-
   const activePracticeResult = activeTab === 'quiz' ? parsed?.quizResult : parsed?.interviewResult;
   const readySections = parsed?.entries.filter(entry => entry.state === 'ready' && entry.topics?.length).length ?? 0;
+  const connectionFooter = <div className="studio-connection-footer">
+    <button type="button" className="studio-connect-button" onClick={() => settingsRef.current?.showModal()}>
+      <StudioIcon name="sparkles" /> {geminiKey ? 'Gemini connected' : 'Connect Gemini'}
+    </button>
+    <span className="studio-connection-status" role="status">
+      {geminiKey ? <><span className="studio-status-check"><StudioIcon name="check" size={13} /></span> Ready for your questions</> : 'A little help for your next aha!'}
+    </span>
+    <span className="studio-citation-note">Answers cite lecture timestamps.</span>
+  </div>;
+
+  function handleTabKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
+    const index = TABS.findIndex(tab => tab.id === activeTab);
+    if (index === -1) return;
+    let nextIndex = -1;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = TABS.length - 1;
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    const nextTab = TABS[nextIndex].id;
+    selectTab(nextTab);
+    event.currentTarget.querySelector<HTMLButtonElement>(`#study-tab-${nextTab}`)?.focus();
+  }
 
   return <>
     <header className="app-header">
       <div className="brand">
-        <img src="icons/lecture-48.png" width="34" height="34" alt="" />
-        <h1>Study Studio</h1>
+        <BrandMark size={46} />
+        <h1><span className="studio-brand-name">NoteStream <span className="studio-brand-slash">/</span> </span><span className="studio-brand-title">Study Studio</span></h1>
       </div>
       <div className="header-actions">
         <button className="icon-button theme-button" type="button" onClick={toggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>
-          <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
+          aria-label={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}
+          title={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}>
+          <StudioIcon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
-        <button type="button" className="export-button" onClick={() => void openLibraryPage()}>Library</button>
+        <button type="button" className="export-button" aria-expanded={libraryOpen} aria-controls="studio-library" onClick={() => setLibraryOpen(value => !value)}><StudioIcon name="library" size={18} /> Library</button>
+        <button type="button" className="icon-button" aria-label="Study Studio settings" title="Study Studio settings" onClick={() => settingsRef.current?.showModal()}><StudioIcon name="settings" /></button>
       </div>
     </header>
 
-    <main className="library-main">
-      {!geminiKey && <form className="study-connect-bar" onSubmit={connectGemini}>
-        <div>
-          <strong>Connect Gemini</strong>
-          <span>Needed for Ask, Quiz, and Interview generation (stored for this Chrome session).</span>
+    <dialog className="studio-settings" ref={settingsRef} aria-labelledby="studio-settings-title" onClose={() => { setApiInput(''); setConnectError(''); }}>
+      <div className="studio-settings-heading"><div><span className="studio-eyebrow">MAKE YOURSELF AT HOME</span><h2 id="studio-settings-title">Studio settings</h2></div>
+        <button type="button" className="icon-button" aria-label="Close settings" onClick={() => settingsRef.current?.close()}><StudioIcon name="close" /></button>
+      </div>
+      <form className="study-connect-bar" onSubmit={connectGemini} noValidate>
+        <div className="study-connect-copy">
+          <strong>{geminiKey ? 'Gemini is connected' : 'Connect Gemini'}</strong>
+          <span>Ask questions and create quizzes with your Gemini API key. Saved notes and flashcards work without it.</span>
         </div>
         <div className="study-connect-inputs">
-          <input type="password" value={apiInput} onChange={event => setApiInput(event.currentTarget.value)}
-            placeholder="Paste Gemini API key" required autoComplete="off" spellCheck={false} />
-          <button type="submit" className="primary" disabled={connecting}>{connecting ? 'Connecting…' : 'Connect'}</button>
+          <input
+            type="password"
+            value={apiInput}
+            onChange={event => {
+              setApiInput(event.currentTarget.value);
+              if (connectError) setConnectError('');
+            }}
+            placeholder={geminiKey ? 'Paste a replacement API key' : 'Paste Gemini API key (AIza...)'}
+            aria-label="Gemini API key"
+            aria-invalid={connectError ? 'true' : 'false'}
+            aria-describedby={connectError ? 'study-connect-error' : undefined}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <button type="submit" className="primary" disabled={connecting}>{connecting ? 'Connecting…' : geminiKey ? 'Update key' : 'Connect'}</button>
         </div>
-        {connectError && <p className="ask-error" role="status">{connectError}</p>}
-      </form>}
+        {connectError && <p id="study-connect-error" className="ask-error study-connect-error" role="status">{connectError}</p>}
+      </form>
+      <p className="studio-settings-note">Your key is kept for this browser session.</p>
+      <div className="studio-appearance"><div><strong>Appearance</strong><p>Choose a comfortable light, sepia or dark workspace.</p></div><button type="button" onClick={toggleTheme}>{theme === 'dark' ? 'Dark' : theme === 'sepia' ? 'Sepia' : 'Light'} <StudioIcon name={theme === 'dark' ? 'moon' : 'sun'} size={16} /></button></div>
+    </dialog>
 
+    <dialog className="studio-library-manager" ref={managerRef} aria-labelledby="studio-library-manager-title" onClose={() => { setManagerOpen(false); void refreshSavedData(); }}>
+      <div className="studio-manager-heading"><div><span className="studio-eyebrow">YOUR SAVED LEARNING</span><h2 id="studio-library-manager-title">Manage library</h2></div><button type="button" aria-label="Close library manager" onClick={() => managerRef.current?.close()}><StudioIcon name="close" /></button></div>
+      {managerOpen && <LibraryManager onOpenLecture={lecture => { managerRef.current?.close(); void selectLecture(lecture.videoId, 'notes'); }} />}
+    </dialog>
+
+    <div className={libraryOpen ? 'studio-shell' : 'studio-shell is-library-collapsed'}>
+      {libraryOpen && <LectureSidebar lectures={lectures} videoId={videoId} onSelect={id => void selectLecture(id)} onManage={() => setManagerOpen(true)} onClose={() => setLibraryOpen(false)} />}
+      <main className="library-main studio-main">
+      <div className="studio-intro"><span className="studio-eyebrow">A LITTLE CURIOSITY. A LOT OF CLARITY.</span><span className="studio-intro-note">Make this lecture yours <StudioIcon name="sparkles" size={16} /></span></div>
+
+      {loadError && <div className="studio-load-error" role="alert"><p>{loadError}</p><button type="button" onClick={() => void loadLecturesAndActive(videoId, language)}>Try again</button></div>}
       {loading ? <div className="empty"><h3>Loading study workspace…</h3></div> : !lectures.length ? <div className="empty">
         <span className="empty-mark" aria-hidden="true"><i /><i /></span>
         <h3>No saved lectures yet</h3>
-        <p>Open a YouTube or Udemy lecture and launch Lecture Notes in the side panel first.</p>
+        <p>Open a YouTube or Udemy lecture and launch NoteStream in the side panel first.</p>
       </div> : <>
         <section className="study-context-bar" aria-label="Lecture and language selector">
-          <div className="study-select-group">
-            <label htmlFor="study-lecture">Lecture</label>
-            <select id="study-lecture" value={videoId} onChange={event => void selectLecture(event.currentTarget.value)}>
-              {lectures.map(item => <option key={item.videoId} value={item.videoId}>
-                {item.title || item.videoId}
-              </option>)}
-            </select>
+          <div className="studio-lecture-art"><StudyIllustration /></div>
+          <div className="study-select-group study-select-lecture">
+            <span className="studio-eyebrow">YOU’RE LEARNING</span>
+            <h2 className="studio-lecture-title">{lectures.find(item => item.videoId === videoId)?.title || videoId}</h2>
+            <button id="study-lecture" className="studio-change-lecture" type="button" value={videoId} aria-controls="studio-library" aria-expanded={libraryOpen}
+              onClick={() => { setLibraryOpen(true); requestAnimationFrame(() => document.getElementById('studio-library-search')?.focus()); }}>
+              Change lecture <StudioIcon name="library" size={14} />
+            </button>
+            <span className="studio-lecture-meta">{readySections ? `${readySections} ${readySections === 1 ? 'section' : 'sections'} of notes` : 'Your saved lecture'}<span aria-hidden="true">·</span>{parsed?.watchedThrough ? `${timestamp(parsed.watchedThrough)} watched` : 'Ready when you are'}</span>
           </div>
-          <div className="study-select-group">
+          <div className="study-select-group study-select-lang">
             <label htmlFor="study-lang">Language</label>
             <select id="study-lang" value={language} onChange={event => selectLang(event.currentTarget.value)}>
               {LANGUAGE_IDS.map(id => <option key={id} value={id}>
-                {LANGUAGES[id].label}{parsed?.counts?.[id] ? ` (${parsed.counts[id]})` : ''}
+                {LANGUAGES[id].label}
               </option>)}
             </select>
           </div>
           {parsed && <a className="library-link-button" href={videoLink(videoId, parsed.watchedThrough)}
             target="_blank" rel="noopener noreferrer">
-            {parsed.watchedThrough > 0 ? 'Resume at ' + timestamp(parsed.watchedThrough) + ' ↗' : 'Open video ↗'}
+            {parsed.watchedThrough > 0 ? 'Resume at ' + timestamp(parsed.watchedThrough) : 'Open video'} <StudioIcon name="arrow" size={17} />
           </a>}
         </section>
 
-        <nav className="study-tabs" role="tablist" aria-label="Study tools">
-          {TABS.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id}
-            className={activeTab === tab.id ? 'primary' : undefined}
+        <nav className="study-tabs" role="tablist" aria-label="Study tools" onKeyDown={handleTabKeyDown}>
+          {TABS.map(tab => <button key={tab.id} id={`study-tab-${tab.id}`} type="button" role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls="study-tool-panel"
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            className={activeTab === tab.id ? 'study-tab is-active' : 'study-tab'}
             onClick={() => selectTab(tab.id)}>
-            <span>{tab.label}</span>
+            <StudioIcon name={tab.icon} size={19} /><span>{tab.label}</span>
             {tab.id === 'ask' && !!parsed?.chat.length && <span className="study-tab-badge">{parsed.chat.length}</span>}
             {tab.id === 'flashcards' && (dueCount > 0 || flashcards.length > 0) &&
               <span className="study-tab-badge">{dueCount > 0 ? dueCount + ' due' : flashcards.length}</span>}
           </button>)}
         </nav>
 
-        <section className="study-stage practice-pane" data-script={getLanguage(language).script}>
+        <section id="study-tool-panel" className="study-stage practice-pane" role="tabpanel" tabIndex={0} aria-labelledby={`study-tab-${activeTab}`} data-script={getLanguage(language).script}>
+          {activeTab === 'notes' && parsed && <StudyNotes key={videoId + language} notes={parsed} focusSection={focusSection}
+            onExplain={question => { selectTab('ask'); setNoteQuestion(question); }}
+            onPractice={selectTab} onRefresh={refreshSavedData} onExportAnki={handleExportAnki} />}
           {activeTab === 'ask' && <AskLecture
+            key={videoId + language}
+            languageLabel={getLanguage(parsed?.language ?? language).label}
+            footer={connectionFooter}
+            initialQuestion={noteQuestion}
             ask={{
               turns: parsed?.chat ?? [],
               pending: askPending,
@@ -559,7 +711,7 @@ function StudyApp() {
             onAsk={handleAsk}
             onClear={handleClearChat}
             onJumpTime={jumpToVideo}
-            onJumpNote={(sectionId, start) => void jumpToVideo(start)}
+            onJumpNote={sectionId => { selectTab('notes'); setFocusSection(sectionId); }}
           />}
 
           {activeTab === 'flashcards' && <FlashcardsDeck
@@ -573,15 +725,19 @@ function StudyApp() {
           />}
 
           {(activeTab === 'interview' || activeTab === 'quiz') && <div className="study-practice-panel">
+            <div className="studio-practice-title"><span className="studio-tool-icon"><StudioIcon name={activeTab === 'quiz' ? 'quiz' : 'sparkles'} size={25} /></span><span className="studio-eyebrow">{activeTab === 'quiz' ? 'A LITTLE PRACTICE GOES A LONG WAY' : 'TURN UNDERSTANDING INTO CONFIDENCE'}</span>
+              <h2>{activeTab === 'quiz' ? 'Let’s see what stuck.' : 'Ready for the next question?'}</h2>
+              <p>{activeTab === 'quiz' ? 'Test what you know with a quiz from your lecture notes.' : 'Practice explaining the ideas you’ve learned, one question at a time.'}</p>
+            </div>
             <div className="study-practice-head">
               <p id="practice-status" role="status">
                 {practiceBusy ? `Gemini is preparing your ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}…` :
                   practiceError ? practiceError :
-                  activePracticeResult ? `Based on ${activePracticeResult.sectionCount ?? readySections} sections of notes.` :
-                  readySections ? `Ready to generate from ${readySections} sections of notes.` :
-                  'Generate lecture notes in the side panel first.'}
+                    activePracticeResult ? `Based on ${activePracticeResult.sectionCount ?? readySections} sections of notes.` :
+                      readySections ? `Ready to generate from ${readySections} sections of notes.` :
+                        'Generate lecture notes in the side panel first.'}
               </p>
-              <button type="button" className="primary" disabled={practiceBusy || !readySections || !geminiKey}
+              <button type="button" className="primary" disabled={practiceBusy || !readySections}
                 onClick={() => void handleGeneratePractice(activeTab)}>
                 {activePracticeResult ? `Generate new ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}` :
                   `Generate ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}`}
@@ -591,10 +747,13 @@ function StudyApp() {
               <Quiz result={parsed.quizResult} videoId={videoId} onSaveQuiz={handleSaveQuiz} onJump={jumpToVideo} />}
             {activeTab === 'interview' && parsed?.interviewResult &&
               <InterviewQuestions questions={parsed.interviewResult.questions} videoId={videoId} onJump={jumpToVideo} />}
+            {connectionFooter}
           </div>}
         </section>
+        <footer className="studio-page-footer"><span><StudioIcon name="sparkles" size={15} /> One concept at a time. You’ve got this.</span><span>Made for your curious mind.</span></footer>
       </>}
-    </main>
+      </main>
+    </div>
   </>;
 }
 
@@ -609,7 +768,7 @@ function mount() {
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', mount, {once: true});
+  document.addEventListener('DOMContentLoaded', mount, { once: true });
 } else {
   mount();
 }

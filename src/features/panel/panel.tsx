@@ -1,37 +1,38 @@
-import {useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
-import {createRoot} from 'react-dom/client';
-import {LANGUAGES, LANGUAGE_IDS, getLanguage, isSupportedLanguage} from '../../domain/languages.ts';
-import {chapterAt, timestamp} from '../../domain/transcript.ts';
-import {NoteSection} from '../notes/notes.tsx';
-import {TimeLink} from '../notes/note-content.tsx';
-import {findPlaybackNote} from '../../domain/playback-notes.ts';
-import {isManualNoteScroll, playbackScrollDelta} from '../../platform/note-scroll.ts';
-import {SAMPLE_CHAPTERS, SAMPLE_LECTURE, buildSampleEntries} from '../notes/sample-lecture.ts';
-import {FONT_SIZES, LINE_HEIGHTS, THEME_OPTIONS, isReducedMotion, useReadingComfort} from '../../ui/theme.ts';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createRoot } from 'react-dom/client';
+import { LANGUAGES, LANGUAGE_IDS, getLanguage, isSupportedLanguage } from '../../domain/languages.ts';
+import { chapterAt, timestamp } from '../../domain/transcript.ts';
+import { NoteSection } from '../notes/notes.tsx';
+import { TimeLink } from '../notes/note-content.tsx';
+import { findPlaybackNote } from '../../domain/playback-notes.ts';
+import { isManualNoteScroll, playbackScrollDelta } from '../../platform/note-scroll.ts';
+import { SAMPLE_CHAPTERS, SAMPLE_LECTURE, buildSampleEntries } from '../notes/sample-lecture.ts';
+import { FONT_SIZES, LINE_HEIGHTS, THEME_OPTIONS, isReducedMotion, useReadingComfort } from '../../ui/theme.ts';
+import { BrandMark } from '../../ui/brand-icon.tsx';
 import {
   clearAllNotes, connect, deleteSection, deleteUserNote, disconnect, exportNotes, formatSelfCheckReport, getExportRequest,
-  getSnapshot, jumpTo, openLibrary, openStudy, rateTopic, regenerateSection, resumeNotes, retryNotes, runSelfCheck,
+  getSnapshot, jumpTo, openStudy, rateTopic, regenerateSection, resumeNotes, retryNotes, runSelfCheck,
   saveUserNote, selectChapter, selectLanguage, selectScope, setAutoFrames, startPanel, subscribe, takeFrame,
   undoRegenerate, update,
 } from './panel-store.ts';
-import type {FormEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, RefObject, SyntheticEvent} from 'react';
-import type {Language} from '../../domain/languages.ts';
-import type {NoteEdits} from '../../domain/lecture.ts';
-import type {ExportOptions, ExportRequest} from '../exports/note-export.ts';
-import type {PanelView} from './panel-store.ts';
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, RefObject, SyntheticEvent } from 'react';
+import type { Language } from '../../domain/languages.ts';
+import type { NoteEdits } from '../../domain/lecture.ts';
+import type { ExportOptions, ExportRequest } from '../exports/note-export.ts';
+import type { PanelView } from './panel-store.ts';
 
 type DetailsRef = RefObject<HTMLDetailsElement | null>;
 type ExportFormat = ExportRequest['format'];
 
 
-function Settings({view, details, onOpenSelfCheck, comfort}: {
+function Settings({ view, details, onOpenSelfCheck, comfort }: {
   view: PanelView;
   details: DetailsRef;
   onOpenSelfCheck: () => void;
   comfort: ReturnType<typeof useReadingComfort>;
 }) {
   const setup = useRef<HTMLDetailsElement>(null);
-  const {prefs, setThemeMode, setAutoMethod, stepFontSize, setLineSpacing, setReduceMotion, resetReading} = comfort;
+  const { prefs, setThemeMode, setAutoMethod, stepFontSize, setLineSpacing, setReduceMotion, resetReading } = comfort;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -170,13 +171,13 @@ function Settings({view, details, onOpenSelfCheck, comfort}: {
 }
 
 const STATUS_BADGES = {
-  ok: {icon: '✓', text: 'OK'},
-  warn: {icon: '⚠', text: 'Warning'},
-  fail: {icon: '✕', text: 'Failed'},
-  na: {icon: '—', text: 'Not applicable'},
+  ok: { icon: '✓', text: 'OK' },
+  warn: { icon: '⚠', text: 'Warning' },
+  fail: { icon: '✕', text: 'Failed' },
+  na: { icon: '—', text: 'Not applicable' },
 };
 
-function SelfCheckDialog({open, report, busy, onRun, onClose}: {
+function SelfCheckDialog({ open, report, busy, onRun, onClose }: {
   open: boolean;
   report: PanelView['selfCheck'];
   busy: boolean;
@@ -188,12 +189,12 @@ function SelfCheckDialog({open, report, busy, onRun, onClose}: {
   if (!open) return null;
   const overallLabel = report?.overall === 'ok' ? 'All checks passed' :
     report?.overall === 'warn' ? 'Partial / warnings' :
-    report?.overall === 'fail' ? 'Issue detected' : 'Ready to check';
+      report?.overall === 'fail' ? 'Issue detected' : 'Ready to check';
 
   async function copyReport() {
     if (!report) return;
     try {
-      const text = formatSelfCheckReport(report, {includeVideoId});
+      const text = formatSelfCheckReport(report, { includeVideoId });
       await navigator.clipboard?.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
@@ -250,7 +251,7 @@ function SelfCheckDialog({open, report, busy, onRun, onClose}: {
   </section>;
 }
 
-function GeminiOnboarding({view, expanded, onToggle, onOpenSample, keyInputRef}: {
+function GeminiOnboarding({ view, expanded, onToggle, onOpenSample, keyInputRef }: {
   view: PanelView;
   expanded: boolean;
   onToggle: (value: boolean) => void;
@@ -300,7 +301,7 @@ function GeminiOnboarding({view, expanded, onToggle, onOpenSample, keyInputRef}:
         <ol>
           <li>Sign in with your Google account.</li>
           <li>Copy an existing key, or choose <strong>Create API key</strong> and follow the prompts.</li>
-          <li>Return to Lecture Notes, paste the key, and select <strong>Connect</strong>.</li>
+          <li>Return to NoteStream, paste the key, and select <strong>Connect</strong>.</li>
         </ol>
       </div>
     </details>
@@ -310,7 +311,7 @@ function GeminiOnboarding({view, expanded, onToggle, onOpenSample, keyInputRef}:
   </section>;
 }
 
-function SampleNotesView({onClose, onSetup}: {onClose: () => void; onSetup: () => void}) {
+function SampleNotesView({ onClose, onSetup }: { onClose: () => void; onSetup: () => void }) {
   const [language, setLanguage] = useState<Language>('hinglish');
   const [selectedChapter, setSelectedChapter] = useState<number>();
   const [sampleEdits, setSampleEdits] = useState(() => new Map<number, Required<NoteEdits>>());
@@ -320,16 +321,16 @@ function SampleNotesView({onClose, onSetup}: {onClose: () => void; onSetup: () =
   function rateSampleTopic(sectionId: number, topicIndex: number, rating: 'good' | 'bad', reason = '') {
     setSampleEdits(prev => {
       const next = new Map(prev);
-      const current = next.get(sectionId) ?? {userLines: [], ratings: {}, locked: false};
+      const current = next.get(sectionId) ?? { userLines: [], ratings: {}, locked: false };
       const keyName = String(topicIndex);
       const prevRate = current.ratings[keyName];
-      const ratings = {...current.ratings};
+      const ratings = { ...current.ratings };
       if (prevRate?.rating === rating && (rating !== 'bad' || (prevRate.reason || '') === reason)) {
         delete ratings[keyName];
       } else {
-        ratings[keyName] = rating === 'bad' && reason ? {rating, reason} : {rating};
+        ratings[keyName] = rating === 'bad' && reason ? { rating, reason } : { rating };
       }
-      next.set(sectionId, {...current, ratings});
+      next.set(sectionId, { ...current, ratings });
       return next;
     });
   }
@@ -339,11 +340,11 @@ function SampleNotesView({onClose, onSetup}: {onClose: () => void; onSetup: () =
     if (!clean) return;
     setSampleEdits(prev => {
       const next = new Map(prev);
-      const current = next.get(sectionId) ?? {userLines: [], ratings: {}, locked: false};
+      const current = next.get(sectionId) ?? { userLines: [], ratings: {}, locked: false };
       const userLines = noteId
-        ? current.userLines.map(line => (line.id === noteId ? {...line, text: clean} : line))
-        : [...current.userLines, {id: crypto.randomUUID(), text: clean, afterTopic, createdAt: Date.now()}];
-      next.set(sectionId, {...current, userLines});
+        ? current.userLines.map(line => (line.id === noteId ? { ...line, text: clean } : line))
+        : [...current.userLines, { id: crypto.randomUUID(), text: clean, afterTopic, createdAt: Date.now() }];
+      next.set(sectionId, { ...current, userLines });
       return next;
     });
   }
@@ -353,7 +354,7 @@ function SampleNotesView({onClose, onSetup}: {onClose: () => void; onSetup: () =
       const next = new Map(prev);
       const current = next.get(sectionId);
       if (!current) return prev;
-      next.set(sectionId, {...current, userLines: current.userLines.filter(line => line.id !== noteId)});
+      next.set(sectionId, { ...current, userLines: current.userLines.filter(line => line.id !== noteId) });
       return next;
     });
   }
@@ -401,23 +402,23 @@ function SampleNotesView({onClose, onSetup}: {onClose: () => void; onSetup: () =
   </section>;
 }
 
-function LectureHeader({view, openGemini, onOpenSample, onOpenSelfCheck}: {
+function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
   view: PanelView;
   openGemini: (event?: ReactMouseEvent<HTMLElement>) => void;
   onOpenSample: () => void;
   onOpenSelfCheck: () => void;
 }) {
-  const {lecture, ready, sessionId, playbackError, requiresExtension} = view;
+  const { lecture, ready, sessionId, playbackError, requiresExtension } = view;
   const state = !sessionId ? 'idle' : lecture?.ad || !lecture || !ready ? 'waiting' :
     lecture.ended ? 'ended' : lecture.paused ? 'paused' : 'playing';
   const playback = lecture?.ad ? 'Ad break' : !lecture ? 'Loading' : lecture.ended ? 'Ended' :
     lecture.paused ? 'Paused' : ready ? 'Playing' : 'Waiting for CC';
   const compact = Boolean(sessionId && lecture && ready && view.connected && !playbackError);
-  const status = requiresExtension ? 'Open a YouTube or Udemy lecture and launch Lecture Notes from Chrome’s Extensions menu.' :
+  const status = requiresExtension ? 'Open a YouTube or Udemy lecture and launch NoteStream from Chrome’s Extensions menu.' :
     playbackError || (!sessionId ? 'Notes generate automatically from lecture captions. You can also try the bundled sample.' :
-    lecture && !ready && !lecture.ad ? (view.udemy ? 'Turn on Udemy CC and play the lecture to collect captions.' :
-      'Turn on YouTube CC if captions are available.') :
-    ready && !view.connected ? 'Live captions ready — connect a free Gemini key for AI summaries and diagrams.' : '');
+      lecture && !ready && !lecture.ad ? (view.udemy ? 'Turn on Udemy CC and play the lecture to collect captions.' :
+        'Turn on YouTube CC if captions are available.') :
+        ready && !view.connected ? 'Live captions ready — connect a free Gemini key for AI summaries and diagrams.' : '');
   return <section className={compact ? 'lecture is-compact' : 'lecture'} aria-label="Lecture playback">
     <span className="lecture-art" aria-hidden="true" />
     <div className="lecture-top">
@@ -459,12 +460,14 @@ function LectureHeader({view, openGemini, onOpenSample, onOpenSelfCheck}: {
   </section>;
 }
 
-function LanguagePicker({language, counts, note}: {language: Language; counts: Record<Language, number>; note: string}) {
+function LanguagePicker({ language, counts, note }: { language: Language; counts: Record<Language, number>; note: string }) {
   if (LANGUAGE_IDS.length <= 2) {
     function navigate(event: ReactKeyboardEvent<HTMLDivElement>) {
       const [first, second] = LANGUAGE_IDS;
-      const keys = {Home: first, End: second, ArrowLeft: language === first ? second : first,
-        ArrowRight: language === first ? second : first};
+      const keys = {
+        Home: first, End: second, ArrowLeft: language === first ? second : first,
+        ArrowRight: language === first ? second : first
+      };
       if (!Object.hasOwn(keys, event.key)) return;
       event.preventDefault();
       const next = keys[event.key as keyof typeof keys];
@@ -494,7 +497,7 @@ function LanguagePicker({language, counts, note}: {language: Language; counts: R
   </div>;
 }
 
-function ChapterPicker({chapter, chapters, selectedChapter, lecture, videoId, detailsRef, onFollowPlayback}:
+function ChapterPicker({ chapter, chapters, selectedChapter, lecture, videoId, detailsRef, onFollowPlayback }:
   Pick<PanelView, 'chapter' | 'chapters' | 'selectedChapter' | 'lecture' | 'videoId'> & {
     detailsRef?: DetailsRef;
     onFollowPlayback: () => void;
@@ -503,7 +506,7 @@ function ChapterPicker({chapter, chapters, selectedChapter, lecture, videoId, de
   const details = detailsRef ?? localDetails;
   const listing = useRef<HTMLOListElement>(null);
   const [open, setOpen] = useState(false);
-  const [slider, setSlider] = useState({top: 0, height: 0, visible: false});
+  const [slider, setSlider] = useState({ top: 0, height: 0, visible: false });
   const playing = lecture ? chapterAt(chapters, lecture.time) : undefined;
   function restoreFocus() {
     if (details.current) {
@@ -520,10 +523,10 @@ function ChapterPicker({chapter, chapters, selectedChapter, lecture, videoId, de
     if (!open || !list) return;
     const selected = list.querySelector<HTMLElement>('[data-selected]');
     if (!selected) {
-      setSlider(prev => (prev.visible ? {...prev, visible: false} : prev));
+      setSlider(prev => (prev.visible ? { ...prev, visible: false } : prev));
       return;
     }
-    setSlider({top: selected.offsetTop, height: selected.offsetHeight, visible: true});
+    setSlider({ top: selected.offsetTop, height: selected.offsetHeight, visible: true });
   }, [open, chapter?.start, chapters.length]);
   function revealCurrent(event: SyntheticEvent<HTMLDetailsElement>) {
     const isOpen = event.currentTarget.open;
@@ -549,13 +552,13 @@ function ChapterPicker({chapter, chapters, selectedChapter, lecture, videoId, de
         <div className="chapter-popover-head">
           <span>Chapters ({chapters.length})</span>
           {selectedChapter !== undefined && <button id="follow-chapter" className="follow-chapter" type="button"
-            onClick={() => {restoreFocus(); onFollowPlayback();}}>Follow playback</button>}
+            onClick={() => { restoreFocus(); onFollowPlayback(); }}>Follow playback</button>}
         </div>
         <ol id="chapter-list" ref={listing} aria-label="Video chapters">
           {slider.visible && <span
             className="chapter-slider"
             aria-hidden="true"
-            style={{transform: 'translateY(' + slider.top + 'px)', height: slider.height + 'px'}}
+            style={{ transform: 'translateY(' + slider.top + 'px)', height: slider.height + 'px' }}
           />}
           {chapters.map(item => <li key={item.start}
             data-selected={item.start === chapter.start ? '' : undefined}
@@ -565,7 +568,7 @@ function ChapterPicker({chapter, chapters, selectedChapter, lecture, videoId, de
             {playing && item.start === playing.start && selectedChapter !== undefined &&
               <span className="chapter-playing-pill">Playing</span>}
             <TimeLink videoId={videoId ?? ''} start={item.start} label={'Play ' + item.title + ' at ' + timestamp(item.start)}
-              onJump={start => {restoreFocus(); return jumpTo(start, true);}} />
+              onJump={start => { restoreFocus(); return jumpTo(start, true); }} />
           </li>)}
         </ol>
       </div>
@@ -581,7 +584,7 @@ const formats: Record<ExportFormat, string> = {
   anki: 'Anki (.tsv)',
 };
 
-function ExportMenu({details, canExport, onExport}: {details: DetailsRef; canExport: boolean; onExport: (format: ExportFormat) => void}) {
+function ExportMenu({ details, canExport, onExport }: { details: DetailsRef; canExport: boolean; onExport: (format: ExportFormat) => void }) {
   useLayoutEffect(() => {
     if (!canExport && details.current) details.current.open = false;
   }, [canExport, details]);
@@ -590,12 +593,12 @@ function ExportMenu({details, canExport, onExport}: {details: DetailsRef; canExp
     <div className="popover-body export-options">
       {(Object.entries(formats) as [ExportFormat, string][]).map(([format, label]) => <button
         id={format === 'html' ? 'export' : 'export-' + format} key={format} type="button" disabled={!canExport}
-        onClick={() => {if (details.current) details.current.open = false; onExport(format);}}>{label}</button>)}
+        onClick={() => { if (details.current) details.current.open = false; onExport(format); }}>{label}</button>)}
     </div>
   </details>;
 }
 
-function ExportDialog({request, onClose, exportMenu}: {request?: ExportRequest | null; onClose: () => void; exportMenu: DetailsRef}) {
+function ExportDialog({ request, onClose, exportMenu }: { request?: ExportRequest | null; onClose: () => void; exportMenu: DetailsRef }) {
   const details = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
@@ -624,7 +627,7 @@ function ExportDialog({request, onClose, exportMenu}: {request?: ExportRequest |
     void exportNotes(request, chapterOnly, options);
   }
   return <dialog id="export-dialog" className="export-dialog" ref={details} aria-labelledby="export-title"
-    onCancel={event => {event.preventDefault(); onClose();}}>
+    onCancel={event => { event.preventDefault(); onClose(); }}>
     <form id="export-form" ref={form} onSubmit={submit}>
       <h2 id="export-title">Export {request ? (request.format === 'html' ? 'HTML' : formats[request.format]) : 'notes'}</h2>
       <fieldset className="export-scope">
@@ -694,7 +697,7 @@ function Panel() {
   const exportMenu = useRef<HTMLDetailsElement>(null);
   const chapterMenu = useRef<HTMLDetailsElement>(null);
   const onboardInputRef = useRef<HTMLInputElement>(null);
-  const [exportState, setExportState] = useState<{sessionId?: string; request: ExportRequest} | null>(null);
+  const [exportState, setExportState] = useState<{ sessionId?: string; request: ExportRequest } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [sampleOpen, setSampleOpen] = useState(false);
   const [onboardOpen, setOnboardOpen] = useState(false);
@@ -723,7 +726,7 @@ function Panel() {
   useMenus(settings, exportMenu, chapterMenu, view.sessionId);
   function chooseExport(format: ExportFormat) {
     const next = getExportRequest(format);
-    if (next) setExportState({sessionId: view.sessionId, request: next});
+    if (next) setExportState({ sessionId: view.sessionId, request: next });
   }
   function closeExport() {
     setExportState(null);
@@ -732,7 +735,7 @@ function Panel() {
     event?.stopPropagation?.();
     setOnboardOpen(true);
     setTimeout(() => {
-      onboardInputRef.current?.scrollIntoView({behavior: isReducedMotion(comfort.prefs.reduceMotion) ? 'auto' : 'smooth', block: 'center'});
+      onboardInputRef.current?.scrollIntoView({ behavior: isReducedMotion(comfort.prefs.reduceMotion) ? 'auto' : 'smooth', block: 'center' });
       onboardInputRef.current?.focus();
     }, 50);
   }
@@ -763,12 +766,12 @@ function Panel() {
   useEffect(() => {
     if (presented.scene === scene && presented.sessionId === view.sessionId) return;
     if (presented.sessionId !== view.sessionId || isReducedMotion(comfort.prefs.reduceMotion)) {
-      setPresented({...latestSceneRef.current, leaving: false});
+      setPresented({ ...latestSceneRef.current, leaving: false });
       return;
     }
-    setPresented(prev => (prev.leaving ? prev : {...prev, leaving: true}));
+    setPresented(prev => (prev.leaving ? prev : { ...prev, leaving: true }));
     const timer = setTimeout(() => {
-      setPresented({...latestSceneRef.current, leaving: false});
+      setPresented({ ...latestSceneRef.current, leaving: false });
     }, 120);
     return () => clearTimeout(timer);
   }, [scene, view.sessionId, presented.scene, presented.sessionId]);
@@ -799,7 +802,7 @@ function Panel() {
       if (isManualNoteScroll(event)) setPausedSession(view.sessionId ?? null);
     }
     const causes = ['wheel', 'touchmove', 'keydown'] as const;
-    for (const type of causes) window.addEventListener(type, pauseForScroll, {passive: true});
+    for (const type of causes) window.addEventListener(type, pauseForScroll, { passive: true });
     return () => {
       for (const type of causes) window.removeEventListener(type, pauseForScroll);
     };
@@ -807,23 +810,36 @@ function Panel() {
 
   useLayoutEffect(() => {
     if (!canFollow || notesCovered || presented.leaving || activeScene.scene !== scene || sectionId === undefined ||
-        playing?.ad || playing?.seeking) return;
+      playing?.ad || playing?.seeking) return;
     if (document.activeElement?.closest('input, textarea, select, [contenteditable]') ||
-        [settings, chapterMenu, exportMenu].some(ref => ref.current?.open)) return;
+      [settings, chapterMenu, exportMenu].some(ref => ref.current?.open)) return;
     const section = notesContainerRef.current?.querySelector('[data-section-id="' + sectionId + '"]');
     if (!section) return;
     const heading = topicIndex === undefined ? section.querySelector('.section-time') :
       section.querySelectorAll('.topic-header')[topicIndex];
-    const anchor = heading ?? section;
+    const anchor = (heading ?? section) as HTMLElement;
     const visibleTop = (headerRef.current?.getBoundingClientRect().bottom ?? 0) + 12;
     const visibleBottom = window.innerHeight - 30;
-    const {top, bottom} = anchor.getBoundingClientRect();
-    const contentBottom = Math.min(section.getBoundingClientRect().bottom, bottom + 72);
-    const delta = playbackScrollDelta({top, bottom: contentBottom}, {visibleTop, visibleBottom});
-    if (Math.abs(delta) > 1) window.scrollBy({top: delta,
-      behavior: isReducedMotion(comfort.prefs.reduceMotion) ? 'instant' : 'smooth'});
+    let docTop = 0;
+    for (let node: HTMLElement | null = anchor; node; node = node.offsetParent as HTMLElement | null) {
+      docTop += node.offsetTop;
+    }
+    const top = docTop - window.scrollY;
+    const bottom = top + anchor.offsetHeight;
+    let sectionDocTop = 0;
+    for (let node: HTMLElement | null = section as HTMLElement; node; node = node.offsetParent as HTMLElement | null) {
+      sectionDocTop += node.offsetTop;
+    }
+    const sectionBottom = sectionDocTop + (section as HTMLElement).offsetHeight - window.scrollY;
+    const contentBottom = Math.min(sectionBottom, bottom + 72);
+    const delta = playbackScrollDelta({ top, bottom: contentBottom }, { visibleTop, visibleBottom });
+    if (Math.abs(delta) > 1) window.scrollBy({
+      top: delta,
+      behavior: (document.hidden || isReducedMotion(comfort.prefs.reduceMotion)) ? 'instant' : 'smooth'
+    });
   }, [canFollow, notesCovered, presented.leaving, activeScene.scene, scene, sectionId,
-    topicIndex, topics, playing?.ad, playing?.seeking, comfort.prefs.reduceMotion]);
+    topicIndex, topics, view.ready, view.connected, view.canClearNotes, view.canExport,
+    view.playbackError, view.feedback, playing?.ad, playing?.seeking, comfort.prefs.reduceMotion]);
 
   function resumeFollow() {
     setPausedSession(null);
@@ -832,7 +848,7 @@ function Panel() {
   return <>
     <p id="reading-announcement" className="sr-only" role="status" aria-live="polite">{comfort.announcement}</p>
     <header className="app-header" ref={headerRef}>
-      <div className="brand"><img src="icons/lecture-48.png" width="34" height="34" alt="" /><h1>Lecture Notes</h1></div>
+      <div className="brand"><BrandMark size={34} /><h1>NoteStream</h1></div>
       <div className="header-actions">
         <button id="theme-toggle" className="icon-button theme-button" type="button" onClick={comfort.cycleQuickTheme}
           aria-label={'Cycle theme (current: ' + comfort.resolvedTheme + ')'}
@@ -840,7 +856,7 @@ function Panel() {
           <span aria-hidden="true">{comfort.resolvedTheme === 'dark' ? '☀' : comfort.resolvedTheme === 'sepia' ? '◐' : '☾'}</span>
         </button>
         <button id="open-study" className="export-button study-nav-button" type="button"
-          onClick={() => void openStudy(view.flashcards?.dueCount > 0 ? 'flashcards' : 'ask')}>
+          onClick={() => void openStudy('notes')}>
           Study Studio
           {(view.flashcards?.dueCount ?? 0) > 0 && (
             <span className="header-badge" title={`${view.flashcards.dueCount} flashcards due`}>
@@ -848,7 +864,6 @@ function Panel() {
             </span>
           )}
         </button>
-        <button id="open-library" className="export-button" type="button" onClick={openLibrary}>Library</button>
         <Settings view={view} details={settings} onOpenSelfCheck={openSelfCheckPanel} comfort={comfort} />
       </div>
     </header>
@@ -877,7 +892,7 @@ function Panel() {
         view={view}
         expanded={onboardOpen}
         onToggle={setOnboardOpen}
-        onOpenSample={() => {setOnboardOpen(false); setSampleOpen(true);}}
+        onOpenSample={() => { setOnboardOpen(false); setSampleOpen(true); }}
         keyInputRef={onboardInputRef}
       />
       <div className="feedback-row">
@@ -900,7 +915,7 @@ function Panel() {
             </button>
             {view.canClearNotes && (confirmClear ? <span className="clear-confirm-group">
               <button id="clear-notes-confirm" className="danger" type="button"
-                onClick={() => {setConfirmClear(false); void clearAllNotes();}}>
+                onClick={() => { setConfirmClear(false); void clearAllNotes(); }}>
                 Clear all
               </button>
               <button id="clear-notes-cancel" type="button" onClick={() => setConfirmClear(false)}>

@@ -1,8 +1,8 @@
-import {probeChaptersDom} from '../../platform/youtube/chapters.ts';
-import {GEMINI_ORIGIN} from '../../platform/gemini.ts';
-import {readHistory} from '../../platform/storage/history.ts';
-import {probeLectureDom} from '../../platform/youtube/player.ts';
-import {asRecord} from '../../domain/validation.ts';
+import { probeChaptersDom } from '../../platform/youtube/chapters.ts';
+import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
+import { readHistory } from '../../platform/storage/history.ts';
+import { probeLectureDom } from '../../platform/youtube/player.ts';
+import { asRecord } from '../../domain/validation.ts';
 
 type CheckStatus = 'ok' | 'warn' | 'fail' | 'na';
 interface CheckItem {
@@ -15,12 +15,12 @@ interface CheckItem {
   errorCode?: string;
 }
 
-type Probe<T> = {ok: true; data: T; na?: false; error?: undefined} |
-  {ok: false; error: unknown; data?: undefined; na?: false} |
-  {na: true; ok?: false; error?: undefined; data?: undefined};
+type Probe<T> = { ok: true; data: T; na?: false; error?: undefined } |
+{ ok: false; error: unknown; data?: undefined; na?: false } |
+{ na: true; ok?: false; error?: undefined; data?: undefined };
 
 interface CheckOptions {
-  target?: {videoId: string; tabId: number; chapterSource?: string; chapters?: readonly unknown[]; rows?: readonly unknown[]};
+  target?: { videoId: string; tabId: number; chapterSource?: string; chapters?: readonly unknown[]; rows?: readonly unknown[] };
   tab?: chrome.tabs.Tab;
   hasGeminiKey: boolean;
   timeoutMs: number;
@@ -34,19 +34,19 @@ function describeError(error: unknown): string {
 function withCheckTimeout<T>(promise: Promise<T>, ms = 3000): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(Object.assign(new Error('Check timed out after ' + ms + ' ms.'), {code: 'TIMEOUT'})), ms);
+    timer = setTimeout(() => reject(Object.assign(new Error('Check timed out after ' + ms + ' ms.'), { code: 'TIMEOUT' })), ms);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-export function formatSelfCheckReport(report: Awaited<ReturnType<typeof checkLectureEnvironment>> | null, {includeVideoId = false} = {}) {
+export function formatSelfCheckReport(report: Awaited<ReturnType<typeof checkLectureEnvironment>> | null, { includeVideoId = false } = {}) {
   if (!report) return '';
   const manifestVersion = globalThis.chrome?.runtime?.getManifest?.()?.version || '2.0.2';
   const ua = String(globalThis.navigator?.userAgent || 'Node');
   const chromeMatch = ua.match(/Chrome\/([0-9.]+)/);
   const chromeVersion = chromeMatch ? chromeMatch[1] : ua;
   const lines = [
-    'Lecture Notes Self-Check Report',
+    'NoteStream Self-Check Report',
     'Extension version: ' + manifestVersion,
     'Chrome version: ' + chromeVersion,
     'Overall: ' + String(report.overall || 'unknown').toUpperCase(),
@@ -69,7 +69,7 @@ export function formatSelfCheckReport(report: Awaited<ReturnType<typeof checkLec
   return lines.join('\n');
 }
 
-export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeoutMs}: CheckOptions) {
+export async function checkLectureEnvironment({ target, tab, hasGeminiKey, timeoutMs }: CheckOptions) {
   const videoId = target?.videoId || '';
   const meta = {
     chapterSource: target?.chapterSource || 'none',
@@ -84,7 +84,7 @@ export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeou
   let tabErr = '';
   try {
     const [queried] = await withCheckTimeout(
-      globalThis.chrome?.tabs?.query?.({active: true, currentWindow: true}) ?? Promise.resolve([tab]),
+      globalThis.chrome?.tabs?.query?.({ active: true, currentWindow: true }) ?? Promise.resolve([tab]),
       timeoutMs,
     );
     if (queried) activeTab = queried;
@@ -121,24 +121,24 @@ export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeou
 
   const probeDomPromise: Promise<Probe<Awaited<ReturnType<typeof probeLectureDom>>>> = isWatch && watchTabId
     ? withCheckTimeout(probeLectureDom(watchTabId), timeoutMs)
-        .then(data => ({ok: true as const, data}))
-        .catch(error => ({ok: false as const, error}))
-    : Promise.resolve({na: true as const});
+      .then(data => ({ ok: true as const, data }))
+      .catch(error => ({ ok: false as const, error }))
+    : Promise.resolve({ na: true as const });
 
   const probeChapPromise: Promise<Probe<Awaited<ReturnType<typeof probeChaptersDom>>>> = isWatch && watchTabId
     ? withCheckTimeout(probeChaptersDom(watchTabId, watchVideoId), timeoutMs)
-        .then(data => ({ok: true as const, data}))
-        .catch(error => ({ok: false as const, error}))
-    : Promise.resolve({na: true as const});
+      .then(data => ({ ok: true as const, data }))
+      .catch(error => ({ ok: false as const, error }))
+    : Promise.resolve({ na: true as const });
 
-  const geminiPromise: Promise<Probe<{originGranted?: boolean}>> = withCheckTimeout((async () => {
-    const originGranted = await globalThis.chrome?.permissions?.contains?.({origins: [GEMINI_ORIGIN]});
-    return {originGranted};
+  const geminiPromise: Promise<Probe<{ originGranted?: boolean }>> = withCheckTimeout((async () => {
+    const originGranted = await globalThis.chrome?.permissions?.contains?.({ origins: [GEMINI_ORIGIN] });
+    return { originGranted };
   })(), timeoutMs)
-    .then(data => ({ok: true as const, data}))
-    .catch(error => ({ok: false as const, error}));
+    .then(data => ({ ok: true as const, data }))
+    .catch(error => ({ ok: false as const, error }));
 
-  const storagePromise: Promise<Probe<{idbOk: boolean; idbErr: string; hasSession: boolean}>> = withCheckTimeout((async () => {
+  const storagePromise: Promise<Probe<{ idbOk: boolean; idbErr: string; hasSession: boolean }>> = withCheckTimeout((async () => {
     let idbOk = true;
     let idbErr = '';
     try {
@@ -148,17 +148,17 @@ export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeou
       idbErr = describeError(error);
     }
     const hasSession = Boolean(globalThis.chrome?.storage?.session?.get);
-    return {idbOk, idbErr, hasSession};
+    return { idbOk, idbErr, hasSession };
   })(), timeoutMs)
-    .then(data => ({ok: true as const, data}))
-    .catch(error => ({ok: false as const, error}));
+    .then(data => ({ ok: true as const, data }))
+    .catch(error => ({ ok: false as const, error }));
 
   const screenshotPermPromise = withCheckTimeout((async () => {
-    const hasActiveTab = await globalThis.chrome?.permissions?.contains?.({permissions: ['activeTab']});
-    return {hasActiveTab};
+    const hasActiveTab = await globalThis.chrome?.permissions?.contains?.({ permissions: ['activeTab'] });
+    return { hasActiveTab };
   })(), timeoutMs)
-    .then(data => ({ok: true as const, data}))
-    .catch(() => ({ok: true, data: {hasActiveTab: undefined}}));
+    .then(data => ({ ok: true as const, data }))
+    .catch(() => ({ ok: true, data: { hasActiveTab: undefined } }));
 
   const [domRes, chapRes, geminiRes, storageRes, permRes] = await Promise.all([
     probeDomPromise, probeChapPromise, geminiPromise, storagePromise, screenshotPermPromise,
@@ -174,7 +174,7 @@ export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeou
 
   // 2. Player
   if (domRes.na) {
-    items.push({id: 'player', label: 'Player', status: 'na', message: 'Not applicable (no YouTube video open).', nextStep: ''});
+    items.push({ id: 'player', label: 'Player', status: 'na', message: 'Not applicable (no YouTube video open).', nextStep: '' });
   } else if (!domRes.ok || !dom) {
     const timedOut = asRecord(domRes.error)?.code === 'TIMEOUT';
     items.push({
@@ -209,7 +209,7 @@ export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeou
 
   // 3. Captions: transcript rows
   if (domRes.na) {
-    items.push({id: 'captions_transcript', label: 'Captions: transcript rows', status: 'na', message: 'Not applicable.', nextStep: ''});
+    items.push({ id: 'captions_transcript', label: 'Captions: transcript rows', status: 'na', message: 'Not applicable.', nextStep: '' });
   } else if (!domRes.ok || !dom) {
     const timedOut = asRecord(domRes.error)?.code === 'TIMEOUT';
     items.push({
@@ -237,7 +237,7 @@ export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeou
 
   // 4. Captions: text track
   if (domRes.na) {
-    items.push({id: 'captions_track', label: 'Captions: text track', status: 'na', message: 'Not applicable.', nextStep: ''});
+    items.push({ id: 'captions_track', label: 'Captions: text track', status: 'na', message: 'Not applicable.', nextStep: '' });
   } else if (!domRes.ok || !dom) {
     const timedOut = asRecord(domRes.error)?.code === 'TIMEOUT';
     items.push({
@@ -265,7 +265,7 @@ export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeou
 
   // 5. Captions: rolling
   if (domRes.na) {
-    items.push({id: 'captions_rolling', label: 'Captions: rolling', status: 'na', message: 'Not applicable.', nextStep: ''});
+    items.push({ id: 'captions_rolling', label: 'Captions: rolling', status: 'na', message: 'Not applicable.', nextStep: '' });
   } else if (!domRes.ok || !dom) {
     const timedOut = asRecord(domRes.error)?.code === 'TIMEOUT';
     items.push({
@@ -294,7 +294,7 @@ export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeou
 
   // 6. Chapters (Warning, not Failed)
   if (chapRes.na) {
-    items.push({id: 'chapters', label: 'Chapters', status: 'na', message: 'Not applicable.', nextStep: ''});
+    items.push({ id: 'chapters', label: 'Chapters', status: 'na', message: 'Not applicable.', nextStep: '' });
   } else if (!chapRes.ok) {
     const timedOut = asRecord(chapRes.error)?.code === 'TIMEOUT';
     items.push({
@@ -389,12 +389,12 @@ export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeou
 
   // 9. Screenshot
   if (domRes.na) {
-    items.push({id: 'screenshot', label: 'Screenshot', status: 'na', message: 'Not applicable.', nextStep: ''});
+    items.push({ id: 'screenshot', label: 'Screenshot', status: 'na', message: 'Not applicable.', nextStep: '' });
   } else if (!domRes.ok || !dom) {
     items.push({
       id: 'screenshot', label: 'Screenshot', status: 'warn',
-      message: 'Open Lecture Notes from the toolbar.',
-      nextStep: 'Click the Lecture Notes extension icon on the YouTube tab to grant screenshot access.',
+      message: 'Open NoteStream from the toolbar.',
+      nextStep: 'Click the NoteStream extension icon on the YouTube tab to grant screenshot access.',
       technical: describeError(domRes.error),
       errorCode: 'SCREENSHOT_PROBE_ERR',
     });
@@ -407,7 +407,7 @@ export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeou
   } else {
     items.push({
       id: 'screenshot', label: 'Screenshot', status: 'fail',
-      message: 'Open Lecture Notes from the toolbar.',
+      message: 'Open NoteStream from the toolbar.',
       nextStep: 'Launch the panel from the toolbar button on this YouTube tab.',
       technical: `canCanvasRead=${Boolean(dom?.canCanvasRead)}, activeTabPerm=${Boolean(permRes.data?.hasActiveTab)}`,
       errorCode: 'NO_CAPTURE_PATH',
@@ -415,5 +415,5 @@ export async function checkLectureEnvironment({target, tab, hasGeminiKey, timeou
   }
 
   const overall = items.some(i => i.status === 'fail') ? 'fail' : items.some(i => i.status === 'warn') ? 'warn' : 'ok';
-  return {checkedAt: Date.now(), videoId, overall, meta, items};
+  return { checkedAt: Date.now(), videoId, overall, meta, items };
 }

@@ -1,8 +1,9 @@
 import {useEffect, useRef, useState} from 'react';
-import type {FormEvent} from 'react';
+import type {FormEvent, ReactNode} from 'react';
 import type {AskTurn} from '../../domain/lecture.ts';
 import type {TimeLinkProps} from '../notes/note-content.tsx';
 import {FormattedText, TimeLink} from '../notes/note-content.tsx';
+import {StudioIcon} from './studio-art.tsx';
 
 const PRIVACY_SEEN_KEY = 'lecture-notes-ask-privacy-seen';
 
@@ -21,10 +22,13 @@ interface AskProps {
   onClear: () => void | Promise<unknown>;
   onJumpTime?: TimeLinkProps['onJump'];
   onJumpNote: (sectionId: number, start: number) => void | Promise<unknown>;
+  languageLabel?: string;
+  footer?: ReactNode;
+  initialQuestion?: string;
 }
 
-export function AskLecture({ask, videoId, onAsk, onClear, onJumpTime, onJumpNote}: AskProps) {
-  const [question, setQuestion] = useState('');
+export function AskLecture({ask, videoId, onAsk, onClear, onJumpTime, onJumpNote, languageLabel = 'Hinglish', footer, initialQuestion = ''}: AskProps) {
+  const [question, setQuestion] = useState(initialQuestion);
   const [privacySeen, setPrivacySeen] = useState(readPrivacySeen);
   const listRef = useRef<HTMLDivElement>(null);
   const turns = ask?.turns ?? [];
@@ -61,23 +65,33 @@ export function AskLecture({ask, videoId, onAsk, onClear, onJumpTime, onJumpNote
   }
 
   return <div className="ask-workspace">
-    {!privacySeen && <div className="ask-privacy-note" role="note">
-      <p>Your question and matching lecture excerpts are sent to Gemini to find timestamped answers. Screenshots stay local.</p>
-      <button type="button" onClick={dismissPrivacy}>Got it</button>
-    </div>}
-
     <div className="ask-header-row">
-      <span className="ask-subtitle">Answers cite lecture captions with timestamps</span>
+      <div className="studio-ask-heading">
+        <span className="studio-eyebrow"><span className="studio-live-dot" /> YOUR SPACE TO FIGURE IT OUT</span>
+        <h2>{turns.length ? 'Let’s make it click.' : <>What would you like<br className="studio-heading-break" /> to <span>understand?<svg viewBox="0 0 260 12" fill="none" aria-hidden="true"><path d="M3 8C70 1 173 1 257 7" stroke="currentColor" strokeWidth="5" strokeLinecap="round" /></svg></span></>}</h2>
+        <p>Big ideas, small doubts. Let’s work through this lecture together.</p>
+      </div>
       {turns.length > 0 && <button type="button" className="ask-clear-btn" onClick={onClear} disabled={pending}>
         Clear chat
       </button>}
     </div>
 
-    {turns.length === 0 && suggestions.length > 0 && <div className="ask-suggestions" aria-label="Suggested questions">
-      {suggestions.map((item, index) => <button key={index} type="button" onClick={() => pickSuggestion(item)} disabled={pending}>
-        {item}
-      </button>)}
-    </div>}
+    {turns.length === 0 && <>
+      <div className="ask-suggestions studio-quick-prompts" aria-label="Quick questions">
+        <button type="button" onClick={() => pickSuggestion('Summarize the key ideas covered so far in this lecture.')} disabled={pending}>
+          <StudioIcon name="sparkles" /> Summarize so far
+        </button>
+        <button type="button" onClick={() => pickSuggestion(`Explain the main ideas of this lecture in ${languageLabel}, with a simple example.`)} disabled={pending}>
+          <StudioIcon name="chat" /> Explain in {languageLabel}
+        </button>
+      </div>
+      {suggestions.length > 0 && <details className="studio-more-questions">
+        <summary>Or explore a question from your notes <span aria-hidden="true">↗</span></summary>
+        <div className="ask-suggestions" aria-label="Suggested questions">
+          {suggestions.map((item, index) => <button key={index} type="button" onClick={() => pickSuggestion(item)} disabled={pending}>{item}</button>)}
+        </div>
+      </details>}
+    </>}
 
     {turns.length > 0 && <div className="ask-thread" ref={listRef} aria-label="Lecture Q and A">
       {turns.map(turn => <div key={turn.id} className="ask-turn">
@@ -115,20 +129,24 @@ export function AskLecture({ask, videoId, onAsk, onClear, onJumpTime, onJumpNote
 
     {error && <p className="ask-error" role="status">{error}</p>}
 
-    <form className="ask-form" onSubmit={submit}>
+    <form className="ask-form" onSubmit={submit} noValidate>
       <label htmlFor="ask-input" className="sr-only">Ask a question about this lecture</label>
       <input
         id="ask-input"
         type="text"
         value={question}
         onChange={event => setQuestion(event.currentTarget.value)}
-        placeholder="Ask anything from this lecture…"
+        placeholder="Ask about this lecture…"
         disabled={pending}
-        required
       />
-      <button type="submit" className="primary" disabled={pending || !question.trim()}>
-        {pending ? 'Asking…' : 'Ask'}
+      <button type="submit" className="primary" disabled={pending || !question.trim()} aria-label={pending ? 'Asking…' : 'Ask'} title="Send question">
+        <StudioIcon name="send" size={25} />
       </button>
     </form>
+    {footer}
+    {!privacySeen && <div className="ask-privacy-note" role="note">
+      <p>Your question and matching lecture excerpts are sent to Gemini. Screenshots stay local.</p>
+      <button type="button" onClick={dismissPrivacy}>Got it</button>
+    </div>}
   </div>;
 }

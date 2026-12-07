@@ -1,44 +1,46 @@
-import {lectureId, udemyLecturePath} from '../../domain/lecture-source.ts';
-import {readUdemyLecture, seekUdemyLecture} from '../../platform/udemy/player.ts';
-import {chapterAt, cleanRows, isTransientScriptError, makeSections, sectionAt, timestamp, videoLink} from '../../domain/transcript.ts';
-import {readChapters} from '../../platform/youtube/chapters.ts';
-import {readLecture, seekLecture} from '../../platform/youtube/player.ts';
-import {generateNotes, GEMINI_ORIGIN} from '../../platform/gemini.ts';
-import {captureFrame, usefulFrame} from '../../platform/youtube/frames.ts';
-import {deleteLectureNotes, deleteSectionRecords, HISTORY_CHANNEL, notifyHistoryChange, readHistory, writeHistory} from '../../platform/storage/history.ts';
+import { lectureId, udemyLecturePath } from '../../domain/lecture-source.ts';
+import { readUdemyLecture, seekUdemyLecture } from '../../platform/udemy/player.ts';
+import { chapterAt, cleanRows, isTransientScriptError, makeSections, sectionAt, timestamp, videoLink } from '../../domain/transcript.ts';
+import { readChapters } from '../../platform/youtube/chapters.ts';
+import { readLecture, seekLecture } from '../../platform/youtube/player.ts';
+import { generateNotes, GEMINI_ORIGIN } from '../../platform/gemini.ts';
+import { captureFrame, usefulFrame } from '../../platform/youtube/frames.ts';
+import { deleteLectureNotes, deleteSectionRecords, HISTORY_CHANNEL, notifyHistoryChange, readHistory, writeHistory } from '../../platform/storage/history.ts';
 import {
   DEFAULT_LANGUAGE, LANGUAGE_IDS, createLanguageMap, isSupportedLanguage, languageLabel,
 } from '../../domain/languages.ts';
-import {buildFlashcards, dailyDeck, reviewedToday} from '../study/revision.ts';
-import {exportLectureNotes} from '../exports/note-export.ts';
-import {checkLectureEnvironment} from '../diagnostics/self-check.ts';
-import type {Language} from '../../domain/languages.ts';
-import type {Chapter, InterviewQuestion, Lecture, NoteEdits, NoteSection, NoteTopic, QuizResult, Revision, Screenshot} from '../../domain/lecture.ts';
-import type {CaptionRow} from '../../domain/timeline.ts';
-import {asList, asRecord} from '../../domain/validation.ts';
-import type {CapturedFrame} from '../../platform/youtube/frames.ts';
-import {readRevision} from '../../platform/storage/history.ts';
-import {readCaption, readChapters as readStoredChapters, readScreenshot, readStoredEdits, readStoredSummary} from '../../platform/storage/record-values.ts';
-import type {QuizArchive} from '../study/revision.ts';
-import type {ExportOptions, ExportRequest} from '../exports/note-export.ts';
+import { buildFlashcards, dailyDeck, reviewedToday } from '../study/revision.ts';
+import { exportLectureNotes } from '../exports/note-export.ts';
+import { checkLectureEnvironment } from '../diagnostics/self-check.ts';
+import type { Language } from '../../domain/languages.ts';
+import type { Chapter, InterviewQuestion, Lecture, NoteEdits, NoteSection, NoteTopic, QuizResult, Revision, Screenshot } from '../../domain/lecture.ts';
+import type { CaptionRow } from '../../domain/timeline.ts';
+import { asList, asRecord } from '../../domain/validation.ts';
+import type { CapturedFrame } from '../../platform/youtube/frames.ts';
+import { readRevision } from '../../platform/storage/history.ts';
+import { readCaption, readChapters as readStoredChapters, readScreenshot, readStoredEdits, readStoredSummary } from '../../platform/storage/record-values.ts';
+import type { QuizArchive } from '../study/revision.ts';
+import type { ExportOptions, ExportRequest } from '../exports/note-export.ts';
 
 type Scope = 'follow' | 'all';
 type HistoryPart = readonly [string, unknown];
-type Playback = Lecture & {time: number; duration: number; paused: boolean; ended?: boolean; seeking?: boolean; ad?: boolean};
-type SavedFrame = Screenshot & {visual?: CapturedFrame['visual']};
-type SavedSummary = {status?: 'ready'; first: number; last: number; topics: NoteTopic[]; signature?: string; previous?: never};
-type Summary = SavedSummary | {status: 'pending'; previous?: SavedSummary; first?: never; last?: never; topics?: never};
+type Playback = Lecture & { time: number; duration: number; paused: boolean; ended?: boolean; seeking?: boolean; ad?: boolean };
+type SavedFrame = Screenshot & { visual?: CapturedFrame['visual'] };
+type SavedSummary = { status?: 'ready'; first: number; last: number; topics: NoteTopic[]; signature?: string; previous?: never };
+type Summary = SavedSummary | { status: 'pending'; previous?: SavedSummary; first?: never; last?: never; topics?: never };
 interface LanguageState {
   summaries: Map<number, Summary>;
   edits: Map<number, NoteEdits>;
   undo: Map<number, SavedSummary>;
   regenErrors: Map<number, string>;
-  practice: {active?: unknown; quiz: {result?: QuizResult; stale?: boolean};
-    interview: {result?: {questions: InterviewQuestion[]}; stale?: boolean}};
+  practice: {
+    active?: unknown; quiz: { result?: QuizResult; stale?: boolean };
+    interview: { result?: { questions: InterviewQuestion[] }; stale?: boolean }
+  };
   archive: QuizArchive;
   revision: Revision;
   notesClearedUntil: number;
-  failure?: {attempts: number; until: number; message: string};
+  failure?: { attempts: number; until: number; message: string };
 }
 
 interface PanelSession {
@@ -80,19 +82,21 @@ interface PanelSession {
   lastFrameSample?: number;
 }
 
-interface PanelJob {target: PanelSession; language: Language; controller: AbortController}
-interface NotesJob extends PanelJob {entryId: number; previous?: SavedSummary; apiKey: string}
+interface PanelJob { target: PanelSession; language: Language; controller: AbortController }
+interface NotesJob extends PanelJob { entryId: number; previous?: SavedSummary; apiKey: string }
 
 function restoreFrame(value: unknown): SavedFrame | undefined {
   const frame = readScreenshot(value);
   if (!frame) return undefined;
   const analysis = asRecord(asRecord(value)?.visual);
   return analysis?.pixels instanceof Uint8Array && typeof analysis.edgeRatio === 'number' &&
-    typeof analysis.flatRatio === 'number' ? {...frame, visual: {
+    typeof analysis.flatRatio === 'number' ? {
+    ...frame, visual: {
       pixels: new Uint8Array(analysis.pixels),
       edgeRatio: analysis.edgeRatio,
       flatRatio: analysis.flatRatio,
-    }} : frame;
+    }
+  } : frame;
 }
 
 function restoreStudyRecord(state: LanguageState, kind: string, id: string, value: unknown): void {
@@ -104,14 +108,14 @@ function restoreStudyRecord(state: LanguageState, kind: string, id: string, valu
   if (kind === 'revision') state.revision = readRevision(data);
   if (kind === 'practice' && Array.isArray(data.questions)) {
     if (id === 'quiz') state.practice.quiz.result = data as unknown as QuizResult;
-    if (id === 'interview') state.practice.interview.result = data as {questions: InterviewQuestion[]};
+    if (id === 'interview') state.practice.interview.result = data as { questions: InterviewQuestion[] };
   }
 }
 
 
-export {formatSelfCheckReport} from '../diagnostics/self-check.ts';
+export { formatSelfCheckReport } from '../diagnostics/self-check.ts';
 
-const VISUAL_CUE = /\b(?:slide|diagram|figure|whiteboard|chart|graph|equation|formula|code snippet|on (?:the )?(?:screen|board)|screen (?:par|pe)|board (?:par|pe))\b/i;
+const VISUAL_CUE = /\b(?:slide|diagram|figure|whiteboard|chart|graph|equation|formula|code|table|sketch|draw|look here|see here|notice|on (?:the )?(?:screen|board)|screen (?:par|pe)|board (?:par|pe)|dekho|yahan|likha)\b/i;
 const MAX_AI_JOBS = 2;
 const sessions = new Map<string, PanelSession>();
 const listeners = new Set<() => void>();
@@ -119,7 +123,7 @@ const aiJobs = new Set<NotesJob>();
 let tab: chrome.tabs.Tab | undefined;
 let session: PanelSession | undefined;
 let key: string | undefined;
-let regenJob: (PanelJob & {sectionId: number}) | undefined;
+let regenJob: (PanelJob & { sectionId: number }) | undefined;
 let reading = false;
 let refreshRequested = false;
 let retryRequested = false;
@@ -140,7 +144,7 @@ export function getSnapshot() {
 
 export function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => {listeners.delete(listener);};
+  return () => { listeners.delete(listener); };
 }
 
 function publish() {
@@ -154,9 +158,9 @@ function newLanguageState(): LanguageState {
     edits: new Map(),
     undo: new Map(),
     regenErrors: new Map(),
-    practice: {interview: {}, quiz: {}},
+    practice: { interview: {}, quiz: {} },
     archive: {},
-    revision: {cards: {}, weakTopics: {}},
+    revision: { cards: {}, weakTopics: {} },
     notesClearedUntil: -1,
   };
 }
@@ -165,15 +169,17 @@ async function restoreHistory(target: PanelSession) {
   try {
     const records = await readHistory(target.videoId);
     const captions: CaptionRow[] = [];
-    for (const {part, value} of records) {
+    for (const { part, value } of records) {
       const [kind, language, id] = part.split(':');
       const data = asRecord(value);
       if (kind === 'progress' && data) {
         target.watchedThrough = typeof data.watchedThrough === 'number' ? data.watchedThrough : 0;
         target.chapters = readStoredChapters(data.chapters);
         target.fullTranscript = Boolean(data.fullTranscript);
-        target.lecture = {id: target.videoId, title: typeof data.title === 'string' ? data.title : target.videoId,
-          duration: typeof data.duration === 'number' ? data.duration : 0, time: 0, paused: true};
+        target.lecture = {
+          id: target.videoId, title: typeof data.title === 'string' ? data.title : target.videoId,
+          duration: typeof data.duration === 'number' ? data.duration : 0, time: 0, paused: true
+        };
       } else if (kind === 'view' && data) {
         target.scope = data.scope === 'all' ? 'all' : 'follow';
         target.language = isSupportedLanguage(data.language) ? data.language : DEFAULT_LANGUAGE;
@@ -214,7 +220,7 @@ async function syncStudyData(target: PanelSession) {
   try {
     const records = await readHistory(target.videoId);
     const nextFrames = new Map<number, SavedFrame>();
-    for (const {part, value} of records) {
+    for (const { part, value } of records) {
       const [kind, language, id] = part.split(':');
       if (kind === 'frame') {
         const frame = restoreFrame(value);
@@ -245,21 +251,23 @@ async function remember(target: PanelSession, parts: readonly HistoryPart[]) {
 }
 
 function rememberView(target: PanelSession) {
-  const {language, scope, selectedChapter, autoFrames, languages} = target;
+  const { language, scope, selectedChapter, autoFrames, languages } = target;
   const practice = Object.fromEntries(LANGUAGE_IDS.map(id => [id, languages[id].practice.active]));
-  void remember(target, [['view', {language, scope, selectedChapter, autoFrames, practice}]]);
+  void remember(target, [['view', { language, scope, selectedChapter, autoFrames, practice }]]);
 }
 
 async function checkpoint(target: PanelSession) {
   if (target.savingHistory || !target.lecture) return;
-  const {title, duration} = target.lecture;
-  const progress = {title, duration, chapters: target.chapters, fullTranscript: target.fullTranscript,
-    watchedThrough: Math.ceil(target.watchedThrough)};
+  const { title, duration } = target.lecture;
+  const progress = {
+    title, duration, chapters: target.chapters, fullTranscript: target.fullTranscript,
+    watchedThrough: Math.ceil(target.watchedThrough)
+  };
   const signature = JSON.stringify(progress);
   const changes = new Map<string, string>();
   const parts: HistoryPart[] = [];
   if (signature !== target.savedProgress) parts.push(['progress', progress]);
-  for (const {start, rows} of makeSections(target.rows)) {
+  for (const { start, rows } of makeSections(target.rows)) {
     const part = 'rows:' + start;
     const serialized = JSON.stringify(rows);
     if (target.savedRows.get(part) === serialized) continue;
@@ -354,7 +362,7 @@ export async function update(retry = false) {
   const manual = retryRequested;
   retryRequested = false;
   try {
-    let [active] = await chrome.tabs.query({active: true, currentWindow: true});
+    let [active] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (revision !== tabRevision) return;
     playbackError = '';
     const url = active?.url ? new URL(active.url) : null;
@@ -407,7 +415,7 @@ export async function update(retry = false) {
     updateSources(target, snapshot);
     const previous = target.lecture;
     if (snapshot.ad) {
-      target.lecture = {...snapshot, time: previous?.time ?? 0, duration: previous?.duration ?? 0};
+      target.lecture = { ...snapshot, time: previous?.time ?? 0, duration: previous?.duration ?? 0 };
     } else {
       target.lecture = snapshot;
       if (!snapshot.seeking) target.watchedThrough = Math.max(target.watchedThrough, snapshot.time);
@@ -452,8 +460,8 @@ export async function update(retry = false) {
 
 function sectionEntries(target = session, includeSaved = false): NoteSection[] {
   if (!target?.lecture) return [];
-  const {language} = target;
-  const {summaries, edits, undo, regenErrors} = target.languages[language];
+  const { language } = target;
+  const { summaries, edits, undo, regenErrors } = target.languages[language];
   let until = target.scope === 'all' && target.fullTranscript ? Infinity : target.watchedThrough;
   if (includeSaved) {
     for (const summary of summaries.values()) until = Math.max(until, summary.last ?? summary.previous?.last ?? 0);
@@ -462,7 +470,7 @@ function sectionEntries(target = session, includeSaved = false): NoteSection[] {
   const clearedUntil = languageState?.notesClearedUntil ?? -1;
   const active = sectionAt(target.chapters, target.lecture.time).start;
   const entries = new Map<number, NoteSection>();
-  for (const {start: id, limit, chapter, rows} of makeSections(target.rows, until, target.chapters)) {
+  for (const { start: id, limit, chapter, rows } of makeSections(target.rows, until, target.chapters)) {
     const signature = JSON.stringify(rows);
     const summary = summaries.get(id);
     const edit = edits.get(id);
@@ -472,8 +480,8 @@ function sectionEntries(target = session, includeSaved = false): NoteSection[] {
     const current = target.scope === 'follow' && id === active && !clearedOut && !skippedSection;
     const state = summary?.status === 'pending' ? 'pending' :
       topics ? (topics.length ? 'ready' : 'skipped') :
-      clearedOut ? 'skipped' :
-      key ? 'waiting' : 'captions';
+        clearedOut ? 'skipped' :
+          key ? 'waiting' : 'captions';
     entries.set(id, {
       id, limit, chapter, start: rows[0].start, end: (rows.at(-1)?.start ?? rows[0].start),
       rows, frames: [], signature, state, topics, current, language,
@@ -499,7 +507,7 @@ function sectionEntries(target = session, includeSaved = false): NoteSection[] {
   }
   const entryList = [...entries.values()].sort((a, b) => a.id - b.id);
   for (const frame of [...target.frames.values()].sort((a, b) => a.start - b.start)) {
-    const {start: id, chapter} = sectionAt(target.chapters, frame.start);
+    const { start: id, chapter } = sectionAt(target.chapters, frame.start);
     let entry = entries.get(id);
     if (!entry && entryList.length) {
       const sameChapter = entryList.filter(item => item.chapter?.start === chapter?.start);
@@ -508,7 +516,7 @@ function sectionEntries(target = session, includeSaved = false): NoteSection[] {
         Math.abs(item.start - frame.start) < Math.abs(best.start - frame.start) ? item : best);
     }
     if (!entry) {
-      entry = {id, chapter, start: frame.start, end: frame.start, rows: [], frames: []};
+      entry = { id, chapter, start: frame.start, end: frame.start, rows: [], frames: [] };
       entries.set(id, entry);
       entryList.push(entry);
     }
@@ -590,8 +598,8 @@ function createView() {
     canResume: Boolean(lecture && !lecture.ad && !lecture.ended && !finished && resumeAt - lecture.time >= 5),
     emptyMessage: notesCleared ? 'Notes cleared' :
       waiting ? 'Waiting for ' + languageLabel(language) + ' notes' :
-      chapter ? 'No notes for this chapter yet' : ready ? 'No notes yet' : 'Waiting for captions',
-    flashcards: {dueCount: dailyDeck(flashcardsList, reviewedToday(state?.revision.cards)).length},
+        chapter ? 'No notes for this chapter yet' : ready ? 'No notes yet' : 'Waiting for captions',
+    flashcards: { dueCount: dailyDeck(flashcardsList, reviewedToday(state?.revision.cards)).length },
   };
 }
 
@@ -609,7 +617,7 @@ function cancelAiJobs() {
   aiJobs.clear();
 }
 
-export function isSectionEligible(item: NoteSection, {scope, ended, watchedThrough, pausedAt, activeBucket, now = Date.now()}: {
+export function isSectionEligible(item: NoteSection, { scope, ended, watchedThrough, pausedAt, activeBucket, now = Date.now() }: {
   scope: Scope; ended?: boolean; watchedThrough: number; pausedAt: number; activeBucket: number; now?: number;
 }) {
   const paused = Boolean(pausedAt && now - pausedAt >= 6000);
@@ -624,9 +632,9 @@ function summarizeReady() {
   const target = session;
   const lecture = target?.lecture;
   if (!key || !target || !lecture || lecture.ad || lecture.seeking) return;
-  const {language} = target;
+  const { language } = target;
   const state = target.languages[language];
-  const {failure, summaries} = state;
+  const { failure, summaries } = state;
   if (failure && (!failure.until || Date.now() < failure.until)) return;
 
   const limit = failure ? 1 : MAX_AI_JOBS;
@@ -659,9 +667,9 @@ function summarizeReady() {
     const controller = new AbortController();
     const current = summaries.get(entry.id);
     const previous = current?.status === 'pending' ? current.previous : current;
-    const job = {target, language, entryId: entry.id, previous, controller, apiKey: key};
+    const job = { target, language, entryId: entry.id, previous, controller, apiKey: key };
     aiJobs.add(job);
-    summaries.set(entry.id, {status: 'pending', previous});
+    summaries.set(entry.id, { status: 'pending', previous });
     started = true;
     void runAiJob(job, entry, previousHeadings);
   }
@@ -669,9 +677,9 @@ function summarizeReady() {
 }
 
 async function runAiJob(job: NotesJob, entry: NoteSection, previousHeadings: string[]) {
-  const {target, language, previous, controller} = job;
+  const { target, language, previous, controller } = job;
   const state = target.languages[language];
-  const {summaries} = state;
+  const { summaries } = state;
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
@@ -680,7 +688,7 @@ async function runAiJob(job: NotesJob, entry: NoteSection, previousHeadings: str
   try {
     const topics = await generateNotes(job.apiKey, entry.rows, previousHeadings, controller.signal, entry.chapter?.title, language);
     if (!controller.signal.aborted) {
-      const summary = {topics, signature: entry.signature, first: entry.rows[0].start, last: (entry.rows.at(-1)?.start ?? entry.start)};
+      const summary = { topics, signature: entry.signature, first: entry.rows[0].start, last: (entry.rows.at(-1)?.start ?? entry.start) };
       summaries.set(entry.id, summary);
       void remember(target, [['notes:' + language + ':' + entry.id, summary]]);
       state.failure = undefined;
@@ -697,8 +705,8 @@ async function runAiJob(job: NotesJob, entry: NoteSection, previousHeadings: str
       const silentRetry = autoRetry && attempts === 1;
       const message = timedOut ? 'Gemini is responding slowly.' :
         error instanceof TypeError ? 'Could not reach Gemini.' :
-        error instanceof SyntaxError ? 'Gemini returned an incomplete response.' :
-        error instanceof Error ? error.message : 'Could not generate notes.';
+          error instanceof SyntaxError ? 'Gemini returned an incomplete response.' :
+            error instanceof Error ? error.message : 'Could not generate notes.';
       const visibleMessage = silentRetry ? '' : autoRetry ? message + ' Retrying automatically.' : message;
       state.failure = {
         attempts,
@@ -733,7 +741,7 @@ async function saveSessionKey(newKey: string) {
   try {
     const storage = globalThis.chrome?.storage?.session;
     if (!storage) return false;
-    await storage.set({geminiKey: newKey});
+    await storage.set({ geminiKey: newKey });
     return true;
   } catch {
     return false;
@@ -759,8 +767,11 @@ export async function takeFrame(manual = false) {
     return;
   }
   const saved = [...target.frames.values()];
-  if (!manual && (!target.autoFrames || lecture.ended || Date.now() - target.frameAttemptAt < 14000 ||
-      saved.length >= 40 || saved.some(frame => Math.abs(frame.start - lecture.time) < 45))) return;
+  const activeSection = sectionAt(target.chapters, lecture.time);
+  const sectionHasFrame = saved.some(frame => sectionAt(target.chapters, frame.start).start === activeSection.start);
+  const minTimeGap = sectionHasFrame ? 20 : 5;
+  if (!manual && (!target.autoFrames || lecture.ended || Date.now() - target.frameAttemptAt < 7000 ||
+    saved.length >= 120 || saved.some(frame => Math.abs(frame.start - lecture.time) < minTimeGap))) return;
   if (!manual && lecture.paused && target.lastFrameSample === lecture.time) return;
 
   target.frameBusy = true;
@@ -778,8 +789,9 @@ export async function takeFrame(manual = false) {
       const visualCue = target.rows.some(row => row.start <= captured.start + 1 &&
         row.start >= captured.start - 12 && VISUAL_CUE.test(row.text));
       const chapter = chapterAt(target.chapters, captured.start);
-      const overview = captured.start - (chapter?.start ?? 0) >= 12 && !saved.some(frame =>
-        Math.abs(frame.start - captured.start) < 120 && chapterAt(target.chapters, frame.start) === chapter);
+      const capturedSection = sectionAt(target.chapters, captured.start);
+      const capturedSectionHasFrame = saved.some(frame => sectionAt(target.chapters, frame.start).start === capturedSection.start);
+      const overview = !capturedSectionHasFrame && (captured.start - capturedSection.start >= 2 || captured.start >= 2);
       if (!manual && !usefulFrame(captured, saved, visualCue, overview)) return;
       const id = Math.floor(captured.start);
       target.frames.set(id, captured);
@@ -796,7 +808,7 @@ export async function takeFrame(manual = false) {
     if (isTransientScriptError(error)) {
       console.warn(error);
     } else if (/activeTab|all_urls|permission/i.test(error instanceof Error ? error.message : String(error))) {
-      target.frameStatus = 'For screenshots, open Lecture Notes from Chrome’s toolbar on the video tab.';
+      target.frameStatus = 'For screenshots, open NoteStream from Chrome’s toolbar on the video tab.';
     } else if (manual) {
       target.frameStatus = 'Could not capture this video frame. Try again when the video is ready.';
     }
@@ -818,7 +830,7 @@ export async function connect(value: string) {
   connecting = true;
   publish();
   try {
-    if (!await chrome.permissions.request({origins: [GEMINI_ORIGIN]})) {
+    if (!await chrome.permissions.request({ origins: [GEMINI_ORIGIN] })) {
       feedback = 'Allow access to Gemini to connect.';
       return false;
     }
@@ -882,7 +894,7 @@ export async function jumpTo(start: number, followPlayback = false) {
   const moved = await (path ? seekUdemyLecture(target.tabId, path, start) :
     seekLecture(target.tabId, target.videoId, start)).catch(() => false);
   if (!moved) {
-    await chrome.tabs.create({url: videoLink(target.videoId, start)});
+    await chrome.tabs.create({ url: videoLink(target.videoId, start) });
     return;
   }
   if (session !== target) return;
@@ -932,7 +944,7 @@ function getOrCreateEdits(state: LanguageState, sectionId: number): Required<Not
   const existing = state.edits.get(sectionId);
   return {
     userLines: existing?.userLines ? [...existing.userLines] : [],
-    ratings: existing?.ratings ? {...existing.ratings} : {},
+    ratings: existing?.ratings ? { ...existing.ratings } : {},
     locked: Boolean(existing?.locked),
   };
 }
@@ -946,9 +958,9 @@ export function saveUserNote(sectionId: number, afterTopic: number, text: string
   if (!state || !clean) return;
   const edits = getOrCreateEdits(state, sectionId);
   if (noteId) {
-    edits.userLines = edits.userLines.map(line => (line.id === noteId ? {...line, text: clean} : line));
+    edits.userLines = edits.userLines.map(line => (line.id === noteId ? { ...line, text: clean } : line));
   } else {
-    edits.userLines.push({id: crypto.randomUUID(), text: clean, afterTopic, createdAt: Date.now()});
+    edits.userLines.push({ id: crypto.randomUUID(), text: clean, afterTopic, createdAt: Date.now() });
   }
   edits.locked = true;
   state.edits.set(sectionId, edits);
@@ -969,12 +981,12 @@ export function deleteUserNote(sectionId: number, noteId: string) {
   publish();
 }
 
-export async function runSelfCheck({timeoutMs = 3000} = {}) {
+export async function runSelfCheck({ timeoutMs = 3000 } = {}) {
   if (selfCheckBusy) return selfCheckReport;
   selfCheckBusy = true;
   publish();
   try {
-    selfCheckReport = await checkLectureEnvironment({target: session, tab, hasGeminiKey: Boolean(key), timeoutMs});
+    selfCheckReport = await checkLectureEnvironment({ target: session, tab, hasGeminiKey: Boolean(key), timeoutMs });
     return selfCheckReport;
   } finally {
     selfCheckBusy = false;
@@ -994,7 +1006,7 @@ export function rateTopic(sectionId: number, topicIndex: number, rating: 'good' 
   if (current?.rating === rating && (rating !== 'bad' || (current.reason || '') === reason)) {
     delete edits.ratings[keyName];
   } else {
-    edits.ratings[keyName] = rating === 'bad' && reason ? {rating, reason} : {rating};
+    edits.ratings[keyName] = rating === 'bad' && reason ? { rating, reason } : { rating };
     if (rating === 'good') edits.locked = true;
   }
   state.edits.set(sectionId, edits);
@@ -1024,7 +1036,7 @@ export async function regenerateSection(sectionId: number, hint = '') {
   const current = state.summaries.get(sectionId);
   const previousSummary = current?.status === 'pending' ? current.previous : current;
   const controller = new AbortController();
-  const job = {target, language, sectionId, controller};
+  const job = { target, language, sectionId, controller };
   regenJob = job;
   state.regenErrors.delete(sectionId);
   publish();
@@ -1049,7 +1061,7 @@ export async function regenerateSection(sectionId: number, hint = '') {
       const edits = state.edits.get(sectionId);
       const parts: HistoryPart[] = [['notes:' + language + ':' + sectionId, summary]];
       if (edits && Object.keys(edits.ratings ?? {}).length) {
-        const nextEdits = {...edits, ratings: {}};
+        const nextEdits = { ...edits, ratings: {} };
         state.edits.set(sectionId, nextEdits);
         parts.push(['edits:' + language + ':' + sectionId, nextEdits]);
       }
@@ -1063,7 +1075,7 @@ export async function regenerateSection(sectionId: number, hint = '') {
     if (!controller.signal.aborted || timedOut) {
       const message = timedOut ? 'Regenerate timed out. Kept previous notes.' :
         error instanceof TypeError ? 'Could not reach Gemini. Kept previous notes.' :
-        (error instanceof Error ? error.message : 'Could not regenerate notes.') + ' Kept previous notes.';
+          (error instanceof Error ? error.message : 'Could not regenerate notes.') + ' Kept previous notes.';
       state.regenErrors.set(sectionId, message);
     }
   } finally {
@@ -1119,7 +1131,7 @@ export async function deleteSection(sectionId: number) {
   const signature = existing?.signature || (existing?.rows?.length ? JSON.stringify(existing.rows) : '');
   const first = existing?.rows?.[0]?.start ?? existing?.start ?? sectionId;
   const last = existing?.rows?.at(-1)?.start ?? existing?.end ?? sectionId;
-  const skippedSummary = {topics: [], signature, first, last};
+  const skippedSummary = { topics: [], signature, first, last };
   state.summaries.set(sectionId, skippedSummary);
   if (state.practice.quiz.result) state.practice.quiz.stale = true;
   if (state.practice.interview.result) state.practice.interview.stale = true;
@@ -1187,24 +1199,7 @@ export async function exportNotes(request: ExportRequest, chapterOnly: boolean, 
   }
 }
 
-export async function openLibrary() {
-  const api = globalThis.chrome;
-  if (!api?.runtime?.getURL || !api?.tabs?.create) return;
-  const url = api.runtime.getURL('library.html');
-  try {
-    const existing = await api.tabs.query?.({url});
-    if (existing?.[0]?.id !== undefined) {
-      await api.tabs.update(existing[0].id, {active: true});
-      if (existing[0].windowId != null) await api.windows?.update?.(existing[0].windowId, {focused: true});
-      return;
-    }
-  } catch {
-    // Fallback to creating a new tab when query is unavailable.
-  }
-  await api.tabs.create({url});
-}
-
-export async function openStudy(studyTab = 'ask') {
+export async function openStudy(studyTab = 'notes') {
   const api = globalThis.chrome;
   if (!api?.runtime?.getURL || !api?.tabs?.create) return;
   const baseUrl = api.runtime.getURL('study.html');
@@ -1214,16 +1209,16 @@ export async function openStudy(studyTab = 'ask') {
   if (studyTab) params.set('tab', studyTab);
   const url = baseUrl + '?' + params.toString();
   try {
-    const existing = await api.tabs.query?.({url: baseUrl + '*'});
+    const existing = await api.tabs.query?.({ url: baseUrl + '*' });
     if (existing?.[0]?.id !== undefined) {
-      await api.tabs.update(existing[0].id, {url, active: true});
-      if (existing[0].windowId != null) await api.windows?.update?.(existing[0].windowId, {focused: true});
+      await api.tabs.update(existing[0].id, { url, active: true });
+      if (existing[0].windowId != null) await api.windows?.update?.(existing[0].windowId, { focused: true });
       return;
     }
   } catch {
     // Fallback to creating a new Study tab.
   }
-  await api.tabs.create({url});
+  await api.tabs.create({ url });
 }
 
 export function startPanel() {
@@ -1271,7 +1266,7 @@ export function startPanel() {
   }
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(HISTORY_CHANNEL) : null;
   if (channel) {
-    channel.onmessage = ({data}) => {
+    channel.onmessage = ({ data }) => {
       const id = data?.videoId;
       if (!id) return;
       if (data.type === 'study-updated' || data.type === 'revision-updated' || data.type === 'frames-cleared') {
