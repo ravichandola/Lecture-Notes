@@ -1,4 +1,4 @@
-import {DEFAULT_LANGUAGE} from '../../domain/languages.ts';
+import {DEFAULT_LANGUAGE, matchesNoteLanguage} from '../../domain/languages.ts';
 import type {AnswerSegment, AskTurn, InterviewQuestion, NoteReference, NoteTopic, QuizQuestion} from '../../domain/lecture.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
 import {askLecture, explainSlideWithGemini, generateChaptersWithGemini, generateNotes, generatePractice, transformTextWithGemini, translateTextWithGemini} from '../gemini.ts';
@@ -51,13 +51,24 @@ export async function generateSectionNotes({
   hint?: string;
 }): Promise<NoteTopic[]> {
   const {engine, geminiKey: key} = await resolveExecutionEngine(geminiKey);
-  if (engine === 'gemini' && key) {
-    return generateNotes(key, rows, previousHeadings, signal, chapterTitle, language, hint);
+  const run = (languageRetry: boolean) => {
+    if (engine === 'gemini' && key) return generateNotes(key, rows, previousHeadings, signal, chapterTitle, language, hint, languageRetry);
+    if (engine === 'chrome') return generateNotesWithNano(rows, previousHeadings, signal, chapterTitle, language, hint, languageRetry);
+    throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
+  };
+  const topics = await run(false);
+  // Models occasionally answer in English despite the instruction (most often right after a language
+  // switch, when captions are English). Check the prose and retry once with an explicit correction.
+  if (topics.length && !matchesNoteLanguage(topicsText(topics), language) && !signal?.aborted) {
+    const retried = await run(true);
+    if (retried.length && matchesNoteLanguage(topicsText(retried), language)) return retried;
   }
-  if (engine === 'chrome') {
-    return generateNotesWithNano(rows, previousHeadings, signal, chapterTitle, language, hint);
-  }
-  throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
+  return topics;
+}
+
+function topicsText(topics: readonly NoteTopic[]) {
+  return topics.flatMap(topic => [topic.heading, topic.explanation, topic.takeaway ?? '', topic.example ?? '',
+    ...topic.points.map(point => point.text)]).join(' ');
 }
 
 export async function answerLectureQuestion({

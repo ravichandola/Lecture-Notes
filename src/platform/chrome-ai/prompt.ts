@@ -232,6 +232,7 @@ export async function generateNotesWithNano(
   chapterTitle?: string,
   language: string = DEFAULT_LANGUAGE,
   hint = '',
+  languageRetry = false,
 ): Promise<NoteTopic[]> {
   if (!rows.length) return [];
   const sourceRows = language === 'english'
@@ -246,6 +247,7 @@ export async function generateNotesWithNano(
     'Write 1 focused topic (2 only if clearly distinct). Use **bold** for key concepts and `backticks` for code/values.',
     'Cite supporting input cue IDs (`0`, `1`, ...). Return empty `topics` if there is no learning content.',
     langInstruction,
+    languageRetry ? `Your previous answer was not written in ${getLanguage(language).label}. Write every field in ${getLanguage(language).label}.` : '',
     hint ? `Focus preference: ${bounded(hint, 160)}` : '',
   ].filter(Boolean).join('\n\n');
 
