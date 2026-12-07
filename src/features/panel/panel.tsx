@@ -1,3 +1,4 @@
+import {ThemeGallery} from '../../ui/theme-gallery.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LANGUAGES, LANGUAGE_IDS, getLanguage, isSupportedLanguage } from '../../domain/languages.ts';
@@ -941,6 +942,7 @@ function Panel() {
     <header className="app-header" ref={headerRef}>
       <div className="brand"><BrandMark size={34} /><h1>NoteStream</h1></div>
       <div className="header-actions">
+        <ThemeGallery comfort={comfort} />
         <button id="theme-toggle" className="icon-button theme-button" type="button" onClick={comfort.cycleQuickTheme}
           aria-label={'Cycle theme (current: ' + comfort.resolvedTheme + ')'}
           title={'Theme: ' + comfort.resolvedTheme + ' (click to cycle)'}>

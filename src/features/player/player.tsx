@@ -1,3 +1,4 @@
+import {ThemeGallery} from '../../ui/theme-gallery.tsx';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {CSSProperties} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -16,7 +17,7 @@ import {HISTORY_CHANNEL, deleteLecture, listLectures, notifyHistoryChange, readH
 import type {LectureSummary} from '../../platform/storage/history.ts';
 import {readCaption, readChapters, readScreenshot} from '../../platform/storage/record-values.ts';
 import {BrandMark} from '../../ui/brand-icon.tsx';
-import {useTheme} from '../../ui/theme.ts';
+import {useReadingComfort} from '../../ui/theme.ts';
 import {PlayerIcon} from './player-icons.tsx';
 import {PlayerSettingsMenu} from './player-settings-menu.tsx';
 import {Scrubber} from './scrubber.tsx';
@@ -135,7 +136,8 @@ async function persistTranscriptRows(
 }
 
 function LocalPlayerApp() {
-  const [theme, toggleTheme] = useTheme();
+  const comfort = useReadingComfort();
+  const {resolvedTheme: theme, cycleQuickTheme: toggleTheme} = comfort;
   const initialParams = useRef(new URLSearchParams(location.search));
   const requestedVideoId = localLectureId(initialParams.current.get('video') ?? '') ?? '';
   const initialSeek = Math.max(0, Number(initialParams.current.get('t') ?? '0') || 0);
@@ -973,6 +975,7 @@ function LocalPlayerApp() {
         </div>
       </div>
       <div className="player-header-actions">
+        <ThemeGallery comfort={comfort} />
         {videoUrl && (
           <button
             id="player-back-home"

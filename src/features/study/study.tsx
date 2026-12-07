@@ -1,3 +1,4 @@
+import {ThemeGallery} from '../../ui/theme-gallery.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
@@ -21,7 +22,7 @@ import {
   buildFlashcards, exportAnkiTsv, dailyDeck, reviewedToday, listWeakTopics, quizMissParts, recordQuizWeakTopics, rateRevision, sortReviewDeck,
   resolveTopic,
 } from './revision.ts';
-import { useTheme } from '../../ui/theme.ts';
+import { useReadingComfort } from '../../ui/theme.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import { StudyIllustration, StudioIcon } from './studio-art.tsx';
 import type { StudioIconName } from './studio-art.tsx';
@@ -102,7 +103,8 @@ function parseStudyRecords(videoId: string, records: HistoryRecord[], preferredL
 }
 
 function StudyApp() {
-  const [theme, toggleTheme] = useTheme();
+  const comfort = useReadingComfort();
+  const {resolvedTheme: theme, cycleQuickTheme: toggleTheme} = comfort;
   const initialParams = useMemo(() => new URLSearchParams(location.search), []);
   const savedWorkspace = useMemo(readWorkspace, []);
   const initialTab = TABS.find(t => t.id === (initialParams.get('tab') || savedWorkspace.tab))?.id ?? 'notes';
@@ -635,6 +637,7 @@ function StudyApp() {
         <h1><span className="studio-brand-name">NoteStream <span className="studio-brand-slash">/</span> </span><span className="studio-brand-title">Study Studio</span></h1>
       </div>
       <div className="header-actions">
+        <ThemeGallery comfort={comfort} />
         <button className="icon-button theme-button" type="button" onClick={toggleTheme}
           aria-label={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}
           title={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}>
