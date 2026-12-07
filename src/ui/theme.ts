@@ -1,3 +1,4 @@
+import {resolveSkin} from './seasonal-calendar.ts';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {extensionApi} from '../platform/extension-api.ts';
@@ -64,7 +65,7 @@ let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function applyReadingPrefs(prefs: ReadingPrefs, {animateTheme = false} = {}) {
   const root = document.documentElement;
-  const resolved = resolveTheme(prefs.theme, prefs.autoMethod);
+  const resolved = resolveSkin(prefs) ? 'dark' : resolveTheme(prefs.theme, prefs.autoMethod);
   const reduced = Boolean(prefs.reduceMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   if (animateTheme && !reduced && root.dataset.theme && root.dataset.theme !== resolved) {
     root.dataset.themeAnimate = 'true';
@@ -131,18 +132,23 @@ export function useReadingComfort() {
   }, [prefs]);
 
   useEffect(() => {
-    if (prefs.theme !== 'auto') return;
-    if (prefs.autoMethod === 'system') {
+    if (prefs.theme !== 'auto' && !prefs.seasonal) return;
+    if (prefs.autoMethod === 'system' && !prefs.seasonal) {
       const mq = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
       if (!mq?.addEventListener) return;
       const onChange = () => setResolvedTheme(applyReadingPrefs(prefs, {animateTheme: true}));
       mq.addEventListener('change', onChange);
       return () => mq.removeEventListener('change', onChange);
     }
-    const timer = setInterval(() => {
-      setResolvedTheme(applyReadingPrefs(prefs, {animateTheme: true}));
-    }, 10 * 60 * 1000);
-    return () => clearInterval(timer);
+    const refresh = () => setResolvedTheme(applyReadingPrefs(prefs, {animateTheme: true}));
+    const timer = setInterval(refresh, 60 * 1000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [prefs]);
 
   useEffect(() => {
@@ -194,12 +200,12 @@ export function useReadingComfort() {
 
   const setThemeMode = useCallback((theme: Theme) => {
     const label = theme === 'auto' ? 'Auto' : theme[0].toUpperCase() + theme.slice(1);
-    updatePrefs(prev => ({...prev, theme, skin: null}), {message: 'Theme changed to ' + label});
+    updatePrefs(prev => ({...prev, theme, skin: null, seasonal: false, seasonalPinned: false}), {message: 'Theme changed to ' + label});
   }, [updatePrefs]);
 
   const setAutoMethod = useCallback((autoMethod: AutoMethod) => {
     const label = autoMethod === 'system' ? 'System appearance' : 'Time of day';
-    updatePrefs(prev => ({...prev, theme: 'auto', autoMethod, skin: null}), {message: 'Auto theme set to ' + label});
+    updatePrefs(prev => ({...prev, theme: 'auto', autoMethod, skin: null, seasonal: false, seasonalPinned: false}), {message: 'Auto theme set to ' + label});
   }, [updatePrefs]);
 
   const stepFontSize = useCallback((delta: number) => {
@@ -234,7 +240,7 @@ export function useReadingComfort() {
       const resolved = resolveTheme(prev.theme, prev.autoMethod);
       const next = resolved === 'light' ? 'sepia' : resolved === 'sepia' ? 'dark' : 'light';
       setAnnouncement('Theme changed to ' + next[0].toUpperCase() + next.slice(1));
-      return {...prev, theme: next, skin: null};
+      return {...prev, theme: next, skin: null, seasonal: false, seasonalPinned: false};
     });
   }, [updatePrefs]);
 
