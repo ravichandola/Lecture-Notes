@@ -53,7 +53,7 @@ Helper: [tests/helpers/mock-env.js](../tests/helpers/mock-env.js) `installMockEn
 | `study-studio.e2e.test.js`, `study-language.e2e.test.js`, `cross-page-language.e2e.test.js` | Studio tabs and language switching across pages |
 | `local-player.e2e.test.js` | Local video player |
 | `chrome-ai.e2e.test.js` | Built-in AI path with stubbed globals |
-| `themes`, `theme-fx`, `theme-moments`, `theme-contrast` | Skins, ambient FX, celebrations, WCAG AA contrast over live scenes (writes images/reports into `output/`) |
+| `themes`, `theme-fx`, `theme-moments`, `theme-contrast` | Skins, ambient FX, celebrations, WCAG AA contrast over live scenes (writes images/reports into `output/`, git-ignored) |
 
 [tests/e2e/fixtures.js](../tests/e2e/fixtures.js) builds a fake YouTube watch page (`watchHtml`) with player, transcript and chapter markers, launches Chromium with the extension loaded from the repo root, and routes `youtube.com` + Gemini requests to fixtures.
 
@@ -63,7 +63,7 @@ Helper: [tests/helpers/mock-env.js](../tests/helpers/mock-env.js) `installMockEn
 
 ## 11.6 Manual release checklist
 
-Automated tests use fixtures; before a release also check against live sites (see [PROJECT_HANDOFF.md → Manual release checks](../PROJECT_HANDOFF.md#manual-release-checks)):
+Automated tests use fixtures; before a release also check against live sites (see [project-handoff.md → Manual release checks](project-handoff.md#manual-release-checks)):
 
 1. Reopen a saved lecture after updating: notes per language, quiz answers, screenshots, review state, **Resume at**.
 2. Live YouTube with and without chapters: chapter picker, auto-scroll, pause, seek, ads, **Follow playback**.

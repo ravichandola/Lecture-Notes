@@ -51,8 +51,6 @@ LectureNotes/
 ├── player.html              # Local video player→ build/player.js
 ├── pdf-preview.html         # PDF print preview → build/print.js
 ├── library.html             # Legacy URL: redirects to study.html
-├── print.html, print.js,    # Legacy compatibility shims (old PDF jobs / imports)
-│   cards.js, history.js, panel.css
 ├── extension/
 │   ├── background.js        # (built) service worker: opens side panel on toolbar click
 │   ├── theme-init.js        # (built) runs before paint to avoid theme flash
@@ -80,10 +78,11 @@ LectureNotes/
 │   └── extension/           # Sources for background.js and theme-init.js
 ├── scripts/build.mjs        # Build + package script
 ├── tests/                   # Node unit tests + tests/e2e Playwright tests + fixtures
+├── docs/                    # Developer docs (HLD, LLD, testing, handoff)
 ├── icons/, store-assets/    # Icons and Chrome Web Store images
-├── output/                  # Screenshots/reports produced by e2e runs (not shipped)
-├── HinglishTeacher/LectureNotes/  # OLD v1.2 prototype (plain JS). Not built, not shipped.
-└── NoteStream-Chrome-2.0.2.zip    # Packaged release artifact
+├── README.md, PRIVACY.md    # User guide and privacy policy
+├── output/                  # (git-ignored) screenshots/reports from e2e runs
+└── dist/                    # (git-ignored) release ZIP from `npm run package`
 ```
 
 ### Dependency direction (important)

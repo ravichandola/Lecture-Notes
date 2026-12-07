@@ -31,7 +31,7 @@ test('Study Studio settings, question shortcuts, keyboard tabs and responsive th
     const url = new URL('/study.html?video=studio-fixture&lang=hinglish&tab=ask', worker.url()).href;
     await page.goto(url);
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./history.js');
+      const { writeHistory } = await import('./build/history.js');
       await chrome.storage.local.set({ lectureNotesComfort: { theme: 'light' } });
       await chrome.storage.session.remove('geminiKey');
       await writeHistory('studio-fixture', [
@@ -116,7 +116,7 @@ test('Unified Studio preserves library search, notes exports, saved study state 
     const base = new URL('/study.html', worker.url()).href;
     await page.goto(base);
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./history.js');
+      const { writeHistory } = await import('./build/history.js');
       await chrome.storage.local.set({ lectureNotesComfort: { theme: 'light' } });
       const notes = (heading, explanation) => ({ first: 0, last: 30, topics: [{ heading, explanation, caption: { start: 0 }, terms: [{ term: heading, meaning: explanation }] }] });
       for (const [id, title, heading] of [['neural', 'Introduction to Neural Networks — Stanford CME295 Transformers & LLMs | Autumn 2026 | Lecture 2 — Large Language Models', 'Neuron'], ['python', 'Python Functions and Scope', 'Closure']]) {

@@ -36,7 +36,7 @@ Then in Chrome:
 | `npm run typecheck` | `tsc --project tsconfig.json` (strict, `noEmit`) |
 | `npm test` | `node --test tests/*.test.js` (fast, no browser) |
 | `npm run test:e2e` | `node --test tests/e2e/*.test.js` (launches Chromium with the unpacked extension) |
-| `npm run package` | Build + write `NoteStream-Chrome-<version>.zip` (manifest at ZIP root, Web Store ready) |
+| `npm run package` | Build + write `dist/NoteStream-Chrome-<version>.zip` (manifest at ZIP root, Web Store ready) |
 | `npm run verify` | typecheck → build → test → test:e2e → package. **Run before every PR.** CI runs exactly this. |
 
 ## How the build works
@@ -58,7 +58,7 @@ flowchart LR
     BUILD --> STAGE["Staged install:<br/>write to .staging-*, publish<br/>shared chunks first, then entries,<br/>delete stale chunks"]
     EXT --> STAGE
     BORT --> STAGE
-    STAGE -. "--package" .-> ZIP["NoteStream-Chrome-x.y.z.zip"]
+    STAGE -. "--package" .-> ZIP["dist/NoteStream-Chrome-x.y.z.zip"]
 ```
 
 Key points in [scripts/build.mjs](../scripts/build.mjs):

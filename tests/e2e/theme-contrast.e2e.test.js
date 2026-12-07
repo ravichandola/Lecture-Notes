@@ -102,7 +102,7 @@ test('every theme keeps AA text contrast over its animated scene on player, pane
     const player = await context.newPage();
     await player.goto(base + '/player.html');
     await player.evaluate(async () => {
-      const { writeHistory } = await import('./history.js');
+      const { writeHistory } = await import('./build/history.js');
       const rows = Array.from({ length: 12 }, (_, i) => ({ start: i * 10, duration: 10, text: 'Hash maps give constant average lookup ' + i }));
       const topic = (start, heading) => ({ heading, caption: { start }, explanation: '**Hash maps** store `key → value` pairs and give O(1) average lookup.',
         points: [{ text: 'Collisions are handled by chaining or probing.', evidence: { start } }], takeaway: 'Pick a good hash function.' });

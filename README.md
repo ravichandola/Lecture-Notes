@@ -2,7 +2,7 @@
 
 Lecture Notes is a desktop Chrome extension for learning from YouTube and Udemy lectures. Keep its side panel open while the video plays to collect captions, generate timestamped notes with Gemini, and capture useful frames. You can return to saved lectures, practice in Study Studio, and export what you have collected.
 
-[Developer handoff and architecture](PROJECT_HANDOFF.md) · [Full developer documentation (HLD + LLD with diagrams)](docs/README.md)
+[Developer handoff and architecture](docs/project-handoff.md) · [Full developer documentation (HLD + LLD with diagrams)](docs/README.md)
 
 ## Contents
 
@@ -256,7 +256,7 @@ On YouTube, open **Note settings → Self-check** to run nine read-only checks c
 | Auto-scroll did not move | Return to **Follow playback** after manual scrolling or chapter browsing. The panel continues following as captions or a ready note become available. |
 | Screenshots are missing | Open the extension from its toolbar icon on the active YouTube or Udemy lecture tab. Keep the player visible, try **Screenshot** at the desired moment, and check **Auto screenshots** under Note settings. |
 | Saved lecture seems missing | Check the original unpacked installation, Chrome profile and video. Open **Library → Refresh** to reload the saved index. |
-| **This export has expired** or an older `print.js` import error | Update the complete unpacked extension folder, reload it, close the older preview, then start a fresh export. Current PDF exports open `pdf-preview.html`. |
+| **This export has expired** | Update the complete unpacked extension folder, reload it, close the older preview, then start a fresh export. Current PDF exports open `pdf-preview.html`. |
 | Flashcards are empty or there are no cards due | Generate notes or grade a quiz to build the deck. If Due is empty, check **All**, the daily count, or the next review day. |
 
 ## Privacy and local storage
@@ -280,4 +280,4 @@ npm ci
 npm run build
 ```
 
-Load or reload the folder containing `manifest.json` in Chrome. `npm run package` creates an installable ZIP. `npm run verify` runs strict TypeScript checks, the build, local tests, Playwright Chromium tests and packaging in sequence. See the [developer handoff](PROJECT_HANDOFF.md) for file locations, the storage schema, and verification details.
+Load or reload the folder containing `manifest.json` in Chrome. `npm run package` creates an installable ZIP in `dist/`. `npm run verify` runs strict TypeScript checks, the build, local tests, Playwright Chromium tests and packaging in sequence. See the [developer handoff](docs/project-handoff.md) for file locations, the storage schema, and verification details.

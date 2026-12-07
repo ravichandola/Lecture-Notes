@@ -266,7 +266,7 @@ test('FC5 and FC7 offline keyboard review, mastery, TSV download and language-is
     const url = new URL('/study.html?video=offline&lang=english&tab=flashcards', worker.url()).href;
     await page.goto(url);
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./history.js');
+      const { writeHistory } = await import('./build/history.js');
       const notes = { first: 3, last: 3, topics: [{ heading: 'Maps', caption: { start: 3 }, terms: [{ term: 'Hash', meaning: 'Index' }] }] };
       await writeHistory('offline', [['notes:english:0', notes], ['notes:hinglish:0', notes]]);
     });
@@ -314,7 +314,7 @@ test('flashcards keep a missed quiz after Retake, show its visual and retry with
     const url = new URL('/study.html?video=retry&lang=english&tab=quiz', worker.url()).href;
     await page.goto(url);
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./history.js');
+      const { writeHistory } = await import('./build/history.js');
       await writeHistory('retry', [
         ['notes:english:0', {
           first: 4, last: 4, topics: [{
@@ -373,7 +373,7 @@ test('notes scroll to the cited topic during playback and resume after manual sc
     await panel.setViewportSize({ width: 380, height: 540 });
     await panel.goto(new URL('/panel.html', worker.url()).href);
     await panel.evaluate(async () => {
-      const { writeHistory } = await import('./history.js');
+      const { writeHistory } = await import('./build/history.js');
       const topic = (heading, start) => ({
         heading, caption: { start, text: heading }, points: [],
         explanation: Array(50).fill('A detailed discussion of the concept.').join(' ')

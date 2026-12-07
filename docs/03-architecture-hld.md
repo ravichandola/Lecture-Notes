@@ -188,7 +188,7 @@ Full schema: [Storage & sync](06-lld-storage.md).
 | **Append-only, part-keyed records** | Each piece of a lecture is its own IndexedDB record, so writes are small and concurrent pages rarely conflict. Progress writes merge `watchedThrough` with `max`. |
 | **Model output is never trusted** | JSON schema in the request + decoder/validator on the response + cue-ID check + language check. |
 | **Graceful degradation** | No key → Chrome AI; no Chrome AI → captions/screenshots/flashcards still work. No transcript → rolling captions. No canvas readback → `captureVisibleTab`. |
-| **Legacy URLs kept forever** | `print.html`, `print.js`, `cards.js`, `history.js`, `panel.css`, `library.html` keep old bookmarks and old PDF jobs working. |
+| **Stable page URLs** | `panel.html`, `study.html`, `player.html`, `pdf-preview.html` stay at the extension root because saved notes link to them; `library.html` redirects old bookmarks to `study.html`. |
 
 ## 3.8 Deployment
 
@@ -196,7 +196,7 @@ Full schema: [Storage & sync](06-lld-storage.md).
 flowchart LR
     Dev["Developer"] -- "git push / PR" --> GH["GitHub"]
     GH -- "Actions: ci.yml" --> CI["ubuntu-latest<br/>Node 22, npm ci,<br/>playwright chromium,<br/>npm run verify"]
-    Dev -- "npm run package" --> ZIP["NoteStream-Chrome-x.y.z.zip"]
+    Dev -- "npm run package" --> ZIP["dist/NoteStream-Chrome-x.y.z.zip"]
     ZIP -- "upload" --> CWS["Chrome Web Store"]
     ZIP -- "unzip + Load unpacked" --> Users["Side-loaded users"]
 ```

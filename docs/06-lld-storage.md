@@ -153,4 +153,4 @@ flowchart TD
 1. Database name `lecture-notes`, version `1`, store names and keyPath are part of every user's saved data. A schema change needs an `onupgradeneeded` migration that keeps old records.
 2. Part key formats above are a public contract between panel, studio, player and exports.
 3. The extension ID (= unpacked folder for side-loaded installs) is the IndexedDB origin. Moving folders loses data.
-4. Legacy entry URLs (`print.html`, `history.js`, `cards.js`, `library.html`, `panel.css`) must keep working.
+4. Page URLs (`panel.html`, `study.html`, `player.html`, `pdf-preview.html`, `library.html`) must stay at the extension root.

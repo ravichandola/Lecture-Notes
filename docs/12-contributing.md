@@ -12,7 +12,7 @@
 | 6 | Async work in the panel checks `tabRevision` / `target === session` before writing | No cross-tab contamination | `update()`, jobs |
 | 7 | Screenshots, quiz picks, flashcard drafts never sent to an AI (only explicit "Explain screenshot") | Privacy promise | panel-store, [PRIVACY.md](../PRIVACY.md) |
 | 8 | Gemini key only in `chrome.storage.session` / memory | Privacy | `saveSessionKey`, `readGeminiSessionKey` |
-| 9 | Legacy URLs `print.html`, `print.js`, `cards.js`, `history.js`, `panel.css`, `library.html` keep working | Old bookmarks and PDF tabs | root files, [build.mjs](../scripts/build.mjs) `runtimeAssets` |
+| 9 | Page URLs `panel.html`, `study.html`, `player.html`, `pdf-preview.html`, `library.html` stay at the root | Saved notes and bookmarks link to them | root files, [build.mjs](../scripts/build.mjs) `runtimeAssets` |
 | 10 | `src/domain` stays pure | Node tests import it directly | — |
 | 11 | Locked sections (Helpful / personal note) are never auto-regenerated | User trust | `needsNotes` |
 | 12 | Imports end in `.ts`/`.tsx`; only erasable TS syntax | Node runs sources via type stripping | [tsconfig.json](../tsconfig.json) |
@@ -82,18 +82,13 @@ The following were found while writing these docs from the code (December 2026).
 
 | Topic | Older docs say | Code does |
 | --- | --- | --- |
-| Auto screenshot policy | ≥ 14 s between attempts, skip if a frame within 45 s, max 40 frames ([PROJECT_HANDOFF.md](../PROJECT_HANDOFF.md)) | ≥ 7 s between attempts, skip if a frame within 5 s (20 s when the section already has one), max 120 frames (`takeFrame`) |
+| Auto screenshot policy | ≥ 14 s between attempts, skip if a frame within 45 s, max 40 frames ([project-handoff.md](project-handoff.md)) | ≥ 7 s between attempts, skip if a frame within 5 s (20 s when the section already has one), max 120 frames (`takeFrame`) |
 | Udemy screenshots | "outside this implementation" (handoff) | Supported via `inspectPlayer(udemyPath)` (root README agrees) |
 | Product name | "Lecture Notes" | Manifest name is **NoteStream** |
 | Features not in the handoff | — | Local video player + Whisper, Chrome built-in AI engine and AI mode, ThemeFX, skins, celebrations, XP |
-| PRIVACY.md contact | Placeholder `[Apna Email Address Yahan Likhein]` | Needs a real contact before store submission |
 | Library ZIP version | — | `buildLibraryZipBlob` defaults `version = '2.0.2'`; keep callers passing the manifest version |
 
-## 12.5 The `HinglishTeacher/` folder
-
-[HinglishTeacher/LectureNotes/](../HinglishTeacher/LectureNotes/) is the **old v1.2 prototype** ("Lecture Notes for YouTube"): plain JS, YouTube only, ~90 s sections, notes held only in the open panel. It is not referenced by the build, tests or package. Treat it as history; do not edit it for product changes.
-
-## 12.6 Before you open a PR
+## 12.5 Before you open a PR
 
 - [ ] `npm run verify` passes locally.
 - [ ] New logic in `src/domain` has unit tests.

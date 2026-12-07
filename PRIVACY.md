@@ -25,4 +25,4 @@ We may update this Privacy Policy from time to time. Any updates will be reflect
 
 ## 5. Contact Us
 
-If you have any questions about this Privacy Policy, please contact us at: [Apna Email Address Yahan Likhein]
+If you have any questions about this Privacy Policy, please contact us at: [aipan.research.engineering@gmail.com](mailto:aipan.research.engineering@gmail.com)
