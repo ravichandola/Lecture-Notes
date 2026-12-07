@@ -1,0 +1,586 @@
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {localLectureId, makeLocalLectureId} from '../../domain/lecture-source.ts';
+import {parseSubtitles, toWebVtt} from '../../domain/subtitles.ts';
+import {cleanRows, makeSections, timestamp} from '../../domain/transcript.ts';
+import {asList, asRecord} from '../../domain/validation.ts';
+import type {CaptionRow} from '../../domain/timeline.ts';
+import {readLocalFileHandle, saveLocalFileHandle} from '../../platform/local/file-handles.ts';
+import {resolveTranscriptionEngine, transcribeLocalVideoFile} from '../../platform/local/transcribe.ts';
+import type {TranscriptionEngine, TranscriptionProgress} from '../../platform/local/transcribe.ts';
+import {notifyHistoryChange, readHistory, writeHistory} from '../../platform/storage/history.ts';
+import {readCaption} from '../../platform/storage/record-values.ts';
+import {BrandMark} from '../../ui/brand-icon.tsx';
+import {useTheme} from '../../ui/theme.ts';
+
+type FilePickerWindow = Window & {
+  showOpenFilePicker?: (options?: {
+    multiple?: boolean;
+    types?: {description?: string; accept: Record<string, string[]>}[];
+  }) => Promise<FileSystemFileHandle[]>;
+};
+
+const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+
+function stripExtension(name: string): string {
+  return name.replace(/\.[^/.]+$/, '') || name;
+}
+
+function readTrackCues(video: HTMLVideoElement): CaptionRow[] {
+  const tracks = [...video.textTracks].filter(track =>
+    track.mode !== 'disabled' && ['captions', 'subtitles'].includes(track.kind));
+  const track = tracks.find(item => item.mode === 'showing' && item.cues?.length) ?? tracks.find(item => item.cues?.length);
+  const cues = Array.from(track?.cues ?? []).map(cue => ({
+    start: cue.startTime,
+    text: 'text' in cue ? (cue as VTTCue).getCueAsHTML?.().textContent || (cue as VTTCue).text : '',
+  }));
+  return cleanRows(cues);
+}
+
+async function persistTranscriptRows(videoId: string, title: string, duration: number, rows: CaptionRow[], watchedThrough: number) {
+  const parts: [string, unknown][] = [
+    ['progress', {
+      title,
+      duration: Number.isFinite(duration) ? duration : 0,
+      chapters: [],
+      fullTranscript: rows.length > 0,
+      watchedThrough: Math.ceil(watchedThrough),
+    }],
+  ];
+  for (const section of makeSections(rows)) {
+    parts.push(['rows:' + section.start, section.rows]);
+  }
+  await writeHistory(videoId, parts);
+  notifyHistoryChange('notes-updated', videoId);
+}
+
+function LocalPlayerApp() {
+  const [theme, toggleTheme] = useTheme();
+  const initialParams = useRef(new URLSearchParams(location.search));
+  const requestedVideoId = localLectureId(initialParams.current.get('video') ?? '') ?? '';
+  const initialSeek = Math.max(0, Number(initialParams.current.get('t') ?? '0') || 0);
+
+  const [videoId, setVideoId] = useState(requestedVideoId);
+  const [title, setTitle] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [savedHandle, setSavedHandle] = useState<FileSystemFileHandle | null>(null);
+  const [savedMeta, setSavedMeta] = useState<{title: string; watchedThrough: number; rowCount: number} | null>(null);
+  const [rows, setRows] = useState<CaptionRow[]>([]);
+  const [trackUrl, setTrackUrl] = useState('');
+  const [transcriptSource, setTranscriptSource] = useState<'none' | 'saved' | 'uploaded' | 'gemini' | 'whisper'>('none');
+  const [engine, setEngine] = useState<TranscriptionEngine>('whisper');
+  const [transcribing, setTranscribing] = useState(false);
+  const [progress, setProgress] = useState<TranscriptionProgress | null>(null);
+  const [error, setError] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [duration, setDuration] = useState(0);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const subtitleInputRef = useRef<HTMLInputElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const pendingSeekRef = useRef(initialSeek);
+  const currentWindowIdRef = useRef<number | undefined>(undefined);
+
+  const stateRef = useRef({
+    videoId,
+    title,
+    rows,
+    fullTrack: rows.length > 0,
+  });
+  stateRef.current = {
+    videoId,
+    title,
+    rows,
+    fullTrack: rows.length > 0,
+  };
+
+  useEffect(() => {
+    const api = (globalThis as {chrome?: {windows?: {getCurrent?: () => Promise<{id?: number}>}}}).chrome;
+    api?.windows?.getCurrent?.().then(win => {
+      currentWindowIdRef.current = win?.id;
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const refreshEngine = () => {
+      void resolveTranscriptionEngine().then(result => setEngine(result.engine));
+    };
+    refreshEngine();
+    const api = (globalThis as {
+      chrome?: {
+        storage?: {onChanged?: {addListener: (cb: () => void) => void; removeListener: (cb: () => void) => void}};
+      };
+    }).chrome;
+    api?.storage?.onChanged?.addListener(refreshEngine);
+    return () => api?.storage?.onChanged?.removeListener(refreshEngine);
+  }, []);
+
+  useEffect(() => {
+    if (!requestedVideoId) return;
+    let active = true;
+    void (async () => {
+      const [records, handle] = await Promise.all([
+        readHistory(requestedVideoId).catch(() => []),
+        readLocalFileHandle(requestedVideoId),
+      ]);
+      if (!active) return;
+      let savedTitle = '';
+      let watched = 0;
+      const savedRows: CaptionRow[] = [];
+      for (const record of records) {
+        if (record.part === 'progress') {
+          const data = asRecord(record.value);
+          if (typeof data?.title === 'string') savedTitle = data.title;
+          if (typeof data?.watchedThrough === 'number') watched = data.watchedThrough;
+        } else if (record.part.startsWith('rows:')) {
+          savedRows.push(...asList(record.value).map(readCaption).filter(item => item !== undefined));
+        }
+      }
+      const cleaned = cleanRows(savedRows);
+      setSavedHandle(handle);
+      if (savedTitle || cleaned.length || watched) {
+        setSavedMeta({title: savedTitle || requestedVideoId, watchedThrough: watched, rowCount: cleaned.length});
+        if (savedTitle) setTitle(savedTitle);
+        if (cleaned.length) {
+          setRows(cleaned);
+          setTranscriptSource('saved');
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [requestedVideoId]);
+
+  useEffect(() => {
+    return () => {
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+    };
+  }, [videoUrl]);
+
+  useEffect(() => {
+    if (!rows.length) {
+      setTrackUrl('');
+      return;
+    }
+    const vtt = toWebVtt(rows, duration);
+    const nextUrl = URL.createObjectURL(new Blob([vtt], {type: 'text/vtt'}));
+    setTrackUrl(nextUrl);
+    return () => URL.revokeObjectURL(nextUrl);
+  }, [rows, duration]);
+
+  useEffect(() => {
+    const api = (globalThis as {
+      chrome?: {
+        runtime?: {
+          onMessage?: {
+            addListener: (fn: (message: unknown, sender: unknown, sendResponse: (res: unknown) => void) => boolean | void) => void;
+            removeListener: (fn: (message: unknown, sender: unknown, sendResponse: (res: unknown) => void) => boolean | void) => void;
+          };
+        };
+      };
+    }).chrome;
+    const onMessage = (message: unknown, _sender: unknown, sendResponse: (res: unknown) => void) => {
+      const msg = asRecord(message);
+      const type = typeof msg?.type === 'string' ? msg.type : '';
+      const targetId = typeof msg?.videoId === 'string' ? msg.videoId : '';
+      const current = stateRef.current;
+      const video = videoRef.current;
+      if (!type.startsWith('notestream:local-')) return;
+      if (!current.videoId || (targetId && targetId !== current.videoId) || !video) {
+        sendResponse(null);
+        return;
+      }
+
+      if (type === 'notestream:local-read') {
+        const trackCues = readTrackCues(video);
+        const transcript = current.rows.length ? current.rows : trackCues;
+        sendResponse({
+          id: current.videoId,
+          title: current.title || 'Local video',
+          time: Number.isFinite(video.currentTime) ? video.currentTime : 0,
+          duration: Number.isFinite(video.duration) ? video.duration : 0,
+          paused: video.paused,
+          ended: video.ended,
+          seeking: video.seeking,
+          ad: false,
+          cues: trackCues,
+          captions: [],
+          transcript,
+          fullTrack: current.fullTrack || trackCues.length > 0,
+        });
+        return;
+      }
+
+      if (type === 'notestream:local-seek') {
+        const time = typeof msg?.time === 'number' && Number.isFinite(msg.time) ? Math.max(0, msg.time) : NaN;
+        if (!Number.isFinite(time)) {
+          sendResponse({ok: false});
+          return;
+        }
+        video.currentTime = time;
+        sendResponse({ok: true});
+        return;
+      }
+
+      if (type === 'notestream:local-frame') {
+        if (!video.videoWidth || video.readyState < 2 || video.seeking) {
+          sendResponse(null);
+          return;
+        }
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.min(720, video.videoWidth);
+          canvas.height = Math.max(1, Math.round(canvas.width * video.videoHeight / video.videoWidth));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            sendResponse(null);
+            return;
+          }
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          sendResponse({
+            start: Number.isFinite(video.currentTime) ? video.currentTime : 0,
+            image: canvas.toDataURL('image/jpeg', 0.79),
+          });
+        } catch {
+          sendResponse(null);
+        }
+      }
+    };
+    api?.runtime?.onMessage?.addListener(onMessage);
+    return () => api?.runtime?.onMessage?.removeListener(onMessage);
+  }, []);
+
+  const openFile = useCallback(async (selected: File, handle?: FileSystemFileHandle) => {
+    abortRef.current?.abort();
+    setTranscribing(false);
+    setProgress(null);
+    setError('');
+
+    const nextId = makeLocalLectureId(selected);
+    const nextTitle = stripExtension(selected.name);
+    if (handle) void saveLocalFileHandle(nextId, handle);
+
+    const url = new URL(location.href);
+    url.searchParams.set('video', nextId);
+    if (pendingSeekRef.current > 0) url.searchParams.set('t', String(Math.floor(pendingSeekRef.current)));
+    else url.searchParams.delete('t');
+    history.replaceState(null, '', url);
+
+    const records = await readHistory(nextId).catch(() => []);
+    const restoredRows: CaptionRow[] = [];
+    let restoredTitle = nextTitle;
+    let restoredWatched = 0;
+    for (const record of records) {
+      if (record.part === 'progress') {
+        const data = asRecord(record.value);
+        if (typeof data?.title === 'string' && data.title) restoredTitle = data.title;
+        if (typeof data?.watchedThrough === 'number') restoredWatched = data.watchedThrough;
+      } else if (record.part.startsWith('rows:')) {
+        restoredRows.push(...asList(record.value).map(readCaption).filter(item => item !== undefined));
+      }
+    }
+
+    const cleaned = cleanRows(restoredRows);
+    setFile(selected);
+    setVideoId(nextId);
+    setTitle(restoredTitle);
+    setDuration(0);
+    setVideoUrl(URL.createObjectURL(selected));
+    setRows(cleaned);
+    setTranscriptSource(cleaned.length ? 'saved' : 'none');
+    if (pendingSeekRef.current === 0 && restoredWatched > 5) {
+      pendingSeekRef.current = restoredWatched;
+    }
+  }, []);
+
+  async function pickVideoFile() {
+    setError('');
+    const picker = (window as FilePickerWindow).showOpenFilePicker;
+    if (picker) {
+      try {
+        const [handle] = await picker({
+          multiple: false,
+          types: [{
+            description: 'Video files',
+            accept: {'video/*': ['.mp4', '.webm', '.mkv', '.mov', '.m4v', '.avi']},
+          }],
+        });
+        if (!handle) return;
+        const picked = await handle.getFile();
+        await openFile(picked, handle);
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        // Fall back to standard file input when showOpenFilePicker is blocked.
+      }
+    }
+    fileInputRef.current?.click();
+  }
+
+  async function resumeSavedHandle() {
+    if (!savedHandle) return;
+    setError('');
+    try {
+      const granted = await (savedHandle as FileSystemFileHandle & {
+        requestPermission?: (opts: {mode: 'read'}) => Promise<PermissionState>;
+      }).requestPermission?.({mode: 'read'});
+      if (granted === 'denied') {
+        setError('Permission to read the saved file was denied. Choose the file manually.');
+        return;
+      }
+      const picked = await savedHandle.getFile();
+      await openFile(picked, savedHandle);
+    } catch {
+      setError('Could not reopen the saved video file. Please choose it from your computer.');
+    }
+  }
+
+  async function handleSubtitleFile(subFile: File) {
+    setError('');
+    const text = await subFile.text();
+    const parsed = parseSubtitles(text);
+    if (!parsed.length) {
+      setError('No timestamped lines found in that subtitle file. Supported formats: .vtt, .srt, or timestamped .txt.');
+      return;
+    }
+    setRows(parsed);
+    setTranscriptSource('uploaded');
+    if (videoId) {
+      const video = videoRef.current;
+      await persistTranscriptRows(videoId, title || 'Local video', video?.duration ?? duration, parsed, video?.currentTime ?? 0);
+    }
+  }
+
+  async function startAiTranscription() {
+    if (!file || transcribing) return;
+    setError('');
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setTranscribing(true);
+    setProgress(null);
+
+    try {
+      const result = await transcribeLocalVideoFile(file, {
+        signal: controller.signal,
+        onProgress: next => setProgress(next),
+        onChunk: (allRows, next) => {
+          setRows(allRows);
+          setTranscriptSource(next.engine);
+          if (videoId && allRows.length) {
+            const video = videoRef.current;
+            void persistTranscriptRows(videoId, title || 'Local video', video?.duration ?? duration, allRows, video?.currentTime ?? 0);
+          }
+        },
+      });
+      setRows(result.rows);
+      setTranscriptSource(result.engine);
+      if (!result.rows.length) {
+        setError('No spoken speech was detected in this video.');
+      } else if (videoId) {
+        const video = videoRef.current;
+        await persistTranscriptRows(videoId, title || 'Local video', video?.duration ?? duration, result.rows, video?.currentTime ?? 0);
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setError(err instanceof Error ? err.message : 'Could not transcribe this video.');
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+      setTranscribing(false);
+    }
+  }
+
+  function openSidePanel() {
+    const api = (globalThis as {
+      chrome?: {sidePanel?: {open?: (opts: {windowId: number}) => Promise<void>}};
+    }).chrome;
+    const windowId = currentWindowIdRef.current;
+    if (api?.sidePanel?.open && windowId !== undefined) {
+      void api.sidePanel.open({windowId}).catch(() => {});
+    }
+  }
+
+  function applySpeed(rate: number) {
+    setPlaybackRate(rate);
+    if (videoRef.current) videoRef.current.playbackRate = rate;
+  }
+
+  const transcriptLabel =
+    transcriptSource === 'uploaded' ? `Uploaded transcript ready (${rows.length} lines)` :
+    transcriptSource === 'gemini' ? `Transcribed with Gemini (${rows.length} lines)` :
+    transcriptSource === 'whisper' ? `Transcribed with Local Whisper (${rows.length} lines)` :
+    transcriptSource === 'saved' ? `Saved transcript restored (${rows.length} lines)` :
+    'No transcript loaded yet — upload .vtt/.srt or transcribe audio with AI';
+
+  return <div className="player-shell">
+    <header className="player-header">
+      <div className="brand">
+        <BrandMark size={34} />
+        <div>
+          <h1>NoteStream Player</h1>
+        </div>
+      </div>
+      <div className="player-header-actions">
+        <button id="player-theme-toggle" className="icon-button theme-button" type="button" onClick={toggleTheme}
+          aria-label={'Toggle theme (current: ' + theme + ')'} title={'Theme: ' + theme}>
+          <span aria-hidden="true">{theme === 'dark' ? '☀' : theme === 'sepia' ? '◐' : '☾'}</span>
+        </button>
+        <button id="player-open-panel" type="button" className="export-button" onClick={openSidePanel}>
+          Open Side Panel
+        </button>
+        {videoUrl && <button id="player-change-video" type="button" className="export-button" onClick={() => void pickVideoFile()}>
+          Change video
+        </button>}
+      </div>
+    </header>
+
+    <input
+      ref={fileInputRef}
+      id="local-video-input"
+      type="file"
+      accept="video/*,.mkv,.mp4,.webm,.mov,.m4v"
+      hidden
+      onChange={event => {
+        const picked = event.currentTarget.files?.[0];
+        event.currentTarget.value = '';
+        if (picked) void openFile(picked);
+      }}
+    />
+    <input
+      ref={subtitleInputRef}
+      id="local-subtitle-input"
+      type="file"
+      accept=".vtt,.srt,.txt,text/vtt,text/plain"
+      hidden
+      onChange={event => {
+        const picked = event.currentTarget.files?.[0];
+        event.currentTarget.value = '';
+        if (picked) void handleSubtitleFile(picked);
+      }}
+    />
+
+    {!videoUrl ? (
+      <section
+        className={dragging ? 'player-dropzone is-dragging' : 'player-dropzone'}
+        onDragOver={event => { event.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={event => {
+          event.preventDefault();
+          setDragging(false);
+          const dropped = [...event.dataTransfer.files].find(item =>
+            item.type.startsWith('video/') || /\.(mp4|webm|mkv|mov|m4v|avi)$/i.test(item.name));
+          if (dropped) void openFile(dropped);
+        }}
+      >
+        <h2>{savedMeta ? `Resume "${savedMeta.title}"` : 'Open a local lecture video'}</h2>
+        <p>
+          {savedMeta
+            ? `Your saved progress${savedMeta.watchedThrough ? ` (${timestamp(savedMeta.watchedThrough)})` : ''} and ${savedMeta.rowCount} transcript lines are ready. Re-open the video file to continue playback.`
+            : 'Play any MP4, WebM, MOV, or MKV video directly in your browser. Open the NoteStream side panel for live AI notes and screenshots.'}
+        </p>
+        <div className="player-dropzone-actions">
+          {savedHandle && (
+            <button id="resume-saved-file" type="button" className="primary" onClick={() => void resumeSavedHandle()}>
+              Resume saved video
+            </button>
+          )}
+          <button id="choose-local-video" type="button" className={savedHandle ? '' : 'primary'} onClick={() => void pickVideoFile()}>
+            Choose video file
+          </button>
+        </div>
+        {error && <p className="player-error" role="alert">{error}</p>}
+      </section>
+    ) : (
+      <main className="player-stage">
+        <div className="player-video-card">
+          <video
+            ref={videoRef}
+            id="local-video-element"
+            className="player-video"
+            src={videoUrl}
+            controls
+            playsInline
+            onLoadedMetadata={event => {
+              const video = event.currentTarget;
+              const nextDuration = Number.isFinite(video.duration) ? video.duration : 0;
+              setDuration(nextDuration);
+              video.playbackRate = playbackRate;
+              if (pendingSeekRef.current > 0 && pendingSeekRef.current < nextDuration) {
+                video.currentTime = pendingSeekRef.current;
+              }
+              pendingSeekRef.current = 0;
+            }}
+          >
+            {trackUrl && <track kind="captions" label="Lecture transcript" src={trackUrl} default />}
+          </video>
+        </div>
+
+        <section className="player-info-card" aria-label="Video and transcript controls">
+          <div className="player-title-row">
+            <div>
+              <h2 id="local-video-title">{title}</h2>
+              <div className="player-meta-row">
+                {duration > 0 && <span>Duration: {timestamp(duration)}</span>}
+                <span>AI Engine: {engine === 'gemini' ? 'Gemini Audio (key connected)' : 'Local Whisper (in-browser)'}</span>
+              </div>
+            </div>
+            <div className="player-transcript-actions">
+              <button id="upload-transcript-btn" type="button" onClick={() => subtitleInputRef.current?.click()} disabled={transcribing}>
+                {rows.length ? 'Replace transcript (.vtt / .srt)' : 'Upload transcript (.vtt / .srt)'}
+              </button>
+              {transcribing ? (
+                <button id="cancel-transcribe-btn" type="button" className="danger-ghost" onClick={() => abortRef.current?.abort()}>
+                  Cancel transcription
+                </button>
+              ) : (
+                <button id="ai-transcribe-btn" type="button" className="primary" onClick={() => void startAiTranscription()}>
+                  {engine === 'gemini' ? 'Transcribe with Gemini' : 'Transcribe with Local Whisper'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="player-status-banner" data-tone={rows.length ? 'ok' : 'warn'} role="status">
+            <span id="transcript-status-text">{transcribing && progress ? progress.message : transcriptLabel}</span>
+            {transcribing && progress && progress.totalChunks > 0 && (
+              <span>{Math.round((progress.completedChunks / progress.totalChunks) * 100)}%</span>
+            )}
+          </div>
+
+          {transcribing && progress && (
+            <progress
+              className="player-progress-bar"
+              max={progress.stage === 'loading-model' ? 100 : Math.max(1, progress.totalChunks)}
+              value={progress.stage === 'loading-model' ? (progress.modelProgress ?? 0) : progress.completedChunks}
+            />
+          )}
+
+          {error && <p className="player-error" role="alert">{error}</p>}
+
+          <div className="player-controls-bar">
+            <div className="player-speed-group" role="group" aria-label="Playback speed">
+              <span>Speed:</span>
+              {SPEEDS.map(rate => (
+                <button
+                  key={rate}
+                  type="button"
+                  className={playbackRate === rate ? 'is-active' : undefined}
+                  onClick={() => applySpeed(rate)}
+                >
+                  {rate}x
+                </button>
+              ))}
+            </div>
+            <p className="player-hint">
+              Tip: Open the NoteStream side panel from Chrome’s toolbar (or click Open Side Panel) to generate live notes & screenshots.
+            </p>
+          </div>
+        </section>
+      </main>
+    )}
+  </div>;
+}
+
+const root = document.getElementById('root');
+if (root) createRoot(root).render(<LocalPlayerApp />);

@@ -4,6 +4,8 @@ import { GEMINI_ORIGIN, askLecture, generatePractice } from '../../platform/gemi
 import { changeRevision, HISTORY_CHANNEL, listLectures, notifyHistoryChange, readHistory, writeHistory } from '../../platform/storage/history.ts';
 import { DEFAULT_LANGUAGE, LANGUAGES, LANGUAGE_IDS, getLanguage, isSupportedLanguage } from '../../domain/languages.ts';
 import { cleanRows, timestamp, videoLink } from '../../domain/transcript.ts';
+import { localLectureId } from '../../domain/lecture-source.ts';
+import { openLocalPlayerTab } from '../../platform/local/player.ts';
 import { AskLecture } from './ask.tsx';
 import { buildSuggestedQuestions, retrieveLectureContext } from './ask-retrieval.ts';
 import { FlashcardsDeck, useReviewClock } from './flashcards.tsx';
@@ -333,6 +335,10 @@ function StudyApp() {
   }
 
   async function jumpToVideo(start: number) {
+    if (localLectureId(videoId)) {
+      await openLocalPlayerTab(videoId, start);
+      return;
+    }
     const url = videoLink(videoId, start);
     const tabs = extensionApi()?.tabs;
     if (tabs?.create) await tabs.create({ url });
@@ -673,7 +679,12 @@ function StudyApp() {
             </select>
           </div>
           {parsed && <a className="library-link-button" href={videoLink(videoId, parsed.watchedThrough)}
-            target="_blank" rel="noopener noreferrer">
+            target="_blank" rel="noopener noreferrer"
+            onClick={event => {
+              if (!localLectureId(videoId)) return;
+              event.preventDefault();
+              void openLocalPlayerTab(videoId, parsed.watchedThrough);
+            }}>
             {parsed.watchedThrough > 0 ? 'Resume at ' + timestamp(parsed.watchedThrough) : 'Open video'} <StudioIcon name="arrow" size={17} />
           </a>}
         </section>

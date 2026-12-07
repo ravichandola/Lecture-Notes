@@ -1,4 +1,5 @@
-import { lectureId, udemyLecturePath } from '../../domain/lecture-source.ts';
+import { lectureId, lectureSource, localLectureId, udemyLecturePath } from '../../domain/lecture-source.ts';
+import { openLocalPlayerTab, readLocalLecture, seekLocalLecture } from '../../platform/local/player.ts';
 import { readUdemyLecture, seekUdemyLecture } from '../../platform/udemy/player.ts';
 import { chapterAt, cleanRows, isTransientScriptError, makeSections, sectionAt, timestamp, videoLink } from '../../domain/transcript.ts';
 import { readChapters } from '../../platform/youtube/chapters.ts';
@@ -389,10 +390,12 @@ export async function update(retry = false) {
     const first = !target.attempted;
     if (first) target.captionAttemptAt = Date.now();
     const udemyPath = udemyLecturePath(target.videoId);
-    const checkChapters = !udemyPath && (manual || (target.chapterSource !== 'native' && Date.now() >= target.nextChapterCheck));
+    const localId = localLectureId(target.videoId);
+    const checkChapters = !udemyPath && !localId && (manual || (target.chapterSource !== 'native' && Date.now() >= target.nextChapterCheck));
     const [snapshot, metadata] = await Promise.all([
       udemyPath ? readUdemyLecture(target.tabId, target.videoId, udemyPath) :
-        readLecture(target.tabId, first || manual, manual || Date.now() - target.captionAttemptAt >= 3500),
+        localId ? readLocalLecture(target.tabId, target.videoId) :
+          readLecture(target.tabId, first || manual, manual || Date.now() - target.captionAttemptAt >= 3500),
       checkChapters ? readChapters(target.tabId, target.videoId).catch(() => null) : null,
     ]);
     if (revision !== tabRevision) return;
@@ -433,7 +436,9 @@ export async function update(retry = false) {
     if (revision !== tabRevision) return;
     console.warn(error);
     pollFailStreak += 1;
-    const failedProvider = session && udemyLecturePath(session.videoId) ? 'Udemy' : 'YouTube';
+    const failedProvider = session
+      ? (udemyLecturePath(session.videoId) ? 'Udemy' : localLectureId(session.videoId) ? 'local video' : 'YouTube')
+      : 'YouTube';
     if (isTransientScriptError(error)) {
       if (pollFailStreak >= 5) {
         playbackError = 'Could not read this ' + failedProvider + ' tab.';
@@ -581,7 +586,11 @@ function createView() {
   const languageCounts = createLanguageMap(id => [...(session?.languages[id].summaries.values() ?? [])]
     .reduce((count, summary) => count + ((summary.topics ?? summary.previous?.topics)?.length || 0), 0));
   return {
-    sessionId: session?.id, videoId: session?.videoId, udemy: Boolean(session && udemyLecturePath(session.videoId)), lecture, ready, resumeAt, language, languageCounts,
+    sessionId: session?.id, videoId: session?.videoId,
+    source: session ? lectureSource(session.videoId) : undefined,
+    udemy: Boolean(session && udemyLecturePath(session.videoId)),
+    local: Boolean(session && localLectureId(session.videoId)),
+    lecture, ready, resumeAt, language, languageCounts,
     languageNote: session && !hasSavedLanguageNotes ? 'Notes for ' + languageLabel(language) + ' generate separately for this language.' : '',
     entries, chapter, chapters: session?.chapters ?? [], selectedChapter: session?.selectedChapter,
     scope: session?.scope ?? 'follow', fullTranscript: Boolean(session?.fullTranscript),
@@ -886,15 +895,22 @@ export async function jumpTo(start: number, followPlayback = false) {
   const target = session;
   if (!target?.lecture || !tab) return;
   const path = udemyLecturePath(target.videoId);
+  const localId = localLectureId(target.videoId);
   const moved = await (path ? seekUdemyLecture(target.tabId, path, start) :
-    seekLecture(target.tabId, target.videoId, start)).catch(() => false);
+    localId ? seekLocalLecture(target.tabId, localId, start) :
+      seekLecture(target.tabId, target.videoId, start)).catch(() => false);
   if (!moved) {
-    await chrome.tabs.create({ url: videoLink(target.videoId, start) });
+    if (localId) await openLocalPlayerTab(localId, start);
+    else await chrome.tabs.create({ url: videoLink(target.videoId, start) });
     return;
   }
   if (session !== target) return;
   if (followPlayback) selectChapter(undefined);
   void update();
+}
+
+export async function openLocalVideo() {
+  await openLocalPlayerTab();
 }
 
 export function selectScope(scope: Scope) {

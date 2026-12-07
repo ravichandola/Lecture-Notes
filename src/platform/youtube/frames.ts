@@ -1,5 +1,6 @@
 import { isTransientScriptError } from '../../domain/transcript.ts';
-import { udemyLecturePath } from '../../domain/lecture-source.ts';
+import { localLectureId, udemyLecturePath } from '../../domain/lecture-source.ts';
+import { captureLocalFrame } from '../local/player.ts';
 import type { Screenshot } from '../../domain/lecture.ts';
 
 interface PlayerRegion {
@@ -158,6 +159,13 @@ async function isActive(tabId: number, windowId: number) {
 
 export async function captureFrame(tabId: number, windowId: number, videoId: string) {
   if (!await isActive(tabId, windowId)) return null;
+  const localId = localLectureId(videoId);
+  if (localId) {
+    const captured = await captureLocalFrame(tabId, localId);
+    if (!captured || !await isActive(tabId, windowId)) return null;
+    const frame = await decodeFrame(captured.start, captured.image);
+    return frame.visual.pixels.some(pixel => pixel > 10) ? frame : null;
+  }
   const player = await readPlayer(tabId, videoId, true);
   if (!player || !await isActive(tabId, windowId)) return null;
   const { start, region, image } = player;

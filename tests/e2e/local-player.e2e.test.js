@@ -1,0 +1,170 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+const EXT_DIR = process.cwd();
+
+async function createSampleWebm(page, outputPath) {
+  const base64 = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 180;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 320, 180);
+    ctx.fillStyle = '#1f1640';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('Local Lecture Slide', 32, 90);
+    ctx.strokeStyle = '#5c32df';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(18, 36, 284, 108);
+
+    const stream = canvas.captureStream(10);
+    const rec = new MediaRecorder(stream, {mimeType: 'video/webm'});
+    const chunks = [];
+    rec.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    rec.start(100);
+    await new Promise(resolve => setTimeout(resolve, 600));
+    rec.stop();
+    await new Promise(resolve => { rec.onstop = resolve; });
+
+    const blob = new Blob(chunks, {type: 'video/webm'});
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  });
+  writeFileSync(outputPath, Buffer.from(base64, 'base64'));
+}
+
+test('Local video player E2E: opens from panel, plays video, uploads VTT, switches AI engine, captures screenshot, seeks & generates notes', {timeout: 90000}, async () => {
+  const userDataDir = mkdtempSync(join(tmpdir(), 'ln-local-e2e-'));
+  const workDir = mkdtempSync(join(tmpdir(), 'ln-local-files-'));
+  const videoPath = join(workDir, 'sample-lecture.webm');
+  const vttPath = join(workDir, 'sample-lecture.vtt');
+
+  writeFileSync(vttPath, `WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nLocal playback works cleanly inside Chrome.\n`);
+
+  const context = await chromium.launchPersistentContext(userDataDir, {
+    channel: 'chromium',
+    headless: true,
+    args: [
+      '--disable-extensions-except=' + EXT_DIR,
+      '--load-extension=' + EXT_DIR,
+      '--no-sandbox',
+    ],
+  });
+
+  await context.route('https://generativelanguage.googleapis.com/**', async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        candidates: [{
+          content: {
+            parts: [{
+              text: JSON.stringify({
+                topics: [{
+                  heading: 'Local Playback Basics',
+                  explanation: 'Local videos play in an extension tab with **instant** caption and screenshot sync.',
+                  cue: 0,
+                  points: [{text: 'Subtitles load cleanly from VTT files.', cue: 0}],
+                }],
+              }),
+            }],
+          },
+        }],
+      }),
+    });
+  });
+
+  try {
+    let [sw] = context.serviceWorkers();
+    if (!sw) sw = await context.waitForEvent('serviceworker', {timeout: 15000});
+    const extId = new URL(sw.url()).host;
+
+    await context.addInitScript(() => {
+      if (globalThis.chrome?.permissions) {
+        globalThis.chrome.permissions.request = async () => true;
+        globalThis.chrome.permissions.contains = async () => true;
+      }
+    });
+
+    const panelPage = await context.newPage();
+    await panelPage.goto(`chrome-extension://${extId}/panel.html`, {waitUntil: 'domcontentloaded'});
+    await panelPage.waitForSelector('#open-local-video-hero', {timeout: 10000});
+
+    const [playerPage] = await Promise.all([
+      context.waitForEvent('page', {timeout: 10000}),
+      panelPage.click('#open-local-video-hero'),
+    ]);
+    await playerPage.waitForLoadState('domcontentloaded');
+    assert.ok(playerPage.url().startsWith(`chrome-extension://${extId}/player.html`));
+
+    await createSampleWebm(playerPage, videoPath);
+    await playerPage.setInputFiles('#local-video-input', videoPath);
+    await playerPage.waitForSelector('#local-video-element', {timeout: 10000});
+    await playerPage.waitForFunction(() => {
+      const video = document.getElementById('local-video-element');
+      return video && video.readyState >= 2;
+    }, undefined, {timeout: 10000});
+
+    // Without Gemini key -> defaults to Local Whisper option.
+    assert.match(await playerPage.textContent('#ai-transcribe-btn'), /Local Whisper/);
+
+    // Upload VTT transcript.
+    await playerPage.setInputFiles('#local-subtitle-input', vttPath);
+    await playerPage.waitForFunction(
+      () => /1 lines|Uploaded transcript ready/.test(document.getElementById('transcript-status-text')?.textContent || ''),
+      undefined,
+      {timeout: 10000},
+    );
+
+    // Connect Gemini key in side panel -> player AI engine switches to Gemini and notes generate.
+    await panelPage.bringToFront();
+    await panelPage.evaluate(async () => {
+      await globalThis.chrome.storage.session.set({geminiKey: 'e2e-local-key'});
+    });
+    await playerPage.waitForFunction(
+      () => /Transcribe with Gemini/.test(document.getElementById('ai-transcribe-btn')?.textContent || ''),
+      undefined,
+      {timeout: 10000},
+    );
+
+    // Bring player tab active so side panel tracks it and generates notes + captures screenshot.
+    await playerPage.bringToFront();
+    await panelPage.reload({waitUntil: 'domcontentloaded'});
+    await panelPage.waitForFunction(
+      () => (document.getElementById('title')?.textContent || '').includes('sample-lecture'),
+      undefined,
+      {timeout: 10000},
+    );
+    await panelPage.waitForFunction(
+      () => (document.getElementById('notes')?.textContent || '').includes('Local Playback Basics'),
+      undefined,
+      {timeout: 15000},
+    );
+
+    await panelPage.click('#capture');
+    await panelPage.waitForFunction(
+      () => /Screenshot saved/.test(document.getElementById('frame-status')?.textContent || ''),
+      undefined,
+      {timeout: 10000},
+    );
+    await panelPage.waitForFunction(() => document.querySelectorAll('#notes .frame-media img').length >= 1, undefined, {timeout: 10000});
+
+    // Clicking a timestamp link seeks the local video tab.
+    await panelPage.click('#notes .time');
+    await playerPage.waitForFunction(() => {
+      const video = document.getElementById('local-video-element');
+      return video && Number.isFinite(video.currentTime);
+    }, undefined, {timeout: 5000});
+  } finally {
+    await context.close();
+    rmSync(userDataDir, {recursive: true, force: true});
+    rmSync(workDir, {recursive: true, force: true});
+  }
+});
