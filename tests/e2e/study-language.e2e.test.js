@@ -30,7 +30,7 @@ test('switching language in Study Studio generates notes in that language', { ti
     });
     await page.goto(new URL('/study.html?video=langfix&lang=hinglish&tab=notes', worker.url()).href);
     await page.evaluate(async ({ HINGLISH }) => {
-      const { writeHistory } = await import('./history.js');
+      const { writeHistory } = await import('./build/history.js');
       await chrome.storage.session.set({ geminiKey: 'mock-key' });
       await chrome.storage.local.set({ aiMode: 'gemini' });
       const rows = Array.from({ length: 12 }, (_, i) => ({ start: i * 10, duration: 10, text: 'Every item in an array has an index ' + i }));
@@ -52,7 +52,7 @@ test('switching language in Study Studio generates notes in that language', { ti
     await page.locator('[data-language-notes="generating"]').waitFor({ state: 'detached' });
     assert.equal(requests.filter(body => /Output language: Hindi/.test(body)).length, 2, 'one request per studied section');
     const stored = await page.evaluate(async () => {
-      const { readHistory } = await import('./history.js');
+      const { readHistory } = await import('./build/history.js');
       return (await readHistory('langfix')).map(r => r.part).filter(p => p.startsWith('notes:hindi'));
     });
     assert.deepEqual(stored.sort(), ['notes:hindi:0', 'notes:hindi:60']);

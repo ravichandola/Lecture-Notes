@@ -15,11 +15,10 @@ const entryPoints = {
   library: 'src/features/library/legacy-library.ts',
   study: 'src/features/study/study.tsx',
   history: 'src/platform/storage/history.ts',
-  'legacy-cards': 'src/features/exports/html-export.tsx',
 };
 const runtimeAssets = [
-  'manifest.json', 'extension/styles', 'panel.html', 'panel.css', 'player.html', 'pdf-preview.html',
-  'library.html', 'study.html', 'README.md', 'icons', 'print.html', 'print.js', 'cards.js', 'history.js',
+  'manifest.json', 'extension/styles', 'panel.html', 'player.html', 'pdf-preview.html',
+  'library.html', 'study.html', 'README.md', 'PRIVACY.md', 'icons',
 ];
 const ortAssets = [
   {
@@ -117,8 +116,9 @@ async function packageBuild(files) {
     const archive = join(staging, filename);
     // Package from inside release/ so manifest.json sits at the ZIP root (required by Chrome Web Store).
     execFileSync('zip', ['-q', '-r', archive, '.', '-x', '*.DS_Store', 'icons/*.svg'], { cwd: release });
-    await cp(archive, join(root, filename));
-    console.log(filename);
+    await mkdir(join(root, 'dist'), { recursive: true });
+    await cp(archive, join(root, 'dist', filename));
+    console.log(join('dist', filename));
   } finally {
     await rm(staging, { recursive: true, force: true });
   }

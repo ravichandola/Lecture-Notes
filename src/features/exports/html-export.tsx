@@ -3,14 +3,6 @@ import type {Lecture, NoteSection} from '../../domain/lecture.ts';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {VisualNotes} from '../notes/notes.tsx';
 
-export {chapterGroups, markdownNotes} from './notes-export.ts';
-
-export function exportVisualNotes(lecture: Lecture, entries: readonly NoteSection[], print = false) {
-  const template = document.createElement('template');
-  template.innerHTML = renderToStaticMarkup(<VisualNotes lecture={lecture} entries={entries} print={print} />);
-  return template.content.querySelector('main');
-}
-
 export async function readExportStyles() {
   const path = 'extension/styles/panel.css';
   const url = extensionApi()?.runtime?.getURL?.(path) ?? path;

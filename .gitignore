@@ -1,1 +1,8 @@
 node_modules/
+.DS_Store
+
+# Release ZIPs from `npm run package`
+dist/
+
+# Screenshots and reports written by e2e tests
+output/
