@@ -1,0 +1,61 @@
+/* ThemeFX ambient layer. Sits behind all content (z-index -1 under a transparent body) and never takes input. */
+:root[data-fx] body { background: transparent; }
+
+.theme-fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  opacity: 0;
+  transition: opacity 600ms ease;
+  --fx-static-opacity: 1;
+  --fx-canvas-opacity: 1;
+}
+.theme-fx-layer.is-ready { opacity: 1; }
+
+/* Reading surfaces are dimmer than the player so text stays the focus. */
+.theme-fx-layer[data-surface="panel"] { --fx-static-opacity: .55; --fx-canvas-opacity: .8; }
+.theme-fx-layer[data-surface="study"] { --fx-static-opacity: .65; --fx-canvas-opacity: .85; }
+
+/* Still scene: the reduced-motion fallback, and the base glow beneath the animated canvas. */
+.theme-fx-layer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fx-static, none);
+  opacity: var(--fx-static-opacity);
+}
+.theme-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: var(--fx-canvas-opacity);
+}
+/* Scrim above the scene: an edge vignette plus an even veil that guarantees text contrast. */
+.theme-fx-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 85% 75% at 50% 45%, transparent 45%, rgb(0 0 0 / var(--fx-vignette, .35)) 100%),
+    rgb(0 0 0 / var(--fx-under-text, .15));
+}
+.theme-fx-layer[data-surface="panel"]::after,
+.theme-fx-layer[data-surface="study"]::after {
+  background:
+    radial-gradient(ellipse 85% 75% at 50% 45%, transparent 45%, rgb(0 0 0 / var(--fx-vignette, .35)) 100%),
+    rgb(0 0 0 / calc(var(--fx-under-text, .15) + .1));
+}
+.theme-fx-layer[data-mode="static"] .theme-fx-canvas { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-fx-layer { transition: none; }
+  .theme-fx-canvas { display: none; }
+}
+@media print {
+  .theme-fx-layer { display: none; }
+}

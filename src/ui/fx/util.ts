@@ -1,0 +1,56 @@
+import type {ModuleContext, Palette} from './types.ts';
+
+/** Small deterministic PRNG so scenes are stable across frames and testable. */
+export function rng(seed = 1) {
+  let s = (seed >>> 0) || 1;
+  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
+
+export const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+export const TAU = Math.PI * 2;
+
+export function rgba(color: string, alpha: number) {
+  const hex = color.startsWith('#') ? color.slice(1) : '';
+  if (hex.length !== 6 && hex.length !== 3) return color;
+  const full = hex.length === 3 ? [...hex].map(c => c + c).join('') : hex;
+  const n = parseInt(full, 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${clamp(alpha).toFixed(3)})`;
+}
+
+export function num(ctx: ModuleContext, key: string, fallback: number) {
+  const value = ctx.params[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+export function str(ctx: ModuleContext, key: string, fallback: string) {
+  const value = ctx.params[key];
+  return typeof value === 'string' ? value : fallback;
+}
+export function flag(ctx: ModuleContext, key: string, fallback = false) {
+  const value = ctx.params[key];
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+/** Resolves a palette key ('accent', 'secondary', …) or passes a literal hex colour through. */
+export function color(ctx: ModuleContext, key: string, fallback: string = 'accent') {
+  const value = str(ctx, key, fallback);
+  return value in ctx.palette ? ctx.palette[value as keyof Palette] : value;
+}
+
+/** Element count scaled by viewport area and density, with a hard ceiling to protect the frame budget. */
+export function count(ctx: ModuleContext, base: number) {
+  const area = clamp((ctx.width * ctx.height) / (1280 * 800), 0.2, 2);
+  return Math.max(0, Math.min(base * 2, Math.round(base * ctx.density * area)));
+}
+
+/** Soft radial glow sprite, cached per colour by the caller. */
+export function glowSprite(ctx: ModuleContext, hex: string, size = 64, core = 0.15) {
+  return ctx.sprite(size, size, g => {
+    const r = size / 2;
+    const gradient = g.createRadialGradient(r, r, 0, r, r, r);
+    gradient.addColorStop(0, rgba(hex, 1));
+    gradient.addColorStop(core, rgba(hex, 0.8));
+    gradient.addColorStop(1, rgba(hex, 0));
+    g.fillStyle = gradient;
+    g.fillRect(0, 0, size, size);
+  });
+}

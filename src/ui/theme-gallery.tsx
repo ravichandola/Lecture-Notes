@@ -5,6 +5,7 @@ import {THEME_CATEGORIES, THEME_SKINS, getThemeSkin, skinTokens} from './theme-s
 import type {SkinId} from './theme-skins.ts';
 import {monthKey, resolveSkin, seasonalTheme} from './seasonal-calendar.ts';
 import {useReadingComfort} from './theme.ts';
+import {EFFECTS_MODES} from './reading-prefs.ts';
 
 export const themeButton = 'tw:rounded-xl tw:border tw:border-solid tw:border-line tw:bg-surface tw:px-3 tw:py-2 tw:text-sm tw:font-semibold tw:text-ink tw:cursor-pointer tw:hover:border-accent tw:focus-visible:outline-2 tw:focus-visible:outline-accent tw:disabled:opacity-50';
 
@@ -81,6 +82,14 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
         <span className="tw:text-sm tw:text-muted">Classic appearance</span>
         {(['auto', 'light', 'sepia', 'dark'] as const).map(mode => <button key={mode} type="button" className={themeButton} aria-pressed={!active && prefs.theme === mode} onClick={() => comfort.setThemeMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}
         <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-ink"><input type="checkbox" checked={prefs.reduceMotion} onChange={e => comfort.setReduceMotion(e.target.checked)} />Reduce motion</label>
+      </div>
+      <div className="tw:mt-3 tw:flex tw:flex-wrap tw:items-center tw:gap-2" role="group" aria-labelledby="theme-effects-label">
+        <span id="theme-effects-label" className="tw:text-sm tw:text-muted">Theme effects</span>
+        {EFFECTS_MODES.map(mode => <button key={mode} type="button" data-effects={mode} className={themeButton + ' tw:aria-pressed:border-accent tw:aria-pressed:text-accent'}
+          aria-pressed={prefs.effects === mode}
+          onClick={() => updatePrefs({effects: mode}, {message: `Theme effects ${mode === 'off' ? 'off' : 'set to ' + mode[0].toUpperCase() + mode.slice(1)}`})}>
+          {mode[0].toUpperCase() + mode.slice(1)}</button>)}
+        {prefs.effects !== 'off' && comfort.motionReduced && <span className="tw:text-sm tw:text-muted">Reduced motion is on, so themes show a still scene.</span>}
       </div>
       <p role="status" aria-live="polite" className="tw:mb-0 tw:text-sm tw:text-accent">{comfort.announcement}</p>
     </dialog>, document.body)}

@@ -9,6 +9,7 @@ import { findPlaybackNote } from '../../domain/playback-notes.ts';
 import { isManualNoteScroll, playbackScrollDelta } from '../../platform/note-scroll.ts';
 import { SAMPLE_CHAPTERS, SAMPLE_LECTURE, buildSampleEntries } from '../notes/sample-lecture.ts';
 import { FONT_SIZES, LINE_HEIGHTS, THEME_OPTIONS, isReducedMotion, useReadingComfort } from '../../ui/theme.ts';
+import {useThemeFx} from '../../ui/fx/use-theme-fx.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import {
   clearAllNotes, connect, deleteSection, deleteUserNote, disconnect, enableBuiltInAi, explainFrame, exportNotes, formatSelfCheckReport, getExportRequest,
@@ -749,6 +750,7 @@ function useMenus(settings: DetailsRef, exportMenu: DetailsRef, chapterMenu: Det
 function Panel() {
   const view = useSyncExternalStore(subscribe, getSnapshot);
   const comfort = useReadingComfort();
+  useThemeFx('panel', {onDegrade: () => comfort.updatePrefs({effects: 'low'}, {message: 'Theme effects lowered to keep things smooth'})});
   const [justConnected, setJustConnected] = useState(0);
   const settings = useRef<HTMLDetailsElement>(null);
   const exportMenu = useRef<HTMLDetailsElement>(null);

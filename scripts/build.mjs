@@ -93,7 +93,7 @@ async function installBuild(files) {
     const activeFiles = new Set(files.map(file => join(root, file.name)));
     for (const filename of await readdir(sharedDir)) {
       const path = join(sharedDir, filename);
-      if (/^chunk-[A-Z0-9]+\.js$/.test(filename) && !activeFiles.has(path)) await rm(path, { force: true });
+      if (/^[\w-]+-[A-Z0-9]{8}\.js$/.test(filename) && !activeFiles.has(path)) await rm(path, { force: true });
     }
   } finally {
     await rm(staging, { recursive: true, force: true });

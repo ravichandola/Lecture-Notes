@@ -244,8 +244,11 @@ export function useReadingComfort() {
     });
   }, [updatePrefs]);
 
+  const motionReduced = Boolean(prefs.reduceMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
   return {
     prefs,
+    motionReduced,
     updatePrefs,
     resolvedTheme,
     announcement,
