@@ -32,6 +32,9 @@ const ortAssets = [
   },
 ];
 
+execFileSync(process.execPath, [join(root, 'node_modules/@tailwindcss/cli/dist/index.mjs'),
+  '-i', 'src/ui/tailwind.css', '-o', 'extension/styles/tailwind.css', '--minify'], {cwd: root, stdio: 'inherit'});
+
 const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
 const result = await build({
   absWorkingDir: root,

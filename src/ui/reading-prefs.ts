@@ -1,9 +1,12 @@
+import {applySkin, getThemeSkin} from './theme-skins.ts';
+import type {SkinId} from './theme-skins.ts';
 import {asRecord} from '../domain/validation.ts';
 
 export type Theme = 'auto' | 'light' | 'sepia' | 'dark';
 export type AutoMethod = 'time' | 'system';
 
 export interface ReadingPrefs {
+  skin: SkinId | null;
   theme: Theme;
   autoMethod: AutoMethod;
   fontSize: number;
@@ -17,6 +20,7 @@ export const FONT_SIZES = [14, 15, 16, 18, 20];
 export const LINE_HEIGHTS = [1.5, 1.7, 1.9];
 
 export const DEFAULT_READING_PREFS = Object.freeze<ReadingPrefs>({
+  skin: null,
   theme: 'auto',
   autoMethod: 'time',
   fontSize: 16,
@@ -32,7 +36,7 @@ export function normalizePrefs(value: unknown): ReadingPrefs {
   const fontSize = FONT_SIZES.includes(Number(raw.fontSize)) ? Number(raw.fontSize) : DEFAULT_READING_PREFS.fontSize;
   const lineHeight = LINE_HEIGHTS.includes(Number(raw.lineHeight)) ? Number(raw.lineHeight) : DEFAULT_READING_PREFS.lineHeight;
   const reduceMotion = Boolean(raw.reduceMotion);
-  return {theme, autoMethod, fontSize, lineHeight, reduceMotion};
+  return {skin: getThemeSkin(raw.skin)?.id ?? null, theme, autoMethod, fontSize, lineHeight, reduceMotion};
 }
 
 export function resolveTheme(theme: Theme, autoMethod: AutoMethod = 'time', date = new Date()) {
@@ -47,6 +51,7 @@ export function resolveTheme(theme: Theme, autoMethod: AutoMethod = 'time', date
 }
 
 export function resolveReadingAppearance(prefs: ReadingPrefs, root: HTMLElement): void {
+  applySkin(root, prefs.skin);
   root.style.setProperty('--reader-font-size', prefs.fontSize + 'px');
   root.style.setProperty('--reader-line-height', String(prefs.lineHeight));
   const reduced = prefs.reduceMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

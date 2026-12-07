@@ -75,7 +75,7 @@ export function applyReadingPrefs(prefs: ReadingPrefs, {animateTheme = false} = 
   }
   root.dataset.theme = resolved;
   resolveReadingAppearance(prefs, root);
-  return resolved;
+  return root.dataset.theme as Exclude<Theme, 'auto'>;
 }
 
 function captureScrollAnchor() {
@@ -194,12 +194,12 @@ export function useReadingComfort() {
 
   const setThemeMode = useCallback((theme: Theme) => {
     const label = theme === 'auto' ? 'Auto' : theme[0].toUpperCase() + theme.slice(1);
-    updatePrefs(prev => ({...prev, theme}), {message: 'Theme changed to ' + label});
+    updatePrefs(prev => ({...prev, theme, skin: null}), {message: 'Theme changed to ' + label});
   }, [updatePrefs]);
 
   const setAutoMethod = useCallback((autoMethod: AutoMethod) => {
     const label = autoMethod === 'system' ? 'System appearance' : 'Time of day';
-    updatePrefs(prev => ({...prev, theme: 'auto', autoMethod}), {message: 'Auto theme set to ' + label});
+    updatePrefs(prev => ({...prev, theme: 'auto', autoMethod, skin: null}), {message: 'Auto theme set to ' + label});
   }, [updatePrefs]);
 
   const stepFontSize = useCallback((delta: number) => {
@@ -234,12 +234,13 @@ export function useReadingComfort() {
       const resolved = resolveTheme(prev.theme, prev.autoMethod);
       const next = resolved === 'light' ? 'sepia' : resolved === 'sepia' ? 'dark' : 'light';
       setAnnouncement('Theme changed to ' + next[0].toUpperCase() + next.slice(1));
-      return {...prev, theme: next};
+      return {...prev, theme: next, skin: null};
     });
   }, [updatePrefs]);
 
   return {
     prefs,
+    updatePrefs,
     resolvedTheme,
     announcement,
     setThemeMode,
