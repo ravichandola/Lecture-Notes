@@ -78,3 +78,9 @@ export function softBlob(g: CanvasRenderingContext2D, x: number, y: number, rx: 
   g.fillRect(x0, y0, x1 - x0, y1 - y0);
   g.restore();
 }
+
+/** A single smooth swell (0→1→0) over `duration` seconds after `start`; 0 before or after. Never strobes. */
+export function swell(now: number, start: number, duration = 1.1) {
+  if (start < 0 || now < start || now > start + duration) return 0;
+  return Math.sin(((now - start) / duration) * Math.PI);
+}

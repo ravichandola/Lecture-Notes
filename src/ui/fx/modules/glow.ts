@@ -1,5 +1,5 @@
 import type {FxModule} from '../types.ts';
-import {TAU, clamp, color, num, rgba, softBlob} from '../util.ts';
+import {TAU, clamp, color, num, rgba, softBlob, swell} from '../util.ts';
 
 /**
  * Large soft colour blobs on slow Lissajous paths (ink swirls, frost mist, aurora light).
@@ -13,11 +13,13 @@ export const gradientDrift: FxModule = ctx => {
     ax: 0.15 + ctx.rand() * 0.7, ay: 0.15 + ctx.rand() * 0.7, fx: 0.011 + ctx.rand() * 0.012, fy: 0.008 + ctx.rand() * 0.011,
     ph: ctx.rand() * TAU, r: 0.32 + ctx.rand() * 0.25, tint: i % 2,
   }));
-  let now = 0;
+  let now = 0, clock = 0, milestone = -1;
   return {
-    update(_dt, t) { now = t * ctx.speed; },
+    // A milestone briefly brightens the ambient light (one 1.1 s swell, no flashing).
+    trigger(name) { if (name === 'milestone') milestone = clock; },
+    update(_dt, t) { now = t * ctx.speed; clock = t; },
     draw(g, alpha) {
-      const peak = num(ctx, 'alpha', 0.22);
+      const peak = num(ctx, 'alpha', 0.22) * (1 + 0.8 * swell(clock, milestone));
       const R = Math.max(ctx.width, ctx.height);
       for (const b of blobs) {
         const x = ctx.width * (0.5 + (b.ax - 0.5) * Math.sin(now * b.fx * TAU + b.ph) * 1.3);
@@ -34,13 +36,15 @@ export const gradientDrift: FxModule = ctx => {
 export const glowPulse: FxModule = ctx => {
   const hex = color(ctx, 'color', 'accent');
   const period = Math.max(4, num(ctx, 'period', 7));
-  let level = 0;
+  let level = 0, clock = 0, milestone = -1;
   return {
-    update(_dt, t) { level = 0.5 + 0.5 * Math.sin((t * ctx.speed / period) * TAU); },
+    trigger(name) { if (name === 'milestone') milestone = clock; },
+    update(_dt, t) { level = 0.5 + 0.5 * Math.sin((t * ctx.speed / period) * TAU); clock = t; },
     draw(g, alpha) {
       const x = ctx.width * num(ctx, 'x', 0.5), y = ctx.height * num(ctx, 'y', 0.1);
       const r = Math.max(ctx.width, ctx.height) * num(ctx, 'radius', 0.45);
-      softBlob(g, x, y, r, r * 0.6, hex, alpha * (num(ctx, 'base', 0.18) + num(ctx, 'amp', 0.1) * level), ctx, 0.08);
+      const boost = 0.14 * swell(clock, milestone);
+      softBlob(g, x, y, r, r * 0.6, hex, alpha * (num(ctx, 'base', 0.18) + num(ctx, 'amp', 0.1) * level + boost), ctx, 0.08);
     },
   };
 };

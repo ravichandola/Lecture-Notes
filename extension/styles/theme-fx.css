@@ -207,3 +207,224 @@
 :root[data-texture="paper"] {
   --texture: radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--skin-accent) 7%, transparent), transparent 55%);
 }
+
+/* ─── Theme moments: click feedback, milestone bursts, toast (Story 8) ──────────────────────────── */
+/* One fixed, pointer-transparent layer above content; particles are short CSS animations, removed after. */
+.theme-moments {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+.fx-burst { position: fixed; width: 0; height: 0; }
+.fx-p {
+  --size: 7px;
+  position: absolute;
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: var(--c);
+  opacity: 0;
+  transform: rotate(var(--a)) translateX(0) scale(var(--s));
+  animation: fx-travel 950ms cubic-bezier(.16, .8, .3, 1) var(--delay) forwards;
+  will-change: transform, opacity;
+}
+.fx-burst[data-shape="glow"] .fx-p { --size: 7px; box-shadow: 0 0 10px 3px var(--c); }
+.fx-burst[data-shape="dot"] .fx-p { --size: 5px; box-shadow: 0 0 6px var(--c); }
+.fx-burst[data-shape="ray"] .fx-p {
+  --size: 2px; width: 24px; left: 0; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--c));
+}
+.fx-burst[data-shape="shard"] .fx-p { --size: 6px; width: 13px; left: 0; border-radius: 0; clip-path: polygon(0 50%, 45% 0, 100% 50%, 45% 100%); }
+.fx-burst[data-shape="diamond"] .fx-p,
+.fx-burst[data-shape="flake"] .fx-p { --size: 7px; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.fx-burst[data-shape="leaf"] .fx-p { --size: 7px; width: 11px; border-radius: 0 100% 0 100%; }
+.fx-burst[data-shape="bokeh"] .fx-p { --size: 16px; background: radial-gradient(circle, var(--c), transparent 68%); }
+.fx-burst[data-motion="rise"] .fx-p,
+.fx-burst[data-motion="fall"] .fx-p { animation-duration: 1050ms; animation-timing-function: cubic-bezier(.3, .6, .4, 1); }
+/* Rings: centred circles that grow and fade, staggered (web shot, pulse wave, ink ripple). */
+.fx-burst[data-motion="expand"] .fx-p {
+  --size: calc(var(--d) * 2);
+  border-radius: 50%;
+  background: transparent;
+  border: 2px solid var(--c);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--c) 40%, transparent);
+  transform: scale(.12);
+  animation: fx-expand 820ms cubic-bezier(.2, .7, .3, 1) var(--delay) forwards;
+}
+@keyframes fx-travel {
+  0% { opacity: 0; transform: rotate(var(--a)) translateX(0) scale(var(--s)); }
+  14% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) scale(calc(var(--s) * .45)); }
+}
+@keyframes fx-expand {
+  0% { opacity: 0; transform: scale(.12); }
+  18% { opacity: .9; }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+.theme-moment-toast {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  z-index: 2147483001;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 8px 18px 9px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong, rgba(255, 255, 255, .2));
+  background: color-mix(in srgb, var(--surface, #1b1530) 94%, transparent);
+  color: var(--ink, #fff);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .35), 0 0 0 1px color-mix(in srgb, var(--skin-accent, var(--purple, #7c3aed)) 20%, transparent);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 10px);
+  transition: opacity 260ms ease, transform 320ms cubic-bezier(.22, 1, .36, 1);
+}
+.theme-moment-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+.theme-moment-toast span {
+  font-size: .68rem;
+  font-weight: 750;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--skin-accent, var(--purple, #a78bfa));
+}
+.theme-moment-toast strong { font-size: .92rem; font-weight: 700; }
+:root[data-reduced-motion] .theme-moment-toast { transform: translate(-50%, 0); transition: opacity 200ms linear; }
+
+/* Press feedback, only while effects animate. Particles for ripple/spark/pulse come from moments.ts. */
+:root:is([data-fx="low"], [data-fx="full"]):not([data-reduced-motion]) :is(button, [role="button"], [role="tab"], summary, .primary) {
+  transition-property: transform, box-shadow, background-color, border-color, color, filter, opacity;
+}
+:root:is([data-fx="low"], [data-fx="full"]):not([data-reduced-motion])[data-press="soft"] :is(button, [role="button"], .primary):active:not(:disabled) { transform: scale(.98); }
+:root:is([data-fx="low"], [data-fx="full"]):not([data-reduced-motion])[data-press="weighty"] :is(button, [role="button"], .primary):active:not(:disabled) {
+  transform: translateY(2px) scale(.96);
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, .35);
+  transition-duration: 90ms;
+}
+:root:is([data-fx="low"], [data-fx="full"]):not([data-reduced-motion])[data-press="weighty"] :is(button, [role="button"], .primary) {
+  transition-duration: 320ms;
+  transition-timing-function: cubic-bezier(.3, 1.5, .5, 1);
+}
+:root:is([data-fx="low"], [data-fx="full"]):not([data-reduced-motion]):is([data-press="ripple"], [data-press="spark"], [data-press="pulse"], [data-press="glitch"], [data-press="shimmer"]) :is(button, [role="button"], .primary):active:not(:disabled) { transform: scale(.97); }
+.fx-shimmer { animation: fx-shimmer 500ms ease-out; }
+@keyframes fx-shimmer {
+  40% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--skin-accent, #a78bfa) 45%, transparent), 0 0 18px color-mix(in srgb, var(--skin-accent, #a78bfa) 35%, transparent); }
+}
+/* A single short offset with split-colour text: never repeats, so it cannot strobe. */
+.fx-glitch { animation: fx-glitch 240ms steps(1, end); }
+@keyframes fx-glitch {
+  0% { transform: translate(1px, -1px); text-shadow: 1px 0 var(--skin-accent, #f0f), -1px 0 var(--skin-secondary, #0ff); }
+  45% { transform: translate(-1px, 1px); text-shadow: -1px 0 var(--skin-accent, #f0f), 1px 0 var(--skin-secondary, #0ff); }
+  100% { transform: none; text-shadow: none; }
+}
+/* Toggle feedback: a one-time pop when a switch turns on. */
+:root:is([data-fx="low"], [data-fx="full"]):not([data-reduced-motion]) :is(input[type="checkbox"]:checked, [aria-pressed="true"]) { animation: fx-toggle 300ms cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes fx-toggle { 50% { transform: scale(1.1); } }
+
+/* Milestones on the progress bar: quiet ticks that light up once reached; the played track swells once. */
+.player-milestone-tick {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 2px;
+  height: 8px;
+  border-radius: 1px;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, .35);
+  pointer-events: none;
+  transition: background-color 300ms ease, box-shadow 300ms ease;
+}
+.player-milestone-tick.is-reached {
+  background: var(--skin-accent, var(--purple, #a78bfa));
+  box-shadow: 0 0 6px var(--skin-accent, var(--purple, #a78bfa));
+}
+.player-scrubber-played { transition: filter 450ms ease; }
+:root[data-celebrating] .player-scrubber-played { filter: brightness(1.45) saturate(1.25); }
+:root[data-celebrating] .player-milestone-tick.is-reached { box-shadow: 0 0 12px 2px var(--skin-accent, var(--purple, #a78bfa)); }
+
+/* ─── Themed end screen ─────────────────────────────────────────────────────────────────────────── */
+:root[data-skin] .player-end-screen {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 0%, color-mix(in srgb, var(--skin-accent) 20%, transparent), transparent 70%),
+    color-mix(in srgb, var(--canvas) 90%, black);
+  color: var(--ink);
+}
+:root[data-skin] .player-end-card::before {
+  content: "";
+  width: 72px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--skin-spectrum);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--skin-accent) 60%, transparent);
+}
+:root[data-skin] :is(.player-end-eyebrow, .player-end-tile-icon) { color: var(--skin-accent); }
+:root[data-skin] :is(.player-end-head h3, .player-end-next-title, .player-end-tile) { color: var(--ink); }
+:root[data-skin] .player-end-primary { background: var(--skin-accent); color: var(--skin-on-accent); }
+:root[data-skin] .player-end-primary:hover { background: var(--skin-accent); filter: brightness(1.08); }
+:root[data-skin] :is(.player-end-tile, .player-end-countdown) {
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  border-color: color-mix(in srgb, var(--skin-accent) 22%, transparent);
+}
+:root[data-skin] .player-end-tile:hover { border-color: var(--skin-accent); background: color-mix(in srgb, var(--surface) 88%, var(--skin-accent)); }
+:root[data-skin] .player-end-tile.is-replay {
+  background: color-mix(in srgb, var(--skin-accent) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--skin-accent) 50%, transparent);
+}
+:root[data-skin] .player-end-tile span:last-child { color: var(--muted); }
+:root[data-skin] .player-end-recap li { border-color: color-mix(in srgb, var(--skin-accent) 35%, transparent); color: var(--ink); background: color-mix(in srgb, var(--skin-accent) 10%, transparent); }
+:root[data-texture="parchment"] .player-end-card,
+:root[data-texture="paper"] .player-end-card { padding: 18px; border-radius: 18px; background: linear-gradient(160deg, color-mix(in srgb, var(--skin-accent) 7%, var(--surface)), var(--surface)); }
+:root[data-texture="frost"] .player-end-card,
+:root[data-texture="glass"] .player-end-card { padding: 18px; border-radius: 18px; background: color-mix(in srgb, var(--surface) 55%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+:root[data-texture="metal"] .player-end-card { padding: 18px; border-radius: 14px; background: repeating-linear-gradient(90deg, rgba(226, 232, 240, .03) 0 1px, transparent 1px 3px), var(--surface); }
+
+/* ─── Skin colours for controls that used fixed purple ─────────────────────────────────────────── */
+:root[data-skin] .primary,
+:root[data-skin] .study-page .primary:not(.ask-form button),
+:root[data-skin] .player-cta-btn {
+  background: var(--skin-accent);
+  border-color: var(--skin-accent);
+  color: var(--skin-on-accent);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--skin-accent) 25%, transparent);
+}
+:root[data-skin] .primary:hover,
+:root[data-skin] .study-page .primary:not(.ask-form button):hover,
+:root[data-skin] .player-cta-btn:hover {
+  background: var(--skin-accent);
+  border-color: var(--skin-accent);
+  color: var(--skin-on-accent);
+  filter: brightness(1.08);
+}
+:root[data-skin] .player-hero-glow { background: radial-gradient(ellipse at center, color-mix(in srgb, var(--skin-accent) 24%, transparent), transparent 72%); }
+:root[data-skin] .player-hero-ring { border-color: color-mix(in srgb, var(--skin-accent) 45%, transparent); }
+:root[data-skin] .player-hero-badge {
+  background: linear-gradient(135deg, var(--skin-accent), var(--skin-secondary));
+  color: var(--skin-on-accent);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--skin-accent) 35%, transparent), 0 0 0 6px color-mix(in srgb, var(--skin-accent) 14%, transparent);
+}
+:root[data-skin] .player-hero-eq span { background: linear-gradient(to top, var(--skin-secondary), var(--skin-accent)); }
+:root[data-skin] .player-hero-headline { background-image: linear-gradient(120deg, var(--ink) 25%, var(--skin-accent) 65%, var(--skin-secondary) 100%); }
+:root[data-skin] .player-dropzone.is-dragging { box-shadow: 0 20px 44px color-mix(in srgb, var(--skin-accent) 18%, transparent); }
+:root[data-skin] .player-hero-card.is-dragging::after { border-color: color-mix(in srgb, var(--skin-accent) 55%, transparent); }
+
+/* ─── In-world errors: readable on dark skins, framed in the theme instead of a generic red box ──── */
+:root[data-skin] :is(.ask-error, .section-regen-error, .player-error, .studio-load-error, [role="alert"]) {
+  color: #fecdd3;
+  border-left: 3px solid color-mix(in srgb, #f43f5e 65%, var(--skin-accent));
+  background: color-mix(in srgb, #f43f5e 10%, var(--surface));
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+:root[data-skin]:is([data-fx="low"], [data-fx="full"]):not([data-reduced-motion]) :is(.ask-error, .section-regen-error, .player-error, .studio-load-error, [role="alert"]) {
+  animation: fx-error-in 360ms cubic-bezier(.3, 1.4, .5, 1);
+}
+@keyframes fx-error-in { 0% { opacity: 0; transform: translateX(-6px); } 100% { opacity: 1; transform: none; } }

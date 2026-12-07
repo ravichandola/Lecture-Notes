@@ -19,6 +19,9 @@ import {readCaption, readChapters, readScreenshot} from '../../platform/storage/
 import {BrandMark} from '../../ui/brand-icon.tsx';
 import {useReadingComfort} from '../../ui/theme.ts';
 import {triggerThemeFx, useThemeFx} from '../../ui/fx/use-theme-fx.ts';
+import {celebrateMilestone, useThemeMoments} from '../../ui/fx/moments.ts';
+import {momentsFor} from '../../ui/fx/moments-config.ts';
+import {MilestoneTracker} from '../../ui/fx/milestones.ts';
 import {PlayerIcon} from './player-icons.tsx';
 import {PlayerSettingsMenu} from './player-settings-menu.tsx';
 import {Scrubber} from './scrubber.tsx';
@@ -186,6 +189,9 @@ function LocalPlayerApp() {
   const [bufferedEnd, setBufferedEnd] = useState(0);
   const [paused, setPaused] = useState(true);
   useThemeFx('player', {playing: !paused, onDegrade: () => comfort.updatePrefs({effects: 'low'}, {message: 'Theme effects lowered to keep playback smooth'})});
+  useThemeMoments(comfort.prefs);
+  const milestonesRef = useRef(new MilestoneTracker());
+  const [recap, setRecap] = useState<LectureSummary | null>(null);
   const fxStartedRef = useRef('');
   useEffect(() => {
     // First play of each lecture gets the theme's one-shot entrance (e.g. a hyperspace streak).
@@ -791,6 +797,30 @@ function LocalPlayerApp() {
     }
   }
 
+  /** Celebrates 25/50/75/100% reached by watching (seeks and resumes never celebrate). */
+  function trackMilestone(time: number, ended = false) {
+    const video = videoRef.current;
+    if (milestonesRef.current.lectureId !== videoId) milestonesRef.current = new MilestoneTracker(videoId);
+    const total = duration > 0 ? duration : video?.duration ?? 0;
+    const milestone = milestonesRef.current.update(time, total, {playing: !video?.paused, rate: video?.playbackRate ?? 1, ended});
+    if (milestone) celebrateMilestone(milestone, document.getElementById('player-seek-bar'));
+  }
+
+  function openStudyStudio() {
+    const url = new URL('study.html', location.href);
+    url.search = '';
+    url.searchParams.set('video', videoId);
+    url.searchParams.set('tab', 'notes');
+    window.open(url.href, '_blank', 'noopener');
+  }
+
+  useEffect(() => {
+    if (endState !== 'suggestions' || !videoId) return;
+    let live = true;
+    void listLectures().then(items => { if (live) setRecap(items.find(item => item.videoId === videoId) ?? null); }).catch(() => {});
+    return () => { live = false; };
+  }, [endState, videoId]);
+
   function seekTo(time: number) {
     const video = videoRef.current;
     if (!video) return;
@@ -844,6 +874,8 @@ function LocalPlayerApp() {
   const hasNext = playlistIndex >= 0 && playlistIndex < playlist.length - 1;
   const nextPlaylistItem = hasNext ? playlist[playlistIndex + 1] : undefined;
   const librarySuggestions = recentLectures.filter(item => item.videoId !== videoId && !playlist.some(queued => queued.id === item.videoId)).slice(0, 4);
+  const endCopy = momentsFor(document.documentElement.dataset.skin).end;
+  const recapSections = recap ? Math.max(0, ...Object.values(recap.languages).map(stats => stats.sections)) : 0;
   const endSuggestions = recentLectures.filter(item => item.videoId !== videoId).slice(0, 3);
 
   function playPlaylistIndex(index: number) {
@@ -1291,12 +1323,14 @@ function LocalPlayerApp() {
               setCurrentTime(time);
               setBufferedEnd(buf);
               saveProgressCheckpoint(time);
+              trackMilestone(time, Boolean(videoRef.current?.ended));
               const abTarget = shouldLoopAb(time, loopAb);
               if (abTarget !== null) {
                 seekTo(abTarget);
               }
             }}
             onEnded={() => {
+              trackMilestone(videoRef.current?.duration ?? duration, true);
               if (loopVideo) {
                 seekTo(0);
                 void videoRef.current?.play().catch(() => {});
@@ -1380,8 +1414,14 @@ function LocalPlayerApp() {
                   <div className="player-end-card">
                     <div className="player-end-head">
                       <div>
-                        <span className="player-end-eyebrow">Lecture complete</span>
-                        <h3>Watch another or replay</h3>
+                        <span className="player-end-eyebrow">{endCopy.eyebrow}</span>
+                        <h3>{endCopy.title}</h3>
+                        <ul className="player-end-recap" aria-label="Lecture recap">
+                          {duration > 0 && <li>{Math.max(1, Math.round(duration / 60))} min lecture</li>}
+                          {chapters.length > 0 && <li>{chapters.length} chapter{chapters.length === 1 ? '' : 's'}</li>}
+                          {recapSections > 0 && <li>{recapSections} note section{recapSections === 1 ? '' : 's'}</li>}
+                          {markers.length > 0 && <li>{markers.length} screenshot{markers.length === 1 ? '' : 's'}</li>}
+                        </ul>
                       </div>
                       <button
                         id="player-end-dismiss"
@@ -1393,6 +1433,10 @@ function LocalPlayerApp() {
                         <PlayerIcon name="close" size={17} />
                       </button>
                     </div>
+                    <button id="player-end-study" type="button" className="player-end-primary player-end-study" onClick={openStudyStudio}>
+                      <PlayerIcon name="list" size={16} />
+                      <span>Review in Study Studio</span>
+                    </button>
                     <div className="player-end-grid">
                       <button
                         id="player-end-replay"

@@ -5,7 +5,9 @@ import {THEME_CATEGORIES, THEME_SKINS, getThemeSkin, skinTokens} from './theme-s
 import type {SkinId} from './theme-skins.ts';
 import {monthKey, resolveSkin, seasonalTheme} from './seasonal-calendar.ts';
 import {useReadingComfort} from './theme.ts';
-import {EFFECTS_MODES} from './reading-prefs.ts';
+import {EFFECTS_MODES, SOUND_VOLUMES} from './reading-prefs.ts';
+import {configureSounds} from './fx/sound.ts';
+import {playThemeSound} from './fx/moments.ts';
 
 const buttonShape = 'tw:rounded-xl tw:border tw:border-solid tw:px-3 tw:py-2 tw:text-sm tw:font-semibold tw:cursor-pointer tw:focus-visible:outline-2 tw:focus-visible:outline-accent tw:disabled:opacity-50';
 export const themeButton = buttonShape + ' tw:border-line tw:bg-surface tw:text-ink tw:hover:border-accent';
@@ -93,6 +95,33 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
           onClick={() => updatePrefs({effects: mode}, {message: `Theme effects ${mode === 'off' ? 'off' : 'set to ' + mode[0].toUpperCase() + mode.slice(1)}`})}>
           {mode[0].toUpperCase() + mode.slice(1)}</button>)}
         {prefs.effects !== 'off' && comfort.motionReduced && <span className="tw:text-sm tw:text-muted">Reduced motion is on, so themes show a still scene.</span>}
+      </div>
+      <div className="tw:mt-3 tw:flex tw:flex-wrap tw:items-center tw:gap-x-4 tw:gap-y-2">
+        <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-ink tw:cursor-pointer">
+          <input type="checkbox" id="theme-motivation" checked={prefs.motivation} className="tw:accent-accent"
+            onChange={event => updatePrefs({motivation: event.currentTarget.checked},
+              {message: event.currentTarget.checked ? 'Milestone celebrations on' : 'Milestone celebrations off'})} />
+          Milestone celebrations
+        </label>
+        <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-ink tw:cursor-pointer">
+          <input type="checkbox" id="theme-sounds" checked={prefs.sounds} className="tw:accent-accent"
+            onChange={event => updatePrefs({sounds: event.currentTarget.checked},
+              {message: event.currentTarget.checked ? 'Theme sounds on' : 'Theme sounds off'})} />
+          Theme sounds
+        </label>
+        {prefs.sounds && <>
+          <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-muted">
+            Volume
+            <input type="range" id="theme-sound-volume" min={0} max={SOUND_VOLUMES.length - 1} step={1}
+              value={Math.max(0, SOUND_VOLUMES.indexOf(prefs.soundVolume))} className="tw:accent-accent"
+              aria-valuetext={Math.round(prefs.soundVolume * 100) + '%'}
+              onChange={event => updatePrefs({soundVolume: SOUND_VOLUMES[Number(event.currentTarget.value)]})} />
+          </label>
+          <button type="button" className={themeButton} onClick={() => {
+            configureSounds({enabled: true, volume: prefs.soundVolume});
+            playThemeSound('milestone', {force: true});
+          }}>Test sound</button>
+        </>}
       </div>
       <p role="status" aria-live="polite" className="tw:mb-0 tw:text-sm tw:text-accent">{comfort.announcement}</p>
     </dialog>, document.body)}

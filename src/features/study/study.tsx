@@ -25,6 +25,7 @@ import {
 } from './revision.ts';
 import { useReadingComfort } from '../../ui/theme.ts';
 import {useThemeFx} from '../../ui/fx/use-theme-fx.ts';
+import {useThemeMoments} from '../../ui/fx/moments.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import { StudyIllustration, StudioIcon } from './studio-art.tsx';
 import type { StudioIconName } from './studio-art.tsx';
@@ -150,6 +151,7 @@ function StudyApp() {
   const comfort = useReadingComfort();
   const {resolvedTheme: theme, cycleQuickTheme: toggleTheme} = comfort;
   useThemeFx('study', {onDegrade: () => comfort.updatePrefs({effects: 'low'}, {message: 'Theme effects lowered to keep things smooth'})});
+  useThemeMoments(comfort.prefs);
   const initialParams = useMemo(() => new URLSearchParams(location.search), []);
   const savedWorkspace = useMemo(readWorkspace, []);
   const initialTab = TABS.find(t => t.id === (initialParams.get('tab') || savedWorkspace.tab))?.id ?? 'notes';

@@ -18,6 +18,11 @@ export interface ReadingPrefs {
   lineHeight: number;
   reduceMotion: boolean;
   effects: EffectsMode;
+  /** Motivational extras: milestone celebrations now, XP and streaks later. */
+  motivation: boolean;
+  /** Synthesized theme sounds; off by default. */
+  sounds: boolean;
+  soundVolume: number;
 }
 
 export const THEME_OPTIONS: readonly Theme[] = ['auto', 'light', 'sepia', 'dark'];
@@ -25,6 +30,7 @@ export const AUTO_METHODS: readonly AutoMethod[] = ['time', 'system'];
 export const EFFECTS_MODES: readonly EffectsMode[] = ['off', 'low', 'full'];
 export const FONT_SIZES = [14, 15, 16, 18, 20];
 export const LINE_HEIGHTS = [1.5, 1.7, 1.9];
+export const SOUND_VOLUMES = [0.2, 0.4, 0.6, 0.8, 1];
 
 export const DEFAULT_READING_PREFS = Object.freeze<ReadingPrefs>({
   skin: null,
@@ -37,6 +43,9 @@ export const DEFAULT_READING_PREFS = Object.freeze<ReadingPrefs>({
   lineHeight: 1.7,
   reduceMotion: false,
   effects: 'low',
+  motivation: true,
+  sounds: false,
+  soundVolume: 0.6,
 });
 
 export function normalizePrefs(value: unknown): ReadingPrefs {
@@ -48,7 +57,10 @@ export function normalizePrefs(value: unknown): ReadingPrefs {
   const lineHeight = LINE_HEIGHTS.includes(Number(raw.lineHeight)) ? Number(raw.lineHeight) : DEFAULT_READING_PREFS.lineHeight;
   const reduceMotion = Boolean(raw.reduceMotion);
   const effects = EFFECTS_MODES.find(mode => mode === raw.effects) ?? DEFAULT_READING_PREFS.effects;
-  return {skin: getThemeSkin(raw.skin)?.id ?? null, theme, autoMethod, fontSize, lineHeight, reduceMotion, effects,
+  const motivation = raw.motivation !== false;
+  const sounds = raw.sounds === true;
+  const soundVolume = SOUND_VOLUMES.includes(Number(raw.soundVolume)) ? Number(raw.soundVolume) : DEFAULT_READING_PREFS.soundVolume;
+  return {skin: getThemeSkin(raw.skin)?.id ?? null, theme, autoMethod, fontSize, lineHeight, reduceMotion, effects, motivation, sounds, soundVolume,
     seasonal: raw.seasonal === true, seasonalPinned: raw.seasonalPinned === true,
     seasonalSkip: typeof raw.seasonalSkip === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.seasonalSkip) ? raw.seasonalSkip : null,
   };

@@ -10,6 +10,8 @@ import { isManualNoteScroll, playbackScrollDelta } from '../../platform/note-scr
 import { SAMPLE_CHAPTERS, SAMPLE_LECTURE, buildSampleEntries } from '../notes/sample-lecture.ts';
 import { FONT_SIZES, LINE_HEIGHTS, THEME_OPTIONS, isReducedMotion, useReadingComfort } from '../../ui/theme.ts';
 import {useThemeFx} from '../../ui/fx/use-theme-fx.ts';
+import {celebrateMilestone, useThemeMoments} from '../../ui/fx/moments.ts';
+import {MilestoneTracker} from '../../ui/fx/milestones.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import {
   clearAllNotes, connect, deleteSection, deleteUserNote, disconnect, enableBuiltInAi, explainFrame, exportNotes, formatSelfCheckReport, getExportRequest,
@@ -751,6 +753,16 @@ function Panel() {
   const view = useSyncExternalStore(subscribe, getSnapshot);
   const comfort = useReadingComfort();
   useThemeFx('panel', {onDegrade: () => comfort.updatePrefs({effects: 'low'}, {message: 'Theme effects lowered to keep things smooth'})});
+  useThemeMoments(comfort.prefs);
+  const milestones = useRef(new MilestoneTracker());
+  const playback = view.lecture;
+  useEffect(() => {
+    // The panel polls the YouTube tab about once a second, so it celebrates the lecture's milestones too.
+    if (!playback || playback.ad || !view.videoId) return;
+    if (milestones.current.lectureId !== view.videoId) milestones.current = new MilestoneTracker(view.videoId);
+    const milestone = milestones.current.update(playback.time, playback.duration, {playing: !playback.paused, rate: 2, ended: playback.ended});
+    if (milestone) celebrateMilestone(milestone, null);
+  }, [view.videoId, playback?.time, playback?.duration, playback?.paused, playback?.ended, playback?.ad]);
   const [justConnected, setJustConnected] = useState(0);
   const settings = useRef<HTMLDetailsElement>(null);
   const exportMenu = useRef<HTMLDetailsElement>(null);
