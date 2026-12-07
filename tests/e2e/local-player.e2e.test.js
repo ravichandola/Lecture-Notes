@@ -125,13 +125,16 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
       return video && video.readyState >= 2;
     }, undefined, {timeout: 10000});
 
-    // Without Gemini key -> defaults to Local Whisper option.
-    assert.match(await playerPage.textContent('#ai-transcribe-btn'), /Local Whisper/);
+    // Without Gemini key -> defaults to Local Whisper engine; redundant speed/shortcut/transcribe buttons are removed.
+    assert.match(await playerPage.textContent('#player-ai-engine'), /Local Whisper/);
+    assert.equal(await playerPage.locator('#ai-transcribe-btn').count(), 0);
+    assert.equal(await playerPage.locator('.player-speed-group').count(), 0);
+    assert.equal(await playerPage.locator('.player-hint').count(), 0);
 
     // Upload VTT transcript.
     await playerPage.setInputFiles('#local-subtitle-input', vttPath);
     await playerPage.waitForFunction(
-      () => /1 lines|Uploaded transcript ready/.test(document.getElementById('transcript-status-text')?.textContent || ''),
+      () => /2 lines · Uploaded/.test(document.getElementById('transcript-status-text')?.textContent || ''),
       undefined,
       {timeout: 10000},
     );
@@ -142,7 +145,7 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
       await globalThis.chrome.storage.session.set({geminiKey: 'e2e-local-key'});
     });
     await playerPage.waitForFunction(
-      () => /Transcribe with Gemini/.test(document.getElementById('ai-transcribe-btn')?.textContent || ''),
+      () => /Gemini Audio/.test(document.getElementById('player-ai-engine')?.textContent || ''),
       undefined,
       {timeout: 10000},
     );

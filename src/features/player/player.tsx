@@ -124,6 +124,7 @@ function LocalPlayerApp() {
   const [engine, setEngine] = useState<TranscriptionEngine>('whisper');
   const [transcribing, setTranscribing] = useState(false);
   const [progress, setProgress] = useState<TranscriptionProgress | null>(null);
+  const [autoStatusNote, setAutoStatusNote] = useState('');
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
   const initialPrefs = useRef(readPlayerPrefs());
@@ -390,6 +391,7 @@ function LocalPlayerApp() {
     abortRef.current?.abort();
     setTranscribing(false);
     setProgress(null);
+    setAutoStatusNote('');
     setError('');
 
     const nextId = makeLocalLectureId(selected);
@@ -442,6 +444,15 @@ function LocalPlayerApp() {
       if (prev.some(item => item.id === nextId)) return prev;
       return [...prev, {id: nextId, title: restoredTitle, file: selected, handle}];
     });
+
+    if (!cleaned.length) {
+      void startAiTranscription({
+        targetFile: selected,
+        targetId: nextId,
+        targetTitle: restoredTitle,
+        auto: true,
+      });
+    }
   }, []);
 
   const openFiles = useCallback(async (selectedFiles: {file: File; handle?: FileSystemFileHandle}[], appendOnly = false) => {
@@ -516,12 +527,16 @@ function LocalPlayerApp() {
 
   async function handleSubtitleFile(subFile: File) {
     setError('');
+    setAutoStatusNote('');
     const text = await subFile.text();
     const parsed = parseSubtitles(text);
     if (!parsed.length) {
       setError('No timestamped lines found in that subtitle file. Supported formats: .vtt, .srt, or timestamped .txt.');
       return;
     }
+    abortRef.current?.abort();
+    setTranscribing(false);
+    setProgress(null);
     const parsedChapters = /chapters/i.test(subFile.name) ? parseChaptersText(text) : chapters;
     setRows(parsed);
     if (parsedChapters.length) setChapters(parsedChapters);
@@ -554,41 +569,63 @@ function LocalPlayerApp() {
     }
   }
 
-  async function startAiTranscription() {
-    if (!file || transcribing) return;
+  async function startAiTranscription({
+    targetFile = file,
+    targetId = videoId,
+    targetTitle = title,
+    auto = false,
+  }: {
+    targetFile?: File | null;
+    targetId?: string;
+    targetTitle?: string;
+    auto?: boolean;
+  } = {}) {
+    if (!targetFile) return;
+    if (!auto && transcribing) return;
     setError('');
+    setAutoStatusNote('');
     const controller = new AbortController();
     abortRef.current = controller;
     setTranscribing(true);
     setProgress(null);
 
     try {
-      const result = await transcribeLocalVideoFile(file, {
+      const result = await transcribeLocalVideoFile(targetFile, {
         signal: controller.signal,
-        onProgress: next => setProgress(next),
+        onProgress: next => {
+          if (controller.signal.aborted) return;
+          setProgress(next);
+        },
         onChunk: (allRows, next) => {
+          if (controller.signal.aborted) return;
           setRows(allRows);
           setTranscriptSource(next.engine);
-          if (videoId && allRows.length) {
+          if (targetId && allRows.length) {
             const video = videoRef.current;
-            void persistTranscriptRows(videoId, title || 'Local video', video?.duration ?? duration, allRows, video?.currentTime ?? 0);
+            void persistTranscriptRows(targetId, targetTitle || 'Local video', video?.duration ?? duration, allRows, video?.currentTime ?? 0);
           }
         },
       });
+      if (controller.signal.aborted) return;
       setRows(result.rows);
       setTranscriptSource(result.engine);
       if (!result.rows.length) {
-        setError('No spoken speech was detected in this video.');
-      } else if (videoId) {
+        if (auto) setAutoStatusNote('No speech detected — upload .vtt/.srt if available');
+        else setError('No spoken speech was detected in this video.');
+      } else if (targetId) {
         const video = videoRef.current;
-        await persistTranscriptRows(videoId, title || 'Local video', video?.duration ?? duration, result.rows, video?.currentTime ?? 0);
+        await persistTranscriptRows(targetId, targetTitle || 'Local video', video?.duration ?? duration, result.rows, video?.currentTime ?? 0);
       }
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setError(err instanceof Error ? err.message : 'Could not transcribe this video.');
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) return;
+      const message = err instanceof Error ? err.message : 'Could not transcribe this video.';
+      if (auto) setAutoStatusNote(message);
+      else setError(message);
     } finally {
-      if (abortRef.current === controller) abortRef.current = null;
-      setTranscribing(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setTranscribing(false);
+      }
     }
   }
 
@@ -710,11 +747,11 @@ function LocalPlayerApp() {
   })() : undefined;
 
   const transcriptLabel =
-    transcriptSource === 'uploaded' ? `Uploaded transcript ready (${rows.length} lines)` :
-    transcriptSource === 'gemini' ? `Transcribed with Gemini (${rows.length} lines)` :
-    transcriptSource === 'whisper' ? `Transcribed with Local Whisper (${rows.length} lines)` :
-    transcriptSource === 'saved' ? `Saved transcript restored (${rows.length} lines)` :
-    'No transcript loaded yet — upload .vtt/.srt or transcribe audio with AI';
+    transcriptSource === 'uploaded' ? `${rows.length} lines · Uploaded` :
+    transcriptSource === 'gemini' ? `${rows.length} lines · Gemini` :
+    transcriptSource === 'whisper' ? `${rows.length} lines · Local Whisper` :
+    transcriptSource === 'saved' ? `${rows.length} lines · Saved` :
+    autoStatusNote || 'Preparing background transcript…';
 
   return <div className={theaterMode ? 'player-shell is-theater' : 'player-shell'}>
     <header className="player-header">
@@ -997,71 +1034,73 @@ function LocalPlayerApp() {
           />
 
           <section className="player-info-card" aria-label="Video and transcript controls">
-          <div className="player-title-row">
-            <div>
-              <h2 id="local-video-title">{title}</h2>
-              <div className="player-meta-row">
-                {duration > 0 && <span>Duration: {timestamp(duration)}</span>}
-                <span>AI Engine: {engine === 'gemini' ? 'Gemini Audio (key connected)' : 'Local Whisper (in-browser)'}</span>
+            <div className="player-title-row">
+              <div className="player-title-col">
+                <h2 id="local-video-title">{title}</h2>
+                <div className="player-meta-row">
+                  {duration > 0 && <span className="player-meta-item">{timestamp(duration)}</span>}
+                  <span id="player-ai-engine" className="player-meta-item">
+                    {engine === 'gemini' ? 'Gemini Audio' : 'Local Whisper'}
+                  </span>
+                  <span
+                    id="transcript-status-text"
+                    className={
+                      rows.length
+                        ? 'player-meta-pill is-ready'
+                        : transcribing
+                          ? 'player-meta-pill is-busy'
+                          : 'player-meta-pill'
+                    }
+                    role="status"
+                  >
+                    {transcribing && progress
+                      ? `${progress.message}${progress.totalChunks > 0 ? ` (${Math.round((progress.completedChunks / progress.totalChunks) * 100)}%)` : ''}`
+                      : transcriptLabel}
+                  </span>
+                </div>
+              </div>
+              <div className="player-transcript-actions">
+                <button id="upload-transcript-btn" type="button" onClick={() => subtitleInputRef.current?.click()}>
+                  {rows.length ? 'Replace .vtt / .srt' : 'Upload .vtt / .srt'}
+                </button>
+                {rows.length >= 3 && (
+                  <button id="auto-chapters-btn" type="button" onClick={() => void handleGenerateChapters()} disabled={chaptersBusy || transcribing}>
+                    {chaptersBusy ? 'Generating…' : chapters.length ? 'Refresh chapters' : '✨ Auto chapters'}
+                  </button>
+                )}
+                {transcribing && (
+                  <button
+                    id="cancel-transcribe-btn"
+                    type="button"
+                    className="danger-ghost"
+                    onClick={() => {
+                      abortRef.current?.abort();
+                      setTranscribing(false);
+                      setProgress(null);
+                      setAutoStatusNote('Auto-transcription cancelled');
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
+                {!transcribing && !rows.length && autoStatusNote && (
+                  <button id="retry-transcribe-btn" type="button" onClick={() => void startAiTranscription()}>
+                    Retry transcribe
+                  </button>
+                )}
               </div>
             </div>
-            <div className="player-transcript-actions">
-              <button id="upload-transcript-btn" type="button" onClick={() => subtitleInputRef.current?.click()} disabled={transcribing}>
-                {rows.length ? 'Replace transcript (.vtt / .srt)' : 'Upload transcript (.vtt / .srt)'}
-              </button>
-              {rows.length >= 3 && (
-                <button id="auto-chapters-btn" type="button" onClick={() => void handleGenerateChapters()} disabled={chaptersBusy || transcribing}>
-                  {chaptersBusy ? 'Generating chapters…' : chapters.length ? 'Refresh AI chapters' : '✨ Auto chapters'}
-                </button>
-              )}
-              {transcribing ? (
-                <button id="cancel-transcribe-btn" type="button" className="danger-ghost" onClick={() => abortRef.current?.abort()}>
-                  Cancel transcription
-                </button>
-              ) : (
-                <button id="ai-transcribe-btn" type="button" className="primary" onClick={() => void startAiTranscription()}>
-                  {engine === 'gemini' ? 'Transcribe with Gemini' : 'Transcribe with Local Whisper'}
-                </button>
-              )}
-            </div>
-          </div>
 
-          <div className="player-status-banner" data-tone={rows.length ? 'ok' : 'warn'} role="status">
-            <span id="transcript-status-text">{transcribing && progress ? progress.message : transcriptLabel}</span>
-            {transcribing && progress && progress.totalChunks > 0 && (
-              <span>{Math.round((progress.completedChunks / progress.totalChunks) * 100)}%</span>
+            {transcribing && progress && (
+              <progress
+                className="player-progress-bar"
+                max={progress.stage === 'loading-model' ? 100 : Math.max(1, progress.totalChunks)}
+                value={progress.stage === 'loading-model' ? (progress.modelProgress ?? 0) : progress.completedChunks}
+              />
             )}
-          </div>
 
-          {transcribing && progress && (
-            <progress
-              className="player-progress-bar"
-              max={progress.stage === 'loading-model' ? 100 : Math.max(1, progress.totalChunks)}
-              value={progress.stage === 'loading-model' ? (progress.modelProgress ?? 0) : progress.completedChunks}
-            />
-          )}
-
-          {error && <p className="player-error" role="alert">{error}</p>}
-
-          <div className="player-controls-bar">
-            <div className="player-speed-group" role="group" aria-label="Playback speed">
-              <span>Speed:</span>
-              {PLAYBACK_SPEEDS.map(rate => (
-                <button
-                  key={rate}
-                  type="button"
-                  className={playbackRate === rate ? 'is-active' : undefined}
-                  onClick={() => applySpeed(rate)}
-                >
-                  {rate}x
-                </button>
-              ))}
-            </div>
-            <p className="player-hint">
-              Shortcuts: Space/K play · J/L ±10s · T theater · F fullscreen · ? all shortcuts
-            </p>
-          </div>
-        </section>
+            {error && <p className="player-error" role="alert">{error}</p>}
+          </section>
         </div>
         <PlayerSidebar
           activeTab={sidebarTab}
