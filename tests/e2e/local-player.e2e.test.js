@@ -150,18 +150,25 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
       { timeout: 10000 },
     );
 
-    // Bring player tab active so side panel tracks it and generates notes + captures screenshot.
+    // Bring player tab active so side panel tracks it: while paused no notes generate; playing triggers real-time notes.
     await playerPage.bringToFront();
-    await panelPage.reload({ waitUntil: 'domcontentloaded' });
+    await panelPage.reload({waitUntil: 'domcontentloaded'});
     await panelPage.waitForFunction(
       () => (document.getElementById('title')?.textContent || '').includes('sample-lecture'),
       undefined,
-      { timeout: 10000 },
+      {timeout: 10000},
     );
+    await panelPage.waitForFunction(
+      () => /Paused/.test(document.getElementById('empty-title')?.textContent || ''),
+      undefined,
+      {timeout: 5000},
+    );
+    assert.equal(await panelPage.locator('#notes .topic').count(), 0);
+    await playerPage.click('#player-play-toggle');
     await panelPage.waitForFunction(
       () => (document.getElementById('notes')?.textContent || '').includes('Local Playback Basics'),
       undefined,
-      { timeout: 15000 },
+      {timeout: 15000},
     );
 
     await panelPage.click('#capture');
@@ -181,18 +188,18 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
 
     // Enhanced YouTube-style player controls, theater mode, shortcuts, transcript search, and direct capture.
     await playerPage.bringToFront();
-    await playerPage.waitForSelector('#player-play-toggle', {timeout: 5000});
-    await playerPage.waitForSelector('#player-seek-bar', {timeout: 5000});
+    await playerPage.waitForSelector('#player-play-toggle', { timeout: 5000 });
+    await playerPage.waitForSelector('#player-seek-bar', { timeout: 5000 });
 
     // Side panel open-state synced over BroadcastChannel shows "Hide Side Panel" when panel is open.
     await playerPage.waitForFunction(
       () => /Hide Side Panel/.test(document.getElementById('player-open-panel')?.textContent || ''),
       undefined,
-      {timeout: 5000},
+      { timeout: 5000 },
     );
 
     // Narrow split-pane responsive check (520px): header actions & info-card buttons stay inside bounds.
-    await playerPage.setViewportSize({width: 520, height: 720});
+    await playerPage.setViewportSize({ width: 520, height: 720 });
     const responsiveOk = await playerPage.evaluate(() => {
       if (document.documentElement.scrollWidth > window.innerWidth + 1) return false;
       const card = document.querySelector('.player-info-card')?.getBoundingClientRect();
@@ -204,7 +211,7 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
         headerBtns.every(btn => btn.getBoundingClientRect().right <= header.right + 0.5);
     });
     assert.equal(responsiveOk, true);
-    await playerPage.setViewportSize({width: 1280, height: 720});
+    await playerPage.setViewportSize({ width: 1280, height: 720 });
 
     // Hover scrubber shows preview card once duration > 0 is resolved.
     await playerPage.waitForFunction(() => {
@@ -326,7 +333,7 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
 
     // Deleting a recent lecture removes it cleanly from the landing library grid.
     await playerPage.click('.player-recent-delete');
-    await playerPage.waitForSelector('.player-recent-card', {state: 'detached', timeout: 5000});
+    await playerPage.waitForSelector('.player-recent-card', { state: 'detached', timeout: 5000 });
   } finally {
     await context.close();
     rmSync(userDataDir, { recursive: true, force: true });
