@@ -135,6 +135,36 @@
   animation: player-glow-breathe 5.5s ease-in-out infinite;
 }
 
+.player-hero-stage-art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 82px;
+}
+
+.player-hero-badge-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+}
+
+.player-hero-ring {
+  position: absolute;
+  inset: 2px;
+  border-radius: 22px;
+  border: 2px solid rgba(139, 92, 246, 0.45);
+  pointer-events: none;
+  animation: player-ring-pulse 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.player-hero-ring.is-outer {
+  animation-delay: 1.3s;
+}
+
 .player-hero-badge {
   position: relative;
   width: 60px;
@@ -142,17 +172,78 @@
   border-radius: 18px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #7c3aed, #5b21b6);
+  background: linear-gradient(135deg, #8b5cf6, #5b21b6);
   color: #ffffff;
-  box-shadow: 0 12px 28px rgba(107, 66, 246, 0.34), 0 0 0 6px rgba(139, 92, 246, 0.14);
-  animation: player-float-bob 3.6s ease-in-out infinite;
+  box-shadow: 0 14px 30px rgba(107, 66, 246, 0.38), 0 0 0 6px rgba(139, 92, 246, 0.14);
+  animation: player-groove-dance 2.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.player-hero-eq {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+}
+
+.player-hero-eq span {
+  display: block;
+  width: 4px;
+  height: 28px;
+  border-radius: 999px;
+  background: linear-gradient(to top, #7c3aed, #a78bfa, #5eead4);
+  transform-origin: center;
+  animation: player-eq-dance 1.3s ease-in-out infinite;
+}
+
+.player-hero-eq span:nth-child(1) {
+  animation-delay: 0s;
+}
+
+.player-hero-eq span:nth-child(2) {
+  animation-delay: 0.22s;
+}
+
+.player-hero-eq span:nth-child(3) {
+  animation-delay: 0.45s;
+}
+
+.player-hero-eq span:nth-child(4) {
+  animation-delay: 0.14s;
+}
+
+.player-hero-eq.is-right span:nth-child(1) {
+  animation-delay: 0.32s;
+}
+
+.player-hero-eq.is-right span:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.player-hero-eq.is-right span:nth-child(3) {
+  animation-delay: 0.52s;
+}
+
+.player-hero-eq.is-right span:nth-child(4) {
+  animation-delay: 0.24s;
+}
+
+.player-hero-card.is-dragging .player-hero-eq span {
+  animation-duration: 0.55s;
 }
 
 .player-dropzone h2 {
   position: relative;
   margin: 0;
-  font-size: 1.55rem;
-  letter-spacing: -0.02em;
+  font-size: 1.6rem;
+  letter-spacing: -0.025em;
+}
+
+.player-hero-headline {
+  background: linear-gradient(120deg, var(--ink) 25%, #7c3aed 65%, #14b8a6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: player-headline-swap 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .player-hero-sub {
@@ -182,6 +273,26 @@
   color: var(--muted);
   font-size: 0.76rem;
   font-weight: 600;
+  animation: player-chip-wave 3.4s ease-in-out infinite;
+  transition: transform 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.player-hero-chips span:nth-child(2) {
+  animation-delay: 0.35s;
+}
+
+.player-hero-chips span:nth-child(3) {
+  animation-delay: 0.7s;
+}
+
+.player-hero-chips span:nth-child(4) {
+  animation-delay: 1.05s;
+}
+
+.player-hero-chips span:hover {
+  transform: translateY(-3px) scale(1.04);
+  border-color: var(--purple);
+  color: var(--ink);
 }
 
 .player-dropzone-actions {
@@ -195,6 +306,8 @@
 }
 
 .player-cta-btn {
+  position: relative;
+  overflow: hidden;
   min-height: 42px;
   padding: 0 22px;
   border-radius: 12px;
@@ -204,9 +317,19 @@
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease, filter 150ms ease;
 }
 
+.player-cta-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%) skewX(-22deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+  animation: player-cta-sheen 4.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
 .player-cta-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 28px rgba(93, 48, 229, 0.36);
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 14px 30px rgba(93, 48, 229, 0.38);
 }
 
 .player-secondary-btn,
@@ -247,12 +370,75 @@
   }
 }
 
-@keyframes player-float-bob {
+@keyframes player-groove-dance {
+  0%, 100% {
+    transform: translateY(0) rotate(-3deg) scale(1);
+  }
+  25% {
+    transform: translateY(-6px) rotate(3deg) scale(1.06);
+  }
+  50% {
+    transform: translateY(0) rotate(-2deg) scale(0.98);
+  }
+  75% {
+    transform: translateY(-5px) rotate(4deg) scale(1.05);
+  }
+}
+
+@keyframes player-ring-pulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.48);
+  }
+}
+
+@keyframes player-eq-dance {
+  0%, 100% {
+    transform: scaleY(0.28);
+    opacity: 0.55;
+  }
+  45% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  75% {
+    transform: scaleY(0.45);
+    opacity: 0.72;
+  }
+}
+
+@keyframes player-headline-swap {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes player-chip-wave {
   0%, 100% {
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-5px);
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes player-cta-sheen {
+  0%, 70% {
+    transform: translateX(-120%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(180%) skewX(-22deg);
   }
 }
 
@@ -1190,7 +1376,12 @@
   }
   .player-landing,
   .player-hero-glow,
+  .player-hero-ring,
   .player-hero-badge,
+  .player-hero-eq span,
+  .player-hero-headline,
+  .player-hero-chips span,
+  .player-cta-btn::before,
   .player-recent-card,
   .player-end-screen {
     animation: none;

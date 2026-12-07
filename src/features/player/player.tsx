@@ -35,6 +35,12 @@ type FilePickerWindow = Window & {
 };
 
 const PLAYER_PREFS_KEY = 'notestream-player-prefs';
+const HERO_PHRASES = [
+  'Open a local lecture',
+  'Open from your treasure',
+  'Turn videos into instant notes',
+  'Unlock your lecture vault',
+] as const;
 
 function readPlayerPrefs() {
   try {
@@ -168,6 +174,7 @@ function LocalPlayerApp() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [endState, setEndState] = useState<'none' | 'countdown' | 'suggestions'>('none');
   const [nextCountdown, setNextCountdown] = useState(4);
+  const [heroPhraseIndex, setHeroPhraseIndex] = useState(0);
   const [playlist, setPlaylist] = useState<PlaylistItem[]>([]);
   const [recentLectures, setRecentLectures] = useState<LectureSummary[]>([]);
   const [recentHandles, setRecentHandles] = useState<Record<string, FileSystemFileHandle>>({});
@@ -241,6 +248,14 @@ function LocalPlayerApp() {
     const timer = setTimeout(() => setNextCountdown(prev => prev - 1), 1000);
     return () => clearTimeout(timer);
   }, [endState, nextCountdown, playlist, videoId]);
+
+  useEffect(() => {
+    if (videoUrl || savedMeta) return;
+    const timer = setInterval(() => {
+      setHeroPhraseIndex(prev => (prev + 1) % HERO_PHRASES.length);
+    }, 3200);
+    return () => clearInterval(timer);
+  }, [videoUrl, savedMeta]);
 
   useEffect(() => {
     const api = (globalThis as {chrome?: {windows?: {getCurrent?: () => Promise<{id?: number}>}}}).chrome;
@@ -991,10 +1006,34 @@ function LocalPlayerApp() {
           }}
         >
           <div className="player-hero-glow" aria-hidden="true" />
-          <div className="player-hero-badge" aria-hidden="true">
-            <PlayerIcon name="play" size={26} />
+          <div className="player-hero-stage-art" aria-hidden="true">
+            <div className="player-hero-eq">
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+            <div className="player-hero-badge-wrap">
+              <span className="player-hero-ring" />
+              <span className="player-hero-ring is-outer" />
+              <div className="player-hero-badge">
+                <PlayerIcon name="play" size={26} />
+              </div>
+            </div>
+            <div className="player-hero-eq is-right">
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
           </div>
-          <h2>{savedMeta ? `Resume "${savedMeta.title}"` : 'Open a local lecture video'}</h2>
+          {savedMeta ? (
+            <h2>{`Resume "${savedMeta.title}"`}</h2>
+          ) : (
+            <h2 key={heroPhraseIndex} className="player-hero-headline">
+              {HERO_PHRASES[heroPhraseIndex]}
+            </h2>
+          )}
           <p className="player-hero-sub">
             {savedMeta
               ? `Your saved progress${savedMeta.watchedThrough ? ` (${timestamp(savedMeta.watchedThrough)})` : ''} and ${savedMeta.rowCount} transcript lines are ready. Re-open the file to jump straight back in.`
