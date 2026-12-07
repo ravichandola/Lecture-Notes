@@ -45,3 +45,17 @@ export async function readLocalFileHandle(videoId: string): Promise<FileSystemFi
     return null;
   }
 }
+
+export async function deleteLocalFileHandle(videoId: string): Promise<void> {
+  try {
+    const db = await openHandlesDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.onabort = () => reject(tx.error ?? new Error('Could not remove file handle.'));
+      tx.oncomplete = () => resolve();
+      tx.objectStore(STORE_NAME).delete(videoId);
+    });
+  } catch {
+    // Ignore handle cleanup failures.
+  }
+}

@@ -301,6 +301,10 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     await playerPage.waitForSelector('.player-hero-card', {timeout: 5000});
     await playerPage.waitForSelector('.player-recent-card', {timeout: 5000});
     assert.match(await playerPage.textContent('.player-recent-card'), /sample-lecture/);
+
+    // Deleting a recent lecture removes it cleanly from the landing library grid.
+    await playerPage.click('.player-recent-delete');
+    await playerPage.waitForSelector('.player-recent-card', {state: 'detached', timeout: 5000});
   } finally {
     await context.close();
     rmSync(userDataDir, {recursive: true, force: true});

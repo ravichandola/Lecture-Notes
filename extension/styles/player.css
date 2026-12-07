@@ -607,17 +607,10 @@
 .player-recent-card {
   position: relative;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 0;
-  padding: 16px 16px 18px;
   border-radius: 16px;
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
-  text-align: left;
-  cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
   animation: player-fade-up 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: calc(var(--stagger-index, 0) * 55ms);
@@ -631,11 +624,73 @@
   box-shadow: 0 14px 28px rgba(107, 66, 246, 0.14);
 }
 
+.player-recent-main {
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 16px 20px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.player-recent-main:hover {
+  background: transparent;
+  border-color: transparent;
+}
+
+.player-recent-main:not(:disabled):active {
+  transform: none;
+}
+
+.player-recent-delete {
+  position: absolute;
+  top: 13px;
+  right: 12px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.72;
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.player-recent-card:hover .player-recent-delete,
+.player-recent-delete:focus-visible {
+  opacity: 1;
+}
+
+.player-recent-delete:hover {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.32);
+  color: #dc2626;
+}
+
+[data-theme="dark"] .player-recent-delete:hover {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #f87171;
+}
+
 .player-recent-top {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
+  padding-right: 34px;
 }
 
 .player-recent-play {

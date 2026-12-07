@@ -9,10 +9,10 @@ import type {Chapter} from '../../domain/lecture.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
 import {generateSmartChapters} from '../../platform/ai/client.ts';
 import {readGeminiSessionKey} from '../../platform/ai/router.ts';
-import {readLocalFileHandle, saveLocalFileHandle} from '../../platform/local/file-handles.ts';
+import {deleteLocalFileHandle, readLocalFileHandle, saveLocalFileHandle} from '../../platform/local/file-handles.ts';
 import {resolveTranscriptionEngine, transcribeLocalVideoFile} from '../../platform/local/transcribe.ts';
 import type {TranscriptionEngine, TranscriptionProgress} from '../../platform/local/transcribe.ts';
-import {HISTORY_CHANNEL, listLectures, notifyHistoryChange, readHistory, writeHistory} from '../../platform/storage/history.ts';
+import {HISTORY_CHANNEL, deleteLecture, listLectures, notifyHistoryChange, readHistory, writeHistory} from '../../platform/storage/history.ts';
 import type {LectureSummary} from '../../platform/storage/history.ts';
 import {readCaption, readChapters, readScreenshot} from '../../platform/storage/record-values.ts';
 import {BrandMark} from '../../ui/brand-icon.tsx';
@@ -838,6 +838,23 @@ function LocalPlayerApp() {
     history.replaceState(null, '', url);
   }
 
+  async function removeRecentLecture(lecture: LectureSummary) {
+    setError('');
+    await Promise.all([
+      deleteLecture(lecture.videoId).catch(() => {}),
+      deleteLocalFileHandle(lecture.videoId),
+    ]);
+    notifyHistoryChange('deleted', lecture.videoId);
+    setRecentLectures(prev => prev.filter(item => item.videoId !== lecture.videoId));
+    setRecentHandles(prev => {
+      if (!(lecture.videoId in prev)) return prev;
+      const next = {...prev};
+      delete next[lecture.videoId];
+      return next;
+    });
+    setPlaylist(prev => prev.filter(item => item.id !== lecture.videoId));
+  }
+
   async function openRecentLecture(lecture: LectureSummary) {
     setError('');
     const handle = recentHandles[lecture.videoId] ?? await readLocalFileHandle(lecture.videoId);
@@ -1021,37 +1038,50 @@ function LocalPlayerApp() {
                 const ratio = item.duration > 0 ? Math.min(100, Math.round((item.watchedThrough / item.duration) * 100)) : 0;
                 const instant = Boolean(recentHandles[item.videoId]);
                 return (
-                  <button
+                  <div
                     key={item.videoId}
-                    type="button"
                     className="player-recent-card"
                     style={{'--stagger-index': idx} as CSSProperties}
-                    onClick={() => void openRecentLecture(item)}
                   >
-                    <div className="player-recent-top">
-                      <span className="player-recent-play" aria-hidden="true">
-                        <PlayerIcon name="play" size={13} />
+                    <button
+                      type="button"
+                      className="player-recent-main"
+                      onClick={() => void openRecentLecture(item)}
+                    >
+                      <div className="player-recent-top">
+                        <span className="player-recent-play" aria-hidden="true">
+                          <PlayerIcon name="play" size={13} />
+                        </span>
+                        <span className={instant ? 'player-recent-mode is-instant' : 'player-recent-mode'}>
+                          {instant ? '1-click resume' : 'Select file'}
+                        </span>
+                        {item.duration > 0 && (
+                          <span className="player-recent-pct">{ratio}%</span>
+                        )}
+                      </div>
+                      <strong className="player-recent-title" title={item.title || item.videoId}>{item.title || item.videoId}</strong>
+                      <span className="player-recent-meta">
+                        {item.watchedThrough > 0 ? `Watched ${timestamp(item.watchedThrough)}` : 'Ready to play'}
+                        {item.duration > 0 ? ` · ${timestamp(item.duration)}` : ''}
+                        {item.captionCount > 0 ? ` · ${item.captionCount} lines` : ''}
                       </span>
-                      <span className={instant ? 'player-recent-mode is-instant' : 'player-recent-mode'}>
-                        {instant ? '1-click resume' : 'Select file'}
-                      </span>
-                      {item.duration > 0 && (
-                        <span className="player-recent-pct">{ratio}%</span>
-                      )}
-                    </div>
-                    <strong className="player-recent-title" title={item.title || item.videoId}>{item.title || item.videoId}</strong>
-                    <span className="player-recent-meta">
-                      {item.watchedThrough > 0 ? `Watched ${timestamp(item.watchedThrough)}` : 'Ready to play'}
-                      {item.duration > 0 ? ` · ${timestamp(item.duration)}` : ''}
-                      {item.captionCount > 0 ? ` · ${item.captionCount} lines` : ''}
-                    </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="player-recent-delete"
+                      aria-label={`Remove ${item.title || item.videoId}`}
+                      title="Remove from recent lectures"
+                      onClick={() => void removeRecentLecture(item)}
+                    >
+                      <PlayerIcon name="trash" size={14} />
+                    </button>
                     <div className="player-recent-track" aria-hidden="true">
                       <div
                         className="player-recent-fill"
                         style={{width: `${item.duration > 0 ? ratio : 0}%`}}
                       />
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
