@@ -107,6 +107,12 @@ const TABS: { id: StudyTab; label: string; icon: StudioIconName }[] = [
   { id: 'flashcards', label: 'Flashcards', icon: 'cards' },
 ];
 
+/** Below this width the library is an overlay drawer instead of a column beside the lecture (matches study.css). */
+const DRAWER_QUERY = '(max-width: 980px)';
+function isDrawerViewport() {
+  return window.matchMedia(DRAWER_QUERY).matches;
+}
+
 function readWorkspace() {
   try { return asRecord(JSON.parse(localStorage.getItem('notestream-study-workspace') || '{}')) ?? {}; }
   catch { return {}; }
@@ -200,7 +206,7 @@ function StudyApp() {
   const [askPending, setAskPending] = useState(false);
   const [askError, setAskError] = useState('');
   const [loadError, setLoadError] = useState('');
-  const [libraryOpen, setLibraryOpen] = useState(() => window.innerWidth > 760 && savedWorkspace.libraryOpen !== false);
+  const [libraryOpen, setLibraryOpen] = useState(() => !isDrawerViewport() && savedWorkspace.libraryOpen !== false);
   const [managerOpen, setManagerOpen] = useState(false);
   const [noteQuestion, setNoteQuestion] = useState('');
   const [focusSection, setFocusSection] = useState<number | null>(null);
@@ -265,6 +271,25 @@ function StudyApp() {
       setAiState(await getAiRuntimeState('').catch(() => null));
     }
   }, []);
+
+  // Drawer mode: shrinking the window into it closes the library so it never covers the lecture unasked;
+  // while it is open as a drawer, Escape closes it.
+  useEffect(() => {
+    const query = window.matchMedia(DRAWER_QUERY);
+    const onChange = () => { if (query.matches) setLibraryOpen(false); };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  useEffect(() => {
+    if (!libraryOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !isDrawerViewport() || document.querySelector('dialog[open]')) return;
+      setLibraryOpen(false);
+      document.querySelector<HTMLButtonElement>('#studio-library-toggle')?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [libraryOpen]);
 
   const loadLecturesAndActive = useCallback(async (targetVideoId: string, targetLang?: Language) => {
     const version = ++loadVersion.current;
@@ -452,7 +477,7 @@ function StudyApp() {
   }) : []), [parsed]);
 
   async function selectLecture(nextId: string, tab?: StudyTab, lang?: string) {
-    if (window.innerWidth <= 760) setLibraryOpen(false);
+    if (isDrawerViewport()) setLibraryOpen(false);
     setReviewMode(false);
     setExamMode(null);
     const saved = asRecord(lecturePreferences.current[nextId]);
@@ -559,14 +584,14 @@ function StudyApp() {
   }
 
   function openReview() {
-    if (window.innerWidth <= 760) setLibraryOpen(false);
+    if (isDrawerViewport()) setLibraryOpen(false);
     setExamMode(null);
     setReviewMode(true);
   }
 
   /** Exam mode: '' the nearest exam, 'new' the create form (optionally from a playlist), else an exam id. */
   function openExam(id = '', playlistId = '') {
-    if (window.innerWidth <= 760) setLibraryOpen(false);
+    if (isDrawerViewport()) setLibraryOpen(false);
     setReviewMode(false);
     setExamRevision(null);
     setExamPreset(playlistId);
@@ -839,6 +864,8 @@ function StudyApp() {
 
   const activePracticeResult = activeTab === 'quiz' ? parsed?.quizResult : parsed?.interviewResult;
   const readySections = parsed?.entries.filter(entry => entry.state === 'ready' && entry.topics?.length).length ?? 0;
+  const noteTopics = parsed?.entries.reduce((sum, entry) => sum + (entry.state === 'ready' ? entry.topics?.length ?? 0 : 0), 0) ?? 0;
+  const sectionsText = (count: number) => `${count} ${count === 1 ? 'section' : 'sections'} of notes`;
   const usingBuiltIn = aiState?.engine === 'chrome' && aiState.chromeReady && (!geminiKey || aiState.mode === 'chrome');
   const aiReady = Boolean(geminiKey && aiState?.engine !== 'chrome') || Boolean(usingBuiltIn);
 
@@ -906,7 +933,7 @@ function StudyApp() {
           title={nextExam ? `${nextExam.title} · ${formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay))}` : 'Plan an exam'}>
           <StudioIcon name="calendar" size={18} /> <span className="studio-review-label">Exam</span>{nextExam && <span className="study-tab-badge" data-exam-days="">{formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay), true)}</span>}
         </button>
-        <button type="button" className="export-button" aria-expanded={libraryOpen} aria-controls="studio-library" onClick={() => setLibraryOpen(value => !value)}><StudioIcon name="library" size={18} /> Library</button>
+        <button type="button" id="studio-library-toggle" className="export-button" aria-label="Library" aria-expanded={libraryOpen} aria-controls="studio-library" onClick={() => setLibraryOpen(value => !value)}><StudioIcon name="library" size={18} /> <span className="studio-review-label">Library</span></button>
         <button type="button" className="icon-button" aria-label="Study Studio settings" title="Study Studio settings" onClick={() => settingsRef.current?.showModal()}><StudioIcon name="settings" /></button>
       </div>
     </header>
@@ -973,7 +1000,8 @@ function StudyApp() {
     </dialog>
 
     <div className={libraryOpen ? 'studio-shell' : 'studio-shell is-library-collapsed'}>
-      {libraryOpen && <LectureSidebar lectures={lectures} videoId={reviewMode || examMode !== null ? '' : videoId} onSelect={id => void selectLecture(id)} onManage={() => setManagerOpen(true)} onClose={() => setLibraryOpen(false)}
+      {libraryOpen && <div className="studio-library-backdrop" aria-hidden="true" onClick={() => setLibraryOpen(false)} />}
+      {libraryOpen && <LectureSidebar lectures={lectures} videoId={reviewMode || examMode !== null ? '' : videoId} onSelect={id => void selectLecture(id)} onManage={() => { setManagerOpen(true); if (isDrawerViewport()) setLibraryOpen(false); }} onClose={() => setLibraryOpen(false)}
         view={sidebarView} onChangeView={setSidebarView} playlists={playlists} activePlaylist={activePlaylist} watched={watched}
         onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlanExam={playlist => openExam('new', playlist.id)} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)}
         review={lectures.length ? { count: reviewSummary?.count ?? 0, lectures: reviewSummary?.lectures ?? 0, minutes: reviewSummary?.minutes ?? 0, active: reviewMode, onOpen: openReview } : undefined} />}
@@ -996,41 +1024,50 @@ function StudyApp() {
         onJump={(id, start) => jumpToLecture(id, start)}
         onOpenLecture={(id, lang) => void selectLecture(id, 'flashcards', lang)} /> : <>
         <section className="study-context-bar" aria-label="Lecture and language selector">
-          <div className="study-select-group study-select-lecture">
-            <h2 className="studio-lecture-title">{lectures.find(item => item.videoId === videoId)?.title || videoId}</h2>
-            <button id="study-lecture" className="studio-change-lecture" type="button" value={videoId} aria-controls="studio-library" aria-expanded={libraryOpen}
-              onClick={() => { setLibraryOpen(true); requestAnimationFrame(() => document.getElementById('studio-library-search')?.focus()); }}>
-              Change lecture <StudioIcon name="library" size={14} />
-            </button>
-            <span className="studio-lecture-meta">{readySections ? `${readySections} ${readySections === 1 ? 'section' : 'sections'} of notes` : 'Your saved lecture'}<span aria-hidden="true">·</span>{parsed?.watchedThrough ? `${timestamp(parsed.watchedThrough)} watched` : 'Ready when you are'}</span>
+          <div className="study-context-top">
+            <div className="study-select-group study-select-lecture">
+              <h2 className="studio-lecture-title">{currentLecture?.title || videoId}</h2>
+              <p className="studio-lecture-meta">
+                <span>{noteTopics ? `${noteTopics} ${noteTopics === 1 ? 'topic' : 'topics'}` : 'No notes yet'}</span>
+                <span aria-hidden="true">·</span>
+                <span>{parsed?.watchedThrough ? `${timestamp(parsed.watchedThrough)}${currentLecture?.duration ? ' / ' + timestamp(currentLecture.duration) : ''} watched` : 'Not started'}</span>
+                <span aria-hidden="true">·</span>
+                <button id="study-lecture" className="studio-change-lecture" type="button" value={videoId} aria-controls="studio-library" aria-expanded={libraryOpen}
+                  onClick={() => { setLibraryOpen(true); requestAnimationFrame(() => document.getElementById('studio-library-search')?.focus()); }}>
+                  Change lecture
+                </button>
+              </p>
+            </div>
+            <div className="study-context-actions">
+              <div className="study-select-group study-select-lang">
+                <label htmlFor="study-lang">Language</label>
+                <select id="study-lang" value={language} onChange={event => selectLang(event.currentTarget.value)}>
+                  {LANGUAGE_IDS.map(id => <option key={id} value={id}>
+                    {LANGUAGES[id].label}
+                  </option>)}
+                </select>
+              </div>
+              <SaveToPlaylist api={playlists} className="pl-button studio-save-button" entry={{
+                videoId, title: currentLecture?.title || videoMeta.meta?.title || videoId,
+                duration: currentLecture?.duration || videoMeta.meta?.duration || 0,
+                channel: videoMeta.meta?.channel || undefined, thumbnail: videoMeta.meta?.thumbnail || youtubeThumbnail(videoId) || undefined,
+              }} />
+              {parsed && <a className="library-link-button" href={resumeLink(parsed.watchedThrough)}
+                target="_blank" rel="noopener noreferrer"
+                onClick={event => {
+                  if (!localLectureId(videoId)) return;
+                  event.preventDefault();
+                  void openLocalPlayerTab(videoId, parsed.watchedThrough);
+                }}>
+                {parsed.watchedThrough > 0 ? 'Resume at ' + timestamp(parsed.watchedThrough) : 'Open video'} <StudioIcon name="arrow" size={16} />
+              </a>}
+            </div>
           </div>
-          <div className="study-select-group study-select-lang">
-            <label htmlFor="study-lang">Language</label>
-            <select id="study-lang" value={language} onChange={event => selectLang(event.currentTarget.value)}>
-              {LANGUAGE_IDS.map(id => <option key={id} value={id}>
-                {LANGUAGES[id].label}
-              </option>)}
-            </select>
-          </div>
-          <SaveToPlaylist api={playlists} className="pl-button studio-save-button" entry={{
-            videoId, title: currentLecture?.title || videoMeta.meta?.title || videoId,
-            duration: currentLecture?.duration || videoMeta.meta?.duration || 0,
-            channel: videoMeta.meta?.channel || undefined, thumbnail: videoMeta.meta?.thumbnail || youtubeThumbnail(videoId) || undefined,
-          }} />
-          {parsed && <a className="library-link-button" href={resumeLink(parsed.watchedThrough)}
-            target="_blank" rel="noopener noreferrer"
-            onClick={event => {
-              if (!localLectureId(videoId)) return;
-              event.preventDefault();
-              void openLocalPlayerTab(videoId, parsed.watchedThrough);
-            }}>
-            {parsed.watchedThrough > 0 ? 'Resume at ' + timestamp(parsed.watchedThrough) : 'Open video'} <StudioIcon name="arrow" size={17} />
-          </a>}
+          {stepperPlaylist && <PlaylistStepper playlist={stepperPlaylist} currentId={videoId} onPlay={entry => void playPlaylistEntry(entry, stepperPlaylist)} />}
+          <VideoDescription meta={videoMeta.meta} status={videoMeta.status} title={currentLecture?.title || videoId}
+            duration={currentLecture?.duration || 0} onSeek={seconds => void jumpToVideo(seconds)}
+            onSave={videoMeta.saveDescription} onReload={videoMeta.reload} />
         </section>
-        {stepperPlaylist && <PlaylistStepper playlist={stepperPlaylist} currentId={videoId} onPlay={entry => void playPlaylistEntry(entry, stepperPlaylist)} />}
-        <VideoDescription meta={videoMeta.meta} status={videoMeta.status} title={currentLecture?.title || videoId}
-          duration={currentLecture?.duration || 0} onSeek={seconds => void jumpToVideo(seconds)}
-          onSave={videoMeta.saveDescription} onReload={videoMeta.reload} />
 
         <TodayStrip enabled={comfort.prefs.motivation} onOpen={openQuest} />
         <nav className="study-tabs" role="tablist" aria-label="Study tools" onKeyDown={handleTabKeyDown}>
@@ -1096,21 +1133,20 @@ function StudyApp() {
           />}
 
           {(activeTab === 'interview' || activeTab === 'quiz') && <div className="study-practice-panel">
-            <div className="studio-practice-title"><span className="studio-tool-icon"><StudioIcon name={activeTab === 'quiz' ? 'quiz' : 'sparkles'} size={25} /></span>
-              <h2>{activeTab === 'quiz' ? 'Quiz' : 'Interview practice'}</h2>
-              <p>{activeTab === 'quiz' ? 'Questions generated from your lecture notes.' : 'Explain the lecture’s ideas, one question at a time.'}</p>
-            </div>
             <div className="study-practice-head">
-              <p id="practice-status" role="status">
-                {practiceBusy ? `Gemini is preparing your ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}…` :
-                  practiceError ? practiceError :
-                    activePracticeResult ? `Based on ${activePracticeResult.sectionCount ?? readySections} sections of notes.` :
-                      readySections ? `Ready to generate from ${readySections} sections of notes.` :
-                        'Generate lecture notes in the side panel first.'}
-              </p>
-              <button type="button" className="primary" disabled={practiceBusy || !readySections}
+              <div className="studio-practice-title">
+                <h2>{activeTab === 'quiz' ? 'Quiz' : 'Interview practice'}</h2>
+                <p id="practice-status" role="status">
+                  {practiceBusy ? `Preparing your ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}…` :
+                    practiceError ? practiceError :
+                      activePracticeResult ? `Based on ${sectionsText(activePracticeResult.sectionCount ?? readySections)}.` :
+                        readySections ? `Ready to generate from ${sectionsText(readySections)}.` :
+                          'Generate lecture notes in the side panel first.'}
+                </p>
+              </div>
+              <button type="button" className={activePracticeResult ? 'pl-button' : 'primary'} disabled={practiceBusy || !readySections}
                 onClick={() => void handleGeneratePractice(activeTab)}>
-                {activePracticeResult ? `Generate new ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}` :
+                {activePracticeResult ? 'Generate new set' :
                   `Generate ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}`}
               </button>
             </div>

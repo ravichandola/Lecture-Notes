@@ -87,9 +87,9 @@ function LectureCard({
           <h2>{title || 'Untitled lecture'}</h2>
         </div>
         <p className="library-card-sub">
-          <span>ID: <code>{videoId}</code></span>
-          {duration > 0 && <span>· {timestamp(watchedThrough)} / {timestamp(duration)} ({progressRatio}%)</span>}
-          {!duration && watchedThrough > 0 && <span>· Watched to {resumeTime}</span>}
+          {duration > 0 && <span>{timestamp(watchedThrough)} / {timestamp(duration)} watched ({progressRatio}%)</span>}
+          {!duration && watchedThrough > 0 && <span>Watched to {resumeTime}</span>}
+          {!duration && !watchedThrough && <span>Not started</span>}
         </p>
       </div>
       <div className="library-storage-pill" title={frameBytes ? `Screenshots: ${formatBytes(frameBytes)}` : 'Notes & captions only'}>

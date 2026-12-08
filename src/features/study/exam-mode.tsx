@@ -177,10 +177,9 @@ function ExamForm({exam, lectures, playlists, presetPlaylistId, onCreatePlaylist
     </div>
     <fieldset className="tw:m-0 tw:border-0 tw:p-0">
       <legend className="tw:mb-1 tw:text-sm tw:font-semibold">Study days</legend>
-      <div className="tw:flex tw:gap-1" role="group">
+      <div className="exam-weekdays tw:flex tw:gap-1" role="group">
         {WEEKDAYS.map((label, day) => <button key={day} type="button" className="pl-button" aria-pressed={days.includes(day)}
           aria-label={WEEKDAY_NAMES[day]} data-weekday={day}
-          style={days.includes(day) ? {background: 'var(--purple)', color: 'var(--skin-on-accent, var(--canvas))'} : undefined}
           onClick={() => setDays(current => current.includes(day) ? current.filter(item => item !== day) : [...current, day].sort())}>{label}</button>)}
       </div>
     </fieldset>

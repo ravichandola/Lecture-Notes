@@ -55,16 +55,21 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose,
     </select></div>
     <div className="studio-library-list">
       {review && <button type="button" id="studio-review-row" className="studio-review-row" aria-current={review.active ? 'true' : undefined} onClick={review.onOpen}>
-        <span className="studio-library-item-icon"><StudioIcon name="cards" size={18} /></span><span className="studio-library-item-copy"><strong>Today’s review</strong>
+        <span className="studio-library-item-icon"><StudioIcon name="cards" size={16} /></span><span className="studio-library-item-copy"><strong>Today’s review</strong>
           <small>{review.count ? `${review.count} ${review.count === 1 ? 'card' : 'cards'} · ${review.lectures} ${review.lectures === 1 ? 'lecture' : 'lectures'} · ~${review.minutes} min` : 'All caught up'}</small>
         </span>
       </button>}
-      {filtered.map(({ lecture, totalMatches, matches }) => <button key={lecture.videoId} type="button" className="studio-library-item" aria-current={lecture.videoId === videoId ? 'true' : undefined} onClick={() => onSelect(lecture.videoId)}>
-        <span className="studio-library-item-icon"><StudioIcon name="library" size={18} /></span><span className="studio-library-item-copy"><strong>{lecture.title || lecture.videoId}</strong>
-          <small>{totalTopics(lecture)} topics · {lecture.watchedThrough ? `${timestamp(lecture.watchedThrough)} watched` : 'Ready to study'}</small>
+      {filtered.map(({ lecture, totalMatches, matches }) => {
+        const topics = totalTopics(lecture);
+        const ratio = lecture.duration > 0 ? Math.min(1, lecture.watchedThrough / lecture.duration) : 0;
+        return <button key={lecture.videoId} type="button" className="studio-library-item" aria-current={lecture.videoId === videoId ? 'true' : undefined} onClick={() => onSelect(lecture.videoId)}>
+        <span className="studio-library-item-copy"><strong>{lecture.title || lecture.videoId}</strong>
+          <small>{topics} {topics === 1 ? 'topic' : 'topics'} · {ratio >= 0.98 ? 'Watched' : lecture.watchedThrough ? `${timestamp(lecture.watchedThrough)} watched` : 'Not started'}</small>
+          {ratio > 0 && <span className="studio-library-progress" aria-hidden="true"><i style={{ width: `${Math.round(ratio * 100)}%` }} /></span>}
           {query && totalMatches > 0 && <small className="studio-search-match">{totalMatches} {totalMatches === 1 ? 'match' : 'matches'} · {matches[0]?.kind === 'term' ? matches[0].term : matches[0]?.kind === 'note' ? matches[0].heading : 'Chapter'}</small>}
         </span>
-      </button>)}
+      </button>;
+      })}
       {!filtered.length && <p className="studio-library-empty">{lectures.length ? 'No matching lectures or notes.' : 'Your saved lectures will appear here.'}{query && <button type="button" onClick={() => setQuery('')}>Clear search</button>}</p>}
     </div>
     </>}
