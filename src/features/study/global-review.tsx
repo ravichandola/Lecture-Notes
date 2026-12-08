@@ -15,14 +15,16 @@ import {loadReviewSettings, noteReviewed, saveReviewSettings} from '../../platfo
 import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {TimeLink} from '../notes/note-content.tsx';
 import {withAiQuestions} from './ai-questions.ts';
-import type {CardOutcome} from '../../domain/recall-grade.ts';
+import {ratingForGrade} from '../../domain/recall-grade.ts';
+import type {CardOutcome, RecallGrade} from '../../domain/recall-grade.ts';
+import {hasStudyAi} from '../../platform/ai/client.ts';
 import {SessionScorecard} from './session-scorecard.tsx';
 import {Mascot} from './answer-feedback.tsx';
 import {FlashcardCard} from './flashcards.tsx';
 import type {AttemptOutcome} from './flashcards.tsx';
 import {loadTodaysDeck} from './global-deck.ts';
 import type {GlobalDeck, GlobalFlashcard} from './global-deck.ts';
-import {applyRating, cardKey, deferCard, dropLecture, lectureKey, sessionStats, startSession, syncLecture} from './review-session.ts';
+import {applyRating, cardKey, deferCard, dropLecture, lectureKey, parkCard, settleParked, sessionStats, startSession, syncLecture} from './review-session.ts';
 import type {ReviewSession} from './review-session.ts';
 import {isRetryDue, listWeakTopics, localMidnight, newlyResolvedTopics, rateRevision} from './revision.ts';
 import type {Flashcard} from './revision.ts';
@@ -126,6 +128,12 @@ export function GlobalReview({version, examOnly: initialExamOnly = false, onExit
   const [examOnly, setExamOnly] = useState(initialExamOnly);
   const [writing, setWriting] = useState<{done: number; total: number} | null>(null);
   const [outcomes, setOutcomes] = useState<CardOutcome[]>([]);
+  /** With AI ready, cards are answered hands-free: typed answers are scored, and rated, at the session's end. */
+  const [handsFree, setHandsFree] = useState(false);
+  const outcomesRef = useRef(outcomes);
+  outcomesRef.current = outcomes;
+  /** Typed answers waiting for their AI score, with their index in `outcomes`. */
+  const parked = useRef<{card: GlobalFlashcard; index: number}[]>([]);
   const exams = useExams();
   const today = dayKey(new Date());
   const examsAhead = exams?.filter(exam => exam.examDay > today) ?? [];
@@ -144,6 +152,8 @@ export function GlobalReview({version, examOnly: initialExamOnly = false, onExit
     setNotice('');
     setWriting(null);
     setOutcomes([]);
+    parked.current = [];
+    void hasStudyAi().catch(() => false).then(ready => { if (live) setHandsFree(ready); });
     void loadTodaysDeck(Date.now(), {examOnly}).then(async deck => {
       // Sharper AI-written questions; cached ones are instant, and any failure keeps the template questions.
       const cards = await withAiQuestions(deck.cards, 'english', {
@@ -186,7 +196,7 @@ export function GlobalReview({version, examOnly: initialExamOnly = false, onExit
 
   // When the queue empties after some ratings: weak topics left in the lectures studied, and tomorrow's load.
   useEffect(() => {
-    if (status !== 'ready' || card || !session.done || finished) return;
+    if (status !== 'ready' || card || !(session.done || session.parked) || finished) return;
     const weak = session.touched.flatMap(key => {
       const revision = revisions.current.get(key);
       const [videoId, language] = key.split('|');
@@ -198,36 +208,50 @@ export function GlobalReview({version, examOnly: initialExamOnly = false, onExit
       .catch(() => {});
   }, [status, card, session, finished]);
 
+  /** Saves one rating to its lecture, with the day log and XP. Throws when it cannot be saved. */
+  async function persistRating(rated: GlobalFlashcard, rating: Rating) {
+    let prior: CardSchedule | undefined;
+    let accepted = false;
+    let resolved: ReturnType<typeof newlyResolvedTopics> = [];
+    const examDay = await examDayFor(rated.videoId).catch(() => undefined);
+    const revision = await changeRevision(rated.videoId, rated.language, current => {
+      const next = rateRevision(current, rated, rating, Date.now(), examDay);
+      prior = current.cards[rated.id];
+      accepted = next !== current;
+      resolved = accepted ? newlyResolvedTopics(current.weakTopics, next.weakTopics) : [];
+      return next;
+    });
+    revisions.current.set(lectureKey(rated.videoId, rated.language), revision);
+    if (accepted) {
+      const previous = prior as CardSchedule | undefined;
+      void noteReviewed(isNewCard({sourceType: rated.sourceType, state: previous}));
+      void recordStudy({type: 'card', cardId: rated.videoId + ':' + rated.id, rating,
+        previous: previous ? {intervalDays: previous.intervalDays, reps: previous.reps, lastReviewedAt: previous.lastReviewedAt} : null});
+      for (const {topicKey, missedAt} of resolved)
+        void recordStudy({type: 'weak-resolved', videoId: rated.videoId, language: rated.language, topicKey, missedAt});
+    } else {
+      setNotice('Skipped a card that was already reviewed elsewhere or reached its lecture’s daily limit.');
+    }
+    return {revision, accepted};
+  }
+
+  function recordOutcome(rated: GlobalFlashcard, outcome: AttemptOutcome) {
+    const index = outcomesRef.current.length;
+    const next = [...outcomesRef.current, {...outcome, key: cardKey(rated), lectureTitle: rated.lectureTitle, language: rated.language}];
+    outcomesRef.current = next;
+    setOutcomes(next);
+    return index;
+  }
+
   async function rate(rated: GlobalFlashcard, rating: Rating, outcome: AttemptOutcome) {
     if (saving.current) return;
     saving.current = true;
     setPending(true);
     setNotice('');
     try {
-      let prior: CardSchedule | undefined;
-      let accepted = false;
-      let resolved: ReturnType<typeof newlyResolvedTopics> = [];
-      const examDay = await examDayFor(rated.videoId).catch(() => undefined);
-      const revision = await changeRevision(rated.videoId, rated.language, current => {
-        const next = rateRevision(current, rated, rating, Date.now(), examDay);
-        prior = current.cards[rated.id];
-        accepted = next !== current;
-        resolved = accepted ? newlyResolvedTopics(current.weakTopics, next.weakTopics) : [];
-        return next;
-      });
-      revisions.current.set(lectureKey(rated.videoId, rated.language), revision);
-      if (accepted) {
-        const previous = prior as CardSchedule | undefined;
-        void noteReviewed(isNewCard({sourceType: rated.sourceType, state: previous}));
-        void recordStudy({type: 'card', cardId: rated.videoId + ':' + rated.id, rating,
-          previous: previous ? {intervalDays: previous.intervalDays, reps: previous.reps, lastReviewedAt: previous.lastReviewedAt} : null});
-        for (const {topicKey, missedAt} of resolved)
-          void recordStudy({type: 'weak-resolved', videoId: rated.videoId, language: rated.language, topicKey, missedAt});
-      } else {
-        setNotice('Skipped a card that was already reviewed elsewhere or reached its lecture’s daily limit.');
-      }
+      const {revision, accepted} = await persistRating(rated, rating);
       setSession(current => applyRating(current, rated, rating, revision, accepted));
-      setOutcomes(current => [...current, {...outcome, key: cardKey(rated), lectureTitle: rated.lectureTitle, language: rated.language}]);
+      recordOutcome(rated, outcome);
       setAttempt(value => value + 1);
       workspace.current?.focus();
     } catch {
@@ -238,10 +262,40 @@ export function GlobalReview({version, examOnly: initialExamOnly = false, onExit
     }
   }
 
+  /** Hands-free "Next card": a known rating is saved now; a typed answer waits for the end-of-session AI score. */
+  function advance(rated: GlobalFlashcard, rating: Rating | null, outcome: AttemptOutcome) {
+    if (rating) { void rate(rated, rating, outcome); return; }
+    if (saving.current) return;
+    parked.current.push({card: rated, index: recordOutcome(rated, outcome)});
+    setSession(current => parkCard(current, rated));
+    setAttempt(value => value + 1);
+    workspace.current?.focus();
+  }
+
+  /** The AI scores arrived: save each parked card's rating from its score. Unscored cards stay due. */
+  async function settleParkedCards(grades: ReadonlyMap<number, RecallGrade>) {
+    const waiting = parked.current;
+    parked.current = [];
+    for (const entry of waiting) {
+      const grade = grades.get(entry.index);
+      if (!grade) { parked.current.push(entry); continue; }
+      const rating = ratingForGrade(grade);
+      try {
+        const {accepted} = await persistRating(entry.card, rating);
+        setSession(current => settleParked(current, entry.card, rating, accepted));
+      } catch {
+        parked.current.push(entry);
+      }
+    }
+    // Weak topics and tomorrow's load are read again now that the ratings are saved.
+    setFinished(null);
+  }
+
   const loadFrame = useCallback((item: Flashcard) => readFrameNear(item.videoId ?? '', item.start), []);
-  const total = session.done + session.queue.length;
+  const answered = session.done + session.parked;
+  const total = answered + session.queue.length;
   const stats = sessionStats(session);
-  const percent = total ? Math.round(session.done / total * 100) : 0;
+  const percent = total ? Math.round(answered / total * 100) : 0;
   const chip = 'tw:inline-flex tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:border-line tw:bg-surface tw:px-3 tw:py-1.5 tw:text-xs tw:font-bold tw:text-body';
   const button = 'tw:inline-flex tw:min-h-10 tw:cursor-pointer tw:items-center tw:gap-2 tw:rounded-xl tw:border tw:border-line tw:bg-surface tw:px-4 tw:text-sm tw:font-bold tw:text-ink tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:border-line-strong tw:hover:bg-lavender tw:active:scale-95';
 
@@ -272,18 +326,18 @@ export function GlobalReview({version, examOnly: initialExamOnly = false, onExit
       {status === 'ready' && total > 0 && <div className="tw:relative tw:mt-5 tw:grid tw:gap-3">
         <div className="tw:flex tw:items-center tw:gap-3">
           <div className="tw:h-3 tw:flex-1 tw:overflow-hidden tw:rounded-full tw:bg-[color-mix(in_srgb,var(--line)_80%,transparent)]" role="progressbar"
-            aria-label="Review progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={session.done}>
+            aria-label="Review progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}>
             <div className="tw:relative tw:h-full tw:rounded-full tw:bg-[linear-gradient(90deg,var(--purple),#ec4899,#f59e0b)] tw:transition-[width] tw:duration-700 tw:ease-out"
-              style={{width: Math.max(percent, session.done ? 4 : 0) + '%'}}>
+              style={{width: Math.max(percent, answered ? 4 : 0) + '%'}}>
               <span aria-hidden="true" className="tw:absolute tw:inset-0 tw:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent)] tw:bg-[length:200%_100%] tw:anim:animate-shine" />
             </div>
           </div>
           <span className="tw:text-sm tw:font-extrabold tw:tabular-nums tw:text-accent">{percent}%</span>
         </div>
         {card && <div className="tw:flex tw:flex-wrap tw:gap-2" aria-hidden="true">
-          <span className={chip}>✅ {session.done} reviewed</span>
+          <span className={chip}>✅ {answered} answered</span>
           <span className={chip}>📚 {plural(session.queue.length, 'card')} left</span>
-          <span className={chip + ' tw:hidden tw:sm:inline-flex'}>⌨️ Space to check · 1–4 to rate</span>
+          <span className={chip + ' tw:hidden tw:sm:inline-flex'}>{handsFree ? '✨ AI scores your answers at the end' : '⌨️ Space to check · 1–4 to rate'}</span>
         </div>}
       </div>}
     </header>
@@ -302,22 +356,24 @@ export function GlobalReview({version, examOnly: initialExamOnly = false, onExit
         <button type="button" className={button} onClick={() => setReload(value => value + 1)}>Try again</button></div>
       : <div className="flashcards-workspace tw:grid tw:gap-4 tw:outline-none" ref={workspace} tabIndex={-1}>
         {card ? <>
-          <p className="tw:sr-only">{session.done} reviewed · {plural(session.queue.length, 'card')} left · 1–4 to rate after checking</p>
+          <p className="tw:sr-only">{answered} answered · {plural(session.queue.length, 'card')} left · {handsFree ? 'Enter for the next card' : '1–4 to rate after checking'}</p>
           <FlashcardCard key={cardKey(card) + ':' + attempt} card={card} videoId={card.videoId}
             canRate retry={isRetryDue(card.state, Date.now())} pending={pending}
-            counter={(session.done + 1) + ' / ' + total}
+            counter={(answered + 1) + ' / ' + total}
             context={<span className="flashcard-lecture tw:max-w-full tw:truncate tw:font-bold tw:text-ink tw:sm:max-w-[60%]" data-lecture={card.videoId}
               title={card.lectureTitle}>📖 {card.lectureTitle} · {languageLabel(card.language)}</span>}
             onRate={(rating, outcome) => void rate(card, rating, outcome)}
+            onAdvance={handsFree ? (rating, outcome) => advance(card, rating, outcome) : undefined}
             onDeferRetry={() => { setSession(current => deferCard(current, card)); setAttempt(value => value + 1); }}
             onJump={start => onJump(card.videoId, start)}
             loadFrame={loadFrame} />
         </> : <div className="flashcards-caught-up tw:grid tw:justify-items-center tw:gap-4 tw:rounded-3xl tw:border tw:border-good-line tw:bg-[linear-gradient(160deg,var(--teal-bg),var(--surface))] tw:p-8 tw:text-center tw:anim:animate-card-in" data-review-done="">
           <Mascot mood="happy" size={104} className="tw:anim:animate-float" />
-          {session.done > 0 ? <>
+          {answered > 0 ? <>
             <p role="status" className="tw:m-0 tw:text-base tw:text-body"><strong className="tw:block tw:text-2xl tw:font-extrabold tw:text-ink">Session complete.</strong> {plural(session.done, 'review')} saved
+              {session.parked > 0 && ` · ${plural(session.parked, 'answer')} waiting for the AI score`}
               {stats.missed > 0 && ` · Missed ${stats.missed} · Recalled on retry ${stats.recalled} · To review tomorrow ${stats.tomorrow}`}</p>
-            <SessionScorecard outcomes={outcomes} />
+            <SessionScorecard outcomes={outcomes} onGraded={settleParkedCards} />
             {finished?.tomorrow != null && <p className="tw:m-0 tw:text-sm tw:text-muted">{finished.tomorrow
               ? `Tomorrow: about ${plural(finished.tomorrow, 'card')} due.` : 'Nothing is scheduled for tomorrow yet.'}</p>}
             {!!finished?.weak.length && <section className="weak-topics tw:w-full tw:text-left" aria-label="Weak topics in today’s lectures">

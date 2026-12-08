@@ -26,9 +26,13 @@ function mainLanguage(outcomes: readonly CardOutcome[]) {
 
 /**
  * Scores `outcomes` once when mounted (and on "Try again"), then shows the scorecard. Mount it only when the
- * session is over: outcomes added later are not scored.
+ * session is over: outcomes added later are not scored. `onGraded` gets the AI grades by outcome index, for
+ * saving the ratings of answers the learner did not rate themselves.
  */
-export function SessionScorecard({outcomes}: {outcomes: readonly CardOutcome[]}) {
+export function SessionScorecard({outcomes, onGraded}: {
+  outcomes: readonly CardOutcome[];
+  onGraded?: (grades: ReadonlyMap<number, RecallGrade>) => void | Promise<void>;
+}) {
   const [state, setState] = useState<ScoringState>('scoring');
   const [graded, setGraded] = useState<CardOutcome[] | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -44,10 +48,11 @@ export function SessionScorecard({outcomes}: {outcomes: readonly CardOutcome[]})
     void gradeRecallAnswers(answers.map(({item}, id) => ({id, ...item})), mainLanguage(outcomes), controller.signal).then(byId => {
       if (!live) return;
       if (!byId) { setState('unavailable'); return; }
-      const grades = new Map<string, RecallGrade>();
-      for (const [id, grade] of byId) grades.set(answers[id].key, grade);
+      const grades = new Map<number, RecallGrade>();
+      for (const [id, grade] of byId) grades.set(answers[id].index, grade);
       setGraded(applyGrades(outcomes, grades));
       setState('done');
+      void onGraded?.(grades);
     }).catch(() => { if (live) setState('failed'); }).finally(() => clearTimeout(timer));
     return () => { live = false; controller.abort(); clearTimeout(timer); };
     // Scored once per mount and per "Try again": the session is over, so its outcomes are final.
@@ -63,7 +68,9 @@ export function SessionScorecard({outcomes}: {outcomes: readonly CardOutcome[]})
   }
   return <>
     {state === 'unavailable' && <p className="tw:m-0 tw:text-sm tw:text-muted">Connect Gemini (or turn on Chrome built-in AI) in Settings for AI scores. This scorecard uses your own ratings.</p>}
-    {state === 'failed' && <p className="tw:m-0 tw:flex tw:flex-wrap tw:items-center tw:justify-center tw:gap-2 tw:text-sm tw:text-bad-ink">Could not score your answers with AI, so this uses your own ratings.
+    {state === 'failed' && <p className="tw:m-0 tw:flex tw:flex-wrap tw:items-center tw:justify-center tw:gap-2 tw:text-sm tw:text-bad-ink">{outcomes.some(outcome => outcome.unscored)
+      ? 'Could not score your answers with AI. Unscored cards stay due, so they come back in your next review.'
+      : 'Could not score your answers with AI, so this uses your own ratings.'}
       <button type="button" className={BUTTON} onClick={() => setAttempt(value => value + 1)}>Try AI scoring again</button></p>}
     <ScorecardView scorecard={buildScorecard(graded ?? outcomes)} />
   </>;
@@ -74,6 +81,8 @@ const VERDICT_ROW = {
   partial: {icon: '🤏', label: 'Partly right', tone: 'tw:border-warn-line tw:bg-warn-bg tw:text-warn-ink'},
   incorrect: {icon: '❌', label: 'Incorrect', tone: 'tw:border-bad-line tw:bg-bad-bg tw:text-bad-ink'},
 } as const;
+
+const UNSCORED_ROW = {icon: '⏳', label: 'Not scored yet', tone: 'tw:border-line tw:bg-surface-subtle tw:text-muted'};
 
 function headline(accuracy: number) {
   if (accuracy >= 90) return 'Outstanding! 🏆';
@@ -97,6 +106,7 @@ function ScorecardView({scorecard}: {scorecard: Scorecard}) {
     {label: 'Partly right', value: scorecard.partial, tone: 'tw:text-warn-ink tw:bg-warn-bg tw:border-warn-line'},
     {label: 'Incorrect', value: scorecard.incorrect, tone: 'tw:text-bad-ink tw:bg-bad-bg tw:border-bad-line'},
     ...scorecard.averageScore !== null ? [{label: 'Avg AI score', value: scorecard.averageScore, tone: 'tw:text-accent tw:bg-lavender tw:border-line'}] : [],
+    ...scorecard.unscored ? [{label: 'Not scored', value: scorecard.unscored, tone: 'tw:text-muted tw:bg-surface-subtle tw:border-line'}] : [],
   ];
   return <section className="review-scorecard tw:grid tw:w-full tw:gap-5 tw:rounded-3xl tw:border tw:border-line tw:bg-surface tw:p-5 tw:text-left tw:sm:p-6 tw:anim:animate-rise-in"
     aria-label="Scorecard" data-scorecard="">
@@ -114,7 +124,7 @@ function ScorecardView({scorecard}: {scorecard: Scorecard}) {
         </div>
       </div>
       <div className="tw:grid tw:min-w-0 tw:flex-1 tw:gap-3">
-        <h3 className="tw:m-0 tw:text-2xl tw:font-extrabold tw:text-ink">{headline(scorecard.accuracy)}</h3>
+        <h3 className="tw:m-0 tw:text-2xl tw:font-extrabold tw:text-ink">{scorecard.total > scorecard.unscored ? headline(scorecard.accuracy) : 'Waiting for your score ⏳'}</h3>
         <div className="tw:grid tw:grid-cols-2 tw:gap-2 tw:sm:grid-cols-4">
           {tiles.map((tile, index) => <div key={tile.label}
             className={'tw:rounded-2xl tw:border tw:px-3 tw:py-2.5 tw:anim:animate-pop-in ' + tile.tone}
@@ -130,7 +140,7 @@ function ScorecardView({scorecard}: {scorecard: Scorecard}) {
       <h4 className="tw:m-0 tw:text-xs tw:font-bold tw:uppercase tw:tracking-wider tw:text-muted">Question by question</h4>
       <ol className="tw:m-0 tw:grid tw:list-none tw:gap-2 tw:p-0">
         {scorecard.items.map((item, index) => {
-          const row = VERDICT_ROW[item.verdict];
+          const row = item.unscored ? UNSCORED_ROW : VERDICT_ROW[item.verdict];
           return <li key={item.key} data-verdict={item.verdict}>
             <details className={'tw:group tw:rounded-2xl tw:border tw:px-4 tw:py-3 ' + row.tone}>
               <summary className="tw:flex tw:cursor-pointer tw:list-none tw:items-start tw:gap-3">

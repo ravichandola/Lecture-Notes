@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {FormattedText, TimeLink} from '../notes/note-content.tsx';
-import {showAnswerFeedback} from './answer-feedback.tsx';
+import {showAnswerReaction} from './answer-feedback.tsx';
 import {contentSignature, verdictForRating} from '../../domain/recall-grade.ts';
 import {withAiQuestions} from './ai-questions.ts';
 import {SessionScorecard} from './session-scorecard.tsx';
@@ -77,6 +77,12 @@ export interface FlashcardCardProps {
   lockedMessage?: string;
   /** The rating, and how the attempt went (for the session scorecard). */
   onRate: (rating: Rating, outcome: AttemptOutcome) => void;
+  /**
+   * Hands-free session (Review all with AI): no rating buttons. After the answer shows, "Next card" calls this with
+   * the rating already known (multiple choice, "I don't remember") or null for a typed answer, which the AI scores
+   * at the end of the session.
+   */
+  onAdvance?: (rating: Rating | null, outcome: AttemptOutcome) => void;
   /** Offers "Next card" while answering (browse mode). */
   onNext?: () => void;
   /** Offers "Next card" when the card cannot be rated. */
@@ -96,16 +102,17 @@ export type AttemptOutcome = Omit<CardOutcome, 'key' | 'lectureTitle' | 'languag
  * Space and 1–4 shortcuts. Attempt state lives here, so give it a new `key` to start a fresh attempt.
  */
 export function FlashcardCard({
-  card, videoId, canRate, retry, pending, counter, context, lockedMessage, onRate, onNext, onNextLocked, onDeferRetry, onJump, loadFrame,
+  card, videoId, canRate, retry, pending, counter, context, lockedMessage, onRate, onAdvance, onNext, onNextLocked, onDeferRetry, onJump, loadFrame,
 }: FlashcardCardProps) {
   const [revealed, setRevealed] = useState<{forgot: boolean} | null>(null);
   const [choice, setChoice] = useState<number | undefined>(undefined);
   const [response, setResponse] = useState('');
   const [loadedFrame, setLoadedFrame] = useState<Screenshot | undefined>(undefined);
-  const [result, setResult] = useState<'right' | 'partial' | 'wrong' | null>(null);
 
   const root = useRef<HTMLDivElement>(null);
   const answerRef = useRef<HTMLDivElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const handsFree = Boolean(onAdvance) && canRate;
   const answerVisible = revealed !== null;
   const multipleChoice = Boolean(card.options?.length);
   const readyToCheck = multipleChoice ? choice !== undefined : Boolean(response.trim());
@@ -115,7 +122,7 @@ export function FlashcardCard({
   const cardVideo = card.videoId || videoId;
 
   useEffect(() => {
-    if (answerVisible) answerRef.current?.focus();
+    if (answerVisible) (handsFree ? nextRef.current : answerRef.current)?.focus();
   }, [answerVisible]);
 
   useEffect(() => {
@@ -128,14 +135,16 @@ export function FlashcardCard({
   function revealAnswer(forgot = false) {
     if (answerVisible || (!forgot && !readyToCheck)) return;
     setRevealed({forgot});
-    if (forgot) {
-      setResult('wrong');
-      if (canRate) showAnswerFeedback('forgot');
-    } else if (multipleChoice) {
-      const right = choice === card.correctIndex;
-      setResult(right ? 'right' : 'wrong');
-      showAnswerFeedback(right ? 'right' : 'wrong');
-    }
+    // A playful reaction, never right or wrong: answers are judged together at the end of the session.
+    if (canRate) showAnswerReaction();
+  }
+
+  /** Hands-free: the rating when it is already known, or null for a typed answer the AI scores later. */
+  function advance() {
+    if (!answerVisible || !onAdvance || pending) return;
+    const known: Rating | null = revealed?.forgot || incorrectChoice ? 'again' : multipleChoice ? 'good' : null;
+    const outcome = outcomeFor(known ?? 'good');
+    onAdvance(known, known ? outcome : {...outcome, unscored: true});
   }
 
   function outcomeFor(rating: Rating): AttemptOutcome {
@@ -148,14 +157,9 @@ export function FlashcardCard({
   }
 
   function rate(rating: Rating) {
-    if (!answerVisible || !canRate || pending || (retryOnly && rating !== 'again')) return;
-    // A typed answer is judged by the learner's own rating now; AI scores it with the rest at the session's end.
-    if (!multipleChoice && !revealed?.forgot) {
-      showAnswerFeedback(rating === 'again' ? 'wrong' : rating === 'hard' ? 'almost' : 'right');
-    }
+    if (!answerVisible || !canRate || handsFree || pending || (retryOnly && rating !== 'again')) return;
     onRate(rating, outcomeFor(rating));
   }
-
 
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
@@ -169,7 +173,10 @@ export function FlashcardCard({
       if (event.key === ' ' && readyToCheck && !answerVisible && !el.closest?.('button,a')) {
         event.preventDefault();
         revealAnswer();
-      } else if (answerVisible && canRate && /^[1-4]$/.test(event.key)) {
+      } else if (handsFree && answerVisible && (event.key === 'Enter' || event.key === ' ') && !el.closest?.('button,a')) {
+        event.preventDefault();
+        advance();
+      } else if (answerVisible && canRate && !handsFree && /^[1-4]$/.test(event.key)) {
         event.preventDefault();
         rate(RATINGS[Number(event.key) - 1].id);
       }
@@ -178,18 +185,10 @@ export function FlashcardCard({
     return () => window.removeEventListener('keydown', keydown);
   });
 
-  const resultRing = result === 'right' ? ' tw:border-good-line tw:anim:animate-glow'
-    : result === 'wrong' ? ' tw:border-bad-line tw:anim:animate-shake'
-      : result === 'partial' ? ' tw:border-warn-line' : ' tw:border-line tw:anim:animate-card-in';
-
-  return <div ref={root} data-result={result ?? undefined}
-    className={'flashcard tw:relative tw:grid tw:gap-5 tw:overflow-hidden tw:rounded-3xl tw:border tw:bg-surface tw:p-5 tw:sm:p-7 ' +
-      'tw:shadow-[0_1px_2px_rgba(0,0,0,.04),0_18px_40px_-24px_color-mix(in_srgb,var(--purple)_45%,transparent)] tw:transition-colors tw:duration-300' + resultRing}>
-    <span aria-hidden="true" className={'tw:pointer-events-none tw:absolute tw:inset-x-0 tw:top-0 tw:h-1.5 tw:bg-[length:200%_100%] tw:anim:animate-shine ' + (result === 'right'
-      ? 'tw:bg-[linear-gradient(90deg,var(--teal),#34d399,var(--teal))]'
-      : result === 'wrong' ? 'tw:bg-[linear-gradient(90deg,var(--rose),#fb7185,var(--rose))]'
-        : result === 'partial' ? 'tw:bg-[linear-gradient(90deg,var(--amber),#fbbf24,var(--amber))]'
-        : 'tw:bg-[linear-gradient(90deg,var(--purple),#ec4899,#f59e0b,var(--purple))]')} />
+  return <div ref={root}
+    className={'flashcard tw:relative tw:grid tw:gap-5 tw:overflow-hidden tw:rounded-3xl tw:border tw:border-line tw:bg-surface tw:p-5 tw:sm:p-7 tw:anim:animate-card-in ' +
+      'tw:shadow-[0_1px_2px_rgba(0,0,0,.04),0_18px_40px_-24px_color-mix(in_srgb,var(--purple)_45%,transparent)]'}>
+    <span aria-hidden="true" className="tw:pointer-events-none tw:absolute tw:inset-x-0 tw:top-0 tw:h-1.5 tw:bg-[length:200%_100%] tw:bg-[linear-gradient(90deg,var(--purple),#ec4899,#f59e0b,var(--purple))] tw:anim:animate-shine" />
 
     <div className="flashcard-meta tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-xs">
       {context}
@@ -259,7 +258,11 @@ export function FlashcardCard({
         <figcaption className="tw:flex tw:items-center tw:gap-2 tw:px-3 tw:py-2 tw:text-xs tw:text-muted">Lecture screenshot <TimeLink videoId={cardVideo}
           start={frame.start} onJump={onJump} /></figcaption>
       </figure>}
-      {canRate ? <div className="tw:grid tw:gap-2">
+      {handsFree ? <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3 tw:anim:animate-rise-in">
+        <p className="tw:m-0 tw:text-sm tw:font-semibold tw:text-muted">📝 Saved. Your score comes at the end of the session.</p>
+        <button ref={nextRef} type="button" data-next-card="" className={PRIMARY} disabled={pending} onClick={advance}>
+          Next card <span aria-hidden="true">→</span></button>
+      </div> : canRate ? <div className="tw:grid tw:gap-2">
         <p className="tw:m-0 tw:text-sm tw:font-semibold tw:text-muted">{retryOnly ? 'Let’s see this one again soon.' : 'How well did you remember?'}</p>
         <div className={'flashcard-ratings tw:grid tw:gap-2.5 ' + (retryOnly ? 'tw:grid-cols-1' : 'tw:grid-cols-2 tw:sm:grid-cols-4')} role="group" aria-label="Rate recall difficulty">
           {(retryOnly ? RATINGS.slice(0, 1) : RATINGS).map((rating, index) => <button key={rating.id} type="button"

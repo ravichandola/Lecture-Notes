@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   answersToGrade, applyGrades, buildScorecard, contentSignature, normalizeRecallGrade, normalizeRecallGrades, normalizeReviewQuestions,
-  verdictForRating,
+  ratingForGrade, verdictForRating,
 } from '../src/domain/recall-grade.ts';
 
 const outcome = (key, verdict, extra = {}) => ({key, question: 'Q ' + key, reference: 'Ref ' + key, verdict, source: 'self', answer: 'A ' + key, ...extra});
@@ -28,33 +28,54 @@ test('a batch of grades keeps only requested ids, once each', () => {
   assert.equal(normalizeRecallGrades({}, items).size, 0);
 });
 
-test('only first-attempt typed answers are sent for scoring', () => {
+test('the score follows the key points the answer covers, not the model’s impression', () => {
+  const grade = (covered, verdict, extra = {}) => normalizeRecallGrade({keyPoints: ['one', 'two', 'three', 'four'].slice(0, covered.length), covered, verdict, score: 99, feedback: '', missing: '', ...extra});
+  assert.deepEqual([grade([true, true], 'partial').verdict, grade([true, true], 'partial').score], ['partial', 74], 'the model may lower a full match (something stated was wrong)');
+  assert.deepEqual([grade([true, true], 'correct').verdict, grade([true, true], 'correct').score], ['correct', 100]);
+  assert.deepEqual([grade([true, false, false, false], 'correct').verdict, grade([true, false, false, false], 'correct').score], ['partial', 35],
+    'calling one point of four correct is overruled');
+  assert.deepEqual([grade([false, false], 'correct').verdict, grade([false, false], 'correct').score], ['incorrect', 0]);
+  assert.equal(grade([true, false], 'partial').score, 50);
+  // Mismatched lists fall back to the verdict bands.
+  assert.equal(normalizeRecallGrade({keyPoints: ['a', 'b'], covered: [true], verdict: 'correct', score: 80}).score, 80);
+});
+
+test('typed answers are scored by index: every unrated attempt, and the first attempt of self-rated cards', () => {
   const list = answersToGrade([
     outcome('a', 'incorrect'),
     outcome('a', 'correct'),
     outcome('b', 'correct', {source: 'choice'}),
     outcome('c', 'incorrect', {forgot: true, answer: undefined}),
+    outcome('c', 'partial', {unscored: true}),
     outcome('d', 'partial'),
   ]);
-  assert.deepEqual(list.map(entry => entry.key), ['a', 'd']);
+  assert.deepEqual(list.map(entry => entry.index), [0, 4, 5]);
   assert.deepEqual(list[0].item, {question: 'Q a', reference: 'Ref a', answer: 'A a'});
 });
 
-test('AI grades replace the first attempt only, and the scorecard counts each card once', () => {
+test('AI grades apply by index, and the scorecard counts each card once', () => {
   const outcomes = [outcome('a', 'correct'), outcome('b', 'incorrect', {source: 'choice'}), outcome('b', 'correct', {source: 'choice'}), outcome('c', 'correct')];
   const graded = applyGrades(outcomes, new Map([
-    ['a', {verdict: 'partial', score: 60, feedback: 'close', missing: 'the why'}],
-    ['c', {verdict: 'correct', score: 100, feedback: 'great', missing: ''}],
+    [0, {verdict: 'partial', score: 60, feedback: 'close', missing: 'the why'}],
+    [3, {verdict: 'correct', score: 100, feedback: 'great', missing: ''}],
   ]));
   assert.equal(graded[0].source, 'ai');
   assert.equal(graded[0].verdict, 'partial');
   const card = buildScorecard(graded);
   assert.equal(card.total, 3);
-  assert.deepEqual([card.correct, card.partial, card.incorrect], [1, 1, 1]);
+  assert.deepEqual([card.correct, card.partial, card.incorrect, card.unscored], [1, 1, 1, 0]);
   assert.equal(card.accuracy, 50);
   assert.equal(card.averageScore, 80);
   assert.equal(card.items.find(item => item.key === 'b').recovered, true);
   assert.equal(buildScorecard([]).accuracy, 0);
+});
+
+test('answers the AI never scored stay out of the counts and accuracy', () => {
+  const card = buildScorecard([outcome('a', 'correct', {source: 'choice'}), outcome('b', 'partial', {unscored: true})]);
+  assert.deepEqual([card.total, card.correct, card.unscored, card.accuracy], [2, 1, 1, 100]);
+  assert.equal(ratingForGrade({verdict: 'incorrect'}), 'again');
+  assert.equal(ratingForGrade({verdict: 'partial'}), 'hard');
+  assert.equal(ratingForGrade({verdict: 'correct'}), 'good');
 });
 
 test('self ratings stand for verdicts when no AI scored the session', () => {

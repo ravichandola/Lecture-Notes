@@ -13,6 +13,8 @@ export interface ReviewSession {
   queue: GlobalFlashcard[];
   /** Ratings saved in this session. */
   done: number;
+  /** Cards answered but waiting for the end-of-session AI score before their rating is saved. */
+  parked: number;
   /** Cards missed in this session: still to recall, or recalled on a retry. */
   outcomes: Record<string, Outcome>;
   /** Lectures rated in this session, as `videoId|language`, in first-rated order. */
@@ -26,7 +28,7 @@ export const cardKey = (card: Pick<GlobalFlashcard, 'videoId' | 'language' | 'id
 export const lectureKey = (videoId: string, language: string) => videoId + '|' + language;
 
 export function startSession(cards: readonly GlobalFlashcard[]): ReviewSession {
-  return {queue: [...cards], done: 0, outcomes: {}, touched: []};
+  return {queue: [...cards], done: 0, parked: 0, outcomes: {}, touched: []};
 }
 
 function sameLecture(card: GlobalFlashcard, videoId: string, language: string) {
@@ -52,7 +54,35 @@ export function applyRating(session: ReviewSession, rated: GlobalFlashcard, rati
   }
   const lecture = lectureKey(rated.videoId, rated.language);
   return {
+    ...session,
     queue,
+    done: session.done + 1,
+    outcomes,
+    touched: session.touched.includes(lecture) ? session.touched : [...session.touched, lecture],
+  };
+}
+
+/** A typed answer waits for the end-of-session AI score: the card leaves the queue without a rating yet. */
+export function parkCard(session: ReviewSession, card: GlobalFlashcard): ReviewSession {
+  const key = cardKey(card);
+  return {...session, queue: session.queue.filter(item => cardKey(item) !== key), parked: session.parked + 1};
+}
+
+/**
+ * A parked card's rating, from its AI score, was saved (`accepted`) or refused. Unlike `applyRating` the card is
+ * not queued again on a miss: the session is over, so it stays a miss to review tomorrow.
+ */
+export function settleParked(session: ReviewSession, rated: GlobalFlashcard, rating: Rating, accepted: boolean): ReviewSession {
+  const parked = Math.max(0, session.parked - 1);
+  if (!accepted) return {...session, parked};
+  const key = cardKey(rated);
+  const lecture = lectureKey(rated.videoId, rated.language);
+  const outcomes = {...session.outcomes};
+  if (rating === 'again') outcomes[key] = 'pending';
+  else if (outcomes[key]) outcomes[key] = 'recalled';
+  return {
+    ...session,
+    parked,
     done: session.done + 1,
     outcomes,
     touched: session.touched.includes(lecture) ? session.touched : [...session.touched, lecture],

@@ -1,25 +1,34 @@
 /**
- * Answer feedback: a small mascot that jumps up and cheers when a recall is right, and slumps and shakes its
- * head when it is wrong. It lives in its own pointer-transparent layer (outside the card), so it keeps playing
- * while the session moves to the next card. Motion is skipped when the OS or the app asks for reduced motion.
+ * Answer reaction: after each answer a small mascot pops up with a random, playful reaction. It never says right or
+ * wrong: answers are judged once, together, at the end of the session. It lives in its own pointer-transparent
+ * layer (outside the card), so it keeps playing while the session moves on. Motion is skipped when the OS or the
+ * app asks for reduced motion.
  */
 import {useEffect, useState} from 'react';
 import type {CSSProperties} from 'react';
 import {createRoot} from 'react-dom/client';
 import {playThemeSound} from '../../ui/fx/moments.ts';
 
-export type FeedbackKind = 'right' | 'almost' | 'wrong' | 'forgot';
 export type MascotMood = 'happy' | 'sad' | 'calm';
 
-const SHOW_MS = 2000;
-const EVENT = 'notestream:answer-feedback';
+const SHOW_MS = 1700;
+const EVENT = 'notestream:answer-reaction';
 
-const COPY: Record<FeedbackKind, {title: string; lines: string[]}> = {
-  right: {title: 'You’re right!', lines: ['Nailed it 🎯', 'Spot on, keep going!', 'Your memory is on fire 🔥', 'Brilliant recall ✨']},
-  almost: {title: 'Almost there!', lines: ['A bit shaky — it will stick soon.', 'Good effort, we’ll see it again.']},
-  wrong: {title: 'Not quite…', lines: ['No stress — you’ll see it again today.', 'Mistakes are how memory grows 🌱', 'Shake it off, next one!']},
-  forgot: {title: 'No worries!', lines: ['Read the answer — it comes back soon.', 'Forgetting is part of learning 🌱']},
-};
+const TITLES = [
+  'Noted! ✍️', 'Locked in 🔒', 'Brain gains 💪', 'On to the next ⚡', 'Thinking cap on 🎓', 'Ooh, interesting 🤔',
+  'Keep it rolling 🚀', 'Memory muscles 🧠', 'Nice flow 🌊', 'Saved! 📝', 'Here we go 🎢', 'Zoom zoom 🏎️',
+];
+const LINES = [
+  'Your score comes at the end.', 'One step closer to remembering it for good.', 'Every answer trains your memory.',
+  'Stay in the zone.', 'Keep that streak of focus going.', 'Scores land in your scorecard.',
+];
+const MOTIONS = ['tw:animate-mascot-jump', 'tw:animate-pop-in', 'tw:animate-mascot-jump'] as const;
+const TONES = [
+  'tw:border-line tw:bg-lavender tw:text-accent',
+  'tw:border-sky-300 tw:bg-sky-50 tw:text-sky-800',
+  'tw:border-pink-300 tw:bg-pink-50 tw:text-pink-800',
+  'tw:border-amber-300 tw:bg-amber-50 tw:text-amber-800',
+];
 
 const CONFETTI = ['#a78bfa', '#f472b6', '#facc15', '#34d399', '#60a5fa', '#fb923c'];
 
@@ -28,14 +37,14 @@ function reducedMotion() {
     (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
-const pick = <T,>(items: T[]) => items[Math.floor(Math.random() * items.length)];
+const pick = <T,>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)];
 
-/** Shows the feedback mascot. Safe to call often: a newer call replaces the one on screen. */
-export function showAnswerFeedback(kind: FeedbackKind) {
+/** Shows a random reaction. Safe to call often: a newer call replaces the one on screen. */
+export function showAnswerReaction() {
   if (typeof document === 'undefined') return;
   mountHost();
-  window.dispatchEvent(new CustomEvent(EVENT, {detail: kind}));
-  try { playThemeSound(kind === 'right' ? 'complete' : kind === 'almost' ? 'xp' : 'error'); } catch {}
+  window.dispatchEvent(new CustomEvent(EVENT));
+  try { playThemeSound('xp'); } catch {}
 }
 
 let mounted = false;
@@ -45,19 +54,25 @@ function mountHost() {
   const el = document.createElement('div');
   el.className = 'answer-feedback-host';
   document.body.append(el);
-  createRoot(el).render(<FeedbackLayer />);
+  createRoot(el).render(<ReactionLayer />);
 }
 
-interface Shown { id: number; kind: FeedbackKind; line: string; still: boolean }
+interface Shown { id: number; title: string; line: string; motion: string; tone: string; mood: MascotMood; wiggle: boolean; confetti: boolean; still: boolean }
 
-function FeedbackLayer() {
+function ReactionLayer() {
   const [shown, setShown] = useState<Shown | null>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const listener = (event: Event) => {
-      const kind = (event as CustomEvent<FeedbackKind>).detail;
+    let last = '';
+    const listener = () => {
       clearTimeout(timer);
-      setShown({id: Date.now(), kind, line: pick(COPY[kind].lines), still: reducedMotion()});
+      let title = pick(TITLES);
+      if (title === last) title = pick(TITLES);
+      last = title;
+      setShown({
+        id: Date.now(), title, line: pick(LINES), motion: pick(MOTIONS), tone: pick(TONES),
+        mood: Math.random() < .5 ? 'happy' : 'calm', wiggle: Math.random() < .4, confetti: Math.random() < .35, still: reducedMotion(),
+      });
       timer = setTimeout(() => setShown(null), SHOW_MS);
     };
     window.addEventListener(EVENT, listener);
@@ -65,31 +80,19 @@ function FeedbackLayer() {
   }, []);
 
   if (!shown) return <div aria-live="polite" className="tw:sr-only" />;
-  const {kind, line, still} = shown;
-  const good = kind === 'right';
-  const mid = kind === 'almost';
-  const tone = good ? 'tw:border-good-line tw:bg-good-bg tw:text-good-ink'
-    : mid ? 'tw:border-warn-line tw:bg-warn-bg tw:text-warn-ink'
-      : 'tw:border-bad-line tw:bg-bad-bg tw:text-bad-ink';
-
+  const {title, line, motion, tone, mood, wiggle, confetti, still} = shown;
   return <div key={shown.id} className="tw:pointer-events-none tw:fixed tw:inset-0 tw:z-[2147483000] tw:flex tw:items-end tw:justify-center tw:pb-16">
-    <div aria-live="polite" className="tw:sr-only">{COPY[kind].title} {line}</div>
-    {!still && <div aria-hidden="true" className={'tw:absolute tw:inset-0 tw:animate-vignette ' + (good
-      ? 'tw:bg-[radial-gradient(ellipse_at_bottom,color-mix(in_srgb,var(--teal)_22%,transparent),transparent_60%)]'
-      : mid ? 'tw:bg-[radial-gradient(ellipse_at_bottom,color-mix(in_srgb,var(--amber)_18%,transparent),transparent_60%)]'
-        : 'tw:bg-[radial-gradient(ellipse_at_bottom,color-mix(in_srgb,var(--rose)_22%,transparent),transparent_60%)]')} />}
-
-    <div aria-hidden="true" className={'tw:relative tw:flex tw:flex-col tw:items-center ' +
-      (still ? '' : good || mid ? 'tw:animate-mascot-jump' : 'tw:animate-mascot-slump')}>
-      <div className={'tw:relative tw:mb-3 tw:rounded-2xl tw:border-2 tw:px-5 tw:py-3 tw:text-center tw:shadow-xl ' + tone + (still ? '' : ' tw:animate-bubble')}>
-        <div className="tw:text-2xl tw:font-extrabold tw:tracking-tight">{COPY[kind].title}</div>
-        <div className="tw:mt-0.5 tw:text-sm tw:font-medium tw:opacity-90">{line}</div>
+    <div aria-live="polite" className="tw:sr-only">{title}</div>
+    <div aria-hidden="true" className={'tw:relative tw:flex tw:flex-col tw:items-center ' + (still ? '' : motion)}>
+      <div className={'tw:relative tw:mb-3 tw:rounded-2xl tw:border-2 tw:px-5 tw:py-2.5 tw:text-center tw:shadow-xl ' + tone + (still ? '' : ' tw:animate-bubble')}>
+        <div className="tw:text-xl tw:font-extrabold tw:tracking-tight">{title}</div>
+        <div className="tw:mt-0.5 tw:text-xs tw:font-semibold tw:opacity-85">{line}</div>
         <span className={'tw:absolute tw:-bottom-2 tw:left-1/2 tw:h-4 tw:w-4 tw:-translate-x-1/2 tw:rotate-45 tw:border-r-2 tw:border-b-2 ' + tone} />
       </div>
-      <div className={still || good || mid ? '' : 'tw:animate-head-shake'}>
-        <Mascot mood={good ? 'happy' : mid ? 'calm' : 'sad'} size={112} />
+      <div className={still || !wiggle ? '' : 'tw:animate-head-shake'}>
+        <Mascot mood={mood} size={96} />
       </div>
-      {good && !still && <Confetti />}
+      {confetti && !still && <Confetti />}
     </div>
   </div>;
 }

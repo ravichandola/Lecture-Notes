@@ -594,7 +594,7 @@ export async function gradeRecallBatchWithGemini(apiKey: string, language: strin
   const instructions = [RECALL_GRADE_INSTRUCTIONS, 'Write feedback and missing in this language: ' + getLanguage(language).instruction].join('\n\n');
   const raw = await requestJson(apiKey, instructions, {items: items.map(item => ({
     id: item.id, question: bounded(item.question, 500), referenceAnswer: bounded(item.reference, 1200), learnerAnswer: bounded(item.answer, 1200),
-  }))}, recallGradesSchema, Math.min(8000, 400 + items.length * 220), signal, 'answer scoring');
+  }))}, recallGradesSchema, Math.min(12000, 500 + items.length * 360), signal, 'answer scoring');
   return normalizeRecallGrades(raw, items);
 }
 
