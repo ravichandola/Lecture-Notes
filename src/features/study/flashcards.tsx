@@ -1,8 +1,10 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {FormattedText, TimeLink} from '../notes/note-content.tsx';
 import {showAnswerFeedback} from './answer-feedback.tsx';
-import {verdictForRating} from '../../domain/recall-grade.ts';
+import {contentSignature, verdictForRating} from '../../domain/recall-grade.ts';
+import {withAiQuestions} from './ai-questions.ts';
+import {SessionScorecard} from './session-scorecard.tsx';
 import type {CardOutcome} from '../../domain/recall-grade.ts';
 import {DAILY_LIMIT, canRateCard, dailyDeck, formatIntervalLabel, isRetryDue, localMidnight, reviewedToday} from './revision.ts';
 
@@ -309,8 +311,41 @@ export function FlashcardCard({
   </div>;
 }
 
+/**
+ * The deck's cards with AI-written questions. The first run (cards never written before) is waited for, with
+ * progress; later changes to the deck are written in the background and keep what is already there.
+ */
+function useAiQuestions(source: readonly Flashcard[]) {
+  const identity = source.map(card => card.id + ':' + contentSignature(card.front, card.back)).join('|');
+  const [written, setWritten] = useState<Map<string, {front: string; template: string}> | null>(null);
+  const [progress, setProgress] = useState<{done: number; total: number} | null>(null);
+  const latest = useRef(source);
+  latest.current = source;
+  useEffect(() => {
+    let live = true;
+    const controller = new AbortController();
+    const cards = latest.current;
+    void withAiQuestions(cards, cards[0]?.language ?? 'english', {
+      signal: controller.signal,
+      onProgress: (done, total) => { if (live) setProgress({done, total}); },
+    }).then(result => {
+      if (!live) return;
+      const fronts = new Map<string, {front: string; template: string}>();
+      for (const card of result) if (card.aiQuestion && card.templateFront) fronts.set(card.id, {front: card.front, template: card.templateFront});
+      setWritten(previous => new Map([...previous ?? [], ...fronts]));
+    }).catch(() => { if (live) setWritten(previous => previous ?? new Map()); })
+      .finally(() => { if (live) setProgress(null); });
+    return () => { live = false; controller.abort(); };
+  }, [identity]);
+  const cards = useMemo(() => source.map(card => {
+    const ai = written?.get(card.id);
+    return ai && ai.template === card.front ? {...card, front: ai.front} : card;
+  }), [source, written]);
+  return {cards, ready: written !== null, progress};
+}
+
 export function FlashcardsDeck({
-  cards = [],
+  cards: sourceCards = [],
   states,
   weakTopics = [],
   videoId,
@@ -320,6 +355,11 @@ export function FlashcardsDeck({
   onExportAnki,
   onJump,
 }: DeckProps) {
+  const {cards, ready, progress} = useAiQuestions(sourceCards);
+  /** This sitting's answers, for the scorecard; cleared when a new sitting starts. */
+  const [sitting, setSitting] = useState<CardOutcome[]>([]);
+  const [finished, setFinished] = useState(false);
+  useEffect(() => { setSitting([]); setFinished(false); }, [videoId]);
   const [filter, setFilter] = useState<DeckFilter>('due');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -356,13 +396,19 @@ export function FlashcardsDeck({
     resetAttempt();
   }
 
-  async function handleRate(rating: Rating) {
+  function newSitting() {
+    setSitting([]);
+    setFinished(false);
+  }
+
+  async function handleRate(rating: Rating, outcome: AttemptOutcome) {
     if (!activeCard || saving.current) return;
     saving.current = true;
     setPending(true);
     setError('');
     try {
       if (await onReview(activeCard, rating) === false) return;
+      setSitting(previous => [...previous, {...outcome, key: activeCard.id, language: activeCard.language}]);
       if (rating === 'again' || retry) {
         setOutcomes(previous => ({...previous, [activeCard.id]: rating === 'again' ? 'pending' : 'recalled'}));
       }
@@ -418,11 +464,22 @@ export function FlashcardsDeck({
       </button>
     </div>
 
-    {activeCard ? <FlashcardCard key={activeCard.id + ':' + attempt} card={activeCard} videoId={videoId}
+    {sitting.length > 0 && activeCard && !finished && <button type="button" data-finish-sitting=""
+      className="tw:inline-flex tw:items-center tw:gap-2 tw:justify-self-end tw:rounded-xl tw:border tw:border-accent tw:bg-lavender tw:px-4 tw:py-2 tw:text-sm tw:font-bold tw:text-accent tw:transition tw:hover:-translate-y-0.5 tw:active:scale-95"
+      onClick={() => setFinished(true)}>🏁 Finish &amp; see scorecard ({sitting.length})</button>}
+
+    {!ready ? <div className="tw:grid tw:justify-items-center tw:gap-3 tw:rounded-3xl tw:border tw:border-dashed tw:border-line tw:p-8 tw:text-center" role="status">
+      <span aria-hidden="true" className="tw:h-7 tw:w-7 tw:animate-spin tw:rounded-full tw:border-4 tw:border-accent tw:border-t-transparent" />
+      <p className="tw:m-0 tw:font-bold tw:text-muted">{progress?.total
+        ? `✨ AI is writing sharper questions… ${progress.done} / ${progress.total}` : 'Preparing your cards…'}</p>
+    </div> : finished ? <div className="flashcards-sitting-done tw:grid tw:justify-items-center tw:gap-4" data-sitting-done="">
+      <SessionScorecard outcomes={sitting} />
+      <button type="button" className={GHOST} onClick={newSitting}>Keep practising</button>
+    </div> : activeCard ? <FlashcardCard key={activeCard.id + ':' + attempt} card={activeCard} videoId={videoId}
       canRate={canRate} retry={retry} pending={pending}
       counter={Math.min(cursor + 1, deck.length) + ' / ' + deck.length}
       lockedMessage={count >= DAILY_LIMIT ? 'Daily limit reached.' : 'Reviewed today.'}
-      onRate={rating => void handleRate(rating)}
+      onRate={(rating, outcome) => void handleRate(rating, outcome)}
       onNext={filter === 'all' && deck.length > 1 ? advance : undefined}
       onNextLocked={deck.length > 1 ? advance : undefined}
       onDeferRetry={filter === 'due' ? deferRetry : undefined}
@@ -431,7 +488,8 @@ export function FlashcardsDeck({
         Missed this session {retryOutcomes.length} · Recalled on retry {recalled} · To review tomorrow {retryOutcomes.length - recalled}
       </p>}
       <p>{count >= DAILY_LIMIT ? 'Daily limit reached. Review resumes tomorrow.' : filter === 'weak' ? 'No weak cards to review.' : 'All caught up! No flashcards are due right now.'}</p>
-      {cards.length > 0 && <button type="button" onClick={() => selectFilter('all')}>Practice all {cards.length} cards</button>}
+      {sitting.length > 0 && <SessionScorecard outcomes={sitting} />}
+      {cards.length > 0 && <button type="button" onClick={() => { newSitting(); selectFilter('all'); }}>Practice all {cards.length} cards</button>}
     </div>}
 
     {weakTopics.length > 0 && <section className="weak-topics" aria-label="Weak topics to review">
