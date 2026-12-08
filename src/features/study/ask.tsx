@@ -67,9 +67,8 @@ export function AskLecture({ask, videoId, onAsk, onClear, onJumpTime, onJumpNote
   return <div className="ask-workspace">
     <div className="ask-header-row">
       <div className="studio-ask-heading">
-        <span className="studio-eyebrow"><span className="studio-live-dot" /> YOUR SPACE TO FIGURE IT OUT</span>
         <h2>{turns.length ? 'Let’s make it click.' : <>What would you like<br className="studio-heading-break" /> to <span>understand?<svg viewBox="0 0 260 12" fill="none" aria-hidden="true"><path d="M3 8C70 1 173 1 257 7" stroke="currentColor" strokeWidth="5" strokeLinecap="round" /></svg></span></>}</h2>
-        <p>Big ideas, small doubts. Let’s work through this lecture together.</p>
+        {turns.length === 0 && <p>Answers come from this lecture, with timestamps.</p>}
       </div>
       {turns.length > 0 && <button type="button" className="ask-clear-btn" onClick={onClear} disabled={pending}>
         Clear chat

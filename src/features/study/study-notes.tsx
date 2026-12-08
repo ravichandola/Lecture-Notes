@@ -68,7 +68,7 @@ export function StudyNotes({ notes, focusSection, onExplain, onPractice, onRefre
 
   return <div className="studio-notes" ref={bodyRef}>
     <div className="studio-notes-toolbar">
-      <div><span className="studio-eyebrow">KEEP THE IDEAS THAT MATTER</span><h2>Your lecture notes</h2></div>
+      <h2>Your lecture notes</h2>
       <details className="studio-notes-export"><summary>Export notes</summary><div className="studio-export-options">
         {(['pdf', 'html', 'md', 'notion'] as const).map(format => <button type="button" key={format} disabled={busy || !entries.length} onClick={() => void exportNotes(format)}>
           {{ pdf: 'PDF', html: 'HTML', md: 'Markdown', notion: 'Notion ZIP' }[format]}

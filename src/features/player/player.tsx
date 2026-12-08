@@ -1127,8 +1127,9 @@ function LocalPlayerApp() {
             });
           }}
         >
-          <div className="player-hero-glow" aria-hidden="true" />
           <div className="player-hero-stage-art" aria-hidden="true">
+            {/* Inside the art so the glow stays behind the badge wherever the card centres its content. */}
+            <div className="player-hero-glow" />
             <div className="player-hero-eq">
               <span />
               <span />

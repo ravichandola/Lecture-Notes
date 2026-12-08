@@ -15,7 +15,7 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose 
   const [sort, setSort] = useState('title');
   const filtered = useMemo(() => filterAndSortLectures(lectures, query, sort), [lectures, query, sort]);
   return <aside id="studio-library" className="studio-library" aria-label="Lecture Library">
-    <div className="studio-library-heading"><div><span className="studio-eyebrow">YOUR LEARNING SHELF</span><h2>Lecture Library <span>{lectures.length}</span></h2></div>
+    <div className="studio-library-heading"><h2>Lecture Library <span>{lectures.length}</span></h2>
       <button type="button" className="studio-library-close" aria-label="Close lecture library" onClick={onClose}><StudioIcon name="close" size={17} /></button>
     </div>
     <label className="sr-only" htmlFor="studio-library-search">Search lectures, notes and terms</label>
@@ -32,6 +32,6 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose 
       </button>)}
       {!filtered.length && <p className="studio-library-empty">{lectures.length ? 'No matching lectures or notes.' : 'Your saved lectures will appear here.'}{query && <button type="button" onClick={() => setQuery('')}>Clear search</button>}</p>}
     </div>
-    <div className="studio-library-footer"><button type="button" onClick={onManage}><StudioIcon name="settings" size={16} /> Manage library</button><span>{formatBytes(lectures.reduce((sum, item) => sum + item.bytes, 0))} stored locally · Export & manage</span></div>
+    <div className="studio-library-footer"><button type="button" onClick={onManage}><StudioIcon name="settings" size={16} /> Manage library</button><span>{formatBytes(lectures.reduce((sum, item) => sum + item.bytes, 0))} stored locally</span></div>
   </aside>;
 }

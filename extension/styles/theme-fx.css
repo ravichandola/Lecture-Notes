@@ -431,7 +431,6 @@
   box-shadow: 0 14px 30px color-mix(in srgb, var(--skin-accent) 35%, transparent), 0 0 0 6px color-mix(in srgb, var(--skin-accent) 14%, transparent);
 }
 :root[data-skin] .player-hero-eq span { background: linear-gradient(to top, var(--skin-secondary), var(--skin-accent)); }
-:root[data-skin] .player-hero-headline { background-image: linear-gradient(120deg, var(--ink) 25%, var(--skin-accent) 65%, var(--skin-secondary) 100%); }
 :root[data-skin] .player-dropzone.is-dragging { box-shadow: 0 20px 44px color-mix(in srgb, var(--skin-accent) 18%, transparent); }
 :root[data-skin] .player-hero-card.is-dragging::after { border-color: color-mix(in srgb, var(--skin-accent) 55%, transparent); }
 
