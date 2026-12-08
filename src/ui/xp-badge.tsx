@@ -22,18 +22,6 @@ function useGain(value: number) {
   return gain;
 }
 
-/** One quest with its progress bar. Shared by the badge card and the Studio Today strip. */
-export function QuestProgress({quest}: {quest: TodayStatus['quests'][number]}) {
-  const done = quest.doneAt !== null;
-  return <span className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-1">
-    <span className={'tw:text-xs ' + (done ? 'tw:text-muted tw:line-through' : 'tw:text-ink')}>{done ? '✓ ' : ''}{questText(quest)}</span>
-    <span className="tw:block tw:h-1.5 tw:overflow-hidden tw:rounded-full tw:bg-canvas" role="progressbar" aria-label={questText(quest)}
-      aria-valuemin={0} aria-valuemax={quest.target} aria-valuenow={quest.progress}>
-      <span className="tw:block tw:h-full tw:rounded-full tw:bg-accent" style={{width: Math.round(quest.progress / quest.target * 100) + '%'}} />
-    </span>
-  </span>;
-}
-
 const ACHIEVEMENT_ICONS: Record<string, string> = {
   'first-finish': '🎬', 'streak-3': '🔥', 'streak-7': '📅', 'notes-50': '📝', 'quiz-ace': '🎯', 'cards-100': '🃏',
   'lectures-5': '📚', 'deep-memory': '🧠', 'weak-slayer': '⚔️', 'streak-30': '🏔️', 'saved-by-freeze': '❄️',
