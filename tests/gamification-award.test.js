@@ -80,10 +80,10 @@ test('day log counts the day and rolls into the bounded history', () => {
     {type: 'quiz', videoId: 'v', language: 'hindi', key: 'k', correct: 1, total: 2},
     {type: 'milestone', videoId: 'v', milestone: 50}, {type: 'notes', videoId: 'v', language: 'hindi', sectionId: 0}]);
   assert.deepEqual({...s.today, cardXp: undefined}, {day: '2026-12-01', cardXp: undefined, reviews: 3, newCards: 1,
-    recalls: 2, quizzes: 1, milestones: 1, notes: 1, weakResolved: 0, masteryGained: 1 + 4 + 3, dueAtStart: 0, goalMet: false});
+    recalls: 2, quizzes: 1, milestones: 1, notes: 1, weakResolved: 0, masteryGained: 1 + 4 + 3, dueAtStart: 0, goalMet: true}, 'the quiz met the goal');
   s = award(s, card('a', 'good', inBox(1)), day(2)).state;
   assert.equal(s.today.day, '2026-12-02');
-  assert.deepEqual(s.days, [{day: '2026-12-01', reviews: 3, recalls: 2, masteryGained: 8, goalMet: false}]);
+  assert.deepEqual(s.days, [{day: '2026-12-01', reviews: 3, recalls: 2, masteryGained: 8, goalMet: true}]);
   for (let d = 3; d < 80; d++) s = award(s, card('a', 'good', inBox(1)), new Date(2027, 0, d)).state;
   assert.equal(s.days.length, 60);
 });
@@ -106,12 +106,12 @@ test('a v1 flashcard event from an older page counts as a Good review of a new c
 
 test('outcomes report xp, mastery, streak, level, rank and achievements once', () => {
   let r = award(emptyProgress(), {type: 'milestone', videoId: 'a', milestone: 100}, day(1));
-  assert.deepEqual(kinds(r), ['xp', 'streak-up', 'achievement']);
+  assert.deepEqual(kinds(r), ['xp', 'goal-met', 'streak-up', 'achievement'], 'no cards yet: watching meets the goal');
   r = award(r.state, {type: 'milestone', videoId: 'b', milestone: 100}, day(1));
   assert.deepEqual(kinds(r), ['xp'], 'no second first-finish, no second streak-up today');
   r = award(r.state, {type: 'quiz', videoId: 'a', language: 'english', key: 'q', correct: 5, total: 5}, day(2));
   assert.deepEqual(r.outcomes.filter(o => o.kind !== 'achievement'),
-    [{kind: 'xp', amount: 40}, {kind: 'mastery', amount: 15}, {kind: 'streak-up', current: 2}, {kind: 'level-up', level: 2}]);
+    [{kind: 'xp', amount: 40}, {kind: 'mastery', amount: 15}, {kind: 'goal-met'}, {kind: 'streak-up', current: 2}, {kind: 'level-up', level: 2}]);
   assert.ok(r.outcomes.some(o => o.kind === 'achievement' && o.id === 'quiz-ace'));
   assert.equal(award(emptyProgress(), {type: 'quiz', videoId: 'a', language: 'english', key: 'q', correct: 3, total: 3}, day(2))
     .outcomes.some(o => o.id === 'quiz-ace'), false, 'needs 5+ questions');
@@ -126,7 +126,7 @@ test('outcomes report xp, mastery, streak, level, rank and achievements once', (
   assert.deepEqual(rankUps, [{kind: 'rank-up', rank: 'r1'}], 'crossing 50 mastery once');
 });
 
-test('interim streak: consecutive active days grow it, a gap resets it, and it reads 0 once broken', () => {
+test('onboarding streak (no cards yet): consecutive study days grow it, a gap resets it, and it reads 0 once broken', () => {
   let s = emptyProgress();
   for (const [d, expected] of [[1, 1], [2, 2], [2, 2], [3, 3], [5, 1]]) {
     s = award(s, {type: 'notes', videoId: 'v', language: 'english', sectionId: d * 100 + s.seen.length}, day(d)).state;

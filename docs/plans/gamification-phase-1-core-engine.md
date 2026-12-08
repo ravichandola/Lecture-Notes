@@ -249,7 +249,7 @@ flowchart TD
 | Freeze used | Automatically, one per missed day, when the next goal is met |
 | Repair window | The day the break was detected **and the next day** |
 | Repair condition | `today.reviews ≥ 20` (twice the review goal) while `broken` is set and `broken.value ≥ 3` |
-| Repair effect | `current = broken.value + current`, `broken = null`, outcome `streak-repaired` |
+| Repair effect | `current = broken.value + current`, `broken = null`, outcome `streak-repaired`. **No freezes are granted** for the restored days (otherwise break → repair would farm freezes) |
 | Shown streak | `current` if `lastGoalDay` is today or yesterday, else 0 (same as today's `currentStreak`) |
 
 Freezes are applied lazily when the next goal is met, because nothing runs on a missed day. The badge shows "streak at risk" when `lastGoalDay` is yesterday and today's goal is not met yet.
@@ -461,7 +461,7 @@ E2E (Playwright), extending the existing XP badge coverage:
 | --- | --- | --- |
 | 1 | ✅ Done: `xp.ts` moved to `domain/gamification/` (behind `index.ts`), imports updated, test renamed `gamification-xp.test.js` | S |
 | 2 | ✅ Done: types, rules, `boxes.ts`, new `award()` with XP + mastery + dedupe; migration to `notestreamProgress2` (see notes below) | M |
-| 3 | Daily goal and streak v2 (freeze, repair) | M |
+| 3 | ✅ Done: daily goal and streak v2 (freeze, repair), see notes below | M |
 | 4 | `reviewLoad()` + `planQuests` + `progressQuests` + `ensureToday()` + backfill | M |
 | 5 | Call-site fixes in `study.tsx` (`card` event after accepted rating, `weak-resolved`) | S |
 | 6 | Outcomes → moments (`presentOutcomes`, `outcome-copy.ts`) | S |
@@ -478,7 +478,17 @@ Each step is shippable on its own after step 2.
 - Achievements added now: `deep-memory`, `weak-slayer`, `rank-scholar`. The rest (`perfect-day`, `saved-by-freeze`, `comeback`, `streak-30`) come with steps 3 and 4.
 - Toasts for now: level-up and achievements only. A rank-up is recorded but not announced until step 6.
 - v1 fix carried over: the store now writes whenever the state changed. v1 skipped the write when card XP hit the cap, so those reviews were not counted.
-- [10-lld-themes-fx-xp.md](../10-lld-themes-fx-xp.md) §10.5 still lists the v1 numbers; it is rewritten in step 8. Steps 3 and 4 can be built in parallel.
+- [10-lld-themes-fx-xp.md](../10-lld-themes-fx-xp.md) §10.5 still lists the v1 numbers; it is rewritten in step 8.
+
+**Step 3 notes:**
+
+- `streak.ts` now holds `isGoalMet`, `goalProgress` (for the badge in step 7), `applyGoalMet` and `applyRepair`; the interim rule is gone.
+- Onboarding uses `counters.cards === 0` only. `snapshot.reviewedCards` is added in step 4, so until then a learner who has flashcards but never rated one still keeps the streak by watching.
+- `dueAtStart` stays 0 until step 4 sets it, so "cleared all due" cannot trigger yet; 10 reviews or a quiz can.
+- A freeze is spent only if there are enough to cover every missed day; otherwise none are spent and the streak breaks.
+- `streak-broken` is reported for any lost streak; a repair offer is stored only for streaks of 3+ days.
+- New counter `freezeSaves`; achievements added: `streak-30`, `saved-by-freeze`, `comeback`. `streak-3` / `streak-7` copy now says "met your daily goal".
+- Behaviour change for existing users: one card review or a milestone no longer keeps the streak once they have cards. Steps 3 and 4 can be built in parallel.
 
 ---
 

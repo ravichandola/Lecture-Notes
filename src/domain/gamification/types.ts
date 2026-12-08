@@ -72,6 +72,8 @@ export interface Counters {
   questsDone: number;
   perfectDays: number;
   repairs: number;
+  /** Streaks kept alive by a freeze. */
+  freezeSaves: number;
 }
 
 export interface ProgressState {

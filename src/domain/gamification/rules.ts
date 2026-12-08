@@ -24,3 +24,17 @@ export const MASTERY_WEAK_RESOLVED = 15;
 
 export const MAX_SEEN = 3000;
 export const MAX_DAYS = 60;
+
+/** Daily goal: any one of these. Watching alone keeps the streak only for a learner with no cards yet. */
+export const GOAL_REVIEWS = 10;
+export const GOAL_QUIZZES = 1;
+
+/** A freeze is earned every FREEZE_EVERY streak days and covers one missed day. */
+export const FREEZE_EVERY = 7;
+export const MAX_FREEZES = 2;
+
+/** A lost streak of at least REPAIR_MIN_STREAK days can be restored with REPAIR_REVIEWS reviews, on the day the
+ * break is found or within REPAIR_WINDOW_DAYS after it. */
+export const REPAIR_REVIEWS = 20;
+export const REPAIR_MIN_STREAK = 3;
+export const REPAIR_WINDOW_DAYS = 1;

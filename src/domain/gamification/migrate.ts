@@ -6,7 +6,7 @@
 import {ACHIEVEMENT_IDS} from './achievements.ts';
 import type {AchievementId} from './achievements.ts';
 import {isDayKey} from './days.ts';
-import {MAX_DAYS, MAX_SEEN} from './rules.ts';
+import {MAX_DAYS, MAX_FREEZES, MAX_SEEN} from './rules.ts';
 import {emptyDay, emptyProgress} from './state.ts';
 import type {Counters, DayLog, DaySummary, ProgressState, Quest, QuestKind, QuestSlot} from './types.ts';
 
@@ -84,7 +84,7 @@ function fromV2(raw: Raw): ProgressState {
     xp: num(raw.xp), mastery: num(raw.mastery), backfilled: raw.backfilled === true,
     streak: {
       current: num(streak?.current), best: num(streak?.best), lastGoalDay: day(streak?.lastGoalDay),
-      freezes: Math.min(2, num(streak?.freezes)),
+      freezes: Math.min(MAX_FREEZES, num(streak?.freezes)),
       broken: brokenDay ? {value: num(broken?.value), day: brokenDay} : null,
     },
     counters: counters(raw.counters),

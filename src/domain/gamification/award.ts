@@ -6,7 +6,7 @@ import {levelFor} from './levels.ts';
 import {rankFor, rankIndex} from './ranks.ts';
 import {CARD_XP_PER_DAY, MASTERY_PER_QUIZ_CORRECT, MASTERY_WEAK_RESOLVED, MAX_SEEN, XP} from './rules.ts';
 import {rollDay} from './state.ts';
-import {countActiveDay} from './streak.ts';
+import {applyGoalMet, applyRepair, isGoalMet} from './streak.ts';
 import type {AwardResult, Outcome, ProgressState, StudyEvent} from './types.ts';
 
 /** A v1 `flashcard` event becomes a Good review of a new card. */
@@ -81,9 +81,18 @@ export function award(previous: ProgressState, input: StudyEvent, now = new Date
   if (xp) outcomes.push({kind: 'xp', amount: xp});
   if (mastery) outcomes.push({kind: 'mastery', amount: mastery});
 
-  const streak = countActiveDay(previous.streak, today);
-  state.streak = streak.streak;
-  outcomes.push(...streak.outcomes);
+  if (!log.goalMet && isGoalMet(log, counters)) {
+    log.goalMet = true;
+    outcomes.push({kind: 'goal-met'});
+    const goal = applyGoalMet(state.streak, today);
+    state.streak = goal.streak;
+    outcomes.push(...goal.outcomes);
+    if (goal.outcomes.some(o => o.kind === 'streak-saved')) counters.freezeSaves++;
+  }
+  const repair = applyRepair(state.streak, log, today);
+  state.streak = repair.streak;
+  outcomes.push(...repair.outcomes);
+  if (repair.repaired) counters.repairs++;
 
   const level = levelFor(state.xp);
   if (level > levelFor(previous.xp)) outcomes.push({kind: 'level-up', level});

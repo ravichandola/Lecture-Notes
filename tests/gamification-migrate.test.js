@@ -24,8 +24,11 @@ test('v1 progress migrates without losing XP, streak, counters, achievements or 
 
 test('migrated state keeps working: grandfathered streak continues and old dedupe keys still block', () => {
   const s = migrateV1(v1);
-  const r = award(s, {type: 'card', cardId: 'other', rating: 'good', previous: null}, new Date(2026, 11, 8, 9));
-  assert.equal(r.state.streak.current, 7, 'yesterday counted as a met goal');
+  const at = new Date(2026, 11, 8, 9);
+  const oneCard = award(s, {type: 'card', cardId: 'other', rating: 'good', previous: null}, at);
+  assert.equal(oneCard.state.streak.current, 6, 'one review is not the goal for a learner who has cards');
+  const quiz = award(oneCard.state, {type: 'quiz', videoId: 'v', language: 'hindi', key: 'k', correct: 2, total: 4}, at);
+  assert.equal(quiz.state.streak.current, 7, 'yesterday counted as a met goal');
   assert.equal(award(s, {type: 'flashcard', cardId: 'card'}, new Date(2026, 11, 7, 20)).state, s);
 });
 

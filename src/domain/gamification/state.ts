@@ -12,7 +12,7 @@ export function emptyProgress(): ProgressState {
     version: 2, xp: 0, mastery: 0, backfilled: false,
     streak: {current: 0, best: 0, lastGoalDay: null, freezes: 0, broken: null},
     counters: {lectures: 0, notes: 0, quizzes: 0, cards: 0, recalls: 0, weakResolved: 0, deepCards: 0,
-      questsDone: 0, perfectDays: 0, repairs: 0},
+      questsDone: 0, perfectDays: 0, repairs: 0, freezeSaves: 0},
     today: emptyDay(),
     quests: {day: '', items: [], chestClaimed: false},
     days: [],
