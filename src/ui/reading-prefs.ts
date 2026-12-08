@@ -2,6 +2,9 @@ import {resolveSkin} from './seasonal-calendar.ts';
 import {applySkin, getThemeSkin} from './theme-skins.ts';
 import type {SkinId} from './theme-skins.ts';
 import {asRecord} from '../domain/validation.ts';
+import {DEFAULT_SOUND_EVENTS, SOUND_EVENTS, SOUND_PACK_IDS} from './fx/sound.ts';
+import type {SoundEventSettings} from './fx/sound.ts';
+import type {SoundPack} from './fx/moments-config.ts';
 
 export type Theme = 'auto' | 'light' | 'sepia' | 'dark';
 export type AutoMethod = 'time' | 'system';
@@ -22,7 +25,12 @@ export interface ReadingPrefs {
   motivation: boolean;
   /** Synthesized theme sounds; off by default. */
   sounds: boolean;
+  /** Master volume, 0–1 in steps of 0.05. */
   soundVolume: number;
+  /** 'theme' follows the active theme's pack; otherwise one pack everywhere. */
+  soundPack: SoundPack | 'theme';
+  /** Per-event switch and volume. */
+  soundEvents: SoundEventSettings;
 }
 
 export const THEME_OPTIONS: readonly Theme[] = ['auto', 'light', 'sepia', 'dark'];
@@ -30,7 +38,6 @@ export const AUTO_METHODS: readonly AutoMethod[] = ['time', 'system'];
 export const EFFECTS_MODES: readonly EffectsMode[] = ['off', 'low', 'full'];
 export const FONT_SIZES = [14, 15, 16, 18, 20];
 export const LINE_HEIGHTS = [1.5, 1.7, 1.9];
-export const SOUND_VOLUMES = [0.2, 0.4, 0.6, 0.8, 1];
 
 export const DEFAULT_READING_PREFS = Object.freeze<ReadingPrefs>({
   skin: null,
@@ -46,7 +53,15 @@ export const DEFAULT_READING_PREFS = Object.freeze<ReadingPrefs>({
   motivation: true,
   sounds: false,
   soundVolume: 0.6,
+  soundPack: 'theme',
+  soundEvents: DEFAULT_SOUND_EVENTS,
 });
+
+/** A 0–1 volume rounded to 5% steps, or the fallback for anything else. */
+function volumeOr(value: unknown, fallback: number) {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
+  return Number.isFinite(n) && n >= 0 && n <= 1 ? Math.round(n * 20) / 20 : fallback;
+}
 
 export function normalizePrefs(value: unknown): ReadingPrefs {
   const raw = asRecord(value);
@@ -59,8 +74,16 @@ export function normalizePrefs(value: unknown): ReadingPrefs {
   const effects = EFFECTS_MODES.find(mode => mode === raw.effects) ?? DEFAULT_READING_PREFS.effects;
   const motivation = raw.motivation !== false;
   const sounds = raw.sounds === true;
-  const soundVolume = SOUND_VOLUMES.includes(Number(raw.soundVolume)) ? Number(raw.soundVolume) : DEFAULT_READING_PREFS.soundVolume;
+  const soundVolume = volumeOr(raw.soundVolume, DEFAULT_READING_PREFS.soundVolume);
+  const soundPack = SOUND_PACK_IDS.find(pack => pack === raw.soundPack) ?? 'theme';
+  const rawEvents = asRecord(raw.soundEvents);
+  const soundEvents = Object.fromEntries(SOUND_EVENTS.map(event => {
+    const value = asRecord(rawEvents?.[event]);
+    const fallback = DEFAULT_SOUND_EVENTS[event];
+    return [event, {on: typeof value?.on === 'boolean' ? value.on : fallback.on, volume: volumeOr(value?.volume, fallback.volume)}];
+  })) as SoundEventSettings;
   return {skin: getThemeSkin(raw.skin)?.id ?? null, theme, autoMethod, fontSize, lineHeight, reduceMotion, effects, motivation, sounds, soundVolume,
+    soundPack, soundEvents,
     seasonal: raw.seasonal === true, seasonalPinned: raw.seasonalPinned === true,
     seasonalSkip: typeof raw.seasonalSkip === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.seasonalSkip) ? raw.seasonalSkip : null,
   };

@@ -1,10 +1,11 @@
 import type {SoundPack} from './moments-config.ts';
 
 /**
- * Synthesized UI sounds (Web Audio only — no audio files, nothing copyrighted). Off by default; the
+ * Synthesized UI sounds (Web Audio only — no audio files, nothing copyrighted). Off by default; each
+ * event (XP, rewards, lecture complete, milestones, clicks) has its own switch and volume. The
  * AudioContext is created lazily on the first sound so pages that never play one pay nothing.
  */
-export type SoundCue = 'click' | 'milestone' | 'complete' | 'error';
+export type SoundCue = 'click' | 'xp' | 'milestone' | 'reward' | 'complete' | 'error';
 
 interface Voice {
   wave: OscillatorType;
@@ -41,27 +42,115 @@ export const VOICES: Record<SoundPack, Voice> = {
   lofi: {wave: 'triangle', base: 392, notes: [1, 1.2, 1.5], decay: 0.7, cutoff: 1200, detune: 8},
 };
 
-/** The notes (Hz, start offset s, length s) a cue plays: pure so it can be tested without audio. */
-export function cueNotes(pack: SoundPack, cue: SoundCue): {freq: number; at: number; length: number}[] {
+/** Every pack id, in a stable order for the settings picker. */
+export const SOUND_PACK_IDS = Object.keys(VOICES) as SoundPack[];
+export const SOUND_PACK_LABELS: Record<SoundPack, string> = {
+  bell: 'Bell', bright: 'Bright chime', glass: 'Glass', noir: 'Noir piano', pluck: 'Pluck', hum: 'Hum',
+  crystal: 'Crystal', synth: 'Synthwave', taiko: 'Taiko drum', koto: 'Koto', blip: '8-bit blip', grace: 'Grace',
+  rune: 'Rune', metal: 'Metal', lofi: 'Lo-fi keys',
+};
+
+/** The moments a learner can switch on, off and level one by one. `error` follows the master switch only. */
+export type SoundEvent = 'xp' | 'reward' | 'complete' | 'milestone' | 'click';
+export const SOUND_EVENTS: readonly SoundEvent[] = ['xp', 'reward', 'complete', 'milestone', 'click'];
+export interface SoundEventSetting { on: boolean; volume: number }
+export type SoundEventSettings = Record<SoundEvent, SoundEventSetting>;
+export const DEFAULT_SOUND_EVENTS: Readonly<SoundEventSettings> = Object.freeze({
+  xp: {on: true, volume: 0.7},
+  reward: {on: true, volume: 0.9},
+  complete: {on: true, volume: 1},
+  milestone: {on: true, volume: 0.7},
+  click: {on: true, volume: 0.4},
+});
+const CUE_EVENT: Record<SoundCue, SoundEvent | null> = {
+  click: 'click', xp: 'xp', reward: 'reward', complete: 'complete', milestone: 'milestone', error: null,
+};
+/** Loudness of each cue before the learner's volumes; the compressor keeps chords from clipping. */
+const CUE_GAIN: Record<SoundCue, number> = {click: 0.35, xp: 0.6, milestone: 0.7, reward: 0.85, complete: 1, error: 0.6};
+
+export interface Note { freq: number; at: number; length: number; gain?: number }
+
+/**
+ * The notes a cue plays: pure so it can be tested without audio. Each cue has its own shape so they are
+ * told apart by ear in every pack: a tick, a two-note coin, an arpeggio, a fanfare that lands on a chord,
+ * and a slower climb to a held chord for finishing a lecture.
+ */
+export function cueNotes(pack: SoundPack, cue: SoundCue): Note[] {
   const voice = VOICES[pack];
+  const [, second, third] = voice.notes;
+  const base = voice.base;
   const step = Math.min(0.12, voice.decay / 3);
-  if (cue === 'click') return [{freq: voice.base * 2, at: 0, length: 0.05}];
-  if (cue === 'error') return [{freq: voice.base, at: 0, length: 0.18}, {freq: voice.base * 0.84, at: 0.14, length: 0.26}];
-  const notes = cue === 'complete' ? [...voice.notes, 2] : voice.notes;
-  return notes.map((ratio, i) => ({freq: voice.base * ratio, at: i * step, length: voice.decay}));
+  if (cue === 'click') return [{freq: base * 2, at: 0, length: 0.05}];
+  if (cue === 'error') return [{freq: base, at: 0, length: 0.18}, {freq: base * 0.84, at: 0.14, length: 0.26}];
+  if (cue === 'xp') {
+    const coin = base < 300 ? base * 4 : base * 2;
+    return [{freq: coin, at: 0, length: 0.08, gain: 0.7}, {freq: coin * third, at: 0.07, length: Math.max(0.25, voice.decay * 0.45)}];
+  }
+  if (cue === 'milestone') return voice.notes.map((ratio, i) => ({freq: base * ratio, at: i * step, length: voice.decay}));
+  if (cue === 'reward') {
+    const hold = Math.max(0.7, voice.decay * 1.3);
+    return [
+      {freq: base, at: 0, length: 0.14, gain: 0.8},
+      {freq: base * second, at: 0.07, length: 0.14, gain: 0.8},
+      {freq: base * third, at: 0.14, length: 0.14, gain: 0.8},
+      {freq: base * 2, at: 0.24, length: hold},
+      {freq: base * third, at: 0.24, length: hold, gain: 0.55},
+      {freq: base * second, at: 0.24, length: hold, gain: 0.45},
+    ];
+  }
+  // complete: a slower climb through the octave, then the whole chord rings out.
+  const slow = 0.15;
+  const hold = Math.max(1.1, voice.decay * 1.5);
+  return [
+    ...[1, second, third, 2].map((ratio, i) => ({freq: base * ratio, at: i * slow, length: 0.32, gain: 0.85})),
+    {freq: base, at: 4 * slow, length: hold, gain: 0.6},
+    {freq: base * third, at: 4 * slow, length: hold, gain: 0.5},
+    {freq: base * 2, at: 4 * slow, length: hold},
+  ];
 }
 
 let context: AudioContext | null = null;
-const settings = {enabled: false, volume: 0.5};
+let output: AudioNode | null = null;
+const settings: {enabled: boolean; volume: number; pack: SoundPack | 'theme'; events: SoundEventSettings} =
+  {enabled: false, volume: 0.6, pack: 'theme', events: structuredClone(DEFAULT_SOUND_EVENTS) as SoundEventSettings};
 let lastClick = 0;
 
-export function configureSounds(next: {enabled: boolean; volume: number}) {
+export function configureSounds(next: {enabled: boolean; volume: number; pack?: SoundPack | 'theme'; events?: SoundEventSettings}) {
   settings.enabled = next.enabled;
   settings.volume = Math.max(0, Math.min(1, next.volume));
+  if (next.pack) settings.pack = next.pack;
+  if (next.events) settings.events = next.events;
 }
 
-export function playSound(pack: SoundPack, cue: SoundCue, {force = false} = {}) {
-  if ((!settings.enabled && !force) || settings.volume <= 0) return;
+/** The pack that actually plays: the learner's pick, or the theme's own. */
+export function resolvePack(themePack: SoundPack): SoundPack {
+  return settings.pack === 'theme' ? themePack : settings.pack;
+}
+
+/** Shared output: a gentle compressor so stacked notes get louder without distorting. */
+function destination(ctx: AudioContext) {
+  if (output) return output;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14;
+  comp.knee.value = 12;
+  comp.ratio.value = 4;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.2;
+  comp.connect(ctx.destination);
+  output = comp;
+  return comp;
+}
+
+/**
+ * Plays a cue in a pack. Silent when sounds are off, the cue's event is switched off, or its volume is 0.
+ * `force` (the settings preview buttons) plays even when switched off, at the event's own volume.
+ */
+export function playSound(themePack: SoundPack, cue: SoundCue, {force = false} = {}) {
+  const event = CUE_EVENT[cue];
+  const eventSetting = event ? settings.events[event] : {on: true, volume: 1};
+  if (!force && (!settings.enabled || !eventSetting.on)) return;
+  const level = settings.volume * eventSetting.volume;
+  if (level <= 0) return;
   const Ctor = globalThis.AudioContext ?? (globalThis as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
   if (!Ctor) return;
   if (cue === 'click') {
@@ -74,34 +163,45 @@ export function playSound(pack: SoundPack, cue: SoundCue, {force = false} = {}) 
     context ??= new Ctor();
     if (context.state === 'suspended') void context.resume();
     const ctx = context;
+    const pack = resolvePack(themePack);
     const voice = VOICES[pack];
     const master = ctx.createGain();
-    // Quiet by design: UI sounds sit well under lecture audio.
-    master.gain.value = settings.volume * (cue === 'click' ? 0.05 : 0.12);
+    master.gain.value = level * CUE_GAIN[cue] * 0.55;
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = voice.cutoff;
-    filter.connect(master).connect(ctx.destination);
+    filter.connect(master).connect(destination(ctx));
     const t0 = ctx.currentTime + 0.01;
     for (const note of cueNotes(pack, cue)) {
       const env = ctx.createGain();
+      const peak = note.gain ?? 1;
       env.gain.setValueAtTime(0.0001, t0 + note.at);
-      env.gain.exponentialRampToValueAtTime(1, t0 + note.at + 0.012);
+      env.gain.exponentialRampToValueAtTime(peak, t0 + note.at + 0.012);
       env.gain.exponentialRampToValueAtTime(0.0001, t0 + note.at + note.length);
       env.connect(filter);
-      const oscillators = [0, ...(voice.detune ? [voice.detune] : [])].map(cents => {
+      // Low voices (taiko, hum) add an octave partial so laptop speakers still carry them.
+      const partials: [number, number][] = [[0, 1], ...(voice.detune ? [[voice.detune, 1] as [number, number]] : [])];
+      if (note.freq < 220) partials.push([1200, 0.5]);
+      const oscillators = partials.map(([cents, amount]) => {
         const osc = ctx.createOscillator();
         osc.type = voice.wave;
         osc.frequency.value = note.freq;
         osc.detune.value = cents;
-        osc.connect(env);
+        let node: AudioNode = osc;
+        if (amount !== 1) {
+          const g = ctx.createGain();
+          g.gain.value = amount;
+          osc.connect(g);
+          node = g;
+        }
+        if (node === osc) osc.connect(env); else node.connect(env);
         osc.start(t0 + note.at);
         osc.stop(t0 + note.at + note.length + 0.05);
         return osc;
       });
       oscillators.at(-1)!.onended = () => env.disconnect();
     }
-    setTimeout(() => { filter.disconnect(); master.disconnect(); }, 2500);
+    setTimeout(() => { filter.disconnect(); master.disconnect(); }, 3500);
   } catch {
     // Audio is decoration only.
   }

@@ -73,15 +73,35 @@ test('every theme has moments: press style, burst, sound pack and original end-s
 
 test('sound cues are short, ordered and within the audible UI range', () => {
   for (const pack of Object.keys(VOICES)) {
-    for (const cue of ['click', 'milestone', 'complete', 'error']) {
+    for (const cue of ['click', 'xp', 'milestone', 'reward', 'complete', 'error']) {
       const notes = cueNotes(pack, cue);
-      assert.ok(notes.length >= 1 && notes.length <= 4, pack + ' ' + cue);
+      assert.ok(notes.length >= 1 && notes.length <= 7, pack + ' ' + cue);
       const end = Math.max(...notes.map(n => n.at + n.length));
-      assert.ok(end <= 1.7, `${pack} ${cue} lasts ${end}s`);
-      assert.ok(notes.every(n => n.freq >= 80 && n.freq <= 4200));
+      assert.ok(end <= 2.6, `${pack} ${cue} lasts ${end}s`);
+      assert.ok(notes.every(n => n.freq >= 80 && n.freq <= 4200), pack + ' ' + cue + ' pitch');
+      assert.ok(notes.every((n, i) => i === 0 || n.at >= notes[i - 1].at), pack + ' ' + cue + ' order');
     }
-    assert.equal(cueNotes(pack, 'complete').length, cueNotes(pack, 'milestone').length + 1);
+    // Each moment has its own shape, so XP, rewards and finishing a lecture are told apart by ear.
+    const shapes = ['xp', 'milestone', 'reward', 'complete'].map(cue => JSON.stringify(cueNotes(pack, cue)));
+    assert.equal(new Set(shapes).size, shapes.length, pack + ' cues are distinct');
+    const length = cue => Math.max(...cueNotes(pack, cue).map(n => n.at + n.length));
+    assert.ok(length('xp') < length('reward') && length('reward') < length('complete'), pack + ' bigger moments last longer');
   }
+});
+
+test('sound settings: per-event switches and volumes, a pack override, and safe defaults', () => {
+  const defaults = normalizePrefs({});
+  assert.equal(defaults.soundPack, 'theme');
+  assert.deepEqual(Object.keys(defaults.soundEvents), ['xp', 'reward', 'complete', 'milestone', 'click']);
+  assert.ok(Object.values(defaults.soundEvents).every(e => e.on && e.volume > 0));
+  const custom = normalizePrefs({soundVolume: 0.73, soundPack: 'taiko', soundEvents: {xp: {on: false, volume: 0.3}, click: {volume: 2}}});
+  assert.equal(custom.soundVolume, 0.75, 'rounded to 5% steps');
+  assert.equal(custom.soundPack, 'taiko');
+  assert.deepEqual(custom.soundEvents.xp, {on: false, volume: 0.3});
+  assert.equal(custom.soundEvents.click.volume, DEFAULT_READING_PREFS.soundEvents.click.volume, 'out-of-range volume falls back');
+  assert.deepEqual(custom.soundEvents.reward, DEFAULT_READING_PREFS.soundEvents.reward);
+  assert.equal(normalizePrefs({soundPack: 'kazoo'}).soundPack, 'theme');
+  assert.equal(normalizePrefs({soundVolume: 0}).soundVolume, 0);
 });
 
 test('motivation and sounds prefs default to on and off and normalise safely', () => {

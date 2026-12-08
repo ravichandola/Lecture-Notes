@@ -122,6 +122,17 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
     // Motivation off: a fresh viewing celebrates nothing.
     await player.reload();
     await player.locator('#theme-studio-open').click();
+    // Sound settings: one row per moment, each with its own switch and volume, saved with the theme prefs.
+    await player.locator('#theme-sounds').check();
+    assert.equal(await player.locator('[data-sound-event]').count(), 5);
+    await player.locator('#theme-sound-xp').uncheck();
+    await player.locator('#theme-sound-pack').selectOption('taiko');
+    await player.locator('.sound-settings').screenshot({ path: 'output/theme-sound-settings.png' });
+    const comfortPrefs = await player.evaluate(async () => (await chrome.storage.local.get('lectureNotesComfort')).lectureNotesComfort);
+    assert.equal(comfortPrefs.soundEvents.xp.on, false);
+    assert.equal(comfortPrefs.soundEvents.reward.on, true);
+    assert.equal(comfortPrefs.soundPack, 'taiko');
+    await player.locator('#theme-sounds').uncheck();
     await player.locator('#theme-motivation').uncheck();
     await player.keyboard.press('Escape');
     await player.evaluate(() => { window.__toasts = 0; new MutationObserver(() => { if (document.querySelector('.theme-moment-toast.is-visible')) window.__toasts++; }).observe(document.body, { subtree: true, childList: true, attributes: true }); });

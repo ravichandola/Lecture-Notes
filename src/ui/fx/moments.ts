@@ -1,8 +1,8 @@
 import {useEffect} from 'react';
 import {MILESTONE_LABELS, momentsFor} from './moments-config.ts';
-import type {BurstStyle} from './moments-config.ts';
+import type {BurstStyle, SoundPack} from './moments-config.ts';
 import {configureSounds, playSound} from './sound.ts';
-import type {SoundCue} from './sound.ts';
+import type {SoundCue, SoundEventSettings} from './sound.ts';
 import {triggerThemeFx} from './use-theme-fx.ts';
 
 /**
@@ -136,17 +136,18 @@ export function celebrateMilestone(milestone: number, anchor?: Element | null) {
 }
 
 /** Announces a level-up or achievement in the theme's style (queued after any visible toast). */
-export function announceMoment(eyebrow: string, title: string, {burst = true} = {}) {
+export function announceMoment(eyebrow: string, title: string, {burst = true, cue = 'reward' as SoundCue} = {}) {
   if (!state.motivation || typeof document === 'undefined') return;
   const wait = Math.max(0, toastFreeAt - Date.now());
   toast(eyebrow, title, {queue: true});
   setTimeout(() => {
     const moments = momentsFor(root().dataset.skin);
     if (burst) spawnBurst(moments.burst, innerWidth / 2, innerHeight - 60, 0.8);
-    playSound(moments.sound, 'complete');
+    playSound(moments.sound, cue);
   }, wait);
 }
 
+/** Plays a cue in the active theme's pack (or the learner's chosen pack). */
 export function playThemeSound(cue: SoundCue, options?: {force?: boolean}) {
   playSound(momentsFor(root().dataset.skin).sound, cue, options);
 }
@@ -182,11 +183,11 @@ function syncPress() {
 }
 
 /** Wires click feedback and sound settings for a page. Call once per surface. */
-export function useThemeMoments(prefs: {motivation: boolean; sounds: boolean; soundVolume: number}) {
+export function useThemeMoments(prefs: {motivation: boolean; sounds: boolean; soundVolume: number; soundPack: SoundPack | 'theme'; soundEvents: SoundEventSettings}) {
   useEffect(() => {
     state.motivation = prefs.motivation;
-    configureSounds({enabled: prefs.sounds, volume: prefs.soundVolume});
-  }, [prefs.motivation, prefs.sounds, prefs.soundVolume]);
+    configureSounds({enabled: prefs.sounds, volume: prefs.soundVolume, pack: prefs.soundPack, events: prefs.soundEvents});
+  }, [prefs.motivation, prefs.sounds, prefs.soundVolume, prefs.soundPack, prefs.soundEvents]);
 
   useEffect(() => {
     syncPress();
