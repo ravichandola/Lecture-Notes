@@ -49,6 +49,23 @@ test('daily quests are planned from the stored review load, and mastery is backf
     await page.reload();
     await page.waitForTimeout(500);
     assert.deepEqual(await progress(), stored);
+
+    // The badge shows level and rank; the Today strip lists the quests and links to the most-due lecture.
+    await page.locator('#xp-badge', { hasText: 'Novice' }).waitFor();
+    const strip = page.locator('.today-strip');
+    await strip.waitFor();
+    assert.equal(await strip.locator('[data-quest]').count(), 3);
+    assert.match(await strip.innerText(), /Review 3 due cards[\s\S]*Fix a weak topic by recall[\s\S]*Learn 5 new cards/);
+    await strip.locator('[data-quest="recall"]').click();
+    // Studio updates its URL with history.replaceState, which fires no load event.
+    await page.waitForFunction(() => {
+      const query = new URLSearchParams(location.search);
+      return query.get('video') === 'lectureA' && query.get('lang') === 'english' && query.get('tab') === 'flashcards';
+    });
+    await page.locator('#xp-badge').click();
+    await page.locator('#xp-card [data-quest="learn"]').waitFor();
+    assert.equal(await page.locator('#xp-card [data-quest]').count(), 3);
+    assert.match(await page.locator('#xp-card').innerText(), /0 of 3 quests done/);
   } finally {
     await context.close();
     rmSync(dir, { recursive: true, force: true });

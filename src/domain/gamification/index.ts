@@ -18,4 +18,6 @@ export type {RankId} from './ranks.ts';
 export * as rules from './rules.ts';
 export {currentStreak, emptyDay, emptyProgress} from './state.ts';
 export {goalProgress, isGoalMet} from './streak.ts';
+export {todayStatus} from './today.ts';
+export type {TodayStatus} from './today.ts';
 export type * from './types.ts';

@@ -3,12 +3,14 @@
  * this file gives them default English copy and decides which outcomes deserve a toast. Phase 3 theme packs
  * pass their own `OutcomeCopy` (Seed → Forest, Bronze → Platinum, …). Pure: no DOM, so it is unit-tested.
  */
-import type {AchievementId, Outcome, QuestSlot, RankId} from '../../domain/gamification/index.ts';
+import type {AchievementId, Outcome, Quest, QuestKind, QuestSlot, RankId, TodayStatus} from '../../domain/gamification/index.ts';
 
 export interface OutcomeCopy {
   ranks: Record<RankId, string>;
   achievements: Record<AchievementId, {title: string; detail: string}>;
   quests: Record<QuestSlot, string>;
+  /** What to do for each quest kind, given its target. */
+  questTasks: Record<QuestKind, (target: number) => string>;
 }
 
 export const DEFAULT_COPY: OutcomeCopy = {
@@ -30,7 +32,45 @@ export const DEFAULT_COPY: OutcomeCopy = {
     'rank-scholar': {title: 'Scholar', detail: 'Reached the Scholar rank'},
   },
   quests: {recall: 'Recall quest', fix: 'Fix quest', learn: 'Learn quest'},
+  questTasks: {
+    'review-due': n => `Review ${n} due ${n === 1 ? 'card' : 'cards'}`,
+    'review-any': n => `Review ${n} ${n === 1 ? 'card' : 'cards'}`,
+    'watch': () => 'Watch part of a lecture',
+    'resolve-weak': () => 'Fix a weak topic by recall',
+    'quiz': () => 'Pass a quiz',
+    'new-cards': n => `Learn ${n} new ${n === 1 ? 'card' : 'cards'}`,
+    'notes': n => `Make notes for ${n} ${n === 1 ? 'section' : 'sections'}`,
+  },
 };
+
+const plural = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many);
+
+/** One quest as a line of text, e.g. "Review 12 due cards". */
+export function questText(quest: Quest, copy: OutcomeCopy = DEFAULT_COPY) {
+  return copy.questTasks[quest.kind](quest.target);
+}
+
+/** Today's goal in words: what is left, or that it is done. */
+export function goalText(goal: TodayStatus['goal']) {
+  if (goal.met) return 'Daily goal met';
+  if (goal.reviews === 0) return `Review ${goal.target} cards or pass a quiz`;
+  return `Review ${plural(goal.remaining, 'more card')} or pass a quiz`;
+}
+
+/** The streak line for the badge card. */
+export function streakText({streak}: TodayStatus) {
+  if (!streak.current) return 'No streak yet. Meet today’s goal to start one.';
+  if (streak.frozenDays) return `${plural(streak.current, 'day')} streak, kept by ${plural(streak.frozenDays, 'freeze')} once you meet today’s goal`;
+  if (streak.atRisk) return `${plural(streak.current, 'day')} streak. Meet today’s goal to keep it`;
+  return `${plural(streak.current, 'day')} streak`;
+}
+
+/** The repair offer, when a broken streak can still be restored today. */
+export function repairText(repair: NonNullable<TodayStatus['repair']>) {
+  return repair.remaining > 0
+    ? `Review ${plural(repair.remaining, 'more card')} today to restore your ${repair.lost}-day streak`
+    : `Your ${repair.lost}-day streak is being restored`;
+}
 
 export interface Toast {
   eyebrow: string;
@@ -40,7 +80,7 @@ export interface Toast {
 /** At most this many toasts per study action, so a big moment is never buried under small ones. */
 export const MAX_TOASTS = 2;
 
-const days = (n: number) => n + (n === 1 ? ' day' : ' days');
+const days = (n: number) => plural(n, 'day');
 
 /**
  * Picks the toasts for one study action, most important first: rank-up, level-up, chest, streak

@@ -5,7 +5,7 @@ import type {CardSchedule} from '../../domain/review-schedule.ts';
 import {asList, asRecord} from '../../domain/validation.ts';
 import {readChapters} from './record-values.ts';
 import {summarizeRevisions} from '../../domain/gamification/review-load.ts';
-import type {ReviewLoad} from '../../domain/gamification/types.ts';
+import type {ReviewLoad, RevisionSource} from '../../domain/gamification/types.ts';
 
 export interface HistoryRecord {
   videoId: string;
@@ -184,7 +184,7 @@ export async function reviewLoad(now = Date.now()): Promise<ReviewLoad> {
     const tx = db.transaction('lectures', 'readonly');
     const store = tx.objectStore('lectures');
     const videos = new Set<string>();
-    const revisions: Revision[] = [];
+    const revisions: RevisionSource[] = [];
     tx.onabort = () => reject(tx.error ?? new Error('Could not read the review load.'));
     tx.oncomplete = () => resolve(summarizeRevisions(revisions, videos.size, now));
     const cursor = store.openKeyCursor();
@@ -196,7 +196,8 @@ export async function reviewLoad(now = Date.now()): Promise<ReviewLoad> {
       if (typeof videoId === 'string') videos.add(videoId);
       if (typeof part === 'string' && part.startsWith('revision:')) {
         const lookup = store.get(current.primaryKey);
-        lookup.onsuccess = () => revisions.push(readRevision(asRecord(lookup.result)?.value));
+        const language = part.slice('revision:'.length);
+        lookup.onsuccess = () => revisions.push({videoId: String(videoId), language, revision: readRevision(asRecord(lookup.result)?.value)});
       }
       current.continue();
     };

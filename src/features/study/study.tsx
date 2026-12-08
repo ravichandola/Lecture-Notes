@@ -32,6 +32,8 @@ import { useReadingComfort } from '../../ui/theme.ts';
 import {useThemeFx} from '../../ui/fx/use-theme-fx.ts';
 import {useThemeMoments} from '../../ui/fx/moments.ts';
 import {XpBadge} from '../../ui/xp-badge.tsx';
+import {TodayStrip} from './today-strip.tsx';
+import type {QuestTarget} from './quest-target.ts';
 import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {quizKey} from '../../domain/gamification/index.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
@@ -407,12 +409,23 @@ function StudyApp() {
     language: parsed.language,
   }) : []), [parsed]);
 
-  async function selectLecture(nextId: string, tab?: StudyTab) {
+  async function selectLecture(nextId: string, tab?: StudyTab, lang?: string) {
     if (window.innerWidth <= 760) setLibraryOpen(false);
     const saved = asRecord(lecturePreferences.current[nextId]);
     const nextTab = tab || TABS.find(item => item.id === saved?.tab)?.id;
     if (nextTab) setActiveTab(nextTab);
-    await loadLecturesAndActive(nextId, isSupportedLanguage(saved?.language) ? saved.language : undefined);
+    const nextLang = isSupportedLanguage(lang) ? lang : saved?.language;
+    await loadLecturesAndActive(nextId, isSupportedLanguage(nextLang) ? nextLang : undefined);
+  }
+
+  /** A Today quest shortcut: open the lecture where the work is, then the tab where it is done. */
+  function openQuest(target: QuestTarget) {
+    if (target.videoId && target.videoId !== videoId) {
+      void selectLecture(target.videoId, target.tab, target.language);
+      return;
+    }
+    if (target.language && target.language !== language) selectLang(target.language);
+    selectTab(target.tab);
   }
 
   function selectLang(nextLang: string) {
@@ -925,6 +938,7 @@ function StudyApp() {
           duration={currentLecture?.duration || 0} onSeek={seconds => void jumpToVideo(seconds)}
           onSave={videoMeta.saveDescription} onReload={videoMeta.reload} />
 
+        <TodayStrip enabled={comfort.prefs.motivation} onOpen={openQuest} />
         <nav className="study-tabs" role="tablist" aria-label="Study tools" onKeyDown={handleTabKeyDown}>
           {TABS.map(tab => <button key={tab.id} id={`study-tab-${tab.id}`} type="button" role="tab"
             aria-selected={activeTab === tab.id}
@@ -971,6 +985,7 @@ function StudyApp() {
             videoId={videoId}
             onReview={handleReviewCard}
             onResolveWeak={handleResolveWeak}
+            recallHint={comfort.prefs.motivation}
             onExportAnki={handleExportAnki}
             onJump={jumpToVideo}
           />}

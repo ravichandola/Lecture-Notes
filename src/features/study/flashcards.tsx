@@ -14,6 +14,8 @@ interface DeckProps {
   videoId: string;
   onReview: (card: Flashcard, rating: Rating) => boolean | void | Promise<boolean | void>;
   onResolveWeak?: (key: string) => void | Promise<unknown>;
+  /** Explain that only recall (not the Mastered button) fixes a topic for XP and quests. */
+  recallHint?: boolean;
   onExportAnki: () => void;
   onJump?: TimeLinkProps['onJump'];
 }
@@ -46,6 +48,7 @@ export function FlashcardsDeck({
   videoId,
   onReview,
   onResolveWeak,
+  recallHint = false,
   onExportAnki,
   onJump,
 }: DeckProps) {
@@ -279,6 +282,7 @@ export function FlashcardsDeck({
 
     {weakTopics.length > 0 && <section className="weak-topics" aria-label="Weak topics to review">
       <h4>Weak topics ({weakTopics.length})</h4>
+      {recallHint && onResolveWeak && <p className="weak-topics-hint">Rate a topic’s cards Good to fix it and earn XP. Mastered just hides it.</p>}
       <ul>
         {weakTopics.map(item => {
           const misses = (item.quizMisses ?? 0) + (item.reviewMisses ?? 0);

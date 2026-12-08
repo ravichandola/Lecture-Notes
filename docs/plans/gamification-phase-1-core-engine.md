@@ -465,7 +465,7 @@ E2E (Playwright), extending the existing XP badge coverage:
 | 4 | ✅ Done: `reviewLoad()` + `planQuests` + `progressQuests` + `ensureToday()` + backfill, see notes below | M |
 | 5 | ✅ Done: call-site fixes in `study.tsx` (`card` event after accepted rating, `weak-resolved`), see notes below | S |
 | 6 | ✅ Done: outcomes → moments (`presentOutcomes`, `outcome-copy.ts`), see notes below | S |
-| 7 | Badge + popover + Studio Today strip | M |
+| 7 | ✅ Done: badge + popover + Studio Today strip, see notes below | M |
 | 8 | Tests (§12), docs update in [10-lld-themes-fx-xp.md](../10-lld-themes-fx-xp.md) §10.5 | M |
 
 Each step is shippable on its own after step 2.
@@ -518,6 +518,16 @@ Each step is shippable on its own after step 2.
 - Toast priority, at most two per action: rank-up, level-up, chest, streak repaired, streak saved, **daily goal met** (with the streak count), achievements, quests. The daily goal was added to the §8 list because it is the core daily loop; a freeze save replaces it, since it already tells the streak story.
 - No toast for `xp`, `mastery`, `streak-broken` or `freeze-earned`. The badge animation for `xp` / `mastery` and the popover text for a broken streak are step 7.
 - Unit tests: `tests/outcome-copy.test.js` (copy coverage for every id, priority, cap, freeze-save wording, theme override).
+
+**Step 7 notes:**
+
+- `domain/gamification/today.ts` `todayStatus(state, now)` is the one read model for the UI: level and rank progress, today's goal, today's quests and chest, and the streak as it stands **now** (stored progress may still describe an earlier day). The streak counts as alive while freezes can cover the missed days (`frozenDays`), and as at risk from the day after the last goal until today's goal is met. A repair offer shows while `broken` is inside its window, with the reviews still needed.
+- Words for these live in `outcome-copy.ts`: `questText`, `goalText`, `streakText`, `repairText`, and `questTasks` in `OutcomeCopy`, so themes can rename quests too.
+- Badge chip: `Lv 7 ▬ Scholar 🔥12 ❄1`. The flame pulses amber when the streak is at risk; the chip glows for a moment when XP or mastery grows. Rank and freezes hide below 640 px and 420 px, like the other parts. The chip now also shows for a learner with mastery but no XP yet (backfilled users).
+- Popover: level and rank meters side by side, Today (goal, three quest bars, chest), streak with best and freezes, repair offer, achievements, Hide XP / Reset.
+- Studio Today strip (`features/study/today-strip.tsx`) above the tabs. Each quest is a button: `review-due` opens the Flashcards tab of the lecture and language with the most due cards, `resolve-weak` the one with the most open weak topics (new `ReviewLoad.mostDue` / `mostWeak`; `summarizeRevisions` now takes `{videoId, language, revision}` sources). Others open their tab in the current lecture (`quest-target.ts`, unit-tested).
+- Flashcards: under "Weak topics", a hint when motivation is on: "Rate a topic’s cards Good to fix it and earn XP. Mastered just hides it."
+- Tests: `tests/gamification-today.test.js`; the quests e2e also checks the badge rank, the strip and its shortcut, and the popover quests.
 
 ---
 

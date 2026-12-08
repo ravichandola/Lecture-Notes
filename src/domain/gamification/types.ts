@@ -1,3 +1,4 @@
+import type {Revision} from '../lecture.ts';
 import type {CardSchedule, Rating} from '../review-schedule.ts';
 import type {AchievementId} from './achievements.ts';
 import type {RankId} from './ranks.ts';
@@ -64,6 +65,23 @@ export interface ReviewLoad {
   lectures: number;
   /** Cards per Leitner box 1–5. */
   boxCounts: [number, number, number, number, number];
+  /** The lecture (and language) with the most due cards, so a quest can link straight to it. */
+  mostDue: LecturePointer | null;
+  /** The lecture (and language) with the most open weak topics. */
+  mostWeak: LecturePointer | null;
+}
+
+export interface LecturePointer {
+  videoId: string;
+  language: string;
+  count: number;
+}
+
+/** One stored `revision:{language}` record and where it came from. */
+export interface RevisionSource {
+  videoId: string;
+  language: string;
+  revision: Revision;
 }
 
 export interface StreakState {

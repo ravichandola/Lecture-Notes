@@ -129,11 +129,12 @@ test('review load is summarised across lectures and languages', () => {
   const midnight = new Date(2026, 11, 10).getTime();
   const state = (intervalDays, dueAt, lastReviewedAt) => ({intervalDays, ease: 2.5, reps: 1, lapses: 0, dueAt, lastReviewedAt, lastRating: 'good'});
   const revisions = [
-    {cards: {a: state(1, midnight, midnight - 86_400_000), b: state(16, now + 9e8, 1), c: state(4, now - 1, midnight + 1000)},
-      weakTopics: {x: {quizMisses: 1, reviewMisses: 0, resolved: false}, y: {quizMisses: 2, resolved: true}, z: {quizMisses: 0, reviewMisses: 0}}},
-    {cards: {d: state(2, midnight - 5, 1), e: {intervalDays: 0, lastReviewedAt: 0}}, weakTopics: {}},
+    {videoId: 'v1', language: 'english', revision: {cards: {a: state(1, midnight, midnight - 86_400_000), b: state(16, now + 9e8, 1), c: state(4, now - 1, midnight + 1000)},
+      weakTopics: {x: {quizMisses: 1, reviewMisses: 0, resolved: false}, y: {quizMisses: 2, resolved: true}, z: {quizMisses: 0, reviewMisses: 0}}}},
+    {videoId: 'v2', language: 'hindi', revision: {cards: {d: state(2, midnight - 5, 1), e: {intervalDays: 0, lastReviewedAt: 0}, f: state(1, midnight - 9, 1)}, weakTopics: {}}},
   ];
   assert.deepEqual(summarizeRevisions(revisions, 2, now),
-    {dueCards: 2, reviewedCards: 4, openWeakTopics: 1, lectures: 2, boxCounts: [1, 1, 1, 0, 1]},
+    {dueCards: 3, reviewedCards: 5, openWeakTopics: 1, lectures: 2, boxCounts: [2, 1, 1, 0, 1],
+      mostDue: {videoId: 'v2', language: 'hindi', count: 2}, mostWeak: {videoId: 'v1', language: 'english', count: 1}},
     'c was reviewed today, e was never reviewed, b is not due');
 });
