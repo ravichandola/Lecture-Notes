@@ -80,11 +80,17 @@ test('Study Studio settings, question shortcuts, keyboard tabs and responsive th
     await page.getByRole('button', { name: 'Study Studio settings', exact: true }).click();
     await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('button', { name: 'Study Studio settings', exact: true }).evaluate(el => el === document.activeElement), true);
-    await page.getByRole('button', { name: 'Switch to sepia theme' }).click();
-    await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+    // The Themes gallery is the one place to change the theme.
+    const themes = page.locator('#theme-studio');
+    await page.getByRole('button', { name: 'Themes', exact: true }).click();
+    await themes.getByRole('button', { name: 'Sepia', exact: true }).click();
+    await themes.getByRole('button', { name: 'Dark', exact: true }).click();
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark' && !document.documentElement.dataset.themeAnimate);
+    await themes.getByRole('button', { name: 'Close Theme Studio' }).click();
     await page.screenshot({ path: join(tmpdir(), 'notestream-study-dark.png'), fullPage: true });
-    await page.getByRole('button', { name: 'Switch to light theme' }).click();
+    await page.getByRole('button', { name: 'Themes', exact: true }).click();
+    await themes.getByRole('button', { name: 'Light', exact: true }).click();
+    await themes.getByRole('button', { name: 'Close Theme Studio' }).click();
     for (const width of [768, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
       for (const name of ['Notes', 'Ask this lecture', 'Interview questions', 'Quiz', /Flashcards/]) {

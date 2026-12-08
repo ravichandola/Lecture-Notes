@@ -100,7 +100,12 @@ export function matchLecture(lecture: LectureSummary, rawQuery: string) {
   return {lecture, matches: matches.slice(0, 5), totalMatches: matches.length};
 }
 
-export function filterAndSortLectures(lectures: readonly LectureSummary[], query: string, sortBy = 'notes') {
+/**
+ * `sortBy` 'recent' orders by `openedAt` (videoId → when it was last opened), newest first; lectures never opened
+ * follow in title order.
+ */
+export function filterAndSortLectures(lectures: readonly LectureSummary[], query: string, sortBy = 'notes',
+  openedAt: Readonly<Record<string, number>> = {}) {
   const results = [];
   for (const lecture of lectures) {
     const hit = matchLecture(lecture, query);
@@ -110,6 +115,9 @@ export function filterAndSortLectures(lectures: readonly LectureSummary[], query
     const x = a.lecture;
     const y = b.lecture;
     if (query.trim() && b.totalMatches !== a.totalMatches) return b.totalMatches - a.totalMatches;
+    if (sortBy === 'recent') {
+      return (openedAt[y.videoId] ?? 0) - (openedAt[x.videoId] ?? 0) || (x.title || x.videoId).localeCompare(y.title || y.videoId);
+    }
     if (sortBy === 'size') return y.bytes - x.bytes || (x.title || '').localeCompare(y.title || '');
     if (sortBy === 'title') return (x.title || x.videoId).localeCompare(y.title || y.videoId);
     if (sortBy === 'watched') return y.watchedThrough - x.watchedThrough || y.bytes - x.bytes;

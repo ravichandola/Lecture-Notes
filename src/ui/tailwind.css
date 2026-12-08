@@ -2,12 +2,169 @@
 @import "tailwindcss/theme.css" prefix(tw);
 @import "tailwindcss/utilities.css" prefix(tw) important;
 @source "../";
+
+/* Animate only when the OS and the app's own Reduce motion setting both allow it: `tw:anim:animate-card-in`. */
+@custom-variant anim {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduced-motion="true"]) & {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
   --color-ink: var(--ink);
+  --color-body: var(--body);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-accent: var(--purple);
+  --color-accent-hover: var(--purple-hover);
+  --color-lavender: var(--lavender);
   --color-on-accent: var(--skin-on-accent, var(--canvas));
+  --color-good: var(--teal);
+  --color-good-bg: var(--teal-bg);
+  --color-good-line: var(--teal-border);
+  --color-good-ink: var(--teal-ink);
+  --color-bad: var(--rose);
+  --color-bad-bg: var(--rose-bg);
+  --color-bad-line: var(--rose-border);
+  --color-bad-ink: var(--rose-ink);
+  --color-warn: var(--amber);
+  --color-warn-bg: var(--amber-bg);
+  --color-warn-line: var(--amber-border);
+  --color-warn-ink: var(--amber-ink);
+}
+
+@theme {
+  --animate-card-in: card-in 460ms cubic-bezier(.2, .9, .25, 1.05) both;
+  --animate-rise-in: rise-in 380ms cubic-bezier(.2, .8, .2, 1) both;
+  --animate-pop-in: pop-in 420ms cubic-bezier(.2, .9, .3, 1.4) both;
+  --animate-shake: shake 520ms cubic-bezier(.36, .07, .19, .97) both;
+  --animate-glow: glow 1100ms ease-out both;
+  --animate-mascot-jump: mascot-jump 2000ms cubic-bezier(.2, .9, .3, 1.15) both;
+  --animate-mascot-slump: mascot-slump 2000ms cubic-bezier(.3, .8, .3, 1) both;
+  --animate-bubble: bubble 2000ms cubic-bezier(.2, .9, .3, 1.3) both;
+  --animate-confetti: confetti 1500ms cubic-bezier(.15, .7, .3, 1) both;
+  --animate-head-shake: head-shake 700ms ease-in-out 280ms both;
+  --animate-float: float 3s ease-in-out infinite;
+  --animate-shine: shine 2.4s ease-in-out infinite;
+  --animate-vignette: vignette 1300ms ease-out both;
+  --animate-drawer-in: drawer-in 280ms cubic-bezier(.2, .9, .25, 1) both;
+  --animate-fade-in: fade-in 200ms ease-out both;
+  --animate-wiggle: wiggle 1.8s ease-in-out infinite;
+  --animate-bob: bob 2.4s ease-in-out infinite;
+  --animate-sheen: sheen 2.8s ease-in-out infinite;
+  --animate-stripes: stripes 1s linear infinite;
+  --animate-tick: tick 420ms cubic-bezier(.2, .9, .3, 1.5) both;
+  --animate-tab-in: tab-in 300ms cubic-bezier(.2, .9, .3, 1.25) both;
+
+  @keyframes wiggle {
+    0%, 70%, 100% { transform: rotate(0) scale(1); }
+    76% { transform: rotate(-14deg) scale(1.12); }
+    82% { transform: rotate(12deg) scale(1.12); }
+    88% { transform: rotate(-8deg) scale(1.06); }
+    94% { transform: rotate(5deg) scale(1.03); }
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  @keyframes sheen {
+    0%, 55% { transform: translateX(-120%) skewX(-20deg); }
+    100% { transform: translateX(320%) skewX(-20deg); }
+  }
+  @keyframes stripes {
+    from { background-position: 0 0; }
+    to { background-position: 24px 0; }
+  }
+  @keyframes tick {
+    0% { opacity: 0; transform: scale(.2) rotate(-30deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0); }
+  }
+  @keyframes tab-in {
+    0% { transform: scale(.92); }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes card-in {
+    from { opacity: 0; transform: translateY(18px) scale(.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop-in {
+    0% { opacity: 0; transform: scale(.6); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes shake {
+    10%, 90% { transform: translateX(-2px); }
+    20%, 80% { transform: translateX(4px); }
+    30%, 50%, 70% { transform: translateX(-7px); }
+    40%, 60% { transform: translateX(7px); }
+  }
+  @keyframes glow {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--teal) 55%, transparent); }
+    100% { box-shadow: 0 0 0 18px transparent; }
+  }
+  @keyframes mascot-jump {
+    0% { opacity: 0; transform: translateY(140%) scale(.6, 1.2); }
+    18% { opacity: 1; transform: translateY(-28%) scale(1.05, .95); }
+    28% { transform: translateY(0) scale(1.12, .86); }
+    38% { transform: translateY(-14%) scale(.96, 1.06); }
+    48% { transform: translateY(0) scale(1); }
+    84% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(40%) scale(.85); }
+  }
+  @keyframes mascot-slump {
+    0% { opacity: 0; transform: translateY(80%); }
+    20% { opacity: 1; transform: translateY(0); }
+    84% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(40%); }
+  }
+  @keyframes bubble {
+    0%, 12% { opacity: 0; transform: translateY(12px) scale(.5); }
+    26% { opacity: 1; transform: translateY(0) scale(1.08); }
+    34% { transform: scale(1); }
+    84% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: translateY(-10px) scale(.9); }
+  }
+  @keyframes confetti {
+    0%, 16% { opacity: 0; transform: translate(0, 0) rotate(0) scale(.4); }
+    24% { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1); }
+  }
+  @keyframes head-shake {
+    0%, 100% { transform: rotate(0); }
+    20% { transform: rotate(-12deg); }
+    40% { transform: rotate(10deg); }
+    60% { transform: rotate(-8deg); }
+    80% { transform: rotate(5deg); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  @keyframes shine {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @keyframes drawer-in {
+    from { opacity: 0; transform: translateX(-32px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes vignette {
+    0% { opacity: 0; }
+    20% { opacity: 1; }
+    100% { opacity: 0; }
+  }
 }

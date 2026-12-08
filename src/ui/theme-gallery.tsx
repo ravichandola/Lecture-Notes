@@ -36,7 +36,7 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
     dialog.current?.showModal();
   }
   return <>
-    <button type="button" id="theme-studio-open" className={themeButton} onClick={show}>✦ Themes</button>
+    <button type="button" id="theme-studio-open" className={themeButton} onClick={show} aria-label="Themes" title="Themes"><span aria-hidden="true">✦</span> <span className="theme-button-label">Themes</span></button>
     {createPortal(<dialog ref={dialog} id="theme-studio" aria-labelledby="theme-studio-title"
       onClose={() => setOpen(false)}
       className="tw:m-auto tw:box-border tw:w-[min(880px,calc(100%-24px))] tw:max-h-[90dvh] tw:overflow-y-auto tw:rounded-3xl tw:border tw:border-solid tw:border-line tw:bg-canvas tw:p-5 tw:text-ink tw:shadow-2xl tw:backdrop:bg-black/70 tw:sm:p-7">

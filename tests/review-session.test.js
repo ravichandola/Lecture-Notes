@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {RETRY_GAP, applyRating, cardKey, deferCard, dropLecture, sessionStats, startSession, syncLecture} from '../src/features/study/review-session.ts';
+import {RETRY_GAP, applyRating, cardKey, deferCard, dropLecture, parkCard, sessionStats, settleParked, startSession, syncLecture} from '../src/features/study/review-session.ts';
 import {rateRevision, refreshCard} from '../src/features/study/revision.ts';
 import {defaultCardState, localMidnight} from '../src/domain/review-schedule.ts';
 
@@ -120,3 +120,20 @@ test('refreshCard derives state and weak flags like buildFlashcards', () => {
   assert.equal(recalled.state.lastReviewedAt, NOW);
   assert.equal(cardKey(miss), 'a|hinglish|m');
 });
+
+test('a parked typed answer leaves the queue unrated and is settled once, never queued again', () => {
+  const cards = [card('x'), card('y', 'b')];
+  let session = startSession(cards);
+  const [first] = session.queue;
+  session = parkCard(session, first);
+  assert.equal(session.queue.some(card => cardKey(card) === cardKey(first)), false);
+  assert.deepEqual([session.done, session.parked], [0, 1]);
+  session = settleParked(session, first, 'again', true);
+  assert.deepEqual([session.done, session.parked], [1, 0]);
+  assert.equal(session.queue.some(card => cardKey(card) === cardKey(first)), false, 'a miss is not retried after the session');
+  assert.deepEqual(sessionStats(session), {missed: 1, recalled: 0, tomorrow: 1});
+  assert.deepEqual(session.touched, [first.videoId + '|' + first.language]);
+  const refused = settleParked(parkCard(startSession(cards), first), first, 'good', false);
+  assert.deepEqual([refused.done, refused.parked], [0, 0]);
+});
+

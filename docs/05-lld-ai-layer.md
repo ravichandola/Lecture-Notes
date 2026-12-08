@@ -112,6 +112,16 @@ There are **two retry levels**: `requestJson` retries once immediately for trans
 | `explainSlideWithGemini` | JPEG data URL + context | text | — |
 | `transformTextWithGemini` / `translateTextWithGemini` | text | text | — |
 | `generateChaptersWithGemini` | sampled transcript, duration | 3–8 chapters | deduped, sorted, `Intro` prepended if needed |
+| `writeReviewQuestionsWithGemini` | ≤12 review cards per request (template question, topic, answer) | one question per card id | `normalizeReviewQuestions` — unknown ids, questions under 8 chars or containing the answer are dropped |
+| `gradeRecallBatchWithGemini` | every typed answer of a finished review session, in **one** request (question, reference, answer) | per id: verdict `correct`/`partial`/`incorrect`, score 0–100, feedback, missing | `normalizeRecallGrades` — score clamped to its verdict's band |
+
+### Review questions and session scoring
+
+Both live in [domain/recall-grade.ts](../src/domain/recall-grade.ts) (prompts, schemas, validation, scorecard) and run through `writeReviewQuestions` / `gradeRecallAnswers` in the façade, which use the session's Gemini key, else Chrome built-in AI when ready, else nothing.
+
+- **Questions.** [ai-questions.ts](../src/features/study/ai-questions.ts) replaces the template question of term, concept and diagram cards while Today's review loads. Card ids and schedules never change. Results are cached in `chrome.storage.local` (`aiCardQuestions`, keyed by lecture, language and card id, with a signature of the card's notes; at most 3,000 entries). The rewrite gives up after 15 s and keeps the templates it has not replaced.
+- **Scoring.** With AI ready, Today's review is hands-free: no rating buttons. After an answer shows, "Next card" saves a known rating at once (multiple choice by its key, "I don't remember" as Again) and *parks* a typed answer unrated. When the queue empties, every typed answer goes to the model in **one** request; each parked card is then saved with the rating its score implies (correct → Good, partial → Hard, incorrect → Again) and is not retried in the session. Unscored cards (failed request) stay due. Without AI the learner rates each card (Again/Hard/Good/Easy), and the Flashcards tab always does. After each answer the mascot shows a random reaction that never says right or wrong.
+- **How an answer is scored.** For each item the model first lists the 1–4 key points the *question* asks for (the reference is often a whole paragraph, and the learner must not lose marks for parts the question did not ask), then marks each covered or not. `normalizeRecallGrade` computes the score from that share; the model's verdict can only lower it. The scorecard counts each card once (first attempt), with partial as ½.
 
 Timeouts: note & regenerate jobs **35 s** (panel), Ask & practice **45 s**, Study Studio language backfill **150 s per section**.
 

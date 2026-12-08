@@ -3,6 +3,10 @@ import type {AnswerSegment, AskTurn, InterviewQuestion, NoteReference, NoteTopic
 import type {CaptionRow} from '../../domain/timeline.ts';
 import {asList, asRecord, isInteger} from '../../domain/validation.ts';
 import {chromeAiGlobals} from '../ai/capabilities.ts';
+import {
+  RECALL_GRADE_INSTRUCTIONS, REVIEW_QUESTION_INSTRUCTIONS, normalizeRecallGrades, normalizeReviewQuestions, recallGradesSchema, reviewQuestionsSchema,
+} from '../../domain/recall-grade.ts';
+import type {GradeItem, QuestionSource, RecallGrade} from '../../domain/recall-grade.ts';
 import {validateAskResponse, validateNotes} from '../gemini.ts';
 import {extractBulletLines, isSummarizerAvailable, summarizeWithChrome} from './summarizer.ts';
 import {translateCaptionsForNano} from './language.ts';
@@ -423,4 +427,30 @@ export async function generatePracticeWithNano(
     throw new Error('Built-in AI could not generate a valid practice set for these notes. Try again or switch to Gemini.');
   }
   return collected;
+}
+
+/** Built-in AI version of the session scoring, in small batches. Feedback is in English. */
+export async function gradeRecallBatchWithNano(items: readonly GradeItem[], signal?: AbortSignal): Promise<Map<number, RecallGrade>> {
+  const result = new Map<number, RecallGrade>();
+  for (const batch of batchTopics([...items], 4)) {
+    if (signal?.aborted) break;
+    const raw = await promptNanoJson(RECALL_GRADE_INSTRUCTIONS, JSON.stringify({items: batch.map(item => ({
+      id: item.id, question: bounded(item.question, 300), referenceAnswer: bounded(item.reference, 600), learnerAnswer: bounded(item.answer, 600),
+    }))}), recallGradesSchema, signal);
+    for (const [id, grade] of normalizeRecallGrades(raw, batch)) result.set(id, grade);
+  }
+  return result;
+}
+
+/** Built-in AI version of the question rewrite, in small batches. English only. */
+export async function writeReviewQuestionsWithNano(cards: readonly QuestionSource[], signal?: AbortSignal): Promise<Map<number, string>> {
+  const result = new Map<number, string>();
+  for (const batch of batchTopics([...cards], 5)) {
+    if (signal?.aborted) break;
+    const raw = await promptNanoJson(REVIEW_QUESTION_INSTRUCTIONS, JSON.stringify({cards: batch.map(card => ({
+      id: card.id, kind: card.kind, topic: bounded(card.topic, 90), templateQuestion: bounded(card.current, 200), answer: bounded(card.answer, 400),
+    }))}), reviewQuestionsSchema, signal);
+    for (const [id, question] of normalizeReviewQuestions(raw, batch)) result.set(id, question);
+  }
+  return result;
 }

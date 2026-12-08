@@ -3,6 +3,10 @@ import {DEFAULT_LANGUAGE, getLanguage} from '../domain/languages.ts';
 import type {AnswerSegment, AskTurn, InterviewQuestion, NoteReference, NoteTopic, QuizQuestion} from '../domain/lecture.ts';
 import type {CaptionRow} from '../domain/timeline.ts';
 import {asList, asRecord, isInteger} from '../domain/validation.ts';
+import {
+  RECALL_GRADE_INSTRUCTIONS, REVIEW_QUESTION_INSTRUCTIONS, normalizeRecallGrades, normalizeReviewQuestions, recallGradesSchema, reviewQuestionsSchema,
+} from '../domain/recall-grade.ts';
+import type {GradeItem, QuestionSource, RecallGrade} from '../domain/recall-grade.ts';
 
 interface AskNote extends NoteReference {
   text: string;
@@ -92,8 +96,18 @@ function bounded(value: unknown, length: number) {
   return typeof value === 'string' ? value.trim().slice(0, length) : '';
 }
 
-function fail(message: string, code: string, retryAfter?: number): never {
-  throw Object.assign(new Error(message), {code, retryAfter});
+function fail(message: string, code: string, retryAfter?: number, status?: number): never {
+  throw Object.assign(new Error(message), {code, retryAfter, status});
+}
+
+/** Google's own explanation from an error response body, kept short for display. */
+async function errorDetail(response: Response) {
+  try {
+    const message = asRecord(asRecord(await response.json())?.error)?.message;
+    return typeof message === 'string' ? message.trim().slice(0, 160) : '';
+  } catch {
+    return '';
+  }
 }
 
 function humanizeApiError(status: number, detail: unknown = '') {
@@ -105,13 +119,15 @@ function humanizeApiError(status: number, detail: unknown = '') {
     return 'Gemini API is currently unavailable in your region.';
   }
   if (/quota|rate|resource_exhausted/.test(lower) || status === 429) {
-    return 'Gemini free rate limit reached. Retrying automatically in a few seconds.';
+    // States the fact only: the side panel adds "Retrying automatically." when it does retry.
+    return 'Gemini’s free rate limit was reached for this key.';
   }
   if (status === 404) {
     return 'Gemini model access was denied. Create a fresh key in Google AI Studio and try again.';
   }
   if (status >= 500) {
-    return 'Gemini is temporarily busy. Retrying automatically shortly.';
+    // Google accepted the key and then failed on its side, so say so: people otherwise blame their key.
+    return `Gemini’s servers had a problem (error ${status}${detail ? ': ' + String(detail) : ''}). Your API key is fine.`;
   }
   return 'Could not complete the Gemini request. Check your API key and try again.';
 }
@@ -208,11 +224,9 @@ async function requestJsonOnce(apiKey: string, instructions: string, input: unkn
     fail(humanizeApiError(429), 'quota', Math.max(1000, Number.isFinite(delay) ? delay : 30000));
   }
   if ([400, 401, 403, 404].includes(response.status)) {
-    const errBody = await response.json().catch(() => null);
-    const detail = asRecord(asRecord(errBody)?.error)?.message ?? '';
-    fail(humanizeApiError(response.status, detail), 'auth');
+    fail(humanizeApiError(response.status, await errorDetail(response)), 'auth', undefined, response.status);
   }
-  if (response.status >= 500) fail(humanizeApiError(response.status), 'network', 5000);
+  if (response.status >= 500) fail(humanizeApiError(response.status, await errorDetail(response)), 'network', 5000, response.status);
   if (!response.ok) fail('Could not complete ' + task + ' with Gemini. Try again shortly.', 'network');
   const data = asRecord(await response.json());
   const candidate = asRecord(asList(data?.candidates)[0]);
@@ -239,16 +253,19 @@ async function requestJsonOnce(apiKey: string, instructions: string, input: unkn
 
 async function requestJson(apiKey: string, instructions: string, input: unknown, schema: object, maxOutputTokens: number, signal: AbortSignal | undefined, task: string, customParts?: readonly GeminiPart[]): Promise<unknown> {
   let lastError;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
       return await requestJsonOnce(apiKey, instructions, input, schema, maxOutputTokens, signal, task, customParts);
     } catch (error) {
       lastError = error;
       if (signal?.aborted) throw error;
       const code = asRecord(error)?.code;
+      const status = asRecord(error)?.status;
+      // An overloaded server (5xx) usually recovers within seconds: back off twice. Other blips get one quick retry.
+      const serverError = typeof status === 'number' && status >= 500;
       const transient = error instanceof TypeError || code === 'network' || code === 'empty' || code === 'parse';
-      if (!transient || attempt >= 1) throw error;
-      await waitWithSignal(850, signal);
+      if (!transient || attempt >= (serverError ? 2 : 1)) throw error;
+      await waitWithSignal(serverError ? 2000 * (attempt + 1) : 850, signal);
     }
   }
   throw lastError;
@@ -583,4 +600,23 @@ export async function generateChaptersWithGemini(
     const start = typeof ch?.start === 'number' && Number.isFinite(ch.start) ? Math.max(0, Math.floor(ch.start)) : NaN;
     return title && Number.isFinite(start) ? [{title, start}] : [];
   });
+}
+
+/** Scores a whole session's typed answers in one request. Ids missing from the map were not scored. */
+export async function gradeRecallBatchWithGemini(apiKey: string, language: string, items: readonly GradeItem[], signal?: AbortSignal): Promise<Map<number, RecallGrade>> {
+  const instructions = [RECALL_GRADE_INSTRUCTIONS, 'Write feedback and missing in this language: ' + getLanguage(language).instruction].join('\n\n');
+  const raw = await requestJson(apiKey, instructions, {items: items.map(item => ({
+    id: item.id, question: bounded(item.question, 500), referenceAnswer: bounded(item.reference, 1200), learnerAnswer: bounded(item.answer, 1200),
+  }))}, recallGradesSchema, Math.min(12000, 500 + items.length * 360), signal, 'answer scoring');
+  return normalizeRecallGrades(raw, items);
+}
+
+/** Rewrites template flashcard questions into specific ones, by request id. Missing ids keep their template. */
+export async function writeReviewQuestionsWithGemini(apiKey: string, language: string, cards: readonly QuestionSource[], signal?: AbortSignal): Promise<Map<number, string>> {
+  const instructions = [REVIEW_QUESTION_INSTRUCTIONS, 'Write the questions in this language: ' + getLanguage(language).instruction].join('\n\n');
+  const raw = await requestJson(apiKey, instructions, {cards: cards.map(card => ({
+    id: card.id, kind: card.kind, topic: bounded(card.topic, 120), chapter: bounded(card.chapter, 120),
+    templateQuestion: bounded(card.current, 300), answer: bounded(card.answer, 700),
+  }))}, reviewQuestionsSchema, 2400, signal, 'review questions');
+  return normalizeReviewQuestions(raw, cards);
 }

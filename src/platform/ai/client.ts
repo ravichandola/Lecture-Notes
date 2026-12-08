@@ -1,8 +1,9 @@
 import {DEFAULT_LANGUAGE, matchesNoteLanguage} from '../../domain/languages.ts';
 import type {AnswerSegment, AskTurn, InterviewQuestion, NoteReference, NoteTopic, QuizQuestion} from '../../domain/lecture.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
-import {askLecture, explainSlideWithGemini, generateChaptersWithGemini, generateNotes, generatePractice, transformTextWithGemini, translateTextWithGemini} from '../gemini.ts';
-import {askLectureWithNano, generateNotesWithNano, generatePracticeWithNano, promptNanoJson} from '../chrome-ai/prompt.ts';
+import {askLecture, explainSlideWithGemini, generateChaptersWithGemini, generateNotes, generatePractice, gradeRecallBatchWithGemini, transformTextWithGemini, translateTextWithGemini, writeReviewQuestionsWithGemini} from '../gemini.ts';
+import {askLectureWithNano, generateNotesWithNano, generatePracticeWithNano, gradeRecallBatchWithNano, promptNanoJson, writeReviewQuestionsWithNano} from '../chrome-ai/prompt.ts';
+import type {GradeItem, QuestionSource, RecallGrade} from '../../domain/recall-grade.ts';
 import type {Chapter} from '../../domain/lecture.ts';
 import {asList, asRecord} from '../../domain/validation.ts';
 import {explainSlideWithNano} from '../chrome-ai/vision.ts';
@@ -10,7 +11,7 @@ import {expandNoteWithChrome, proofreadTextWithChrome, rewriteTextWithChrome} fr
 import {TRANSLATION_TARGETS, translateTextWithChrome} from '../chrome-ai/language.ts';
 import type {TextTransformAction} from '../chrome-ai/writing-tools.ts';
 import type {TranslationTargetCode} from '../chrome-ai/language.ts';
-import {getAiRuntimeState} from './router.ts';
+import {getAiRuntimeState, readGeminiSessionKey} from './router.ts';
 import type {ActiveAiEngine} from './capabilities.ts';
 
 interface AskNote extends NoteReference {
@@ -135,6 +136,43 @@ export async function generateStudyPractice({
     return generatePracticeWithNano(kind, language, topics, signal);
   }
   throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
+}
+
+/**
+ * The engine for study helpers that run without the page's key at hand (review checks and questions): the key
+ * saved for this browser session, else Chrome built-in AI when it is ready. `none` means: fall back to self-rating.
+ */
+async function studyEngine() {
+  const state = await getAiRuntimeState(await readGeminiSessionKey());
+  const key = state.engine === 'gemini' ? await readGeminiSessionKey() : '';
+  const engine: ActiveAiEngine = state.engine === 'chrome' && !state.chromeReady ? 'none' : state.engine;
+  return {engine, key};
+}
+
+/** Whether review answers can be checked and questions written by AI right now. */
+export async function hasStudyAi() {
+  return (await studyEngine()).engine !== 'none';
+}
+
+/**
+ * Scores every typed answer of a review session together, at its end. Null when no AI is ready, so the caller
+ * keeps the learner's own ratings; ids missing from the map were not scored.
+ */
+export async function gradeRecallAnswers(items: readonly GradeItem[], language = DEFAULT_LANGUAGE, signal?: AbortSignal): Promise<Map<number, RecallGrade> | null> {
+  if (!items.length) return new Map();
+  const {engine, key} = await studyEngine();
+  if (engine === 'gemini' && key) return gradeRecallBatchWithGemini(key, language, items, signal);
+  if (engine === 'chrome') return gradeRecallBatchWithNano(items, signal);
+  return null;
+}
+
+/** Rewrites template review questions. An empty map when no AI is ready. */
+export async function writeReviewQuestions(language: string, cards: readonly QuestionSource[], signal?: AbortSignal): Promise<Map<number, string>> {
+  if (!cards.length) return new Map();
+  const {engine, key} = await studyEngine();
+  if (engine === 'gemini' && key) return writeReviewQuestionsWithGemini(key, language, cards, signal);
+  if (engine === 'chrome') return writeReviewQuestionsWithNano(cards, signal);
+  return new Map();
 }
 
 export async function explainCapturedSlide({

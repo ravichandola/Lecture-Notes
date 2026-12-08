@@ -25,6 +25,7 @@ flowchart LR
 
 - The sidebar has two views: **Lectures** and **Playlists** (create, import/sync a YouTube playlist, reorder, remove). Opening a playlist shows a YouTube-style list with progress; the lecture header gets a Save-to-playlist button, a previous/next stepper and a collapsible description (timestamps seek the video). Entries not studied yet open on YouTube inside the playlist (`watch?v=…&list=…`); local entries open `player.html?video=…&playlist=…`.
 - URL params `video`, `lang`, `tab`, `playlist` are the source of truth for what is selected (bookmarkable). Each lecture remembers its last tab and language.
+- Layout ([study.css](../extension/styles/study.css)): above 980px the library is a column beside the lecture; at 980px and below it is an overlay drawer (backdrop click or Escape closes it, and so does picking a lecture, opening Review all, Exam or Manage library). `DRAWER_QUERY` in study.tsx must match the CSS breakpoint. At 640px and below the header buttons go icon-only and the tool tabs scroll sideways.
 - Data comes from `listLectures()` (sidebar) and `readHistory(videoId)` → `parseStudyRecords()` (selected lecture).
 - Studio listens on `lecture-notes-library` and re-reads when another page changes the lecture.
 
