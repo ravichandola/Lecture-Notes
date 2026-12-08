@@ -7,6 +7,8 @@
 | IndexedDB | `lecture-notes` → `lectures` | panel, studio, player | All lecture data (one record per *part*) | Until deleted by user |
 | IndexedDB | `lecture-notes` → `prints` | export | PDF print jobs | 1 hour (expired rows purged on next write) |
 | IndexedDB | `notestream-local-handles` → `handles` | player | `FileSystemFileHandle` per local lecture, for 1-click reopen | Until lecture deleted |
+| IndexedDB | `notestream-playlists` → `playlists` | player, studio | Playlists (`{id, title, items[{videoId,title,duration,…}], source?: {kind:'youtube', listId, syncedAt}}`) | Until deleted by user |
+| IndexedDB | `notestream-playlists` → `videos` | player, studio | Video description, channel, publish date (fetched from YouTube or written by the user) | Permanent |
 | chrome.storage.session | `geminiKey` | panel, studio | Gemini API key | Until Chrome restarts / Disconnect |
 | chrome.storage.local | `aiMode` | settings | `auto` \| `gemini` \| `chrome` | Permanent |
 | chrome.storage.local | `lectureNotesComfort` | settings | Reading prefs (theme, skin, font, effects, sounds, motivation…) | Permanent |
@@ -147,6 +149,14 @@ flowchart TD
 ```
 
 `makeLocalLectureId(file)` derives a stable id from file name, size and last-modified time, so re-opening the same file finds its notes. `videoLink(id, t)` turns any id back into a URL (YouTube `&t=`, Udemy lecture page, or `player.html?video=&t=`).
+
+## 6.4.1 Playlists — [playlists.ts](../src/platform/storage/playlists.ts)
+
+Playlists live in their own database so `lecture-notes` keeps its schema. A playlist only references lecture ids; deleting a lecture never edits a playlist, and deleting a playlist never deletes notes. Edits go through `changePlaylist()` (one read-modify-write transaction) and are broadcast on `BroadcastChannel("notestream-playlists")`.
+
+**YouTube sync** ([playlist-sync.ts](../src/platform/youtube/playlist-sync.ts)): the extension page fetches `youtube.com/playlist?list=…` (allowed by the existing `https://www.youtube.com/*` host permission, with cookies, so private lists work when signed in), reads `ytInitialData`, then follows `youtubei/v1/browse` continuation pages (max 60 pages / 5000 videos). `applyPlaylistSync()` makes YouTube's order win, drops videos removed on YouTube and keeps hand-added non-YouTube entries. Synced playlists re-sync quietly in Study Studio when older than 12 h.
+
+**Descriptions**: `useVideoMeta()` reads `videos`; for YouTube ids it fetches `ytInitialPlayerResponse` from the watch page once (refreshed weekly). A description the user edits is marked `edited` and never overwritten. Page text is rendered as text only; `linkifyDescription()` turns `http(s)` URLs, `m:ss` timestamps and hashtags into links/buttons.
 
 ## 6.5 Compatibility rules (do not break)
 
