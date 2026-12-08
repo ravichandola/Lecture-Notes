@@ -1,0 +1,55 @@
+import {extensionApi} from '../extension-api.ts';
+import {REVIEW_DAY_KEY, REVIEW_SETTINGS_KEY, bumpReviewDay, normalizeReviewSettings, readReviewDay} from '../../domain/global-review.ts';
+import type {ReviewDayLog, ReviewSettings} from '../../domain/global-review.ts';
+
+const LOCK = 'notestream-review-day';
+
+type Local = {get: (keys: string | string[]) => Promise<Record<string, unknown>>; set: (items: Record<string, unknown>) => Promise<void>};
+function local(): Local | undefined {
+  const area = extensionApi()?.storage?.local as Partial<Local> | undefined;
+  return area?.get && area.set ? area as Local : undefined;
+}
+
+function lock<T>(run: () => Promise<T>): Promise<T> {
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+  return locks ? locks.request(LOCK, run) as Promise<T> : run();
+}
+
+export async function loadReviewSettings(): Promise<ReviewSettings> {
+  try {
+    const stored = await local()?.get(REVIEW_SETTINGS_KEY);
+    return normalizeReviewSettings(stored?.[REVIEW_SETTINGS_KEY]);
+  } catch {
+    return normalizeReviewSettings(undefined);
+  }
+}
+
+export async function saveReviewSettings(settings: ReviewSettings): Promise<void> {
+  await local()?.set({[REVIEW_SETTINGS_KEY]: normalizeReviewSettings(settings)});
+}
+
+export async function loadReviewDay(now = new Date()): Promise<ReviewDayLog> {
+  try {
+    const stored = await local()?.get(REVIEW_DAY_KEY);
+    return readReviewDay(stored?.[REVIEW_DAY_KEY], now);
+  } catch {
+    return readReviewDay(undefined, now);
+  }
+}
+
+/**
+ * Records one accepted rating in today's log. Runs under a Web Lock shared by every extension page, so two
+ * pages rating at once do not lose a count. Losing the log is harmless: it only sets the new-card quota.
+ */
+export async function noteReviewed(isNew: boolean, now = new Date()): Promise<void> {
+  const area = local();
+  if (!area || !isNew) return;
+  try {
+    await lock(async () => {
+      const stored = await area.get(REVIEW_DAY_KEY);
+      await area.set({[REVIEW_DAY_KEY]: bumpReviewDay(stored[REVIEW_DAY_KEY], true, now)});
+    });
+  } catch {
+    // Only the new-card quota depends on this log.
+  }
+}

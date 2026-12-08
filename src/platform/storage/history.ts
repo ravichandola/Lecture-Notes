@@ -1,9 +1,11 @@
 import {DEFAULT_LANGUAGE, createLanguageMap, isSupportedLanguage} from '../../domain/languages.ts';
 import type {Language} from '../../domain/languages.ts';
-import type {Chapter, PrintDocument, Revision, Term, WeakTopic} from '../../domain/lecture.ts';
+import type {Chapter, PrintDocument, Revision, Screenshot, Term, WeakTopic} from '../../domain/lecture.ts';
 import type {CardSchedule} from '../../domain/review-schedule.ts';
 import {asList, asRecord} from '../../domain/validation.ts';
-import {readChapters} from './record-values.ts';
+import {summarizeReviewSources} from '../../domain/global-review.ts';
+import type {ReviewSource, ScanEntry} from '../../domain/global-review.ts';
+import {readChapters, readScreenshot} from './record-values.ts';
 import {summarizeRevisions} from '../../domain/gamification/review-load.ts';
 import type {ReviewLoad, RevisionSource} from '../../domain/gamification/types.ts';
 
@@ -202,6 +204,77 @@ export async function reviewLoad(now = Date.now()): Promise<ReviewLoad> {
       current.continue();
     };
   });
+}
+
+/** All parts of one lecture whose name starts with `prefix`, as a primary-key range. */
+function partRange(videoId: string, prefix: string) {
+  return IDBKeyRange.bound([videoId, prefix], [videoId, prefix + '￿']);
+}
+
+/**
+ * Which lectures and languages have flashcard work, for the global review queue. Walks keys only, reads the small
+ * `revision:*`, `miss:*` and `view` values, and counts `notes:*` keys without loading them.
+ */
+export async function scanReviewSources(now = Date.now()): Promise<ReviewSource[]> {
+  const db = await database();
+  return new Promise<ReviewSource[]>((resolve, reject) => {
+    const tx = db.transaction('lectures', 'readonly');
+    const store = tx.objectStore('lectures');
+    const entries: ScanEntry[] = [];
+    tx.onabort = () => reject(tx.error ?? new Error('Could not read the review queue.'));
+    tx.oncomplete = () => resolve(summarizeReviewSources(entries, now));
+    const cursor = store.openKeyCursor();
+    cursor.onerror = () => reject(cursor.error);
+    cursor.onsuccess = () => {
+      const current = cursor.result;
+      if (!current) return;
+      const [videoId, part] = Array.isArray(current.primaryKey) ? current.primaryKey : [];
+      if (typeof videoId === 'string' && typeof part === 'string') {
+        if (part === 'view' || part.startsWith('revision:') || part.startsWith('miss:')) {
+          const lookup = store.get(current.primaryKey);
+          lookup.onsuccess = () => entries.push({videoId, part, value: asRecord(lookup.result)?.value});
+        } else if (part.startsWith('notes:')) {
+          entries.push({videoId, part});
+        }
+      }
+      current.continue();
+    };
+  });
+}
+
+/**
+ * The records a flashcard deck needs for one lecture and language: notes, edits, quiz misses, the graded quiz,
+ * review state, title and view. Captions (`rows`) and screenshots (`frame:*`) are left out; they are the heavy
+ * parts, and stored topics keep their own caption start, so card IDs match the per-lecture deck without them.
+ */
+export async function readLectureParts(videoId: string, language: Language): Promise<HistoryRecord[]> {
+  const db = await database();
+  return new Promise<HistoryRecord[]>((resolve, reject) => {
+    const tx = db.transaction('lectures', 'readonly');
+    const store = tx.objectStore('lectures');
+    const found: HistoryRecord[] = [];
+    tx.onabort = () => reject(tx.error ?? new Error('Could not read the lecture.'));
+    tx.oncomplete = () => resolve(found);
+    for (const prefix of ['notes:' + language + ':', 'edits:' + language + ':', 'miss:' + language + ':']) {
+      const request = store.getAll(partRange(videoId, prefix));
+      request.onsuccess = () => found.push(...asList(request.result).filter(isHistoryRecord));
+    }
+    for (const part of ['progress', 'view', 'revision:' + language, 'practice:' + language + ':quiz']) {
+      const request = store.get([videoId, part]);
+      request.onsuccess = () => { if (isHistoryRecord(request.result)) found.push(request.result); };
+    }
+  });
+}
+
+/** The saved screenshot closest to `start` within `window` seconds, read only when a card's answer is shown. */
+export async function readFrameNear(videoId: string, start: number, window = 12): Promise<Screenshot | undefined> {
+  const values: unknown = await transact('lectures', 'readonly', store => store.getAll(partRange(videoId, 'frame:')));
+  let best: Screenshot | undefined;
+  for (const item of asList(values)) {
+    const frame = readScreenshot(asRecord(item)?.value);
+    if (frame && Math.abs(frame.start - start) <= window && (!best || Math.abs(frame.start - start) < Math.abs(best.start - start))) best = frame;
+  }
+  return best;
 }
 
 export async function preparePrint(document: PrintDocument) {

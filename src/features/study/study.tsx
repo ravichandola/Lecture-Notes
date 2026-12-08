@@ -35,6 +35,8 @@ import {XpBadge} from '../../ui/xp-badge.tsx';
 import {TodayStrip} from './today-strip.tsx';
 import type {QuestTarget} from './quest-target.ts';
 import {recordStudy} from '../../ui/fx/xp-store.ts';
+import {isNewCard} from '../../domain/global-review.ts';
+import {noteReviewed} from '../../platform/storage/review-day.ts';
 import {quizKey} from '../../domain/gamification/index.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import { StudioIcon } from './studio-art.tsx';
@@ -749,6 +751,7 @@ function StudyApp() {
     });
     // Only a rating the revision accepted earns XP, so a refused rating cannot feed quests.
     if (!changed || !language) return changed;
+    void noteReviewed(isNewCard({ sourceType: card.sourceType, state: prior }));
     void recordStudy({ type: 'card', cardId: (card.videoId ?? videoId) + ':' + card.id, rating,
       previous: prior ? { intervalDays: prior.intervalDays, reps: prior.reps, lastReviewedAt: prior.lastReviewedAt } : null });
     for (const { topicKey, missedAt } of resolved)
