@@ -32,6 +32,6 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose 
       </button>)}
       {!filtered.length && <p className="studio-library-empty">{lectures.length ? 'No matching lectures or notes.' : 'Your saved lectures will appear here.'}{query && <button type="button" onClick={() => setQuery('')}>Clear search</button>}</p>}
     </div>
-    <div className="studio-library-footer"><button type="button" onClick={onManage}><StudioIcon name="settings" size={16} /> Manage library</button><span>{formatBytes(lectures.reduce((sum, item) => sum + item.bytes, 0))} stored locally · Export & manage</span></div>
+    <div className="studio-library-footer"><button type="button" onClick={onManage}><StudioIcon name="settings" size={16} /> Manage library</button><span>{formatBytes(lectures.reduce((sum, item) => sum + item.bytes, 0))} stored locally</span></div>
   </aside>;
 }

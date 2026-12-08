@@ -714,9 +714,8 @@ function StudyApp() {
       <StudioIcon name="sparkles" /> {geminiKey && aiState?.mode !== 'chrome' ? 'Gemini connected' : usingBuiltIn ? 'Built-in AI active' : 'Connect Gemini'}
     </button>
     <span className="studio-connection-status" role="status">
-      {aiReady ? <><span className="studio-status-check"><StudioIcon name="check" size={13} /></span> Ready for your questions</> : 'A little help for your next aha!'}
+      {aiReady ? <><span className="studio-status-check"><StudioIcon name="check" size={13} /></span> Ready for your questions</> : 'Connect AI to ask questions'}
     </span>
-    <span className="studio-citation-note">Answers cite lecture timestamps.</span>
   </div>;
 
   function handleTabKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
@@ -754,7 +753,7 @@ function StudyApp() {
     </header>
 
     <dialog className="studio-settings" ref={settingsRef} aria-labelledby="studio-settings-title" onClose={() => { setApiInput(''); setConnectError(''); }}>
-      <div className="studio-settings-heading"><div><span className="studio-eyebrow">MAKE YOURSELF AT HOME</span><h2 id="studio-settings-title">Studio settings</h2></div>
+      <div className="studio-settings-heading"><div><h2 id="studio-settings-title">Studio settings</h2></div>
         <button type="button" className="icon-button" aria-label="Close settings" onClick={() => settingsRef.current?.close()}><StudioIcon name="close" /></button>
       </div>
       <form className="study-connect-bar" onSubmit={connectGemini} noValidate>
@@ -808,7 +807,7 @@ function StudyApp() {
     </dialog>
 
     <dialog className="studio-library-manager" ref={managerRef} aria-labelledby="studio-library-manager-title" onClose={() => { setManagerOpen(false); void refreshSavedData(); }}>
-      <div className="studio-manager-heading"><div><span className="studio-eyebrow">YOUR SAVED LEARNING</span><h2 id="studio-library-manager-title">Manage library</h2></div><button type="button" aria-label="Close library manager" onClick={() => managerRef.current?.close()}><StudioIcon name="close" /></button></div>
+      <div className="studio-manager-heading"><div><h2 id="studio-library-manager-title">Manage library</h2></div><button type="button" aria-label="Close library manager" onClick={() => managerRef.current?.close()}><StudioIcon name="close" /></button></div>
       {managerOpen && <LibraryManager onOpenLecture={lecture => { managerRef.current?.close(); void selectLecture(lecture.videoId, 'notes'); }} />}
     </dialog>
 
@@ -900,9 +899,9 @@ function StudyApp() {
           />}
 
           {(activeTab === 'interview' || activeTab === 'quiz') && <div className="study-practice-panel">
-            <div className="studio-practice-title"><span className="studio-tool-icon"><StudioIcon name={activeTab === 'quiz' ? 'quiz' : 'sparkles'} size={25} /></span><span className="studio-eyebrow">{activeTab === 'quiz' ? 'A LITTLE PRACTICE GOES A LONG WAY' : 'TURN UNDERSTANDING INTO CONFIDENCE'}</span>
-              <h2>{activeTab === 'quiz' ? 'Let’s see what stuck.' : 'Ready for the next question?'}</h2>
-              <p>{activeTab === 'quiz' ? 'Test what you know with a quiz from your lecture notes.' : 'Practice explaining the ideas you’ve learned, one question at a time.'}</p>
+            <div className="studio-practice-title"><span className="studio-tool-icon"><StudioIcon name={activeTab === 'quiz' ? 'quiz' : 'sparkles'} size={25} /></span>
+              <h2>{activeTab === 'quiz' ? 'Quiz' : 'Interview practice'}</h2>
+              <p>{activeTab === 'quiz' ? 'Questions generated from your lecture notes.' : 'Explain the lecture’s ideas, one question at a time.'}</p>
             </div>
             <div className="study-practice-head">
               <p id="practice-status" role="status">

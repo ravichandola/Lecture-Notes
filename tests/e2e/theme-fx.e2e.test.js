@@ -46,8 +46,9 @@ test('ThemeFX: scene mounts per surface, animates, crossfades, Off unmounts, red
     }
     assert.equal(await player.locator('html').getAttribute('data-scrubber'), 'steel');
     // Each page body must be see-through while a scene runs, or the scene is painted over.
+    // The body background eases out, so wait for the transition to settle.
     for (const page of [player, study, panel]) {
-      assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgba(0, 0, 0, 0)');
+      await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgba(0, 0, 0, 0)', null, {timeout: 5000});
     }
     // Study Studio follows the skin's tokens instead of its own warm palette.
     assert.equal(await study.evaluate(() => getComputedStyle(document.body).getPropertyValue('--purple').trim()), '#fde68a');
