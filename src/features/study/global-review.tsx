@@ -14,6 +14,7 @@ import {
 import {loadReviewSettings, noteReviewed, saveReviewSettings} from '../../platform/storage/review-day.ts';
 import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {TimeLink} from '../notes/note-content.tsx';
+import {Mascot} from './answer-feedback.tsx';
 import {FlashcardCard} from './flashcards.tsx';
 import {loadTodaysDeck} from './global-deck.ts';
 import type {GlobalDeck, GlobalFlashcard} from './global-deck.ts';
@@ -223,54 +224,81 @@ export function GlobalReview({version, examOnly: initialExamOnly = false, onExit
   const loadFrame = useCallback((item: Flashcard) => readFrameNear(item.videoId ?? '', item.start), []);
   const total = session.done + session.queue.length;
   const stats = sessionStats(session);
+  const percent = total ? Math.round(session.done / total * 100) : 0;
+  const chip = 'tw:inline-flex tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:border-line tw:bg-surface tw:px-3 tw:py-1.5 tw:text-xs tw:font-bold tw:text-body';
+  const button = 'tw:inline-flex tw:min-h-10 tw:cursor-pointer tw:items-center tw:gap-2 tw:rounded-xl tw:border tw:border-line tw:bg-surface tw:px-4 tw:text-sm tw:font-bold tw:text-ink tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:border-line-strong tw:hover:bg-lavender tw:active:scale-95';
 
-  return <section className="global-review" aria-labelledby="global-review-title">
-    <div className="tw:mb-3 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
-      <div>
-        <h2 id="global-review-title" className="tw:m-0">Today’s review</h2>
-        <p className="tw:m-0 tw:text-sm tw:text-muted" data-review-plan="">
-          {status === 'ready' && planned.count
-            ? `${plural(planned.count, 'card')} from ${plural(planned.lectures, 'lecture')} · about ${planned.minutes} min`
-            : examOnly ? 'Due cards from your exam syllabus.' : 'Every lecture’s due cards in one session.'}
-        </p>
+  return <section className="global-review tw:mx-auto tw:grid tw:max-w-4xl tw:gap-5" aria-labelledby="global-review-title">
+    <header className="tw:relative tw:overflow-hidden tw:rounded-3xl tw:border tw:border-line tw:bg-[linear-gradient(135deg,color-mix(in_srgb,var(--purple)_14%,var(--surface)),var(--surface)_55%,color-mix(in_srgb,#ec4899_10%,var(--surface)))] tw:p-5 tw:sm:p-6 tw:anim:animate-rise-in">
+      <span aria-hidden="true" className="tw:pointer-events-none tw:absolute tw:-top-16 tw:-right-10 tw:h-48 tw:w-48 tw:rounded-full tw:bg-[radial-gradient(circle,color-mix(in_srgb,var(--purple)_28%,transparent),transparent_70%)] tw:anim:animate-float" />
+      <div className="tw:relative tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-4">
+        <div className="tw:flex tw:items-center tw:gap-4">
+          <Mascot mood="happy" size={56} className="tw:hidden tw:flex-none tw:sm:block tw:anim:animate-float" />
+          <div>
+            <h2 id="global-review-title" className="tw:m-0 tw:text-3xl tw:font-extrabold tw:tracking-tight tw:text-ink">Today’s review</h2>
+            <p className="tw:mt-1 tw:mb-0 tw:text-sm tw:text-muted" data-review-plan="">
+              {status === 'ready' && planned.count
+                ? `${plural(planned.count, 'card')} from ${plural(planned.lectures, 'lecture')} · about ${planned.minutes} min`
+                : examOnly ? 'Due cards from your exam syllabus.' : 'Every lecture’s due cards in one session.'}
+            </p>
+          </div>
+        </div>
+        <div className="tw:flex tw:flex-wrap tw:gap-2">
+          {(examsAhead.length > 0 || examOnly) && <button type="button" id="review-exam-only" className={button + ' tw:aria-pressed:border-accent tw:aria-pressed:bg-lavender tw:aria-pressed:text-accent'} aria-pressed={examOnly}
+            title={examsAhead.length === 1 ? `Only cards from ${examsAhead[0].title}` : 'Only cards from your upcoming exams’ lectures'}
+            onClick={() => setExamOnly(value => !value)}>
+            <StudioIcon name="calendar" size={14} /> {examsAhead.length === 1 ? 'Only ' + examsAhead[0].title : 'Exam only'}</button>}
+          <button type="button" className={button} onClick={onExit}>← Back to lecture</button>
+        </div>
       </div>
-      <div className="tw:flex tw:flex-wrap tw:gap-2">
-        {(examsAhead.length > 0 || examOnly) && <button type="button" id="review-exam-only" className="pl-button tw:aria-pressed:border-accent tw:aria-pressed:text-accent tw:aria-pressed:outline-1 tw:aria-pressed:outline-accent" aria-pressed={examOnly}
-          title={examsAhead.length === 1 ? `Only cards from ${examsAhead[0].title}` : 'Only cards from your upcoming exams’ lectures'}
-          onClick={() => setExamOnly(value => !value)}>
-          <StudioIcon name="calendar" size={14} /> {examsAhead.length === 1 ? 'Only ' + examsAhead[0].title : 'Exam only'}</button>}
-        <button type="button" onClick={onExit}>Back to lecture</button>
-      </div>
+
+      {status === 'ready' && total > 0 && <div className="tw:relative tw:mt-5 tw:grid tw:gap-3">
+        <div className="tw:flex tw:items-center tw:gap-3">
+          <div className="tw:h-3 tw:flex-1 tw:overflow-hidden tw:rounded-full tw:bg-[color-mix(in_srgb,var(--line)_80%,transparent)]" role="progressbar"
+            aria-label="Review progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={session.done}>
+            <div className="tw:relative tw:h-full tw:rounded-full tw:bg-[linear-gradient(90deg,var(--purple),#ec4899,#f59e0b)] tw:transition-[width] tw:duration-700 tw:ease-out"
+              style={{width: Math.max(percent, session.done ? 4 : 0) + '%'}}>
+              <span aria-hidden="true" className="tw:absolute tw:inset-0 tw:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent)] tw:bg-[length:200%_100%] tw:anim:animate-shine" />
+            </div>
+          </div>
+          <span className="tw:text-sm tw:font-extrabold tw:tabular-nums tw:text-accent">{percent}%</span>
+        </div>
+        {card && <div className="tw:flex tw:flex-wrap tw:gap-2" aria-hidden="true">
+          <span className={chip}>✅ {session.done} reviewed</span>
+          <span className={chip}>📚 {plural(session.queue.length, 'card')} left</span>
+          <span className={chip + ' tw:hidden tw:sm:inline-flex'}>⌨️ Space to check · 1–4 to rate</span>
+        </div>}
+      </div>}
+    </header>
+
+    {notice && <p role="status" className="tw:m-0 tw:rounded-xl tw:border tw:border-warn-line tw:bg-warn-bg tw:px-4 tw:py-2.5 tw:text-sm tw:text-warn-ink">{notice}</p>}
+
+    {status === 'loading' ? <div className="empty tw:grid tw:justify-items-center tw:gap-3 tw:rounded-3xl tw:border tw:border-dashed tw:border-line tw:p-10 tw:text-center">
+      <Mascot mood="calm" size={72} className="tw:anim:animate-float" />
+      <h3 className="tw:m-0 tw:text-lg tw:font-bold tw:text-muted">Building today’s review…</h3>
     </div>
-
-    {status === 'ready' && total > 0 && <div className="tw:mb-3 tw:h-1.5 tw:overflow-hidden tw:rounded-full tw:bg-line" role="progressbar"
-      aria-label="Review progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={session.done}>
-      <div className="tw:h-full tw:bg-accent" style={{width: (total ? session.done / total * 100 : 0) + '%'}} />
-    </div>}
-    {notice && <p role="status">{notice}</p>}
-
-    {status === 'loading' ? <div className="empty"><h3>Building today’s review…</h3></div>
-      : status === 'error' ? <div className="studio-load-error" role="alert"><p>Could not build today’s review.</p>
-        <button type="button" onClick={() => setReload(value => value + 1)}>Try again</button></div>
-      : <div className="flashcards-workspace" ref={workspace} tabIndex={-1}>
+      : status === 'error' ? <div className="studio-load-error tw:grid tw:justify-items-start tw:gap-3 tw:rounded-2xl tw:border tw:border-bad-line tw:bg-bad-bg tw:p-5 tw:text-bad-ink" role="alert"><p className="tw:m-0">Could not build today’s review.</p>
+        <button type="button" className={button} onClick={() => setReload(value => value + 1)}>Try again</button></div>
+      : <div className="flashcards-workspace tw:grid tw:gap-4 tw:outline-none" ref={workspace} tabIndex={-1}>
         {card ? <>
-          <p>{session.done} reviewed · {plural(session.queue.length, 'card')} left · 1–4 to rate after checking</p>
+          <p className="tw:sr-only">{session.done} reviewed · {plural(session.queue.length, 'card')} left · 1–4 to rate after checking</p>
           <FlashcardCard key={cardKey(card) + ':' + attempt} card={card} videoId={card.videoId}
             canRate retry={isRetryDue(card.state, Date.now())} pending={pending}
             counter={(session.done + 1) + ' / ' + total}
-            context={<span className="flashcard-lecture tw:font-semibold" data-lecture={card.videoId}
-              title={card.lectureTitle}>{card.lectureTitle} · {languageLabel(card.language)}</span>}
+            context={<span className="flashcard-lecture tw:max-w-full tw:truncate tw:font-bold tw:text-ink tw:sm:max-w-[60%]" data-lecture={card.videoId}
+              title={card.lectureTitle}>📖 {card.lectureTitle} · {languageLabel(card.language)}</span>}
             onRate={rating => void rate(card, rating)}
             onDeferRetry={() => { setSession(current => deferCard(current, card)); setAttempt(value => value + 1); }}
             onJump={start => onJump(card.videoId, start)}
             loadFrame={loadFrame} />
-        </> : <div className="flashcards-caught-up" data-review-done="">
+        </> : <div className="flashcards-caught-up tw:grid tw:justify-items-center tw:gap-4 tw:rounded-3xl tw:border tw:border-good-line tw:bg-[linear-gradient(160deg,var(--teal-bg),var(--surface))] tw:p-8 tw:text-center tw:anim:animate-card-in" data-review-done="">
+          <Mascot mood="happy" size={104} className="tw:anim:animate-float" />
           {session.done > 0 ? <>
-            <p role="status"><strong>Session complete.</strong> {plural(session.done, 'review')} saved
+            <p role="status" className="tw:m-0 tw:text-base tw:text-body"><strong className="tw:block tw:text-2xl tw:font-extrabold tw:text-ink">Session complete.</strong> {plural(session.done, 'review')} saved
               {stats.missed > 0 && ` · Missed ${stats.missed} · Recalled on retry ${stats.recalled} · To review tomorrow ${stats.tomorrow}`}</p>
-            {finished?.tomorrow != null && <p>{finished.tomorrow
+            {finished?.tomorrow != null && <p className="tw:m-0 tw:text-sm tw:text-muted">{finished.tomorrow
               ? `Tomorrow: about ${plural(finished.tomorrow, 'card')} due.` : 'Nothing is scheduled for tomorrow yet.'}</p>}
-            {!!finished?.weak.length && <section className="weak-topics" aria-label="Weak topics in today’s lectures">
+            {!!finished?.weak.length && <section className="weak-topics tw:w-full tw:text-left" aria-label="Weak topics in today’s lectures">
               <h4>Weak topics to revisit</h4>
               <ul>{finished.weak.map(item => <li key={item.videoId + item.language + item.topic.key}>
                 <div className="weak-topic-info"><strong>{item.topic.topic}</strong><small>{item.title} · {languageLabel(item.language)}</small></div>
@@ -280,9 +308,9 @@ export function GlobalReview({version, examOnly: initialExamOnly = false, onExit
                 </div>
               </li>)}</ul>
             </section>}
-          </> : <p>{examOnly ? 'All caught up on your exam syllabus. Turn off the exam filter to review other lectures.'
+          </> : <p className="tw:m-0 tw:text-lg tw:font-semibold tw:text-ink">{examOnly ? 'All caught up on your exam syllabus. Turn off the exam filter to review other lectures.'
             : 'All caught up! No cards are due across your lectures right now.'}</p>}
-          <button type="button" onClick={onExit}><StudioIcon name="library" size={15} /> Back to lecture</button>
+          <button type="button" className={button} onClick={onExit}><StudioIcon name="library" size={15} /> Back to lecture</button>
         </div>}
       </div>}
   </section>;
