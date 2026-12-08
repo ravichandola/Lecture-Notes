@@ -18,7 +18,8 @@ interface ReviewCard {
 }
 
 export const DAILY_LIMIT = 20;
-const BOX_DAYS = [1, 2, 4, 8, 16];
+/** Leitner boxes 1–5 and their review intervals in days. Box 0 is a card never reviewed. */
+export const BOX_DAYS = [1, 2, 4, 8, 16] as const;
 
 export function localMidnight(now: number, days = 0) {
   const date = new Date(now);

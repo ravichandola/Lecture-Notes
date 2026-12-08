@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildFlashcards, dailyDeck, defaultCardState, exportAnkiTsv, listWeakTopics, rateRevision,
-  quizMissParts, recordQuizWeakTopics, reviewedToday, scheduleCard, resolveTopic} from '../src/features/study/revision.ts';
+  quizMissParts, recordQuizWeakTopics, reviewedToday, scheduleCard, resolveTopic, newlyResolvedTopics} from '../src/features/study/revision.ts';
 
 const empty = {cards: {}, weakTopics: {}};
 const card = {id: 'term:hash:3', topicKey: 'maps:3', topic: 'Maps', start: 3};
@@ -226,4 +226,13 @@ test('shared quiz scoring uses the current questions and treats missing answers 
   const questions = [{correctIndex: 0}, {correctIndex: 2}, {correctIndex: 1}];
   assert.deepEqual(getQuizProgress(questions, [0, null, 0, 3]), {answered: 2, score: 1, percent: 33});
   assert.deepEqual(getQuizProgress([], []), {answered: 0, score: 0, percent: 0});
+});
+
+test('newlyResolvedTopics lists only topics that went from open to resolved', () => {
+  const open = {key: 'a', resolved: false, lastMissedAt: 50};
+  const before = {a: open, b: {key: 'b', resolved: true, lastMissedAt: 10}, c: {key: 'c', resolved: false, lastMissedAt: 70}};
+  const after = {...before, a: {...open, resolved: true}, d: {key: 'd', resolved: true, lastMissedAt: 90}};
+  assert.deepEqual(newlyResolvedTopics(before, after), [{topicKey: 'a', missedAt: 50}]);
+  assert.deepEqual(newlyResolvedTopics(before, before), []);
+  assert.deepEqual(newlyResolvedTopics(undefined, after), []);
 });

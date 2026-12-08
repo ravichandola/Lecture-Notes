@@ -41,7 +41,8 @@ Node ≥ 22.18 runs the `.ts` sources directly via type stripping — this is wh
 | `screenshots.test.js` | Frame usefulness / similarity policy |
 | `player-ui.test.js` | Local player helpers |
 | `stress-20-lectures.test.js` | Cross-lecture export at scale |
-| `theme-*.test.js`, `seasonal-calendar.test.js`, `xp.test.js` | Skins, scenes schema, FX engine budget, moments, seasonal rotation, XP rules |
+| `theme-*.test.js`, `seasonal-calendar.test.js` | Skins, scenes schema, FX engine budget, moments, seasonal rotation |
+| `gamification-*.test.js`, `outcome-copy.test.js` | Gamification engine: XP and mastery, dedupe, daily goal, streak freezes and repair, quests and chest, v1 → v2 migration, ranks, `todayStatus`, toast choice and copy |
 
 Helper: [tests/helpers/mock-env.js](../tests/helpers/mock-env.js) `installMockEnv({...})` installs fake `chrome.*`, an in-memory IndexedDB, `BroadcastChannel`, and a programmable Gemini handler, then returns handles to inspect what was written/posted.
 
@@ -54,6 +55,7 @@ Helper: [tests/helpers/mock-env.js](../tests/helpers/mock-env.js) `installMockEn
 | `local-player.e2e.test.js` | Local video player |
 | `chrome-ai.e2e.test.js` | Built-in AI path with stubbed globals |
 | `themes`, `theme-fx`, `theme-moments`, `theme-contrast` | Skins, ambient FX, celebrations, WCAG AA contrast over live scenes (writes images/reports into `output/`, git-ignored) |
+| `gamification.e2e.test.js` | Quests planned from seeded revisions and mastery backfill; badge, Today strip and its shortcut; recall fixing a weak topic; chest toast on the third quest; a refused rating earns nothing; motivation off writes nothing |
 
 [tests/e2e/fixtures.js](../tests/e2e/fixtures.js) builds a fake YouTube watch page (`watchHtml`) with player, transcript and chapter markers, launches Chromium with the extension loaded from the repo root, and routes `youtube.com` + Gemini requests to fixtures.
 

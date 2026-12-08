@@ -26,14 +26,16 @@ import { StudyNotes } from './study-notes.tsx';
 import { InterviewQuestions, Quiz } from './practice.tsx';
 import {
   buildFlashcards, exportAnkiTsv, dailyDeck, reviewedToday, listWeakTopics, quizMissParts, recordQuizWeakTopics, rateRevision, sortReviewDeck,
-  resolveTopic,
+  resolveTopic, newlyResolvedTopics,
 } from './revision.ts';
 import { useReadingComfort } from '../../ui/theme.ts';
 import {useThemeFx} from '../../ui/fx/use-theme-fx.ts';
 import {useThemeMoments} from '../../ui/fx/moments.ts';
 import {XpBadge} from '../../ui/xp-badge.tsx';
+import {TodayStrip} from './today-strip.tsx';
+import type {QuestTarget} from './quest-target.ts';
 import {recordStudy} from '../../ui/fx/xp-store.ts';
-import {quizKey} from '../../ui/fx/xp.ts';
+import {quizKey} from '../../domain/gamification/index.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import { StudioIcon } from './studio-art.tsx';
 import type { StudioIconName } from './studio-art.tsx';
@@ -407,12 +409,23 @@ function StudyApp() {
     language: parsed.language,
   }) : []), [parsed]);
 
-  async function selectLecture(nextId: string, tab?: StudyTab) {
+  async function selectLecture(nextId: string, tab?: StudyTab, lang?: string) {
     if (window.innerWidth <= 760) setLibraryOpen(false);
     const saved = asRecord(lecturePreferences.current[nextId]);
     const nextTab = tab || TABS.find(item => item.id === saved?.tab)?.id;
     if (nextTab) setActiveTab(nextTab);
-    await loadLecturesAndActive(nextId, isSupportedLanguage(saved?.language) ? saved.language : undefined);
+    const nextLang = isSupportedLanguage(lang) ? lang : saved?.language;
+    await loadLecturesAndActive(nextId, isSupportedLanguage(nextLang) ? nextLang : undefined);
+  }
+
+  /** A Today quest shortcut: open the lecture where the work is, then the tab where it is done. */
+  function openQuest(target: QuestTarget) {
+    if (target.videoId && target.videoId !== videoId) {
+      void selectLecture(target.videoId, target.tab, target.language);
+      return;
+    }
+    if (target.language && target.language !== language) selectLang(target.language);
+    selectTab(target.tab);
   }
 
   function selectLang(nextLang: string) {
@@ -687,11 +700,12 @@ function StudyApp() {
     const updates: StudyPart[] = [...misses, ['practice:' + parsed.language + ':quiz', nextResult]];
     if (graded) {
       const correct = questions.filter((question, i) => answers[i] === question.correctIndex).length;
-      void recordStudy({ type: 'quiz', videoId, language: parsed.language, key: quizKey(questions), correct, total: questions.length });
       const revision = await changeRevision(videoId, parsed.language, current => ({
         ...current,
         weakTopics: recordQuizWeakTopics(current.weakTopics, parsed.entries, nextResult)
       }), updates);
+      // After the write, so this quiz's own misses count as open weak topics for the fix quest.
+      void recordStudy({ type: 'quiz', videoId, language: parsed.language, key: quizKey(questions), correct, total: questions.length });
       updates.push(['revision:' + parsed.language, revision]);
       setRecords(prev => {
         if (currentVideo.current !== videoId) return prev;
@@ -723,9 +737,23 @@ function StudyApp() {
     return changed;
   }
 
-  function handleReviewCard(card: Flashcard, rating: Rating) {
-    void recordStudy({ type: 'flashcard', cardId: (card.videoId ?? videoId) + ':' + card.id });
-    return updateRevision(current => rateRevision(current, card, rating));
+  async function handleReviewCard(card: Flashcard, rating: Rating) {
+    const language = parsed?.language;
+    let prior: Revision['cards'][string] | undefined;
+    let resolved: ReturnType<typeof newlyResolvedTopics> = [];
+    const changed = await updateRevision(current => {
+      const next = rateRevision(current, card, rating);
+      prior = current.cards[card.id];
+      resolved = next === current ? [] : newlyResolvedTopics(current.weakTopics, next.weakTopics);
+      return next;
+    });
+    // Only a rating the revision accepted earns XP, so a refused rating cannot feed quests.
+    if (!changed || !language) return changed;
+    void recordStudy({ type: 'card', cardId: (card.videoId ?? videoId) + ':' + card.id, rating,
+      previous: prior ? { intervalDays: prior.intervalDays, reps: prior.reps, lastReviewedAt: prior.lastReviewedAt } : null });
+    for (const { topicKey, missedAt } of resolved)
+      void recordStudy({ type: 'weak-resolved', videoId, language, topicKey, missedAt });
+    return changed;
   }
 
   function handleResolveWeak(key: string) {
@@ -910,6 +938,7 @@ function StudyApp() {
           duration={currentLecture?.duration || 0} onSeek={seconds => void jumpToVideo(seconds)}
           onSave={videoMeta.saveDescription} onReload={videoMeta.reload} />
 
+        <TodayStrip enabled={comfort.prefs.motivation} onOpen={openQuest} />
         <nav className="study-tabs" role="tablist" aria-label="Study tools" onKeyDown={handleTabKeyDown}>
           {TABS.map(tab => <button key={tab.id} id={`study-tab-${tab.id}`} type="button" role="tab"
             aria-selected={activeTab === tab.id}
@@ -956,6 +985,7 @@ function StudyApp() {
             videoId={videoId}
             onReview={handleReviewCard}
             onResolveWeak={handleResolveWeak}
+            recallHint={comfort.prefs.motivation}
             onExportAnki={handleExportAnki}
             onJump={jumpToVideo}
           />}

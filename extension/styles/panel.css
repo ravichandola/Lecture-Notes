@@ -1594,6 +1594,7 @@ figcaption, .evidence, .frame-preview, .frame-strip { font-size: var(--text-sm);
 
 .weak-topics { border-top: 1px solid var(--line); padding-top: 10px; }
 .weak-topics h4 { margin: 0 0 8px; font-size: var(--text-md); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.weak-topics-hint { margin: -4px 0 8px; font-size: var(--text-sm, 12px); color: var(--muted); }
 .weak-topics ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
 .weak-topics li {
   display: flex;

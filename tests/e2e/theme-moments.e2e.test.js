@@ -103,9 +103,9 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
       const probe = document.createElement('span'); probe.style.color = hex; document.body.append(probe);
       const value = getComputedStyle(probe).color; probe.remove(); return value;
     }, accent));
-    // XP: three milestones (3 × 10) and the finish (40) = 70 XP → level 2, plus the first-finish achievement.
+    // XP: three milestones (3 × 5), the finish (20) and the "watch" quest (15) = 50 XP → level 2, plus the first-finish achievement.
     await player.locator('#xp-badge', { hasText: 'Lv 2' }).waitFor({ timeout: 5000 });
-    assert.match(await player.locator('#xp-badge').getAttribute('aria-label'), /Level 2, 20 of 150 XP.*1-day streak/);
+    assert.match(await player.locator('#xp-badge').getAttribute('aria-label'), /Level 2, 0 of 150 XP.*1-day streak/);
     await player.waitForTimeout(1300);
     await player.screenshot({ path: 'output/theme-moments-end-screen.png' });
     await player.locator('#xp-badge').click();
@@ -129,8 +129,12 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
     await player.locator('#player-end-screen').waitFor({ timeout: 15000 });
     assert.equal(await player.evaluate(() => window.__toasts), 0);
     assert.equal(await player.locator('#xp-badge').count(), 0, 'XP is hidden with the motivational extras');
-    const stored = await player.evaluate(async () => (await chrome.storage.local.get('notestreamProgress')).notestreamProgress);
-    assert.equal(stored.xp, 70, 'no XP was earned while hidden');
+    const stored = await player.evaluate(async () => (await chrome.storage.local.get('notestreamProgress2')).notestreamProgress2);
+    assert.equal(stored.xp, 50, 'no XP was earned while hidden');
+    assert.equal(stored.quests.planned, true, 'quests were planned from the IndexedDB review load');
+    assert.equal(stored.quests.items[0].kind, 'watch', 'no cards yet: the recall slot asks to watch');
+    assert.ok(stored.quests.items[0].doneAt, 'watching completed it');
+    assert.equal(stored.backfilled, true);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

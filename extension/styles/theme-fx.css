@@ -449,6 +449,22 @@
 
 /* ─── XP badge (Story 9): compact in the narrow side panel ─────────────────────────────────────── */
 @media (max-width: 420px) {
-  .xp-badge :is(.xp-badge-bar, .xp-badge-streak, .xp-badge-lv) { display: none !important; }
+  .xp-badge :is(.xp-badge-bar, .xp-badge-streak, .xp-badge-lv, .xp-badge-rank, .xp-badge-freeze) { display: none !important; }
   #xp-badge { gap: 0; min-width: 28px; justify-content: center; padding: 4px 6px; }
+}
+
+/* ─── Gamification phase 1: streak at risk, XP gain, Today strip ───────────────────────────────── */
+.xp-badge-streak[data-at-risk] { color: #f59e0b; }
+.xp-badge-rank { max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .xp-badge-rank { display: none; } }
+:root:not([data-reduced-motion]) .xp-badge-streak[data-at-risk] { animation: xp-at-risk 1.6s ease-in-out infinite; }
+@keyframes xp-at-risk { 50% { opacity: .45; } }
+.xp-badge[data-gain] #xp-badge { border-color: var(--skin-accent, currentColor); }
+:root:not([data-reduced-motion]) .xp-badge[data-gain] #xp-badge { animation: xp-gain 900ms ease-out; }
+@keyframes xp-gain {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--skin-accent, #6366f1) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp-badge-streak[data-at-risk], .xp-badge[data-gain] #xp-badge { animation: none !important; }
 }

@@ -4,6 +4,8 @@ import type {Chapter, PrintDocument, Revision, Term, WeakTopic} from '../../doma
 import type {CardSchedule} from '../../domain/review-schedule.ts';
 import {asList, asRecord} from '../../domain/validation.ts';
 import {readChapters} from './record-values.ts';
+import {summarizeRevisions} from '../../domain/gamification/review-load.ts';
+import type {ReviewLoad, RevisionSource} from '../../domain/gamification/types.ts';
 
 export interface HistoryRecord {
   videoId: string;
@@ -170,6 +172,36 @@ export async function changeRevision(videoId: string, language: Language, update
   if (!value) throw new Error('Revision was not written.');
   notifyHistoryChange('revision-updated', videoId);
   return value;
+}
+
+/**
+ * The learner's review load across all lectures, for daily quests and the mastery backfill. Walks keys only and
+ * reads just the `revision:*` values, so captions, notes and frames are never loaded.
+ */
+export async function reviewLoad(now = Date.now()): Promise<ReviewLoad> {
+  const db = await database();
+  return new Promise<ReviewLoad>((resolve, reject) => {
+    const tx = db.transaction('lectures', 'readonly');
+    const store = tx.objectStore('lectures');
+    const videos = new Set<string>();
+    const revisions: RevisionSource[] = [];
+    tx.onabort = () => reject(tx.error ?? new Error('Could not read the review load.'));
+    tx.oncomplete = () => resolve(summarizeRevisions(revisions, videos.size, now));
+    const cursor = store.openKeyCursor();
+    cursor.onerror = () => reject(cursor.error);
+    cursor.onsuccess = () => {
+      const current = cursor.result;
+      if (!current) return;
+      const [videoId, part] = Array.isArray(current.primaryKey) ? current.primaryKey : [];
+      if (typeof videoId === 'string') videos.add(videoId);
+      if (typeof part === 'string' && part.startsWith('revision:')) {
+        const lookup = store.get(current.primaryKey);
+        const language = part.slice('revision:'.length);
+        lookup.onsuccess = () => revisions.push({videoId: String(videoId), language, revision: readRevision(asRecord(lookup.result)?.value)});
+      }
+      current.continue();
+    };
+  });
 }
 
 export async function preparePrint(document: PrintDocument) {
