@@ -12,7 +12,8 @@
 | chrome.storage.session | `geminiKey` | panel, studio | Gemini API key | Until Chrome restarts / Disconnect |
 | chrome.storage.local | `aiMode` | settings | `auto` \| `gemini` \| `chrome` | Permanent |
 | chrome.storage.local | `lectureNotesComfort` | settings | Reading prefs (theme, skin, font, effects, sounds, motivation…) | Permanent |
-| chrome.storage.local | `notestreamProgress` | XP store | XP, level, streak, counters, achievements | Permanent |
+| chrome.storage.local | `notestreamProgress2` | XP store | Progress v2: XP, mastery, streak and freezes, counters, today's log and quests, last 60 days, achievements, dedupe keys ([10.5](10-lld-themes-fx-xp.md#105-gamification-xp-mastery-streaks-quests-achievements)) | Permanent |
+| chrome.storage.local | `notestreamProgress` | XP store | Progress v1, read once to migrate to v2; never written | Permanent (legacy) |
 | localStorage | `lecture-notes-comfort` | theme | Mirror of reading prefs for the synchronous `theme-init.js` | Permanent |
 | localStorage | `notestream-player-prefs` | player | Player-only UI prefs | Permanent |
 | In memory only | flashcard drafts, regenerate Undo, active Gemini key fallback | — | — | Page lifetime |

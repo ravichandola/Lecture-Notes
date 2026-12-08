@@ -83,9 +83,17 @@ Contrast is protected by e2e test [theme-contrast.e2e.test.js](../tests/e2e/them
 | Milestones | [milestones.ts](../src/ui/fx/milestones.ts) | `MilestoneTracker` fires 25/50/75/100% **only for watched progress** — seeks, resumes and paused jumps never celebrate; each fires once per lecture |
 | Sounds | [sound.ts](../src/ui/fx/sound.ts) | WebAudio-synthesised chords (no audio files) per pack: `click`, `milestone`, `complete`, `error` |
 
-## 10.5 XP, levels, streaks, achievements
+## 10.5 Gamification: XP, mastery, streaks, quests, achievements
 
-Pure logic in [domain/gamification/xp.ts](../src/domain/gamification/xp.ts); persistence in [xp-store.ts](../src/ui/fx/xp-store.ts); badge UI in [xp-badge.tsx](../src/ui/xp-badge.tsx).
+The engine rewards **recall**, not watching. XP measures effort, **mastery** measures memory (only successful recall earns it), and **rank** comes from mastery. Full design and the reasons behind each rule: [gamification phase 1 plan](plans/gamification-phase-1-core-engine.md).
+
+| Layer | Code | Role |
+| --- | --- | --- |
+| Engine (pure) | [domain/gamification/](../src/domain/gamification/index.ts) | `award(state, event)`, rules, streak, quests, migration, `todayStatus()`. No `chrome.*`, no DOM |
+| Review load | [history.ts](../src/platform/storage/history.ts) `reviewLoad()` | Reads `revision:*` records in IndexedDB and counts due cards, boxes and weak topics with `summarizeRevisions()` |
+| Store | [xp-store.ts](../src/ui/fx/xp-store.ts) | `recordStudy()`, `ensureToday()`, `useProgress()`; lock, read, plan, award, write |
+| Words | [outcome-copy.ts](../src/ui/fx/outcome-copy.ts) | Rank, achievement and quest labels, toast choice; themes can replace them |
+| UI | [xp-badge.tsx](../src/ui/xp-badge.tsx), [today-strip.tsx](../src/features/study/today-strip.tsx) | Badge chip and card on every page; Today strip in Study Studio |
 
 ```mermaid
 sequenceDiagram
@@ -93,28 +101,46 @@ sequenceDiagram
     participant XS as recordStudy(event)
     participant LK as navigator.locks "notestream-xp"
     participant CS as chrome.storage.local
+    participant DB as IndexedDB (revisions)
     participant M as moments
 
-    F->>XS: {type: notes | quiz | flashcard | milestone, ...}
+    F->>XS: {type: milestone | notes | quiz | card | weak-resolved, ...}
     XS->>LK: request lock
-    LK->>CS: get notestreamProgress + lectureNotesComfort
-    alt motivation off
-        LK-->>XS: null (nothing recorded)
+    LK->>CS: get notestreamProgress2 (+ v1 notestreamProgress to migrate) + lectureNotesComfort
+    alt motivation off, or stored by a newer version
+        LK-->>XS: null (nothing written)
     else
-        LK->>LK: award(state, event) — dedupe key, streak, counters, achievements
-        LK->>CS: set notestreamProgress (if changed)
-        XS->>M: announce level up / achievement
+        opt first event of the day (needsPlanning)
+            LK->>DB: reviewLoad()
+            LK->>LK: planDay: roll day, plan 3 quests, one-time mastery backfill
+        end
+        LK->>LK: award(state, event): dedupe, XP + mastery, quests/chest, goal + streak, repair, level/rank, achievements
+        LK->>CS: set notestreamProgress2 (if changed)
+        XS->>M: at most 2 toasts (toastsFor)
     end
-    CS-->>F: onChanged → useXp() updates every page
+    CS-->>F: onChanged → useProgress() updates every page
 ```
+
+Every page renders the badge, and the badge calls `ensureToday()` on load, so quests exist before the first study action.
+
+**Events.** Study Studio sends `card` only after `rateRevision` accepted the rating, with the card's stored schedule as `previous`; `weak-resolved` when that rating closed a weak topic; `quiz` after its misses are saved. The manual **Mastered** button sends nothing.
 
 | Rule | Value |
 | --- | --- |
-| XP per event | milestone 25/50/75% = 10, finish (100%) = 40, note section = 5, quiz = 15 + 15 × score ratio, flashcard = 2 |
-| Level formula | Level *n* starts at `50 × (n − 1)²` XP → 0, 50, 200, 450, 800… |
-| Dedupe | Each event has a key (e.g. one section in one language, one quiz by question text, one card per day); last 3000 keys kept |
-| Flashcard cap | 60 XP per day from cards |
-| Streak | +1 if the previous XP day was yesterday, else reset to 1 |
-| Achievements | first-finish, lectures-5, streak-3, streak-7, notes-50, quiz-ace (100% on ≥ 5 Qs), cards-100 |
+| XP | milestone 25/50/75% = 5, finish = 20, note section = 2, quiz = 10 + 30 × score ratio, card again/hard/good/easy = 1/3/5/5, weak topic fixed = 20, quest = 15, chest = 30 |
+| Card XP cap | 150 XP a day from cards; reviews, mastery and quests still count past it |
+| Mastery | Good/Easy only, by the Leitner box the card lands in: box 1–5 = 1/2/4/6/10; quiz correct answer = 3; weak topic fixed = 15 |
+| Level | Level *n* starts at `50 × (n − 1)²` XP → 0, 50, 200, 450, 800… |
+| Rank | Mastery 0/50/200/600/1500/4000/10000 → Novice, Learner, Retainer, Scholar, Expert, Master, Grandmaster |
+| Dedupe | One key per event (section, quiz by question text, card per day, weak topic per miss); last 3000 kept |
+| Daily goal | 10 reviews, or all of today's due cards (when fewer), or one quiz. Before a learner has any card, any study counts |
+| Streak | +1 per day the goal is met. A freeze is earned every 7 days (hold 2) and covers one missed day. A lost streak of 3+ days can be restored by 20 reviews the day it breaks or the next |
+| Quests | 3 a day, planned once from the review load: **recall** (clear due cards, review 10, or watch), **fix** (fix a weak topic, or pass a quiz; a passed quiz also counts once no weak topic is open), **learn** (5 new cards, or 5 note sections). All three open the chest |
+| History | Last 60 day logs kept for retention metrics |
+| Achievements | first-finish, lectures-5, streak-3/7/30, notes-50, quiz-ace, cards-100, deep-memory, weak-slayer, saved-by-freeze, comeback, perfect-day, rank-scholar |
+
+**Storage.** Progress v2 lives under `notestreamProgress2`. The v1 key `notestreamProgress` is read once to migrate (XP, streak, counters, achievements and dedupe keys carry over) and never written again, so a page still running v1 cannot overwrite v2. A stored version newer than the code is never overwritten.
+
+**Presentation.** `toastsFor()` shows at most two toasts per action, in this order: rank-up, level-up, chest, streak repaired, streak saved, daily goal met, achievements, quests. XP and mastery make the badge glow instead. The badge chip shows `Lv · rank · 🔥streak · ❄freezes`; the flame pulses when today's goal is still needed to keep the streak.
 
 Everything is local; nothing is sent anywhere.

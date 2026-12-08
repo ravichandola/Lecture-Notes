@@ -17,7 +17,7 @@ Out of scope for Phase 1 (later phases): Knowledge Map, boss battles, recall com
 
 ## 1. Why: what is wrong today
 
-Code read: [xp.ts](../../src/ui/fx/xp.ts), [xp-store.ts](../../src/ui/fx/xp-store.ts), [xp-badge.tsx](../../src/ui/xp-badge.tsx), [review-schedule.ts](../../src/domain/review-schedule.ts), [revision.ts](../../src/features/study/revision.ts), call sites in [study.tsx](../../src/features/study/study.tsx), [panel.tsx](../../src/features/panel/panel.tsx), [panel-store.ts](../../src/features/panel/panel-store.ts), [player.tsx](../../src/features/player/player.tsx).
+Code read: `ui/fx/xp.ts` (since moved and replaced by `domain/gamification/`), [xp-store.ts](../../src/ui/fx/xp-store.ts), [xp-badge.tsx](../../src/ui/xp-badge.tsx), [review-schedule.ts](../../src/domain/review-schedule.ts), [revision.ts](../../src/features/study/revision.ts), call sites in [study.tsx](../../src/features/study/study.tsx), [panel.tsx](../../src/features/panel/panel.tsx), [panel-store.ts](../../src/features/panel/panel-store.ts), [player.tsx](../../src/features/player/player.tsx).
 
 | Problem | Today | Effect |
 | --- | --- | --- |
@@ -435,7 +435,7 @@ The panel and the player get no new UI in Phase 1 beyond the badge.
 
 ## 12. Testing
 
-Unit tests (`node --test`), replacing or extending [tests/xp.test.js](../../tests/xp.test.js):
+Unit tests (`node --test`), replacing the old `tests/xp.test.js`:
 
 | File | Covers |
 | --- | --- |
@@ -466,7 +466,7 @@ E2E (Playwright), extending the existing XP badge coverage:
 | 5 | ✅ Done: call-site fixes in `study.tsx` (`card` event after accepted rating, `weak-resolved`), see notes below | S |
 | 6 | ✅ Done: outcomes → moments (`presentOutcomes`, `outcome-copy.ts`), see notes below | S |
 | 7 | ✅ Done: badge + popover + Studio Today strip, see notes below | M |
-| 8 | Tests (§12), docs update in [10-lld-themes-fx-xp.md](../10-lld-themes-fx-xp.md) §10.5 | M |
+| 8 | ✅ Done: tests (§12), docs update in [10-lld-themes-fx-xp.md](../10-lld-themes-fx-xp.md) §10.5, see notes below | M |
 
 Each step is shippable on its own after step 2.
 
@@ -528,6 +528,11 @@ Each step is shippable on its own after step 2.
 - Studio Today strip (`features/study/today-strip.tsx`) above the tabs. Each quest is a button: `review-due` opens the Flashcards tab of the lecture and language with the most due cards, `resolve-weak` the one with the most open weak topics (new `ReviewLoad.mostDue` / `mostWeak`; `summarizeRevisions` now takes `{videoId, language, revision}` sources). Others open their tab in the current lecture (`quest-target.ts`, unit-tested).
 - Flashcards: under "Weak topics", a hint when motivation is on: "Rate a topic’s cards Good to fix it and earn XP. Mastered just hides it."
 - Tests: `tests/gamification-today.test.js`; the quests e2e also checks the badge rank, the strip and its shortcut, and the popover quests.
+
+**Step 8 notes:**
+
+- The unit tests in §12 were written with each step; this step adds the three E2E cases in `tests/e2e/gamification.e2e.test.js`: chest toast on the third quest (level-up first, at most two toasts), a rating refused because another tab took the last daily slot (no XP, no quest progress; checked to fail if `recordStudy` runs before the rating is accepted), and `motivation: false` (nothing written to `notestreamProgress2`, no badge, strip or hint).
+- Docs: [10.5](../10-lld-themes-fx-xp.md) rewritten for the v2 engine; `notestreamProgress2` added to [storage](../06-lld-storage.md) and the [architecture](../03-architecture-hld.md) diagram; [testing](../11-testing.md) lists the new suites.
 
 ---
 

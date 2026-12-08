@@ -160,7 +160,7 @@ flowchart LR
         HS[("handles<br/>key videoId → FileSystemFileHandle")]
     end
     subgraph CS["chrome.storage"]
-        SL["local: lectureNotesComfort,<br/>aiMode, notestreamProgress"]
+        SL["local: lectureNotesComfort,<br/>aiMode, notestreamProgress2"]
         SE["session: geminiKey"]
     end
     LSM["localStorage:<br/>lecture-notes-comfort (mirror),<br/>notestream-player-prefs"]
