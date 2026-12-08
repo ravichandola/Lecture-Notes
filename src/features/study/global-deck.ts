@@ -6,6 +6,7 @@ import {composeGlobalDeck, isNewCard, planDeckLoads} from '../../domain/global-r
 import type {GlobalCard, LectureDeck, ReviewSettings, ReviewSource} from '../../domain/global-review.ts';
 import type {Language} from '../../domain/languages.ts';
 import {readLectureParts, scanReviewSources} from '../../platform/storage/history.ts';
+import {loadReviewDay, loadReviewSettings} from '../../platform/storage/review-day.ts';
 import type {HistoryRecord} from '../../platform/storage/history.ts';
 import {buildLectureNotes} from '../library/library-data.ts';
 import {buildFlashcards, reviewedToday} from './revision.ts';
@@ -86,4 +87,10 @@ export async function loadGlobalDeck(settings: ReviewSettings, newIntroduced: nu
     lectures: new Set(cards.map(card => card.videoId)).size,
     minutes: Math.ceil(cards.length * SECONDS_PER_CARD / 60),
   };
+}
+
+/** Today's session with the stored settings and day log: what Review all, its header count and the badge show. */
+export async function loadTodaysDeck(now = Date.now()): Promise<GlobalDeck> {
+  const [settings, day] = await Promise.all([loadReviewSettings(), loadReviewDay(new Date(now))]);
+  return loadGlobalDeck(settings, day.newIntroduced, now);
 }

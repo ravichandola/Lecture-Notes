@@ -6,6 +6,8 @@ import {asList, asRecord} from '../../domain/validation.ts';
 import {summarizeReviewSources} from '../../domain/global-review.ts';
 import type {ReviewSource, ScanEntry} from '../../domain/global-review.ts';
 import {readChapters, readScreenshot} from './record-values.ts';
+import {extensionApi} from '../extension-api.ts';
+import {REVIEW_CHANGED_MESSAGE} from '../../domain/reminders.ts';
 import {summarizeRevisions} from '../../domain/gamification/review-load.ts';
 import type {ReviewLoad, RevisionSource} from '../../domain/gamification/types.ts';
 
@@ -75,6 +77,14 @@ export function notifyHistoryChange(type: HistoryChange, videoId: string) {
     // The data is already saved. A view can still refresh it from IndexedDB.
   } finally {
     channel?.close();
+  }
+  // Wakes the service worker so the toolbar badge follows. Removing screenshots cannot change the due count.
+  if (type !== 'frames-cleared') {
+    try {
+      extensionApi()?.runtime?.sendMessage?.({type: REVIEW_CHANGED_MESSAGE})?.catch?.(() => {});
+    } catch {
+      // No worker to tell, e.g. while the extension reloads; the hourly refresh catches up.
+    }
   }
 }
 

@@ -1,6 +1,6 @@
 # Plan: Global review queue + review reminders
 
-Status: **Phases A–B done** (Review all shipped; reminders not started) · Date: 2026-12-08 · Defaults in §8.1 confirmed by the owner
+Status: **Phases A–C done** (Review all and the toolbar badge shipped; notifications not started) · Date: 2026-12-08 · Defaults in §8.1 confirmed by the owner
 
 Goal: turn flashcard review from "open each lecture and review it" into **one daily session across every lecture**, and bring the learner back to it every day.
 
@@ -157,6 +157,8 @@ Card IDs come from note content. When a section is regenerated, some IDs change 
   - a repeating `chrome.alarms` alarm, `review-refresh`, every 60 min (so local midnight is picked up)
   - a `chrome.runtime.sendMessage({type: 'review-changed'})` sent by the pages after each rating. A `BroadcastChannel` message does **not** wake a sleeping service worker, and a runtime message does.
 - Setting: **Show due count on the toolbar icon**, on by default.
+- **As built:** the worker counts with `loadTodaysDeck()`, the same code as the Review all button, so the badge and the button always show the same number and orphan states (§3.7) are never counted. `dueExact` is not needed. The alarm is one-shot and rescheduled each time: within the hour, or 5 s after local midnight if sooner. Pages send `review-changed` from `notifyHistoryChange` (every change except `frames-cleared`), and the worker debounces it by 1.5 s. Code: [reminders.ts](../../src/domain/reminders.ts), [review-badge.ts](../../src/extension/review-badge.ts), [background.ts](../../src/extension/background.ts).
+- `reviewLoad()` still feeds the quests unchanged. Moving it onto `scanReviewSources()` is left for later, because it would change quest planning.
 
 ### 4.2 Daily notification (Phase D, opt-in)
 

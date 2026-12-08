@@ -1,6 +1,8 @@
 import {extensionApi} from '../extension-api.ts';
 import {REVIEW_DAY_KEY, REVIEW_SETTINGS_KEY, bumpReviewDay, normalizeReviewSettings, readReviewDay} from '../../domain/global-review.ts';
 import type {ReviewDayLog, ReviewSettings} from '../../domain/global-review.ts';
+import {REMINDER_SETTINGS_KEY, normalizeReminderSettings} from '../../domain/reminders.ts';
+import type {ReminderSettings} from '../../domain/reminders.ts';
 
 const LOCK = 'notestream-review-day';
 
@@ -26,6 +28,24 @@ export async function loadReviewSettings(): Promise<ReviewSettings> {
 
 export async function saveReviewSettings(settings: ReviewSettings): Promise<void> {
   await local()?.set({[REVIEW_SETTINGS_KEY]: normalizeReviewSettings(settings)});
+}
+
+export async function loadReminderSettings(): Promise<ReminderSettings> {
+  try {
+    const stored = await local()?.get(REMINDER_SETTINGS_KEY);
+    return normalizeReminderSettings(stored?.[REMINDER_SETTINGS_KEY]);
+  } catch {
+    return normalizeReminderSettings(undefined);
+  }
+}
+
+/** Saves the given reminder fields and keeps any others already stored. */
+export async function saveReminderSettings(patch: Partial<ReminderSettings>): Promise<void> {
+  const area = local();
+  if (!area) return;
+  const stored = (await area.get(REMINDER_SETTINGS_KEY))[REMINDER_SETTINGS_KEY];
+  const current = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+  await area.set({[REMINDER_SETTINGS_KEY]: {...current, ...normalizeReminderSettings({...current, ...patch})}});
 }
 
 export async function loadReviewDay(now = new Date()): Promise<ReviewDayLog> {

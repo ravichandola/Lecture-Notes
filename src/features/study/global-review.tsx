@@ -11,11 +11,11 @@ import type {CardSchedule, Rating} from '../../domain/review-schedule.ts';
 import {
   HISTORY_CHANNEL, changeRevision, isOwnHistoryChange, readFrameNear, readLectureParts, readRevision, scanReviewSources,
 } from '../../platform/storage/history.ts';
-import {loadReviewDay, loadReviewSettings, noteReviewed, saveReviewSettings} from '../../platform/storage/review-day.ts';
+import {loadReminderSettings, loadReviewSettings, noteReviewed, saveReminderSettings, saveReviewSettings} from '../../platform/storage/review-day.ts';
 import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {TimeLink} from '../notes/note-content.tsx';
 import {FlashcardCard} from './flashcards.tsx';
-import {loadGlobalDeck} from './global-deck.ts';
+import {loadTodaysDeck} from './global-deck.ts';
 import type {GlobalDeck, GlobalFlashcard} from './global-deck.ts';
 import {applyRating, cardKey, deferCard, dropLecture, lectureKey, sessionStats, startSession, syncLecture} from './review-session.ts';
 import type {ReviewSession} from './review-session.ts';
@@ -25,10 +25,7 @@ import {StudioIcon} from './studio-art.tsx';
 
 type Summary = Pick<GlobalDeck, 'lectures' | 'minutes'> & {count: number};
 
-async function loadToday() {
-  const [settings, day] = await Promise.all([loadReviewSettings(), loadReviewDay()]);
-  return loadGlobalDeck(settings, day.newIntroduced);
-}
+const loadToday = () => loadTodaysDeck();
 
 const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
 const languageLabel = (language: string) => isSupportedLanguage(language) ? LANGUAGES[language].label : language;
@@ -63,8 +60,16 @@ export function useGlobalReviewSummary(version: number): Summary | null {
 /** Daily review size, shown in Studio settings. Saves on change and then calls `onSaved`. */
 export function ReviewSettingsFields({onSaved}: {onSaved: () => void}) {
   const [settings, setSettings] = useState<ReviewSettings | null>(null);
-  useEffect(() => { void loadReviewSettings().then(setSettings); }, []);
-  if (!settings) return null;
+  const [badge, setBadge] = useState<boolean | null>(null);
+  useEffect(() => {
+    void loadReviewSettings().then(setSettings);
+    void loadReminderSettings().then(value => setBadge(value.badge));
+  }, []);
+  if (!settings || badge === null) return null;
+  async function updateBadge(next: boolean) {
+    setBadge(next);
+    await saveReminderSettings({badge: next});
+  }
   async function update(patch: Partial<ReviewSettings>) {
     const next = {...settings!, ...patch};
     setSettings(next);
@@ -92,6 +97,10 @@ export function ReviewSettingsFields({onSaved}: {onSaved: () => void}) {
       <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm">
         <input id="review-interleave" type="checkbox" checked={settings.interleave}
           onChange={event => void update({interleave: event.currentTarget.checked})} /> Mix lectures
+      </label>
+      <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm">
+        <input id="review-badge" type="checkbox" checked={badge}
+          onChange={event => void updateBadge(event.currentTarget.checked)} /> Show due count on the toolbar icon
       </label>
     </div>
   </div>;

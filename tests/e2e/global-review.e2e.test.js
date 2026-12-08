@@ -129,3 +129,43 @@ test('Review all respects the new-card setting and drops cards rated in another 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('The toolbar badge shows the Review all count and follows ratings and the setting', { timeout: 45000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ln-global-review-badge-'));
+  const context = await launchExtension(dir);
+  try {
+    await context.route(/^https?:/, route => route.abort());
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const badge = () => worker.evaluate(() => chrome.action.getBadgeText({}));
+    const waitForBadge = async (text, message) => {
+      const deadline = Date.now() + 10000;
+      while (await badge() !== text) {
+        if (Date.now() > deadline) assert.fail(`${message}: badge is "${await badge()}", expected "${text}"`);
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    };
+    assert.ok(await worker.evaluate(async () => !!await chrome.alarms.get('review-refresh')), 'the refresh alarm is scheduled');
+
+    const page = await context.newPage();
+    await page.goto(new URL('/study.html', worker.url()).href);
+    await seed(page);
+    // Pages announce saved study data with this message; seeding writes directly, so send it here.
+    await page.evaluate(() => chrome.runtime.sendMessage({ type: 'review-changed' }).catch(() => {}));
+    await waitForBadge('2', 'one due review and one new card');
+
+    await page.goto(new URL('/study.html?mode=review', worker.url()).href);
+    await page.locator('.flashcard [data-lecture="maps"]').waitFor();
+    await answer(page, 'Index', '3');
+    await waitForBadge('1', 'a rating lowers the count');
+
+    await page.getByRole('button', { name: 'Study Studio settings' }).click();
+    await page.locator('#review-badge').uncheck();
+    await waitForBadge('', 'turned off in settings');
+    assert.deepEqual(await page.evaluate(async () => (await chrome.storage.local.get('notestreamReminders')).notestreamReminders), { badge: false });
+    await page.locator('#review-badge').check();
+    await waitForBadge('1', 'turned back on');
+  } finally {
+    await context.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
