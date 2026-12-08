@@ -38,3 +38,15 @@ export const MAX_FREEZES = 2;
 export const REPAIR_REVIEWS = 20;
 export const REPAIR_MIN_STREAK = 3;
 export const REPAIR_WINDOW_DAYS = 1;
+
+/** Daily quests. */
+export const QUEST = {
+  dueMin: 3,            // at least this many due cards → "clear due cards"
+  dueMax: 30,           // target cap for "clear due cards"
+  reviewAny: 10,
+  newCards: 5,
+  notes: 5,
+  quizPassRatio: 0.6,
+  xp: 15,               // per completed quest
+  chestXp: 30,          // all three done
+} as const;

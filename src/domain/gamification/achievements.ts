@@ -25,6 +25,7 @@ export const ACHIEVEMENTS = {
   'streak-30': {title: 'Month of memory', detail: 'Met your daily goal 30 days in a row', earned: s => s.streak.current >= 30},
   'saved-by-freeze': {title: 'Saved by a freeze', detail: 'A streak freeze covered a missed day', earned: s => s.counters.freezeSaves >= 1},
   'comeback': {title: 'Comeback', detail: 'Repaired a broken streak', earned: s => s.counters.repairs >= 1},
+  'perfect-day': {title: 'Perfect day', detail: 'Finished all three daily quests', earned: s => s.counters.perfectDays >= 1},
   'rank-scholar': {title: 'Scholar', detail: 'Reached the Scholar rank', earned: s => rankIndex(s.mastery) >= 3},
 } satisfies Record<string, AchievementRule>;
 

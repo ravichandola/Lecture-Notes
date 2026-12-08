@@ -72,7 +72,7 @@ function quests(value: unknown): ProgressState['quests'] {
     return [{id: q!.id as QuestSlot, kind: q!.kind as QuestKind, target: Math.max(1, num(q!.target)),
       progress: num(q!.progress), doneAt: typeof q!.doneAt === 'number' ? q!.doneAt : null}];
   });
-  return {day: day(raw?.day) ?? '', items, chestClaimed: raw?.chestClaimed === true};
+  return {day: day(raw?.day) ?? '', items, chestClaimed: raw?.chestClaimed === true, planned: raw?.planned === true};
 }
 
 function fromV2(raw: Raw): ProgressState {

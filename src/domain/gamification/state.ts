@@ -4,7 +4,7 @@ import type {DayLog, DaySummary, ProgressState} from './types.ts';
 
 export function emptyDay(day = ''): DayLog {
   return {day, cardXp: 0, reviews: 0, newCards: 0, recalls: 0, quizzes: 0, milestones: 0, notes: 0, weakResolved: 0,
-    masteryGained: 0, dueAtStart: 0, goalMet: false};
+    masteryGained: 0, dueAtStart: 0, knownCards: 0, goalMet: false};
 }
 
 export function emptyProgress(): ProgressState {
@@ -14,7 +14,7 @@ export function emptyProgress(): ProgressState {
     counters: {lectures: 0, notes: 0, quizzes: 0, cards: 0, recalls: 0, weakResolved: 0, deepCards: 0,
       questsDone: 0, perfectDays: 0, repairs: 0, freezeSaves: 0},
     today: emptyDay(),
-    quests: {day: '', items: [], chestClaimed: false},
+    quests: {day: '', items: [], chestClaimed: false, planned: false},
     days: [],
     achievements: {},
     seen: [],

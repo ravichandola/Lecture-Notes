@@ -1,7 +1,8 @@
 import {useEffect, useState} from 'react';
 import {extensionApi} from '../../platform/extension-api.ts';
 import {normalizePrefs} from '../reading-prefs.ts';
-import {ACHIEVEMENTS, PROGRESS_VERSION, award, emptyProgress, migrateV1, normalizeProgress, storedVersion} from '../../domain/gamification/index.ts';
+import {ACHIEVEMENTS, PROGRESS_VERSION, award, emptyProgress, migrateV1, needsPlanning, normalizeProgress, planDay, storedVersion} from '../../domain/gamification/index.ts';
+import {reviewLoad} from '../../platform/storage/history.ts';
 import type {AwardResult, Outcome, ProgressState, StudyEvent} from '../../domain/gamification/index.ts';
 import {announceMoment} from './moments.ts';
 
@@ -29,6 +30,13 @@ function readProgress(stored: Record<string, unknown>): {state: ProgressState; w
   return {state: normalizeProgress(value), writable: true, migrated: false};
 }
 
+/** Plans today (quests, due load, one-time mastery backfill) when needed. Reads IndexedDB only then. */
+async function planned(state: ProgressState): Promise<ProgressState> {
+  if (!needsPlanning(state)) return state;
+  const load = await reviewLoad().catch(() => null);
+  return planDay(state, load);
+}
+
 function lock<T>(run: () => Promise<T>): Promise<T> {
   const locks = (globalThis.navigator as Navigator | undefined)?.locks;
   return locks ? locks.request(LOCK, run) as Promise<T> : run();
@@ -54,16 +62,38 @@ export async function recordStudy(event: StudyEvent): Promise<AwardResult | null
     const result = await lock(async () => {
       const stored = await area.get([XP_STORAGE_KEY, LEGACY_XP_STORAGE_KEY, PREFS_KEY]);
       if (!normalizePrefs(stored[PREFS_KEY]).motivation) return null;
-      const {state, writable, migrated} = readProgress(stored);
-      if (!writable) return null;
+      const read = readProgress(stored);
+      if (!read.writable) return null;
+      const state = await planned(read.state);
       const result = award(state, event);
-      if (result.state !== state || migrated) await area.set({[XP_STORAGE_KEY]: result.state});
+      if (result.state !== read.state || read.migrated) await area.set({[XP_STORAGE_KEY]: result.state});
       return result;
     });
     if (result) presentOutcomes(result.outcomes);
     return result;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Plans today's quests ahead of the first study action, so the badge shows them as soon as a page opens.
+ * Safe to call from every page on load: it does nothing once the day is planned.
+ */
+export async function ensureToday(): Promise<void> {
+  const area = local();
+  if (!area) return;
+  try {
+    await lock(async () => {
+      const stored = await area.get([XP_STORAGE_KEY, LEGACY_XP_STORAGE_KEY, PREFS_KEY]);
+      if (!normalizePrefs(stored[PREFS_KEY]).motivation) return;
+      const read = readProgress(stored);
+      if (!read.writable) return;
+      const state = await planned(read.state);
+      if (state !== read.state || read.migrated) await area.set({[XP_STORAGE_KEY]: state});
+    });
+  } catch {
+    // Progress is optional polish; a failed plan is retried by the next call or study action.
   }
 }
 

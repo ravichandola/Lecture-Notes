@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useReadingComfort} from './theme.ts';
 import {ACHIEVEMENT_IDS, ACHIEVEMENTS, currentStreak, levelProgress} from '../domain/gamification/index.ts';
-import {resetProgress, useProgress} from './fx/xp-store.ts';
+import {ensureToday, resetProgress, useProgress} from './fx/xp-store.ts';
 
 /**
  * Compact level chip for the page header, with a mini XP bar; opens a small card with streak and
@@ -15,6 +15,8 @@ export function XpBadge({comfort}: {comfort: ReturnType<typeof useReadingComfort
   const wrap = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<{top: number; right: number} | null>(null);
+  // Every page shows the badge, so this is where today's quests get planned (a no-op once planned).
+  useEffect(() => { if (comfort.prefs.motivation) void ensureToday(); }, [comfort.prefs.motivation]);
   useEffect(() => {
     if (!open) return;
     // The card is portalled to <body> so headers with their own stacking context cannot clip it.

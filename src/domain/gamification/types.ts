@@ -33,6 +33,8 @@ export interface DayLog {
   masteryGained: number;
   /** Due cards when the day was planned (set by quest planning). */
   dueAtStart: number;
+  /** Cards with a stored review state when the day was planned; 0 means the learner has no cards yet. */
+  knownCards: number;
   goalMet: boolean;
 }
 
@@ -47,6 +49,19 @@ export interface Quest {
   target: number;
   progress: number;
   doneAt: number | null;
+}
+
+/** Snapshot of the learner's review load, read from storage when a day is planned. */
+export interface ReviewLoad {
+  /** Stored card states due now and not reviewed today. New cards have no state and are not counted. */
+  dueCards: number;
+  /** Cards with any stored review state. */
+  reviewedCards: number;
+  /** Unresolved weak topics with at least one miss. */
+  openWeakTopics: number;
+  lectures: number;
+  /** Cards per Leitner box 1–5. */
+  boxCounts: [number, number, number, number, number];
 }
 
 export interface StreakState {
@@ -85,7 +100,8 @@ export interface ProgressState {
   streak: StreakState;
   counters: Counters;
   today: DayLog;
-  quests: {day: string; items: Quest[]; chestClaimed: boolean};
+  /** `planned` is false when the day was planned without a review load (storage failed); it may be re-planned. */
+  quests: {day: string; items: Quest[]; chestClaimed: boolean; planned: boolean};
   /** Last MAX_DAYS day summaries, oldest first. */
   days: DaySummary[];
   achievements: Partial<Record<AchievementId, number>>;

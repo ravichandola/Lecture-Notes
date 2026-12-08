@@ -80,7 +80,7 @@ test('day log counts the day and rolls into the bounded history', () => {
     {type: 'quiz', videoId: 'v', language: 'hindi', key: 'k', correct: 1, total: 2},
     {type: 'milestone', videoId: 'v', milestone: 50}, {type: 'notes', videoId: 'v', language: 'hindi', sectionId: 0}]);
   assert.deepEqual({...s.today, cardXp: undefined}, {day: '2026-12-01', cardXp: undefined, reviews: 3, newCards: 1,
-    recalls: 2, quizzes: 1, milestones: 1, notes: 1, weakResolved: 0, masteryGained: 1 + 4 + 3, dueAtStart: 0, goalMet: true}, 'the quiz met the goal');
+    recalls: 2, quizzes: 1, milestones: 1, notes: 1, weakResolved: 0, masteryGained: 1 + 4 + 3, dueAtStart: 0, knownCards: 0, goalMet: true}, 'the quiz met the goal');
   s = award(s, card('a', 'good', inBox(1)), day(2)).state;
   assert.equal(s.today.day, '2026-12-02');
   assert.deepEqual(s.days, [{day: '2026-12-01', reviews: 3, recalls: 2, masteryGained: 8, goalMet: true}]);

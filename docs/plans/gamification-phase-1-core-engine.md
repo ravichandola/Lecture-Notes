@@ -462,7 +462,7 @@ E2E (Playwright), extending the existing XP badge coverage:
 | 1 | ✅ Done: `xp.ts` moved to `domain/gamification/` (behind `index.ts`), imports updated, test renamed `gamification-xp.test.js` | S |
 | 2 | ✅ Done: types, rules, `boxes.ts`, new `award()` with XP + mastery + dedupe; migration to `notestreamProgress2` (see notes below) | M |
 | 3 | ✅ Done: daily goal and streak v2 (freeze, repair), see notes below | M |
-| 4 | `reviewLoad()` + `planQuests` + `progressQuests` + `ensureToday()` + backfill | M |
+| 4 | ✅ Done: `reviewLoad()` + `planQuests` + `progressQuests` + `ensureToday()` + backfill, see notes below | M |
 | 5 | Call-site fixes in `study.tsx` (`card` event after accepted rating, `weak-resolved`) | S |
 | 6 | Outcomes → moments (`presentOutcomes`, `outcome-copy.ts`) | S |
 | 7 | Badge + popover + Studio Today strip | M |
@@ -488,7 +488,19 @@ Each step is shippable on its own after step 2.
 - A freeze is spent only if there are enough to cover every missed day; otherwise none are spent and the streak breaks.
 - `streak-broken` is reported for any lost streak; a repair offer is stored only for streaks of 3+ days.
 - New counter `freezeSaves`; achievements added: `streak-30`, `saved-by-freeze`, `comeback`. `streak-3` / `streak-7` copy now says "met your daily goal".
-- Behaviour change for existing users: one card review or a milestone no longer keeps the streak once they have cards. Steps 3 and 4 can be built in parallel.
+- Behaviour change for existing users: one card review or a milestone no longer keeps the streak once they have cards.
+
+**Step 4 notes:**
+
+- Counting is a pure function, `summarizeRevisions()` in `domain/gamification/review-load.ts`; `platform/storage/history.ts` `reviewLoad()` only walks keys (`openKeyCursor`) and reads `revision:*` values.
+- `planDay(state, load)` in `quests.ts` rolls the day, plans quests, sets `today.dueAtStart` and the new `today.knownCards`, and runs the one-time backfill (`mastery = max(current, backfill)`). `needsPlanning()` tells the store when to read IndexedDB, so storage is read at most on the first event of a day (or while a failed plan can still be redone).
+- Onboarding now also needs `today.knownCards === 0` (cards stored in IndexedDB but never rated with this engine end onboarding). This replaces `snapshot.reviewedCards` in §6.4.
+- `quests.planned` (new field) marks a day planned from a real load. A day planned without one is re-planned only while no quest has progress.
+- `ensureToday()` is called from `XpBadge` on mount, because every page (panel, player, Studio) renders the badge.
+- Quest and chest XP is part of the event's `xp` outcome; `quest-complete` and `chest` outcomes follow it. New achievement: `perfect-day`.
+- A day opened without study is still archived into `days` (all zeros): "opened but did not study" is retention data.
+- **Not yet reachable:** the `resolve-weak` quest needs the `weak-resolved` event, which `study.tsx` starts sending in step 5.
+- E2E: `tests/e2e/gamification.e2e.test.js` seeds two lectures in IndexedDB and checks quests, due count and backfill; `theme-moments` now expects 50 XP (the `watch` quest adds 15). Steps 3 and 4 can be built in parallel.
 
 ---
 

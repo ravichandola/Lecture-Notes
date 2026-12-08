@@ -10,14 +10,15 @@ import type {Counters, DayLog, Outcome, StreakState} from './types.ts';
 
 /**
  * The goal is met by 10 reviews, by clearing every card due at the start of the day, or by a graded quiz.
- * A learner with no cards at all has nothing to recall yet, so any study counts until their first card.
+ * A learner with no cards at all (none rated here, none stored) has nothing to recall yet, so any study counts
+ * until their first card.
  */
 export function isGoalMet(log: DayLog, counters: Counters) {
   if (log.reviews >= GOAL_REVIEWS) return true;
   if (log.dueAtStart >= 1 && log.reviews >= log.dueAtStart) return true;
   if (log.quizzes >= GOAL_QUIZZES) return true;
   const studied = log.reviews + log.quizzes + log.milestones + log.notes + log.weakResolved > 0;
-  return counters.cards === 0 && studied;
+  return counters.cards === 0 && log.knownCards === 0 && studied;
 }
 
 /** Reviews still needed today for the goal, for the UI ("6 more cards"). */

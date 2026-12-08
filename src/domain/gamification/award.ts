@@ -5,6 +5,7 @@ import {eventKey} from './keys.ts';
 import {levelFor} from './levels.ts';
 import {rankFor, rankIndex} from './ranks.ts';
 import {CARD_XP_PER_DAY, MASTERY_PER_QUIZ_CORRECT, MASTERY_WEAK_RESOLVED, MAX_SEEN, XP} from './rules.ts';
+import {progressQuests} from './quests.ts';
 import {rollDay} from './state.ts';
 import {applyGoalMet, applyRepair, isGoalMet} from './streak.ts';
 import type {AwardResult, Outcome, ProgressState, StudyEvent} from './types.ts';
@@ -74,12 +75,16 @@ export function award(previous: ProgressState, input: StudyEvent, now = new Date
       break;
   }
 
+  const quests = progressQuests(state, event, today, now.getTime());
+  xp += quests.xp;
+
   const outcomes: Outcome[] = [];
   state.xp = previous.xp + xp;
   state.mastery = previous.mastery + mastery;
   log.masteryGained += mastery;
   if (xp) outcomes.push({kind: 'xp', amount: xp});
   if (mastery) outcomes.push({kind: 'mastery', amount: mastery});
+  outcomes.push(...quests.outcomes);
 
   if (!log.goalMet && isGoalMet(log, counters)) {
     log.goalMet = true;

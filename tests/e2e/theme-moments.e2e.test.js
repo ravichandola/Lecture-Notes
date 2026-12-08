@@ -103,9 +103,9 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
       const probe = document.createElement('span'); probe.style.color = hex; document.body.append(probe);
       const value = getComputedStyle(probe).color; probe.remove(); return value;
     }, accent));
-    // XP: three milestones (3 × 5) and the finish (20) = 35 XP, still level 1, plus the first-finish achievement.
-    await player.locator('#xp-badge', { hasText: 'Lv 1' }).waitFor({ timeout: 5000 });
-    assert.match(await player.locator('#xp-badge').getAttribute('aria-label'), /Level 1, 35 of 50 XP.*1-day streak/);
+    // XP: three milestones (3 × 5), the finish (20) and the "watch" quest (15) = 50 XP → level 2, plus the first-finish achievement.
+    await player.locator('#xp-badge', { hasText: 'Lv 2' }).waitFor({ timeout: 5000 });
+    assert.match(await player.locator('#xp-badge').getAttribute('aria-label'), /Level 2, 0 of 150 XP.*1-day streak/);
     await player.waitForTimeout(1300);
     await player.screenshot({ path: 'output/theme-moments-end-screen.png' });
     await player.locator('#xp-badge').click();
@@ -116,7 +116,7 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
     const [study] = await Promise.all([context.waitForEvent('page'), studyButton.click()]);
     await study.waitForLoadState('domcontentloaded');
     assert.match(study.url(), /study\.html\?video=local%3A[^&]+&tab=notes/);
-    await study.locator('#xp-badge', { hasText: 'Lv 1' }).waitFor({ timeout: 5000 });
+    await study.locator('#xp-badge', { hasText: 'Lv 2' }).waitFor({ timeout: 5000 });
     await study.close();
 
     // Motivation off: a fresh viewing celebrates nothing.
@@ -130,7 +130,11 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
     assert.equal(await player.evaluate(() => window.__toasts), 0);
     assert.equal(await player.locator('#xp-badge').count(), 0, 'XP is hidden with the motivational extras');
     const stored = await player.evaluate(async () => (await chrome.storage.local.get('notestreamProgress2')).notestreamProgress2);
-    assert.equal(stored.xp, 35, 'no XP was earned while hidden');
+    assert.equal(stored.xp, 50, 'no XP was earned while hidden');
+    assert.equal(stored.quests.planned, true, 'quests were planned from the IndexedDB review load');
+    assert.equal(stored.quests.items[0].kind, 'watch', 'no cards yet: the recall slot asks to watch');
+    assert.ok(stored.quests.items[0].doneAt, 'watching completed it');
+    assert.equal(stored.backfilled, true);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
