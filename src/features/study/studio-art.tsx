@@ -19,36 +19,3 @@ export function StudioIcon({ name, size = 20 }: { name: StudioIconName; size?: n
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
-
-export function StudyIllustration() {
-  return <svg className="studio-illustration" viewBox="0 0 200 130" fill="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="studio-art-bg" x2="200" y2="130" gradientUnits="userSpaceOnUse"><stop stopColor="#E9D9FF" /><stop offset="1" stopColor="#D7B8FA" /></linearGradient>
-      <linearGradient id="studio-art-book" x1="44" y1="90" x2="151" y2="115" gradientUnits="userSpaceOnUse"><stop stopColor="#8C46F4" /><stop offset="1" stopColor="#5825B9" /></linearGradient>
-      <linearGradient id="studio-art-cap" x1="58" y1="45" x2="140" y2="75" gradientUnits="userSpaceOnUse"><stop stopColor="#9958F0" /><stop offset="1" stopColor="#5720AC" /></linearGradient>
-      <filter id="studio-art-shadow" x="-30%" y="-50%" width="160%" height="200%"><feGaussianBlur stdDeviation="4" /></filter>
-    </defs>
-    <rect width="200" height="130" rx="18" fill="url(#studio-art-bg)" />
-    <circle cx="31" cy="25" r="29" fill="white" opacity=".12" />
-    <circle cx="185" cy="127" r="50" fill="white" opacity=".13" />
-    <ellipse cx="103" cy="111" rx="62" ry="8" fill="#6625B9" opacity=".24" filter="url(#studio-art-shadow)" />
-    <path d="m47 86 67-12 40 16-64 16-43-9c-7-2-7-9 0-11Z" fill="#5821AA" />
-    <path d="m48 90 42 10 62-13v18l-62 15-42-11c-10-3-10-16 0-19Z" fill="url(#studio-art-book)" />
-    <path d="m49 93 41 10 59-13v11l-59 14-41-10c-5-2-5-10 0-12Z" fill="#FCF8FF" />
-    <path d="m91 107 53-12m-53 16 53-12" stroke="#DFD2F2" strokeWidth="1.5" />
-    <path d="m117 108 11-3 5 19-8-3-6 5Z" fill="#D5EA65" />
-    <path d="m55 72 58-11 37 13-59 14-36-9c-5-1-5-6 0-7Z" fill="#A373E5" />
-    <path d="m57 77 34 8 56-12v9L91 95l-34-8Z" fill="#FFF9FF" />
-    <path d="m55 85 36 9 59-14v5L91 99l-36-9Z" fill="#7B38D5" />
-    <path d="M70 54v21c17 10 39 9 58-1V53Z" fill="#5825A1" />
-    <path d="M70 54v21c8 5 17 7 27 7V55Z" fill="#7134BD" />
-    <path d="m40 48 62-24 62 22-62 25Z" fill="url(#studio-art-cap)" />
-    <path d="m40 48 62 23 62-25v5l-62 25-62-23Z" fill="#5922A6" />
-    <path d="m103 48 32 9v24" stroke="#C8A1F8" strokeWidth="2.5" strokeLinecap="round" />
-    <ellipse cx="103" cy="48" rx="5" ry="2.5" fill="#4C218D" />
-    <path d="m135 79-4 12h8Z" fill="#D9ED77" />
-    <path d="m157 20 2-8m8 15 6-6m-4 16 8-1" stroke="#FAFFE2" strokeWidth="5" strokeLinecap="round" />
-    <path d="m157 20 2-8m8 15 6-6m-4 16 8-1" stroke="#DAEB70" strokeWidth="2" strokeLinecap="round" />
-    <path d="m25 76 2 4 4 2-4 2-2 4-2-4-4-2 4-2Z" fill="#FFF9FF" opacity=".8" />
-  </svg>;
-}

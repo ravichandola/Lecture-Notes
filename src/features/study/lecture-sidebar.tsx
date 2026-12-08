@@ -15,7 +15,7 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose 
   const [sort, setSort] = useState('title');
   const filtered = useMemo(() => filterAndSortLectures(lectures, query, sort), [lectures, query, sort]);
   return <aside id="studio-library" className="studio-library" aria-label="Lecture Library">
-    <div className="studio-library-heading"><div><span className="studio-eyebrow">YOUR LEARNING SHELF</span><h2>Lecture Library <span>{lectures.length}</span></h2></div>
+    <div className="studio-library-heading"><h2>Lecture Library <span>{lectures.length}</span></h2>
       <button type="button" className="studio-library-close" aria-label="Close lecture library" onClick={onClose}><StudioIcon name="close" size={17} /></button>
     </div>
     <label className="sr-only" htmlFor="studio-library-search">Search lectures, notes and terms</label>

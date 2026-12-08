@@ -42,6 +42,8 @@ export function XpBadge({comfort}: {comfort: ReturnType<typeof useReadingComfort
   if (!comfort.prefs.motivation) return null;
   const {level, into, span, ratio} = levelProgress(xp.xp);
   const streak = currentStreak(xp);
+  // A brand-new learner has nothing to show yet; an empty "Lv 1" bar just looks broken.
+  if (xp.xp === 0 && !streak) return null;
   const label = `Level ${level}, ${into} of ${span} XP to the next level` + (streak ? `, ${streak}-day streak` : '');
   return <div ref={wrap} className="xp-badge tw:relative">
     <button type="button" id="xp-badge" aria-expanded={open} aria-controls="xp-card" aria-label={label} title={label}

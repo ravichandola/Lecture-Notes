@@ -30,7 +30,7 @@ import {XpBadge} from '../../ui/xp-badge.tsx';
 import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {quizKey} from '../../ui/fx/xp.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
-import { StudyIllustration, StudioIcon } from './studio-art.tsx';
+import { StudioIcon } from './studio-art.tsx';
 import type { StudioIconName } from './studio-art.tsx';
 import { downloadFile } from '../../platform/download.ts';
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -815,8 +815,6 @@ function StudyApp() {
     <div className={libraryOpen ? 'studio-shell' : 'studio-shell is-library-collapsed'}>
       {libraryOpen && <LectureSidebar lectures={lectures} videoId={videoId} onSelect={id => void selectLecture(id)} onManage={() => setManagerOpen(true)} onClose={() => setLibraryOpen(false)} />}
       <main className="library-main studio-main">
-      <div className="studio-intro"><span className="studio-eyebrow">A LITTLE CURIOSITY. A LOT OF CLARITY.</span><span className="studio-intro-note">Make this lecture yours <StudioIcon name="sparkles" size={16} /></span></div>
-
       {loadError && <div className="studio-load-error" role="alert"><p>{loadError}</p><button type="button" onClick={() => void loadLecturesAndActive(videoId, language)}>Try again</button></div>}
       {loading ? <div className="empty"><h3>Loading study workspace…</h3></div> : !lectures.length ? <div className="empty">
         <span className="empty-mark" aria-hidden="true"><i /><i /></span>
@@ -824,9 +822,7 @@ function StudyApp() {
         <p>Open a YouTube or Udemy lecture and launch NoteStream in the side panel first.</p>
       </div> : <>
         <section className="study-context-bar" aria-label="Lecture and language selector">
-          <div className="studio-lecture-art"><StudyIllustration /></div>
           <div className="study-select-group study-select-lecture">
-            <span className="studio-eyebrow">YOU’RE LEARNING</span>
             <h2 className="studio-lecture-title">{lectures.find(item => item.videoId === videoId)?.title || videoId}</h2>
             <button id="study-lecture" className="studio-change-lecture" type="button" value={videoId} aria-controls="studio-library" aria-expanded={libraryOpen}
               onClick={() => { setLibraryOpen(true); requestAnimationFrame(() => document.getElementById('studio-library-search')?.focus()); }}>

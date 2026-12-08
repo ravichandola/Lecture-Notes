@@ -62,7 +62,7 @@
   width: 36px;
   height: 36px;
   padding: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -120,7 +120,7 @@
   padding: 46px 28px 36px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--card-shadow);
   transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
@@ -129,7 +129,7 @@
   content: '';
   position: absolute;
   inset: 10px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1.5px dashed transparent;
   pointer-events: none;
   transition: border-color 180ms ease;
@@ -178,7 +178,7 @@
 .player-hero-ring {
   position: absolute;
   inset: 2px;
-  border-radius: 22px;
+  border-radius: var(--radius-lg);
   border: 2px solid rgba(139, 92, 246, 0.45);
   pointer-events: none;
   animation: player-ring-pulse 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
@@ -192,7 +192,7 @@
   position: relative;
   width: 60px;
   height: 60px;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   display: grid;
   place-items: center;
   background: linear-gradient(135deg, #8b5cf6, #5b21b6);
@@ -212,7 +212,7 @@
   display: block;
   width: 4px;
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: linear-gradient(to top, #7c3aed, #a78bfa, #5eead4);
   transform-origin: center;
   animation: player-eq-dance 1.3s ease-in-out infinite;
@@ -257,7 +257,7 @@
 .player-dropzone h2 {
   position: relative;
   margin: 0;
-  font-size: 1.6rem;
+  font-size: var(--text-2xl);
   letter-spacing: -0.025em;
 }
 
@@ -274,7 +274,7 @@
   margin: 0;
   max-width: 560px;
   color: var(--muted);
-  font-size: 0.94rem;
+  font-size: var(--text-base);
   line-height: 1.55;
 }
 
@@ -290,11 +290,11 @@
 
 .player-hero-chips span {
   padding: 4px 11px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid var(--line);
   background: var(--surface-subtle);
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   animation: player-chip-wave 3.4s ease-in-out infinite;
   transition: transform 160ms ease, border-color 160ms ease, color 160ms ease;
@@ -333,8 +333,8 @@
   overflow: hidden;
   min-height: 42px;
   padding: 0 22px;
-  border-radius: 12px;
-  font-size: 0.92rem;
+  border-radius: var(--radius-md);
+  font-size: var(--text-base);
   font-weight: 650;
   box-shadow: 0 10px 24px rgba(93, 48, 229, 0.28);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease, filter 150ms ease;
@@ -359,8 +359,8 @@
 .player-ghost-btn {
   min-height: 42px;
   padding: 0 16px;
-  border-radius: 12px;
-  font-size: 0.88rem;
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
@@ -377,7 +377,7 @@
 
 .player-drop-hint {
   position: relative;
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   color: var(--muted);
   opacity: 0.8;
 }
@@ -390,7 +390,7 @@
   width: min(420px, 100%);
   padding: 14px 18px;
   border: 1px solid var(--line, rgba(92, 50, 223, 0.2));
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--surface-subtle);
   text-align: center;
 }
@@ -408,7 +408,7 @@
 }
 
 .player-conversion span {
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 
@@ -562,11 +562,11 @@
 }
 
 .player-cc-overlay.is-small span {
-  font-size: 0.85rem;
+  font-size: var(--text-md);
 }
 
 .player-cc-overlay.is-large span {
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
 }
 
 .player-playlist-nav {
@@ -603,14 +603,14 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgba(18, 16, 26, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: #f4f2ff;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.2);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   line-height: 1.25;
 }
 
@@ -646,7 +646,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: rgba(255, 255, 255, 0.92);
   transition: background-color 120ms ease, color 120ms ease;
 }
@@ -685,7 +685,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   color: rgba(255, 255, 255, 0.65);
   font-variant-numeric: tabular-nums;
 }
@@ -708,7 +708,7 @@
   width: 32px;
   height: 18px;
   padding: 2px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.24);
   transition: background-color 150ms ease;
   flex-shrink: 0;
@@ -737,7 +737,7 @@
   gap: 6px;
   padding: 8px 8px;
   font-weight: 650;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   color: #ffffff;
 }
 
@@ -745,7 +745,7 @@
   justify-content: flex-start;
   gap: 8px;
   padding: 7px 10px;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
 }
 
 .player-gear-option.is-active {
@@ -788,7 +788,7 @@
   align-items: flex-start;
   gap: 2px;
   padding: 7px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.08);
   transition: background-color 120ms ease;
 }
@@ -806,12 +806,12 @@
 }
 
 .player-ab-label {
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   color: rgba(255, 255, 255, 0.65);
 }
 
 .player-ab-time {
-  font-size: 0.84rem;
+  font-size: var(--text-md);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
@@ -820,8 +820,8 @@
 .player-ab-clear {
   align-self: center;
   padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 0.74rem;
+  border-radius: var(--radius-xs);
+  font-size: var(--text-xs);
   color: rgba(255, 255, 255, 0.68);
 }
 
@@ -844,17 +844,17 @@
 
 .player-recent-head h3 {
   margin: 0;
-  font-size: 1.02rem;
+  font-size: var(--text-lg);
   font-weight: 700;
   color: var(--ink);
 }
 
 .player-recent-count {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--lavender);
   color: var(--purple);
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
@@ -867,7 +867,7 @@
 .player-recent-card {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
@@ -918,7 +918,7 @@
   min-height: 0;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -956,7 +956,7 @@
 .player-recent-play {
   width: 28px;
   height: 28px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
   background: var(--lavender);
@@ -973,10 +973,10 @@
 
 .player-recent-mode {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--surface-subtle);
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -987,14 +987,14 @@
 
 .player-recent-pct {
   margin-left: auto;
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   color: var(--purple);
   font-variant-numeric: tabular-nums;
 }
 
 .player-recent-title {
-  font-size: 0.96rem;
+  font-size: var(--text-base);
   font-weight: 650;
   line-height: 1.3;
   overflow: hidden;
@@ -1003,7 +1003,7 @@
 }
 
 .player-recent-meta {
-  font-size: 0.79rem;
+  font-size: var(--text-sm);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1027,10 +1027,10 @@
 .player-cc-overlay span {
   display: inline-block;
   padding: 6px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(10, 9, 16, 0.8);
   color: #fff;
-  font-size: 1rem;
+  font-size: var(--text-lg);
   line-height: 1.45;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
@@ -1094,7 +1094,7 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-size: 0.92rem;
+  font-size: var(--text-base);
   font-weight: 700;
   color: var(--ink);
 }
@@ -1104,7 +1104,7 @@
   height: 30px;
   min-height: 0;
   padding: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1172,11 +1172,11 @@
   justify-content: center;
   gap: 5px;
   padding: 6px 8px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
-  font-size: 0.79rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -1208,10 +1208,10 @@
 .player-tab-count {
   flex-shrink: 0;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--lavender);
   color: var(--purple);
-  font-size: 0.69rem;
+  font-size: var(--text-2xs);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -1238,7 +1238,7 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   background: var(--surface-subtle);
   color: var(--muted);
@@ -1249,17 +1249,17 @@
   border: none;
   background: transparent;
   color: var(--ink);
-  font-size: 0.86rem;
+  font-size: var(--text-md);
   outline: none;
 }
 
 .player-sync-pill {
   padding: 5px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid var(--purple);
   background: var(--lavender);
   color: var(--purple);
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 }
@@ -1289,7 +1289,7 @@
 }
 
 .player-queue-summary {
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   color: var(--muted);
   font-weight: 500;
 }
@@ -1297,11 +1297,11 @@
 .player-queue-add-btn {
   min-height: 28px;
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
   background: var(--surface-subtle);
   color: var(--ink);
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -1324,12 +1324,12 @@
   min-height: 0;
   padding: 10px 12px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--body);
   text-align: left;
   cursor: pointer;
-  font-size: 0.855rem;
+  font-size: var(--text-md);
   line-height: 1.5;
   white-space: normal;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
@@ -1389,10 +1389,10 @@
 .player-queue-playing {
   flex-shrink: 0;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: rgba(139, 92, 246, 0.22);
   color: var(--purple);
-  font-size: 0.69rem;
+  font-size: var(--text-2xs);
   font-weight: 700;
 }
 
@@ -1401,11 +1401,11 @@
   min-width: 46px;
   margin-top: 1px;
   padding: 2px 7px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--surface-subtle);
   color: var(--purple);
   text-align: center;
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1427,7 +1427,7 @@
   display: grid;
   place-items: center;
   background: var(--surface-subtle);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   color: var(--muted);
 }
@@ -1436,7 +1436,7 @@
   padding: 20px 14px;
   text-align: center;
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: var(--text-md);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1476,7 +1476,7 @@
   position: absolute;
   inset: -14px -8px;
   z-index: 0;
-  border-radius: 28px;
+  border-radius: var(--radius-xl);
   background: radial-gradient(ellipse at 50% 45%, rgba(124, 58, 237, 0.32), rgba(20, 184, 166, 0.16) 55%, transparent 78%);
   filter: blur(28px);
   opacity: 0;
@@ -1494,7 +1494,7 @@
   width: calc(100% + 20px);
   height: calc(100% + 38px);
   z-index: 0;
-  border-radius: 28px;
+  border-radius: var(--radius-xl);
   pointer-events: none;
   filter: blur(44px) saturate(1.55);
   opacity: 0;
@@ -1590,7 +1590,7 @@
   flex: 0 1 auto;
   min-width: 0;
   font-weight: 600;
-  font-size: 0.96rem;
+  font-size: var(--text-base);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1603,8 +1603,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 0.78rem;
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
   background: rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(8px);
   white-space: nowrap;
@@ -1655,7 +1655,7 @@
 .player-scrubber-seg {
   position: relative;
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   overflow: hidden;
   background: rgba(255, 255, 255, 0.25);
 }
@@ -1673,7 +1673,7 @@
   display: flex;
   flex-direction: column;
   width: 168px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: rgba(14, 12, 22, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -1696,7 +1696,7 @@
   align-items: center;
   gap: 2px;
   padding: 5px 8px;
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   color: #fff;
   text-align: center;
 }
@@ -1707,7 +1707,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #d6ccff;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
 }
 
 .player-timeline-marker {
@@ -1729,7 +1729,7 @@
 .player-scrubber-track {
   position: relative;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.25);
   transition: height 120ms ease;
 }
@@ -1741,14 +1741,14 @@
 .player-scrubber-buffered {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.42);
 }
 
 .player-scrubber-played {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: #8b5cf6;
 }
 
@@ -1791,7 +1791,7 @@
   height: 34px;
   padding: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: rgba(255, 255, 255, 0.92);
   cursor: pointer;
@@ -1812,10 +1812,10 @@
   height: 28px;
   padding: 0 9px;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 }
@@ -1847,7 +1847,7 @@
 
 .player-timecode {
   margin-left: 6px;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.9);
   white-space: nowrap;
@@ -1875,11 +1875,11 @@
   top: 50%;
   z-index: 4;
   padding: 12px 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: rgba(15, 13, 24, 0.78);
   color: #fff;
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   pointer-events: none;
   transform: translateY(-50%);
   animation: player-pop 560ms var(--ease-out) forwards;
@@ -1899,10 +1899,10 @@
   left: 50%;
   z-index: 6;
   padding: 6px 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: rgba(15, 13, 24, 0.82);
   color: #fff;
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   font-weight: 600;
   pointer-events: none;
   transform: translateX(-50%);
@@ -1915,7 +1915,7 @@
   z-index: 8;
   width: min(360px, calc(100% - 32px));
   padding: 14px 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: rgba(18, 16, 26, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #fff;
@@ -1934,7 +1934,7 @@
   display: grid;
   gap: 6px;
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 .player-shortcut-row {
@@ -1946,11 +1946,11 @@
 
 .player-shortcut-row dt kbd {
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.22);
   font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
 }
 
 .player-shortcut-row dd {
@@ -2026,7 +2026,7 @@
 
 .player-title-row h2 {
   margin: 0;
-  font-size: 1.12rem;
+  font-size: var(--text-lg);
   line-height: 1.3;
   word-break: break-word;
 }
@@ -2037,7 +2037,7 @@
   gap: 6px 8px;
   flex-wrap: wrap;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 .player-meta-item {
@@ -2059,10 +2059,10 @@
   gap: 5px;
   max-width: 100%;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--surface-subtle);
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
 }
 
 .player-meta-pill.is-ready {
@@ -2090,15 +2090,15 @@
 .player-transcript-actions button {
   min-height: 31px;
   padding: 5px 11px;
-  border-radius: 9px;
-  font-size: 0.8rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
 .player-progress-bar {
   width: 100%;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   overflow: hidden;
   accent-color: var(--purple);
 }
@@ -2106,7 +2106,7 @@
 .player-error {
   margin: 0;
   color: #c53030;
-  font-size: 0.92rem;
+  font-size: var(--text-base);
 }
 
 [data-theme="dark"] .player-error {
@@ -2115,7 +2115,7 @@
 
 .player-queue-subhead {
   padding: 10px 6px 4px;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -2151,13 +2151,13 @@
   align-items: center;
   text-align: center;
   padding: 24px 22px;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .player-end-eyebrow {
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -2166,7 +2166,7 @@
 
 .player-end-next-title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: var(--text-lg);
   color: #ffffff;
 }
 
@@ -2189,8 +2189,8 @@
   align-items: center;
   gap: 7px;
   padding: 9px 18px;
-  border-radius: 999px;
-  font-size: 0.84rem;
+  border-radius: var(--radius-full);
+  font-size: var(--text-md);
   font-weight: 650;
 }
 
@@ -2225,7 +2225,7 @@
 
 .player-end-head h3 {
   margin: 2px 0 0;
-  font-size: 1.08rem;
+  font-size: var(--text-lg);
   color: #ffffff;
 }
 
@@ -2241,7 +2241,7 @@
   align-items: flex-start;
   gap: 6px;
   padding: 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.07);
   color: #ffffff;
@@ -2280,11 +2280,11 @@
 
 .player-end-recap li {
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.86);
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -2295,7 +2295,7 @@
 .player-end-tile-icon {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
   background: rgba(255, 255, 255, 0.12);
@@ -2304,7 +2304,7 @@
 
 .player-end-tile strong {
   width: 100%;
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2312,7 +2312,7 @@
 }
 
 .player-end-tile span:last-child {
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   color: rgba(255, 255, 255, 0.68);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2342,13 +2342,13 @@
   .player-header-actions .player-back-btn {
     min-height: 30px;
     padding: 0 10px;
-    font-size: 0.78rem;
+    font-size: var(--text-sm);
   }
   .player-info-card {
     padding: 14px;
   }
   .player-transcript-actions button {
-    font-size: 0.77rem;
+    font-size: var(--text-sm);
     padding: 4px 10px;
   }
   .player-hero-card {
@@ -2358,7 +2358,7 @@
     gap: 12px;
   }
   .player-dropzone h2 {
-    font-size: 1.32rem;
+    font-size: var(--text-xl);
   }
 }
 
@@ -2380,7 +2380,7 @@
     height: 30px;
   }
   .player-timecode {
-    font-size: 0.74rem;
+    font-size: var(--text-xs);
     margin-left: 4px;
   }
 }

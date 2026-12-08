@@ -55,6 +55,15 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
   return <details id="settings" className="popover" ref={details}>
     <summary className="icon-button" aria-label="Note settings" title="Note settings"><span className="more-icon" aria-hidden="true" /></summary>
     <div className="popover-body settings-body">
+      {/* Appearance lives here, not in the header, so the 420px side panel header stays uncluttered. */}
+      <div className="settings-appearance" role="group" aria-label="Appearance">
+        <ThemeGallery comfort={comfort} />
+        <button id="theme-toggle" className="icon-button theme-button" type="button" onClick={comfort.cycleQuickTheme}
+          aria-label={'Cycle theme (current: ' + comfort.resolvedTheme + ')'}
+          title={'Theme: ' + comfort.resolvedTheme + ' (click to cycle)'}>
+          <span aria-hidden="true">{comfort.resolvedTheme === 'dark' ? '☀' : comfort.resolvedTheme === 'sepia' ? '◐' : '☾'}</span>
+        </button>
+      </div>
       <details id="ai-engine-section" className="setup reading-settings">
         <summary>
           <span>AI Engine</span>
@@ -962,12 +971,6 @@ function Panel() {
       <div className="brand"><BrandMark size={34} /><h1>NoteStream</h1></div>
       <div className="header-actions">
         <XpBadge comfort={comfort} />
-        <ThemeGallery comfort={comfort} />
-        <button id="theme-toggle" className="icon-button theme-button" type="button" onClick={comfort.cycleQuickTheme}
-          aria-label={'Cycle theme (current: ' + comfort.resolvedTheme + ')'}
-          title={'Theme: ' + comfort.resolvedTheme + ' (click to cycle)'}>
-          <span aria-hidden="true">{comfort.resolvedTheme === 'dark' ? '☀' : comfort.resolvedTheme === 'sepia' ? '◐' : '☾'}</span>
-        </button>
         <button id="open-study" className="export-button study-nav-button" type="button"
           onClick={() => void openStudy('notes')}>
           Study Studio
