@@ -177,6 +177,10 @@ sequenceDiagram
 
 ONNX Runtime files are copied to `build/ort/` by the build script, which is why the manifest CSP allows `'wasm-unsafe-eval'`.
 
+### Hindi audio (beta)
+
+Gear menu → **Hindi audio (Beta)** reads the captions aloud in Hindi in time with the video. Full design: [14 Hindi audio](14-lld-hindi-audio.md).
+
 ### Playlists and description
 
 `player.html?playlist=<id>` (or choosing a playlist on the landing page) makes the saved playlist drive the queue: its local entries, in order. Entries not opened yet reopen through their saved file handle (`queryPermission`, then `requestPermission` on a click); autoplay-next without a click falls back to asking the user to click. The queue drawer can save the current queue as a playlist. Under the video, a YouTube-style description card can be written per lecture; timestamps in it seek the video.

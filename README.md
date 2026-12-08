@@ -17,6 +17,7 @@ Lecture Notes is a desktop Chrome extension for learning from YouTube and Udemy 
 - [Exam mode](#exam-mode)
 - [Saved Library and resume](#saved-library-and-resume)
 - [Export notes and flashcards](#export-notes-and-flashcards)
+- [Hindi audio in the local player (beta)](#hindi-audio-in-the-local-player-beta)
 - [Reading Comfort](#reading-comfort)
 - [Progress, XP and sounds](#progress-xp-and-sounds)
 - [Self-check and troubleshooting](#self-check-and-troubleshooting)
@@ -286,6 +287,21 @@ The Library shows lecture and screenshot counts, estimated saved size, and brows
 - **Flashcards → Export Anki (.tsv)** exports the current lecture and language’s review deck, including archived quiz misses present in the deck. The lecture export and bulk export build cards from available notes and saved quiz or interview sets.
 
 For Anki import, pick the downloaded `.tsv` and use tab-separated fields. The file supplies **Front**, **Back**, **Source**, and **Tags**, with HTML enabled and source timestamps in the answer field. For Basic cards, map Front and Back to the matching fields. Map Source if your note type has a matching field. Select Anki’s Cloze note type for rows that contain cloze placeholders and map the prompt to its Text field. If an export mixes Basic and Cloze rows, import each group with its own note type. The TSV contains card content and references, while the extension’s review schedule is stored locally.
+
+## Hindi audio in the local player (beta)
+
+The local video player can read a lecture aloud in Hindi while it plays. The video needs captions first: load a subtitle file or transcribe it in the player.
+
+1. Open the gear menu in the player and turn on **Hindi audio (Beta)**.
+2. The captions are translated into Hindi a few lines ahead and spoken in time with the video. The original audio is turned down while the voice speaks.
+3. Pause or seek and the voice stops; play again and the current line is read from its start. The player's volume, mute and speed apply to the voice.
+
+It needs two things:
+
+- **A translator.** Chrome's built-in Translator (Chrome 138 or newer) is used first and runs on your device. Without it, a connected Gemini key is used. Lectures already in Hindi are read as they are.
+- **A Hindi voice.** Chrome's *Google हिन्दी* voice or a system voice such as macOS *Lekha*. If none is found, the switch shows how to add one.
+
+Translations are not saved, and the dubbed audio cannot be exported.
 
 ## Reading Comfort
 

@@ -20,7 +20,17 @@ export interface PlayerSettingsMenuProps {
   onToggleAmbientGlow: (next: boolean) => void;
   autoPlayNext: boolean;
   onToggleAutoPlayNext: (next: boolean) => void;
+  hindiAudio: HindiAudioMenuState;
+  onToggleHindiAudio: () => void;
   onClose: () => void;
+}
+
+/** What the menu shows for the Hindi audio (beta) row; the player owns the feature itself. */
+export interface HindiAudioMenuState {
+  phase: 'off' | 'starting' | 'on' | 'error';
+  catchingUp: boolean;
+  message: string;
+  hasCaptions: boolean;
 }
 
 const CAPTION_SIZES: readonly {value: CaptionSize; label: string}[] = [
@@ -53,7 +63,7 @@ function CheckIcon() {
   );
 }
 
-function MenuGlyph({kind}: {kind: 'speed' | 'ab' | 'captions' | 'loop' | 'glow' | 'autoplay'}) {
+function MenuGlyph({kind}: {kind: 'speed' | 'ab' | 'captions' | 'loop' | 'glow' | 'autoplay' | 'dub'}) {
   const props = {width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true as const};
   switch (kind) {
     case 'speed':
@@ -97,7 +107,20 @@ function MenuGlyph({kind}: {kind: 'speed' | 'ab' | 'captions' | 'loop' | 'glow' 
           <path d="M10 8.8v6.4l5.4-3.2-5.4-3.2z" fill="currentColor" />
         </svg>
       );
+    case 'dub':
+      return (
+        <svg {...props}>
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+          <path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+        </svg>
+      );
   }
+}
+
+function hindiAudioNote({phase, catchingUp, message, hasCaptions}: HindiAudioMenuState) {
+  if (phase === 'off') return hasCaptions ? 'Translates the captions and reads them aloud in Hindi.' : 'Needs captions: load subtitles or transcribe first.';
+  if (phase === 'on' && catchingUp) return 'Translating the next lines…';
+  return message;
 }
 
 function SwitchRow({
@@ -107,7 +130,7 @@ function SwitchRow({
   disabled = false,
   onToggle,
 }: {
-  kind: 'ab' | 'loop' | 'glow' | 'autoplay';
+  kind: 'ab' | 'loop' | 'glow' | 'autoplay' | 'dub';
   label: string;
   checked: boolean;
   disabled?: boolean;
@@ -147,6 +170,8 @@ export function PlayerSettingsMenu({
   onToggleAmbientGlow,
   autoPlayNext,
   onToggleAutoPlayNext,
+  hindiAudio,
+  onToggleHindiAudio,
   onClose,
 }: PlayerSettingsMenuProps) {
   const [view, setView] = useState<MenuView>('main');
@@ -232,6 +257,22 @@ export function PlayerSettingsMenu({
             checked={autoPlayNext}
             onToggle={() => onToggleAutoPlayNext(!autoPlayNext)}
           />
+
+          <div className="player-gear-divider" role="separator" />
+          <SwitchRow
+            kind="dub"
+            label="Hindi audio (Beta)"
+            checked={hindiAudio.phase === 'on' || hindiAudio.phase === 'starting'}
+            disabled={!hindiAudio.hasCaptions && hindiAudio.phase === 'off'}
+            onToggle={onToggleHindiAudio}
+          />
+          <p
+            className={hindiAudio.phase === 'error' ? 'player-gear-note is-error' : 'player-gear-note'}
+            role="status"
+            aria-live="polite"
+          >
+            {hindiAudioNote(hindiAudio)}
+          </p>
         </div>
       )}
 
