@@ -126,7 +126,7 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     }, undefined, { timeout: 10000 });
 
     // Without Gemini key -> defaults to Local Whisper engine; redundant speed/shortcut/transcribe buttons are removed.
-    assert.match(await playerPage.textContent('#player-ai-engine'), /Local Whisper/);
+    assert.equal(await playerPage.getAttribute('#transcript-status-text', 'data-engine'), 'whisper');
     assert.equal(await playerPage.locator('#ai-transcribe-btn').count(), 0);
     assert.equal(await playerPage.locator('.player-speed-group').count(), 0);
     assert.equal(await playerPage.locator('.player-hint').count(), 0);
@@ -134,10 +134,20 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     // Upload VTT transcript.
     await playerPage.setInputFiles('#local-subtitle-input', vttPath);
     await playerPage.waitForFunction(
-      () => /2 lines · Uploaded/.test(document.getElementById('transcript-status-text')?.textContent || ''),
+      () => /2 lines · from your subtitle file/.test(document.getElementById('transcript-status-text')?.title || ''),
       undefined,
       { timeout: 10000 },
     );
+
+    // Rename the video in place: Enter saves, Escape cancels.
+    await playerPage.click('#player-rename-btn');
+    await playerPage.fill('#player-title-input', 'Recursion basics');
+    await playerPage.press('#player-title-input', 'Enter');
+    await playerPage.locator('#local-video-title', { hasText: 'Recursion basics' }).waitFor();
+    await playerPage.click('#player-rename-btn');
+    await playerPage.fill('#player-title-input', 'Throwaway');
+    await playerPage.press('#player-title-input', 'Escape');
+    assert.equal(await playerPage.textContent('#local-video-title'), 'Recursion basics');
 
     // Connect Gemini key in side panel -> player AI engine switches to Gemini and notes generate.
     await panelPage.bringToFront();
@@ -145,7 +155,7 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
       await globalThis.chrome.storage.session.set({ geminiKey: 'e2e-local-key' });
     });
     await playerPage.waitForFunction(
-      () => /Gemini Audio/.test(document.getElementById('player-ai-engine')?.textContent || ''),
+      () => document.getElementById('transcript-status-text')?.dataset.engine === 'gemini',
       undefined,
       { timeout: 10000 },
     );
@@ -154,7 +164,7 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     await playerPage.bringToFront();
     await panelPage.reload({ waitUntil: 'domcontentloaded' });
     await panelPage.waitForFunction(
-      () => (document.getElementById('title')?.textContent || '').includes('sample-lecture'),
+      () => (document.getElementById('title')?.textContent || '').includes('Recursion basics'),
       undefined,
       { timeout: 10000 },
     );
@@ -345,7 +355,7 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     await playerPage.click('#player-back-home');
     await playerPage.waitForSelector('.player-hero-card', { timeout: 5000 });
     await playerPage.waitForSelector('.player-recent-card', { timeout: 5000 });
-    assert.match(await playerPage.textContent('.player-recent-card'), /sample-lecture/);
+    assert.match(await playerPage.textContent('.player-recent-card'), /Recursion basics/);
 
     // Deleting a recent lecture removes it cleanly from the landing library grid.
     await playerPage.click('.player-recent-delete');

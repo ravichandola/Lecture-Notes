@@ -960,7 +960,7 @@ function StudyApp() {
     <header className="app-header" ref={headerRef}>
       <div className="brand">
         <BrandMark size={46} />
-        <h1><span className="studio-brand-title">Study Studio</span></h1>
+        <h1 className="ns-wordmark">Study <span className="ns-wordmark-accent">Studio</span></h1>
       </div>
       <div className="header-actions">
         <XpBadge comfort={comfort} />

@@ -960,7 +960,7 @@ function Panel() {
   return <>
     <p id="reading-announcement" className="sr-only" role="status" aria-live="polite">{comfort.announcement}</p>
     <header className="app-header" ref={headerRef}>
-      <div className="brand"><BrandMark size={34} /><h1>NoteStream</h1></div>
+      <div className="brand"><BrandMark size={34} /><h1 className="ns-wordmark">Note<span className="ns-wordmark-accent">Stream</span></h1></div>
       <div className="header-actions">
         <XpBadge comfort={comfort} />
         <button id="open-study" className="export-button study-nav-button" type="button"

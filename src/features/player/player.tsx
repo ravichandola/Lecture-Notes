@@ -27,6 +27,8 @@ import {celebrateMilestone, useThemeMoments} from '../../ui/fx/moments.ts';
 import {momentsFor} from '../../ui/fx/moments-config.ts';
 import {MilestoneTracker} from '../../ui/fx/milestones.ts';
 import {PlayerIcon} from './player-icons.tsx';
+import {LectureTitleEditor} from './lecture-title-editor.tsx';
+import {splitLessonNumber, tidyLectureTitle} from './lecture-title.ts';
 import {CinemaFeatures, CinemaHeadline, CinemaPreview} from './cinema-landing.tsx';
 import {PlayerSettingsMenu} from './player-settings-menu.tsx';
 import {Scrubber} from './scrubber.tsx';
@@ -1123,12 +1125,25 @@ function LocalPlayerApp() {
     return idx >= 0 ? rows[idx] : undefined;
   })() : undefined;
 
-  const transcriptLabel =
-    transcriptSource === 'uploaded' ? `${rows.length} lines · Uploaded` :
-    transcriptSource === 'gemini' ? `${rows.length} lines · Gemini` :
-    transcriptSource === 'whisper' ? `${rows.length} lines · Local Whisper` :
-    transcriptSource === 'saved' ? `${rows.length} lines · Saved` :
-    autoStatusNote || 'Preparing background transcript…';
+  // The pill says what matters (is the transcript there?); line counts and engines stay in the tooltip.
+  const transcriptLabel = rows.length ? 'Transcript ready' : autoStatusNote || 'Preparing transcript…';
+  const transcriptDetail = !rows.length ? undefined : `${rows.length} lines · ` + (
+    transcriptSource === 'uploaded' ? 'from your subtitle file' :
+    transcriptSource === 'gemini' ? 'transcribed with Gemini' :
+    transcriptSource === 'whisper' ? 'transcribed on this device' : 'saved on this device');
+
+  function renameLecture(nextTitle: string) {
+    if (!videoId) return;
+    setTitle(nextTitle);
+    setPlaylist(prev => prev.map(item => (item.id === videoId ? {...item, title: nextTitle} : item)));
+    void writeHistory(videoId, [['progress', {
+      title: nextTitle,
+      duration: Number.isFinite(duration) ? duration : 0,
+      chapters,
+      fullTranscript: rows.length > 0,
+      watchedThrough: Math.ceil(watchedThroughRef.current),
+    }]]).then(() => notifyHistoryChange('study-updated', videoId)).catch(() => {});
+  }
 
   return <div className={theaterMode ? 'player-shell is-theater' : drawerOpen ? 'player-shell has-drawer-open' : 'player-shell'}>
     <header className="player-header">
@@ -1150,7 +1165,7 @@ function LocalPlayerApp() {
         )}
         <div className="brand">
           <BrandMark size={46} />
-          <h1>NoteStream <span className="studio-brand-title">Player</span></h1>
+          <h1 className="ns-wordmark">Note<span className="ns-wordmark-accent">Stream</span> <span className="studio-brand-title">Player</span></h1>
         </div>
       </div>
       <div className="player-header-actions">
@@ -1247,7 +1262,7 @@ function LocalPlayerApp() {
               <span aria-hidden="true" className="tw:size-2 tw:rounded-full tw:bg-good tw:anim:animate-pulse" /> Live notes for any video file
             </span>
             {savedMeta ? (
-              <h2 className="tw:m-0 tw:text-3xl tw:font-black tw:leading-tight tw:text-ink tw:sm:text-4xl">{`Resume “${savedMeta.title}”`}</h2>
+              <h2 className="tw:m-0 tw:text-3xl tw:font-black tw:leading-tight tw:text-ink tw:sm:text-4xl">{`Resume “${splitLessonNumber(tidyLectureTitle(savedMeta.title)).text}”`}</h2>
             ) : <CinemaHeadline />}
             <p className="player-hero-sub tw:m-0 tw:max-w-xl tw:text-base tw:leading-relaxed tw:text-muted tw:sm:text-lg">
               {savedMeta
@@ -1772,14 +1787,14 @@ function LocalPlayerApp() {
           <section className="player-info-card" aria-label="Video and transcript controls">
             <div className="player-title-row">
               <div className="player-title-col">
-                <h2 id="local-video-title">{title}</h2>
+                <LectureTitleEditor title={title || 'Local video'} onRename={renameLecture} />
                 <div className="player-meta-row">
-                  {duration > 0 && <span className="player-meta-item">{timestamp(duration)}</span>}
-                  <span id="player-ai-engine" className="player-meta-item">
-                    {engine === 'gemini' ? 'Gemini Audio' : 'Local Whisper'}
-                  </span>
+                  {duration > 0 && <span className="player-meta-item"><PlayerIcon name="clock" size={14} />{timestamp(duration)}</span>}
                   <span
                     id="transcript-status-text"
+                    data-engine={engine}
+                    data-lines={rows.length || undefined}
+                    title={transcriptDetail}
                     className={
                       rows.length
                         ? 'player-meta-pill is-ready'

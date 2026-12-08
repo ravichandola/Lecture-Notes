@@ -277,6 +277,29 @@ body.export-page {
   color: var(--ink);
   background: var(--canvas);
 }
+/* Wordmark: Outfit ExtraBold (bundled, SIL OFL, see fonts/OFL-Outfit.txt) with a gradient on the second word. */
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/outfit-800-latin.woff2") format("woff2");
+}
+html h1.ns-wordmark.ns-wordmark {
+  font-family: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 800;
+  letter-spacing: -.6px;
+}
+:root { --wordmark-gradient: linear-gradient(90deg, var(--purple), color-mix(in srgb, var(--purple) 55%, #d946ef)); }
+[data-theme="dark"] { --wordmark-gradient: linear-gradient(90deg, #a88bfa, #e9a8ff); }
+[data-theme="ember"] { --wordmark-gradient: linear-gradient(90deg, #ff5236, #ffa040); }
+:root[data-skin] { --wordmark-gradient: var(--skin-spectrum); }
+.ns-wordmark-accent {
+  background: var(--wordmark-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }

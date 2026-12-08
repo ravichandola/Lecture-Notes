@@ -149,7 +149,8 @@ test('YouTube playlists import, sync and show the description in Study Studio an
     writeFileSync(first, await sampleWebm(player, 'Arrays'));
     writeFileSync(second, await sampleWebm(player, 'Linked lists'));
     await player.setInputFiles('#local-video-input', [first, second]);
-    await player.locator('#local-video-title', { hasText: '01 Arrays' }).waitFor();
+    await player.locator('#local-video-title', { hasText: 'Arrays' }).waitFor();
+    assert.equal(await player.locator('.player-lesson-eyebrow').textContent(), 'Lesson 1');
     const playerDescription = player.locator('#video-description');
     await playerDescription.getByRole('button', { name: 'Add description' }).click();
     await player.locator('#pl-description-input').fill('Arrays recap.\n0:01 Indexing\nhttps://example.com/arrays');
