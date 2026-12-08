@@ -1,5 +1,6 @@
 import {timestamp, videoLink} from '../../domain/transcript.ts';
 import {canRateCard, defaultCardState, reviewedToday, scheduleCard, wasRecalled} from '../../domain/review-schedule.ts';
+import {capDueForExam} from '../../domain/exam-plan.ts';
 import type {Rating, CardSchedule} from '../../domain/review-schedule.ts';
 import type {InterviewQuestion, NoteSection, QuizResult, Revision, Screenshot, WeakTopic} from '../../domain/lecture.ts';
 
@@ -76,11 +77,18 @@ export {
   reviewedToday, scheduleCard, sortReviewDeck, wasReviewedToday,
 } from '../../domain/review-schedule.ts';
 
-export function rateRevision(revision: Revision, card: Flashcard, rating: Rating, now = Date.now()) {
+/**
+ * Saves a rating. With `examDay` (the nearest exam whose syllabus has this lecture), the next due date is pulled in
+ * to the exam eve when it would land on or after the exam, so the card comes back once before it. Only `dueAt`
+ * changes: the Leitner box follows `intervalDays`, which stays as scheduled.
+ */
+export function rateRevision(revision: Revision, card: Flashcard, rating: Rating, now = Date.now(), examDay?: string) {
   const previous = revision.cards[card.id];
   if (card.state && (previous?.lastReviewedAt ?? 0) !== card.state.lastReviewedAt) return revision;
   if (!canRateCard({...card, state: previous}, reviewedToday(revision.cards, now), now)) return revision;
-  const cards: Record<string, CardSchedule> = {...revision.cards, [card.id]: scheduleCard(previous, rating, now)};
+  const scheduled = scheduleCard(previous, rating, now);
+  if (examDay) scheduled.dueAt = capDueForExam(scheduled.dueAt, examDay, now);
+  const cards: Record<string, CardSchedule> = {...revision.cards, [card.id]: scheduled};
   const weakTopics = updateWeakTopicOnReview(revision.weakTopics, card, rating, now);
   const topic = weakTopics[card.topicKey];
   if (['good', 'easy'].includes(rating) && topic && topic.lastMissedAt === card.topicLastMissedAt && card.topicMembers?.length) {

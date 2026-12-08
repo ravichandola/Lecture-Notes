@@ -145,3 +145,95 @@ test('Exam mode: plan from a playlist, tick from real progress, and a shorter pl
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/**
+ * Phase C: "maps" (one due review) and "graphs" (one new card) are the syllabus of an exam in 5 days; "trees" (one
+ * due review) is not. Card IDs follow buildFlashcards: term:{normalized term}:{start}.
+ */
+async function seedReview(page) {
+  return page.evaluate(async () => {
+    const { writeHistory } = await import('./build/history.js');
+    const day = 86_400_000, now = Date.now();
+    const notes = (heading, start, term, meaning) => ({ first: start, last: start, topics: [{ heading, caption: { start }, terms: [{ term, meaning }] }] });
+    const due = { intervalDays: 7, ease: 2.5, reps: 3, lapses: 0, dueAt: now - 1000, lastReviewedAt: now - 7 * day, lastRating: 'good' };
+    await writeHistory('maps', [
+      ['progress', { title: 'Hash Maps', duration: 600, watchedThrough: 600, chapters: [] }],
+      ['notes:english:0', notes('Maps', 3, 'Hash', 'Index')],
+      ['revision:english', { cards: { 'term:hash:3': due }, weakTopics: {} }],
+    ]);
+    await writeHistory('graphs', [
+      ['progress', { title: 'Graph Basics', duration: 600, watchedThrough: 600, chapters: [] }],
+      ['notes:english:0', notes('Graphs', 5, 'Edge', 'Link')],
+    ]);
+    await writeHistory('trees', [
+      ['progress', { title: 'Trees', duration: 600, watchedThrough: 600, chapters: [] }],
+      ['notes:english:0', notes('Trees', 7, 'Root', 'Top node')],
+      ['revision:english', { cards: { 'term:root:7': due }, weakTopics: {} }],
+    ]);
+    const today = new Date();
+    const examDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 5);
+    await chrome.storage.local.remove(['notestreamProgress2', 'notestreamReviewDay', 'notestreamExamDay']);
+    await chrome.storage.local.set({ notestreamExams: [{ id: 'ds', title: 'DS exam', examDay: examDate.toLocaleDateString('en-CA'),
+      lectureIds: ['maps', 'graphs'], dailyMinutes: 90, studyDays: [0, 1, 2, 3, 4, 5, 6], revised: {}, createdAt: now }] });
+    return new Date(today.getFullYear(), today.getMonth(), today.getDate() + 4).getTime();
+  });
+}
+
+async function answer(page, text, key) {
+  await page.getByRole('textbox', { name: 'Your answer' }).fill(text);
+  await page.keyboard.press('Control+Enter');
+  await page.locator('.flashcard-answer').waitFor();
+  await page.keyboard.press(key);
+}
+
+test('Exam mode in Review all: revision round from the deck, exam-only filter, due date capped to the exam eve', { timeout: 60000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ln-exam-review-'));
+  const context = await launchExtension(dir);
+  try {
+    await context.route(/^https?:/, route => route.abort());
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const page = await context.newPage();
+    await page.goto(new URL('/study.html', worker.url()).href);
+    const eve = await seedReview(page);
+
+    // Revision round 1 of "graphs", opened from today's checklist: finishing its cards ticks the round.
+    await page.goto(new URL('/study.html?mode=exam', worker.url()).href);
+    const revise = page.locator('[data-exam-today] li[data-task="revise:graphs:1"]');
+    assert.equal(await revise.getAttribute('data-done'), 'false');
+    await revise.locator('[data-open-revision="graphs"]').click();
+    await page.locator('[data-exam-revision="active"]', { hasText: 'DS exam' }).waitFor();
+    await answer(page, 'A link between nodes', '3');
+    await page.locator('[data-exam-revision="done"]', { hasText: 'Round 1 done' }).waitFor();
+    assert.equal(await page.evaluate(async () => (await chrome.storage.local.get('notestreamExams')).notestreamExams[0].revised.graphs), 1);
+    await page.getByRole('button', { name: 'Back to exam plan' }).click();
+    await page.locator('[data-exam-today] li[data-task="revise:graphs:1"][data-done="true"]').waitFor();
+
+    // Review all: the exam filter narrows to the syllabus, and back.
+    await page.goto(new URL('/study.html?mode=review', worker.url()).href);
+    await page.locator('[data-review-plan]', { hasText: '2 cards from 2 lectures' }).waitFor();
+    const filter = page.locator('#review-exam-only');
+    assert.match(await filter.innerText(), /Only DS exam/);
+    await page.setViewportSize({ width: 320, height: 800 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '320px review with the exam filter: no horizontal overflow');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await filter.click();
+    assert.equal(await filter.getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-review-plan]', { hasText: '1 card from 1 lecture' }).waitFor();
+    assert.equal(await page.locator('.flashcard [data-lecture]').getAttribute('data-lecture'), 'maps');
+
+    // "Good" on a 7-day card moves it to the 8-day box, after the exam: it comes back on the eve instead.
+    await answer(page, 'Index', '3');
+    await page.locator('[data-review-done]', { hasText: '1 review saved' }).waitFor();
+    const state = await page.evaluate(async () => {
+      const { readHistory } = await import('./build/history.js');
+      return (await readHistory('maps')).find(r => r.part === 'revision:english').value.cards['term:hash:3'];
+    });
+    assert.equal(state.dueAt, eve, 'due on the exam eve');
+    assert.equal(state.intervalDays, 8, 'the box still moved up');
+    await filter.click();
+    await page.locator('.flashcard [data-lecture="trees"]').waitFor();
+  } finally {
+    await context.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

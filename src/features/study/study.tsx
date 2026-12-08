@@ -39,6 +39,8 @@ import {isNewCard} from '../../domain/global-review.ts';
 import {GlobalReview, ReviewSettingsFields, useGlobalReviewSummary} from './global-review.tsx';
 import {ReminderSettingsFields} from './reminder-settings.tsx';
 import {ExamMode, pickExam, useExams} from './exam-mode.tsx';
+import type {ExamRevisionTarget} from './exam-mode.tsx';
+import {examDayFor, markExamRevised} from '../../platform/storage/exams.ts';
 import {daysBetween, dayKey} from '../../domain/gamification/days.ts';
 import {noteReviewed} from '../../platform/storage/review-day.ts';
 import {quizKey} from '../../domain/gamification/index.ts';
@@ -213,6 +215,11 @@ function StudyApp() {
   /** null: not in exam mode; '' the nearest exam; 'new' the create form; else an exam id. */
   const [examMode, setExamMode] = useState<string | null>(() => initialParams.get('mode') === 'exam' ? initialParams.get('exam') ?? '' : null);
   const [examPreset, setExamPreset] = useState('');
+  /**
+   * A revision round opened from the exam screen. Rating this lecture's cards until none are left for today marks
+   * the round done (docs/plans/exam-mode-and-revision-planner.md §4, Known limitations).
+   */
+  const [examRevision, setExamRevision] = useState<(ExamRevisionTarget & {videoId: string; rated: boolean; status: 'active' | 'done' | 'failed'}) | null>(null);
   const exams = useExams();
   const nextExam = exams ? pickExam(exams.filter(exam => exam.examDay >= dayKey(new Date())), '') : undefined;
 
@@ -427,6 +434,16 @@ function StudyApp() {
 
   const now = useReviewClock();
   const dueCount = dailyDeck(flashcards, reviewedToday(parsed?.revision.cards, now), now).length;
+
+  // Opening another lecture ends a revision round started from the exam screen.
+  useEffect(() => { setExamRevision(current => current && current.videoId !== videoId ? null : current); }, [videoId]);
+  useEffect(() => {
+    if (!examRevision || examRevision.status !== 'active' || !examRevision.rated || examRevision.videoId !== videoId || dueCount > 0) return;
+    const {examId, round} = examRevision;
+    setExamRevision(current => current && {...current, status: 'done'});
+    void markExamRevised(examId, videoId, round)
+      .catch(() => setExamRevision(current => current && {...current, status: 'failed'}));
+  }, [examRevision, dueCount, videoId]);
   const weakTopics = useMemo(() => (parsed ? listWeakTopics(parsed.revision) : []), [parsed]);
   const suggestions = useMemo(() => (parsed ? buildSuggestedQuestions({
     chapter: parsed.chapters[0],
@@ -551,6 +568,7 @@ function StudyApp() {
   function openExam(id = '', playlistId = '') {
     if (window.innerWidth <= 760) setLibraryOpen(false);
     setReviewMode(false);
+    setExamRevision(null);
     setExamPreset(playlistId);
     setExamMode(id);
   }
@@ -791,14 +809,16 @@ function StudyApp() {
     const language = parsed?.language;
     let prior: Revision['cards'][string] | undefined;
     let resolved: ReturnType<typeof newlyResolvedTopics> = [];
+    const examDay = await examDayFor(videoId).catch(() => undefined);
     const changed = await updateRevision(current => {
-      const next = rateRevision(current, card, rating);
+      const next = rateRevision(current, card, rating, Date.now(), examDay);
       prior = current.cards[card.id];
       resolved = next === current ? [] : newlyResolvedTopics(current.weakTopics, next.weakTopics);
       return next;
     });
     // Only a rating the revision accepted earns XP, so a refused rating cannot feed quests.
     if (!changed || !language) return changed;
+    setExamRevision(current => current?.videoId === videoId && !current.rated ? {...current, rated: true} : current);
     void noteReviewed(isNewCard({ sourceType: card.sourceType, state: prior }));
     void recordStudy({ type: 'card', cardId: (card.videoId ?? videoId) + ':' + card.id, rating,
       previous: prior ? { intervalDays: prior.intervalDays, reps: prior.reps, lastReviewedAt: prior.lastReviewedAt } : null });
@@ -966,7 +986,10 @@ function StudyApp() {
       </div> : examMode !== null ? <ExamMode examId={examMode} lectures={lectures} playlists={playlists.playlists} presetPlaylistId={examPreset}
         reviewLeft={reviewSummary ? reviewSummary.count : null}
         onSelectExam={id => setExamMode(id)} onExit={() => setExamMode(null)} onOpenReview={openReview}
-        onOpenLecture={(id, tab) => void selectLecture(id, tab)}
+        onOpenLecture={(id, tab, revise) => {
+          setExamRevision(revise ? {...revise, videoId: id, rated: false, status: 'active'} : null);
+          void selectLecture(id, tab);
+        }}
         onJump={(id, start) => jumpToLecture(id, start)} /> : reviewMode ? <GlobalReview version={reviewVersion} onExit={() => setReviewMode(false)}
         onJump={(id, start) => jumpToLecture(id, start)}
         onOpenLecture={(id, lang) => void selectLecture(id, 'flashcards', lang)} /> : <>
@@ -1048,6 +1071,17 @@ function StudyApp() {
             onJumpNote={sectionId => { selectTab('notes'); setFocusSection(sectionId); }}
           />}
 
+          {activeTab === 'flashcards' && examRevision?.videoId === videoId && <div role="status" data-exam-revision={examRevision.status}
+            className="tw:mb-3 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-lg tw:border tw:border-solid tw:border-accent tw:p-3 tw:text-sm">
+            <span>
+              <StudioIcon name="calendar" size={14} />{' '}
+              {examRevision.status === 'done' ? <><strong>Round {examRevision.round} done</strong> for {examRevision.title}.</>
+                : examRevision.status === 'failed' ? <>Could not save round {examRevision.round}. Mark it from the exam plan.</>
+                : !examRevision.rated && dueCount === 0 ? <>No cards are due here today. Read the notes, then mark round {examRevision.round} from the exam plan.</>
+                : <>Revising for <strong>{examRevision.title}</strong>, round {examRevision.round}: finish today’s cards to tick it off.</>}
+            </span>
+            <button type="button" className="pl-button" onClick={() => openExam(examRevision.examId)}>Back to exam plan</button>
+          </div>}
           {activeTab === 'flashcards' && <FlashcardsDeck
             key={videoId + language} states={parsed?.revision.cards} cards={flashcards}
             weakTopics={weakTopics}

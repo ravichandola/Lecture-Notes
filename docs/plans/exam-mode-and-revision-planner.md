@@ -1,6 +1,6 @@
 # Plan: Exam mode + revision planner
 
-Status: **Phases A and B done** (planner, storage, exam screen, e2e). Next: Phase C (Review all integration). · Date: 2026-12-08 · Defaults in §8 still need the owner's sign-off
+Status: **Phases A–C done** (planner, storage, exam screen, exam-aware Review all). Next: Phase D (reminder copy). · Date: 2026-12-08 · Defaults in §8 still need the owner's sign-off
 
 Goal: a learner says "my exam is on 14 March and these lectures are the syllabus", and gets **a day-by-day plan to the exam** that adjusts itself as they study or miss days: what to watch, what to revise, when to fix weak topics, and a mock test on the last day.
 
@@ -71,13 +71,14 @@ flowchart LR
 - **Review block:** every study day starts with Review all, 20% of the study time, at most 20 min. Spaced repetition continues during exam prep.
 - **Status:** on-track below 85% of capacity, tight up to 100%, overloaded above.
 - **Readiness (0–100):** 40% syllabus watched, 30% revision rounds done, 20% cards in long-term memory (box 4+), 10% open weak topics. A motivation signal, labelled as an estimate.
-- **Exam-aware spaced repetition:** `capDueForExam` moves a syllabus card's next due date to the exam eve when it would land on or after the exam (never earlier than tomorrow). Applied when a card is rated (Phase C). It changes only `dueAt`, so the Leitner box and the per-lecture deck keep working.
+- **Exam-aware spaced repetition:** `capDueForExam` moves a syllabus card's next due date to the exam eve when it would land on or after the exam (never earlier than tomorrow). Applied when a card is rated, in Review all and in the lecture's own Flashcards tab, using the nearest upcoming exam with that lecture. It changes only `dueAt`, so the Leitner box and the per-lecture deck keep working.
+- **Syllabus first:** in an exam's last 7 days (`EXAM_FOCUS_DAYS`), Review all picks that exam's syllabus cards before any other lecture's (retries still lead), for both reviews and new cards, so the daily cap is spent on the syllabus. The daily cap counts every review done today, whichever filter is on.
 
 ### Known limitations
 
 - A lecture that was never opened has no duration, so its estimate is 30 min until the learner opens it once. Playlist entries usually carry the duration; Phase B should prefer it.
 - "Watched" means 90% of the video. Skipping around counts by `watchedThrough`, which is the furthest point reached.
-- Revision rounds are ticked by hand or by finishing the lecture's flashcard deck from the exam screen. Reading notes without cards cannot be detected.
+- Revision rounds are ticked by hand, or automatically when the learner opens a revise task's lecture from today's checklist, rates at least one card and has none left for today (the per-lecture daily limit counts as finished). Reading notes without cards cannot be detected. A lecture with nothing due that day says so and points back to marking by hand.
 
 ---
 
@@ -88,7 +89,7 @@ flowchart LR
 | A ✅ | `exam-plan.ts` (settings, calendar, `planExam`, readiness, today's list, `capDueForExam`), `exams.ts` storage, 17 unit tests | 2 days |
 | B ✅ | Exam screen in Study Studio ([exam-mode.tsx](../../src/features/study/exam-mode.tsx), [exam-data.ts](../../src/features/study/exam-data.ts)): create/edit form, countdown, readiness, today's checklist, calendar; header **Exam** button with a days-left badge; "Plan an exam from this playlist" in the Library sidebar (Library lives in Study Studio); playlist durations used for unopened lectures; [e2e](../../tests/e2e/exam-mode.e2e.test.js) | 4–5 days |
 | — | **Release 1: Exam planner** | **~1 week** |
-| C | Review all: `capDueForExam` on rating, syllabus cards first in the last 7 days, "Exam only" filter; revision-round tick from finishing a lecture's deck | 2 days |
+| C ✅ | Review all: `capDueForExam` on every rating (Review all and the lecture's Flashcards tab, via `rateRevision`); syllabus cards first in an exam's last 7 days (`examFocusLectures` → `composeGlobalDeck` focus); "Only <exam>" / "Exam only" filter in Review all; revision-round tick when a lecture's cards for today are finished after opening it from the exam checklist | 2 days |
 | D | Reminder copy with the countdown and today's plan minutes; badge unchanged; exam-day "All the best" note | 1 day |
 | E | Exam pack format + import from file (§7), docs (README, [08-lld-study-studio.md](../08-lld-study-studio.md)), store text | 2 days |
 | — | **Release 2: Exam mode** | **~2 weeks total** |

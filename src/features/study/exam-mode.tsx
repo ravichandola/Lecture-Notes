@@ -22,6 +22,13 @@ import {StudioIcon} from './studio-art.tsx';
 
 export type ExamTab = 'flashcards' | 'quiz';
 
+/** A revision round opened from today's checklist, so finishing the lecture's cards can tick it. */
+export interface ExamRevisionTarget {
+  examId: string;
+  title: string;
+  round: number;
+}
+
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
@@ -206,7 +213,7 @@ export function ExamMode({examId, lectures, playlists, presetPlaylistId, reviewL
   onSelectExam: (id: string) => void;
   onExit: () => void;
   onOpenReview: () => void;
-  onOpenLecture: (videoId: string, tab: ExamTab) => void;
+  onOpenLecture: (videoId: string, tab: ExamTab, revise?: ExamRevisionTarget) => void;
   onJump: (videoId: string, start: number) => void | Promise<void>;
 }) {
   const exams = useExams();
@@ -298,7 +305,8 @@ export function ExamMode({examId, lectures, playlists, presetPlaylistId, reviewL
       case 'review': return <button type="button" className="pl-button" onClick={onOpenReview}>Open review</button>;
       case 'watch': return <button type="button" className="pl-button" onClick={() => void onJump(task.videoId, task.from)}>{done ? 'Watch again' : task.from > 0 ? 'Resume' : 'Watch'}</button>;
       case 'revise': return <>
-        {saved.has(task.videoId) && <button type="button" className="pl-button" onClick={() => onOpenLecture(task.videoId, 'flashcards')}>Open</button>}
+        {saved.has(task.videoId) && <button type="button" className="pl-button" data-open-revision={task.videoId}
+          onClick={() => onOpenLecture(task.videoId, 'flashcards', done ? undefined : {examId: exam!.id, title: exam!.title, round: task.round})}>Open</button>}
         <button type="button" className="pl-button" data-mark-revised={task.videoId}
           onClick={() => void markRound(task.videoId, done ? task.round - 1 : task.round)}>{done ? 'Undo' : 'Mark revised'}</button>
       </>;

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_DAILY_MINUTES, MOCK_MINUTES, addDays, capDueForExam, checkToday, createExam, examFor, markRevised,
-  normalizeExam, normalizeExams, planExam, readiness, revisionMinutes, studyDaysUntil, taskKey, todaysTasks, toggleTick,
+  DEFAULT_DAILY_MINUTES, MOCK_MINUTES, addDays, capDueForExam, checkToday, createExam, examFocusLectures, examFor, markRevised,
+  normalizeExam, normalizeExams, planExam, readiness, revisionMinutes, studyDaysUntil, taskKey, todaysTasks, toggleTick, upcomingSyllabus,
 } from '../src/domain/exam-plan.ts';
 import {dayKey} from '../src/domain/gamification/days.ts';
 import {localMidnight} from '../src/domain/review-schedule.ts';
@@ -216,4 +216,15 @@ test('the nearest upcoming exam is picked for a lecture', () => {
   const past = {...exam({examDay: inDays(-2)}), id: 'e3'};
   assert.equal(examFor('a', [far, past, near], NOW), near);
   assert.equal(examFor('zz', [far, near], NOW), undefined);
+});
+
+test('Review all focuses on exams in their last 7 days; "Exam only" covers every upcoming exam', () => {
+  const near = exam({examDay: inDays(7), lectureIds: ['a', 'b']});
+  const far = createExam({title: 'DBMS', examDay: inDays(8), lectureIds: ['c']}, NOW, 'e2');
+  const past = createExam({title: 'Old', examDay: inDays(-1), lectureIds: ['d']}, NOW, 'e3');
+  const today = createExam({title: 'Today', examDay: TODAY, lectureIds: ['e']}, NOW, 'e4');
+  const all = [near, far, past, today];
+  assert.deepEqual([...examFocusLectures(all, NOW)].sort(), ['a', 'b'], 'day 7 is in, day 8 and finished exams are out');
+  assert.deepEqual([...upcomingSyllabus(all, NOW)].sort(), ['a', 'b', 'c']);
+  assert.equal(examFocusLectures([], NOW).size, 0);
 });

@@ -3,7 +3,7 @@
  * See docs/plans/exam-mode-and-revision-planner.md §3.
  */
 import {extensionApi} from '../extension-api.ts';
-import {EXAMS_KEY, EXAM_DAY_KEY, MAX_EXAMS, normalizeExam, normalizeExams} from '../../domain/exam-plan.ts';
+import {EXAMS_KEY, EXAM_DAY_KEY, MAX_EXAMS, examFor, markRevised, normalizeExam, normalizeExams} from '../../domain/exam-plan.ts';
 import type {Exam, ExamDayLog} from '../../domain/exam-plan.ts';
 
 const LOCK = 'notestream-exams';
@@ -48,6 +48,17 @@ export function saveExam(exam: Exam) {
   return changeExams(exams => exams.some(item => item.id === valid.id)
     ? exams.map(item => item.id === valid.id ? valid : item)
     : [...exams, valid]);
+}
+
+/** The date of the nearest upcoming exam with this lecture in its syllabus, for capping a card's next due date. */
+export async function examDayFor(videoId: string, now = Date.now()): Promise<string | undefined> {
+  return examFor(videoId, await loadExams(), now)?.examDay;
+}
+
+/** Marks a revision round done, never lowering one already marked. Resolves to the exam, or undefined if gone. */
+export async function markExamRevised(examId: string, videoId: string, round: number) {
+  const exams = await changeExams(list => list.map(exam => exam.id === examId ? markRevised(exam, videoId, round) : exam));
+  return exams.find(exam => exam.id === examId);
 }
 
 export function deleteExam(id: string) {

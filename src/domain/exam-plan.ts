@@ -440,3 +440,19 @@ export function examFor(videoId: string, exams: readonly Exam[], now = Date.now(
   return exams.filter(exam => exam.examDay > today && exam.lectureIds.includes(videoId))
     .sort((a, b) => a.examDay.localeCompare(b.examDay))[0];
 }
+
+/** In its last this many days, an exam's syllabus cards come first in Review all. */
+export const EXAM_FOCUS_DAYS = 7;
+
+/** Lectures of every exam still ahead (exam day after today). */
+export function upcomingSyllabus(exams: readonly Exam[], now = Date.now()) {
+  const today = dayKey(new Date(now));
+  return new Set(exams.filter(exam => exam.examDay > today).flatMap(exam => exam.lectureIds));
+}
+
+/** Lectures of exams in their last EXAM_FOCUS_DAYS days, whose cards Review all puts first. */
+export function examFocusLectures(exams: readonly Exam[], now = Date.now(), days = EXAM_FOCUS_DAYS) {
+  const today = dayKey(new Date(now));
+  const last = addDays(today, days);
+  return new Set(exams.filter(exam => exam.examDay > today && exam.examDay <= last).flatMap(exam => exam.lectureIds));
+}

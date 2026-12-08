@@ -117,8 +117,14 @@ function priority(card: DeckCard, now: number) {
   return card.weak ? 2 : 3;
 }
 
-function byPriority<C extends GlobalCard<DeckCard>>(now: number) {
-  return (a: C, b: C) => priority(a, now) - priority(b, now)
+/** Retries stay first; then, with an exam close, its syllabus cards before the rest, each by priority. */
+function rank(card: GlobalCard<DeckCard>, now: number, focus?: ReadonlySet<string>) {
+  const level = priority(card, now);
+  return level === 0 || !focus?.size || focus.has(card.videoId) ? level : level + 10;
+}
+
+function byPriority<C extends GlobalCard<DeckCard>>(now: number, focus?: ReadonlySet<string>) {
+  return (a: C, b: C) => rank(a, now, focus) - rank(b, now, focus)
     || (a.state.dueAt ?? 0) - (b.state.dueAt ?? 0)
     || a.videoId.localeCompare(b.videoId) || a.id.localeCompare(b.id);
 }
@@ -147,9 +153,13 @@ export const REVIEWS_PER_NEW = 4;
  *    `dailyCap` minus the reviews already done today (the retries above are not capped).
  * 3. New cards: up to `newPerDay` minus those introduced today, from decks in the order given, each in note order.
  * 4. One new card after every REVIEWS_PER_NEW reviews, then interleaved by lecture when enabled.
+ *
+ * `focus`: lectures of an exam in its last days. Their reviews and new cards are chosen before any other's (after
+ * retries), so the daily cap is spent on the syllabus first.
  */
 export function composeGlobalDeck<C extends DeckCard>(
   decks: readonly LectureDeck<C>[], settings: ReviewSettings, today: GlobalDeckToday, now = Date.now(),
+  focus?: ReadonlySet<string>,
 ): GlobalCard<C>[] {
   const carried: GlobalCard<C>[] = [];
   const reviews: GlobalCard<C>[] = [];
@@ -178,8 +188,9 @@ export function composeGlobalDeck<C extends DeckCard>(
   carried.sort((a, b) => (a.state.lastReviewedAt ?? 0) - (b.state.lastReviewedAt ?? 0));
   const reviewsDone = Math.max(0, today.reviewed - today.newIntroduced);
   const reviewRoom = settings.dailyCap === null ? Infinity : Math.max(0, settings.dailyCap - reviewsDone);
-  const chosenReviews = reviews.sort(byPriority(now)).slice(0, reviewRoom);
-  const chosenNew = fresh.slice(0, Math.max(0, settings.newPerDay - today.newIntroduced));
+  const chosenReviews = reviews.sort(byPriority(now, focus)).slice(0, reviewRoom);
+  const inFocus = (card: GlobalCard<C>) => focus?.size && !focus.has(card.videoId) ? 1 : 0;
+  const chosenNew = fresh.sort((a, b) => inFocus(a) - inFocus(b)).slice(0, Math.max(0, settings.newPerDay - today.newIntroduced));
 
   const mixed: GlobalCard<C>[] = [];
   let next = 0;

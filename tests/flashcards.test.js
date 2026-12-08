@@ -236,3 +236,19 @@ test('newlyResolvedTopics lists only topics that went from open to resolved', ()
   assert.deepEqual(newlyResolvedTopics(before, before), []);
   assert.deepEqual(newlyResolvedTopics(undefined, after), []);
 });
+
+test('a rating before an exam brings the card back by the exam eve, without changing its box', () => {
+  const now = new Date(2026, 11, 8, 12).getTime();
+  const examDay = '2026-12-12'; // Saturday; the eve is Friday 11 December.
+  const eve = new Date(2026, 11, 11).getTime();
+  const seen = {...defaultCardState(), intervalDays: 7, reps: 3, lastReviewedAt: now - 7 * 86_400_000, dueAt: now - 1000, lastRating: 'good'};
+  const revision = {cards: {[card.id]: seen}, weakTopics: {}};
+  const plain = rateRevision(revision, card, 'good', now).cards[card.id];
+  const capped = rateRevision(revision, card, 'good', now, examDay).cards[card.id];
+  assert.ok(plain.dueAt > eve, 'without an exam the card would come back after it');
+  assert.equal(capped.dueAt, eve);
+  assert.equal(capped.intervalDays, plain.intervalDays, 'the Leitner box is unchanged');
+  // "Again" is due tomorrow anyway; an exam already over changes nothing.
+  assert.equal(rateRevision(revision, card, 'again', now, examDay).cards[card.id].dueAt, rateRevision(revision, card, 'again', now).cards[card.id].dueAt);
+  assert.equal(rateRevision(revision, card, 'good', now, '2026-12-08').cards[card.id].dueAt, plain.dueAt);
+});
