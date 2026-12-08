@@ -17,6 +17,7 @@ Lecture Notes is a desktop Chrome extension for learning from YouTube and Udemy 
 - [Saved Library and resume](#saved-library-and-resume)
 - [Export notes and flashcards](#export-notes-and-flashcards)
 - [Reading Comfort](#reading-comfort)
+- [Progress, XP and sounds](#progress-xp-and-sounds)
 - [Self-check and troubleshooting](#self-check-and-troubleshooting)
 - [Privacy and local storage](#privacy-and-local-storage)
 - [Build from source](#build-from-source)
@@ -244,6 +245,43 @@ Open **Note settings → Reading**. The options are saved for the Chrome profile
 
 Use **Reset to defaults** to return to Auto by time of day, 16 px, and 1.7 line spacing. The extension applies its reading settings at startup to reduce theme flashes.
 
+## Progress, XP and sounds
+
+Studying earns **XP** and builds a daily **streak**. Recalling cards correctly also earns **mastery**, which
+sets your rank (Novice → Grandmaster). Everything stays on this device.
+
+### The progress card
+
+Click the **Lv** chip in the header of the side panel, Study Studio or the local player.
+
+| Part | What it shows |
+| --- | --- |
+| Level ring | Your level. The ring fills as you approach the next level. Next to it are your rank, the XP still needed, and a bar towards the next rank. |
+| Streak | Days in a row you met your daily goal, your best streak, and freezes ❄. You earn a freeze every 7 streak days and can hold 2; each covers one missed day. |
+| Today's quests | Three small goals for today with their progress. Finish all three to open the 🎁 chest for bonus XP. |
+| Achievements | Unlocked badges first; locked ones show 🔒. Hover a badge for its details. |
+
+**Hide XP** in the card hides XP, streaks and celebrations everywhere. To bring them back, click
+**✦ Show XP** in the header (or tick **Celebrations & XP** under **Themes**). **Reset progress** asks you to
+confirm before it clears everything.
+
+### Theme sounds
+
+Sounds are **off** until you turn them on: open **Themes** in the header and tick **🔊 Theme sounds**.
+
+| Setting | What it does |
+| --- | --- |
+| **Master** | Overall volume, 0–100%. |
+| **Style** | **Match theme** gives each theme its own sound (a bell, a koto, a taiko drum, synthwave…). Or pick one style for every theme. |
+| ✨ **XP gained** | Short coin sound when a card, quiz or note earns XP. |
+| 🎁 **Rewards** | Level up, chest opened, achievement, quest done, daily goal met. |
+| 🎓 **Lecture complete** | When you watch a lecture to the end. |
+| 🏁 **Watch milestones** | At 25%, 50% and 75% watched. |
+| 👆 **Button clicks** | A soft tick on each press. |
+
+Each moment has its own on/off switch, volume slider and ▶ button to hear it. The sounds are made on
+your device: no audio files are downloaded and nothing is copyrighted.
+
 ## Self-check and troubleshooting
 
 On YouTube, open **Note settings → Self-check** to run nine read-only checks covering the active tab, player, transcript rows, text track, rolling captions, chapters, Gemini access, storage, and screenshot access. The report gives next steps per check. **Copy report** omits the video ID unless you tick **Include video ID in copied report**. Gemini’s check looks at the connection and origin permission.
@@ -257,6 +295,8 @@ On YouTube, open **Note settings → Self-check** to run nine read-only checks c
 | Screenshots are missing | Open the extension from its toolbar icon on the active YouTube or Udemy lecture tab. Keep the player visible, try **Screenshot** at the desired moment, and check **Auto screenshots** under Note settings. |
 | Saved lecture seems missing | Check the original unpacked installation, Chrome profile and video. Open **Library → Refresh** to reload the saved index. |
 | **This export has expired** | Update the complete unpacked extension folder, reload it, close the older preview, then start a fresh export. Current PDF exports open `pdf-preview.html`. |
+| No sounds play | Open **Themes** and tick **🔊 Theme sounds**; check the master slider and that moment's switch. Watch milestones and rewards also need **Celebrations & XP** on. Right after a page opens, click anything once: Chrome blocks sound until you interact. |
+| The **Lv** chip is gone | XP is hidden: click **✦ Show XP** in the header. A brand-new profile shows the chip after its first XP. |
 | Flashcards are empty or there are no cards due | Generate notes or grade a quiz to build the deck. If Due is empty, check **All**, the daily count, or the next review day. |
 
 ## Privacy and local storage

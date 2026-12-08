@@ -74,6 +74,7 @@ LectureNotes/
 │   │   ├── player/          # Local video player app
 │   │   ├── exports/         # Markdown, HTML, PDF, ZIP, Notion
 │   │   └── diagnostics/     # Self-check
+│   ├── audio/               # Theme sounds: synth packs, cues, mixer, settings panel (own module, see doc 13)
 │   ├── ui/                  # Theme, reading prefs, skins, FX engine, XP
 │   └── extension/           # Sources for background.js and theme-init.js
 ├── scripts/build.mjs        # Build + package script
@@ -115,4 +116,6 @@ flowchart TD
 | **Part** | Second half of the IndexedDB compound key, e.g. `notes:hindi:120`. |
 | **Lock** | A section marked *Helpful* or with personal notes is never auto-regenerated. |
 | **Skin** | One of 19 decorative theme packs (optional, on top of Light/Sepia/Dark). |
+| **Sound pack** | A synth timbre (bell, koto, taiko, synthwave…) that a skin uses for its sounds. The learner can override it. See [13 Audio](13-lld-audio.md). |
+| **Cue / sound event** | A *cue* is a sound the code asks for (`xp`, `reward`, `complete`, `milestone`, `click`). An *event* is the settings row that switches a cue on or off and sets its volume. |
 | **ThemeFX** | Canvas ambient animation engine behind the UI. |

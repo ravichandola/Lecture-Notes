@@ -11,7 +11,7 @@
 | IndexedDB | `notestream-playlists` → `videos` | player, studio | Video description, channel, publish date (fetched from YouTube or written by the user) | Permanent |
 | chrome.storage.session | `geminiKey` | panel, studio | Gemini API key | Until Chrome restarts / Disconnect |
 | chrome.storage.local | `aiMode` | settings | `auto` \| `gemini` \| `chrome` | Permanent |
-| chrome.storage.local | `lectureNotesComfort` | settings | Reading prefs (theme, skin, font, effects, sounds, motivation…) | Permanent |
+| chrome.storage.local | `lectureNotesComfort` | settings | Reading prefs (theme, skin, font, effects, motivation…). `sound` holds the theme sound settings `{enabled, volume, pack, events}`, owned by the audio layer ([13.8](13-lld-audio.md#138-settings-and-storage)); flat `sounds`/`soundVolume` from older versions are migrated on read | Permanent |
 | chrome.storage.local | `notestreamProgress2` | XP store | Progress v2: XP, mastery, streak and freezes, counters, today's log and quests, last 60 days, achievements, dedupe keys ([10.5](10-lld-themes-fx-xp.md#105-gamification-xp-mastery-streaks-quests-achievements)) | Permanent |
 | chrome.storage.local | `notestreamProgress` | XP store | Progress v1, read once to migrate to v2; never written | Permanent (legacy) |
 | localStorage | `lecture-notes-comfort` | theme | Mirror of reading prefs for the synchronous `theme-init.js` | Permanent |

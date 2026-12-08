@@ -6,7 +6,8 @@ import type {SkinId} from './theme-skins.ts';
 import {monthKey, resolveSkin, seasonalTheme} from './seasonal-calendar.ts';
 import {useReadingComfort} from './theme.ts';
 import {EFFECTS_MODES} from './reading-prefs.ts';
-import {SoundSettings} from './sound-settings.tsx';
+import {SoundSettingsPanel} from '../audio/sound-settings.tsx';
+import {themeSoundPack} from './fx/moments.ts';
 
 const buttonShape = 'tw:rounded-xl tw:border tw:border-solid tw:px-3 tw:py-2 tw:text-sm tw:font-semibold tw:cursor-pointer tw:focus-visible:outline-2 tw:focus-visible:outline-accent tw:disabled:opacity-50';
 export const themeButton = buttonShape + ' tw:border-line tw:bg-surface tw:text-ink tw:hover:border-accent';
@@ -103,7 +104,8 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
           Celebrations &amp; XP
         </label>
       </div>
-      <SoundSettings comfort={comfort} />
+      <SoundSettingsPanel settings={prefs.sound} themePack={themeSoundPack()} buttonClassName={themeButton}
+        onChange={(sound, message) => updatePrefs({sound}, {message})} />
       <p role="status" aria-live="polite" className="tw:mb-0 tw:text-sm tw:text-accent">{comfort.announcement}</p>
     </dialog>, document.body)}
   </>;

@@ -1,5 +1,7 @@
 # 10. LLD — Themes, ThemeFX, celebrations & XP
 
+> Sounds have their own document: [13 Audio layer](13-lld-audio.md).
+
 Everything here is optional polish shared by the panel, Study Studio and the local player. Code: [src/ui/](../src/ui/) and [extension/styles/](../extension/styles/).
 
 ## 10.1 Reading comfort & theme resolution
@@ -17,7 +19,7 @@ Preferences type: `ReadingPrefs` in [reading-prefs.ts](../src/ui/reading-prefs.t
 | `seasonal`, `seasonalPinned`, `seasonalSkip` | monthly rotating skin | off |
 | `effects` | off · low · full (ThemeFX) | low |
 | `motivation` | celebrations + XP | true |
-| `sounds`, `soundVolume` | synthesized cues | off, 0.6 |
+| `sound` | theme sounds: master switch + volume, pack, per-event switches/volumes ([13 Audio](13-lld-audio.md)) | off, 60% |
 
 ```mermaid
 sequenceDiagram
@@ -81,7 +83,7 @@ Contrast is protected by e2e test [theme-contrast.e2e.test.js](../tests/e2e/them
 | Moment styles per skin | [moments-config.ts](../src/ui/fx/moments-config.ts) | Burst shape/motion, press style, sound pack |
 | Bursts & toasts | [moments.ts](../src/ui/fx/moments.ts) | `spawnBurst` (≤ 4 at once, 1.1 s), `announceMoment` toast (2.6 s), `celebrateMilestone`, button press FX |
 | Milestones | [milestones.ts](../src/ui/fx/milestones.ts) | `MilestoneTracker` fires 25/50/75/100% **only for watched progress** — seeks, resumes and paused jumps never celebrate; each fires once per lecture |
-| Sounds | [sound.ts](../src/ui/fx/sound.ts) | WebAudio-synthesised chords (no audio files) per pack: `click`, `milestone`, `complete`, `error` |
+| Sounds | [src/audio/](../src/audio/index.ts) | Separate layer, see [13 Audio](13-lld-audio.md). Moments call `playCue` / `playThemeSound`; `themeSoundPack()` maps the skin to its pack |
 
 ## 10.5 Gamification: XP, mastery, streaks, quests, achievements
 
@@ -93,7 +95,7 @@ The engine rewards **recall**, not watching. XP measures effort, **mastery** mea
 | Review load | [history.ts](../src/platform/storage/history.ts) `reviewLoad()` | Reads `revision:*` records in IndexedDB and counts due cards, boxes and weak topics with `summarizeRevisions()` |
 | Store | [xp-store.ts](../src/ui/fx/xp-store.ts) | `recordStudy()`, `ensureToday()`, `useProgress()`; lock, read, plan, award, write |
 | Words | [outcome-copy.ts](../src/ui/fx/outcome-copy.ts) | Rank, achievement and quest labels, toast choice; themes can replace them |
-| UI | [xp-badge.tsx](../src/ui/xp-badge.tsx), [today-strip.tsx](../src/features/study/today-strip.tsx) | Badge chip and card on every page; Today strip in Study Studio |
+| UI | [xp-badge.tsx](../src/ui/xp-badge.tsx), [today-strip.tsx](../src/features/study/today-strip.tsx) | Badge chip, progress card and Show XP chip on every page ([10.6](#106-xp-badge-progress-card-and-show-xp)); Today strip in Study Studio |
 
 ```mermaid
 sequenceDiagram
@@ -141,6 +143,63 @@ Every page renders the badge, and the badge calls `ensureToday()` on load, so qu
 
 **Storage.** Progress v2 lives under `notestreamProgress2`. The v1 key `notestreamProgress` is read once to migrate (XP, streak, counters, achievements and dedupe keys carry over) and never written again, so a page still running v1 cannot overwrite v2. A stored version newer than the code is never overwritten.
 
-**Presentation.** `toastsFor()` shows at most two toasts per action, in this order: rank-up, level-up, chest, streak repaired, streak saved, daily goal met, achievements, quests. XP and mastery make the badge glow instead. The badge chip shows `Lv · rank · 🔥streak · ❄freezes`; the flame pulses when today's goal is still needed to keep the streak.
+**Presentation.** `toastsFor()` shows at most two toasts per action, in this order: rank-up, level-up, chest, streak repaired, streak saved, daily goal met, achievements, quests. XP and mastery make the badge glow instead. The badge chip shows `Lv · rank · 🔥streak · ❄freezes`; the flame pulses when today's goal is still needed to keep the streak. Each toast plays the `reward` sound; an action that earns XP but no toast plays the `xp` sound ([13.4](13-lld-audio.md#134-cues-and-events)).
 
 Everything is local; nothing is sent anywhere.
+
+## 10.6 XP badge, progress card and Show XP
+
+One component, [xp-badge.tsx](../src/ui/xp-badge.tsx) (`XpBadge`), renders in the header of the side panel,
+Study Studio and the local player. Its styles are in [theme-fx.css](../extension/styles/theme-fx.css): the
+`.xp-badge*` rules and the `.xpc-*` block "XP progress card". The card's colours come from theme tokens
+(`--purple` accent, `--surface`, `--ink`, `--muted`, `--line`), so it follows every skin and the light,
+sepia and dark modes.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Hidden: motivation off
+    [*] --> Nothing: motivation on, brand-new learner (0 XP, 0 mastery, no streak)
+    [*] --> Chip: motivation on, any progress
+    Hidden: "✦ Show XP" chip (#xp-show)
+    Nothing: renders nothing
+    Chip: Lv · bar · rank · 🔥 · ❄ (#xp-badge)
+    Hidden --> Chip: click Show XP (sets motivation on)
+    Chip --> Card: click chip
+    Card --> Chip: click outside / Esc / chip again
+    Card --> Hidden: Hide XP (sets motivation off)
+```
+
+### Header chip
+
+| State | Renders | Notes |
+| --- | --- | --- |
+| Motivation on | `#xp-badge` button: `Lv n`, mini XP bar, rank, `🔥streak`, `❄freezes` | Glows when XP or mastery grows (`data-gain`). The flame pulses when the streak is at risk. Below 640 px the rank hides; below 420 px only the level shows. Full `aria-label` with level, XP, rank, streak and freezes. |
+| Motivation off | `#xp-show` "✦ Show XP" dashed chip | One click turns **Celebrations & XP** back on, with the toast "Celebrations and XP on". Same pref as the Themes checkbox `#theme-motivation`, so both stay in step. Below 420 px only ✦ shows. |
+| On, no progress yet | nothing | An empty "Lv 1" bar looks broken |
+
+### Progress card (`#xp-card`)
+
+A dialog portalled to `<body>` (so headers with their own stacking context cannot clip it). It is anchored
+under the chip, 22 rem wide, scrolls when tall and fades in (no animation with reduced motion).
+
+| Section | Class | Shows | Data |
+| --- | --- | --- | --- |
+| Hero | `.xpc-hero` | Level ring (conic gradient = progress to the next level; `role=progressbar`), rank chip, "N XP to level n+1", mastery bar + "N mastery to next rank" / "Top rank reached" | `todayStatus().level`, `.rank` |
+| Streak | `.xpc-streak` | 🔥 + `streakText()`, best streak, freeze explanation, ❄❄ pips (held freezes lit). Orange tint; amber border when at risk; grey flame with no streak | `today.streak` |
+| Repair | `.xpc-repair` | Shown only when a broken streak can still be restored today | `today.repair` |
+| Today's quests | `.xpc-panel` + `.xpc-quests` | Daily goal text (✓ when met); one row per quest with a check circle, the task, `progress/target` and a bar; the chest row with one pip per finished quest | `today.quests`, `today.goal`, `today.chestClaimed` |
+| Achievements | `.xpc-badges` | "unlocked / total" count; 2-column grid of badges, **unlocked first**, each with its own icon (🎬 🔥 📅 📝 🎯 🃏 📚 🧠 ⚔️ 🏔️ ❄️ 💪 🌟 🎓); locked ones dimmed with 🔒; the full detail is in `title` | `xp.achievements` |
+| Footer | `.xpc-foot` | "Stored only on this device", **Hide XP**, **Reset progress** (turns red and asks "Confirm reset" before resetting) | — |
+
+**Hooks used by tests** (keep them when restyling): `#xp-badge`, `#xp-show`, `#xp-card`,
+`[data-quest=<slot>][data-done]`, `[data-achievement=<id>][data-unlocked]`, `.xp-card-chest[data-open]`,
+`.xp-card-streak[data-at-risk]`, and the chest text "N of 3 quests done".
+
+`QuestProgress` (exported from the same file) is the compact quest row that the Study Studio
+[Today strip](../src/features/study/today-strip.tsx) uses. The card has its own richer row and does not use it.
+
+### Sounds for these moments
+
+XP gains, rewards (level-up, chest, achievements, quests, daily goal) and lecture milestones each have their
+own sound. They are controlled per moment in Themes → **🔊 Theme sounds** and are off by default. The audio
+lives in its own layer: see [13 Audio](13-lld-audio.md).

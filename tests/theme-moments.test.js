@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MilestoneTracker} from '../src/ui/fx/milestones.ts';
 import {DEFAULT_MOMENTS, MILESTONE_LABELS, MOMENTS, momentsFor} from '../src/ui/fx/moments-config.ts';
-import {VOICES, cueNotes} from '../src/ui/fx/sound.ts';
+import {VOICES} from '../src/audio/index.ts';
 import {THEME_SKINS} from '../src/ui/theme-skins.ts';
 import {DEFAULT_READING_PREFS, normalizePrefs} from '../src/ui/reading-prefs.ts';
 
@@ -71,47 +71,14 @@ test('every theme has moments: press style, burst, sound pack and original end-s
   assert.deepEqual(Object.keys(MILESTONE_LABELS).map(Number), [25, 50, 75, 100]);
 });
 
-test('sound cues are short, ordered and within the audible UI range', () => {
-  for (const pack of Object.keys(VOICES)) {
-    for (const cue of ['click', 'xp', 'milestone', 'reward', 'complete', 'error']) {
-      const notes = cueNotes(pack, cue);
-      assert.ok(notes.length >= 1 && notes.length <= 7, pack + ' ' + cue);
-      const end = Math.max(...notes.map(n => n.at + n.length));
-      assert.ok(end <= 2.6, `${pack} ${cue} lasts ${end}s`);
-      assert.ok(notes.every(n => n.freq >= 80 && n.freq <= 4200), pack + ' ' + cue + ' pitch');
-      assert.ok(notes.every((n, i) => i === 0 || n.at >= notes[i - 1].at), pack + ' ' + cue + ' order');
-    }
-    // Each moment has its own shape, so XP, rewards and finishing a lecture are told apart by ear.
-    const shapes = ['xp', 'milestone', 'reward', 'complete'].map(cue => JSON.stringify(cueNotes(pack, cue)));
-    assert.equal(new Set(shapes).size, shapes.length, pack + ' cues are distinct');
-    const length = cue => Math.max(...cueNotes(pack, cue).map(n => n.at + n.length));
-    assert.ok(length('xp') < length('reward') && length('reward') < length('complete'), pack + ' bigger moments last longer');
-  }
-});
-
-test('sound settings: per-event switches and volumes, a pack override, and safe defaults', () => {
-  const defaults = normalizePrefs({});
-  assert.equal(defaults.soundPack, 'theme');
-  assert.deepEqual(Object.keys(defaults.soundEvents), ['xp', 'reward', 'complete', 'milestone', 'click']);
-  assert.ok(Object.values(defaults.soundEvents).every(e => e.on && e.volume > 0));
-  const custom = normalizePrefs({soundVolume: 0.73, soundPack: 'taiko', soundEvents: {xp: {on: false, volume: 0.3}, click: {volume: 2}}});
-  assert.equal(custom.soundVolume, 0.75, 'rounded to 5% steps');
-  assert.equal(custom.soundPack, 'taiko');
-  assert.deepEqual(custom.soundEvents.xp, {on: false, volume: 0.3});
-  assert.equal(custom.soundEvents.click.volume, DEFAULT_READING_PREFS.soundEvents.click.volume, 'out-of-range volume falls back');
-  assert.deepEqual(custom.soundEvents.reward, DEFAULT_READING_PREFS.soundEvents.reward);
-  assert.equal(normalizePrefs({soundPack: 'kazoo'}).soundPack, 'theme');
-  assert.equal(normalizePrefs({soundVolume: 0}).soundVolume, 0);
-});
-
-test('motivation and sounds prefs default to on and off and normalise safely', () => {
+test('motivation prefs default to on and normalise safely; sound settings live under prefs.sound', () => {
   assert.equal(DEFAULT_READING_PREFS.motivation, true);
-  assert.equal(DEFAULT_READING_PREFS.sounds, false);
-  assert.deepEqual(
-    (({motivation, sounds, soundVolume}) => ({motivation, sounds, soundVolume}))(normalizePrefs({motivation: false, sounds: true, soundVolume: 0.4})),
-    {motivation: false, sounds: true, soundVolume: 0.4});
-  const junk = normalizePrefs({motivation: 'no', sounds: 'yes', soundVolume: 7});
-  assert.equal(junk.motivation, true);
-  assert.equal(junk.sounds, false);
-  assert.equal(junk.soundVolume, DEFAULT_READING_PREFS.soundVolume);
+  assert.equal(normalizePrefs({motivation: false}).motivation, false);
+  assert.equal(normalizePrefs({motivation: 'no'}).motivation, true);
+  assert.equal(DEFAULT_READING_PREFS.sound.enabled, false);
+  assert.equal(normalizePrefs({sound: {enabled: true, pack: 'koto'}}).sound.pack, 'koto');
+  // Older versions stored flat keys; they still load.
+  const legacy = normalizePrefs({sounds: true, soundVolume: 0.4});
+  assert.equal(legacy.sound.enabled, true);
+  assert.equal(legacy.sound.volume, 0.4);
 });

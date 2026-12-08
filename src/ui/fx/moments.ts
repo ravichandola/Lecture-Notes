@@ -1,8 +1,8 @@
 import {useEffect} from 'react';
 import {MILESTONE_LABELS, momentsFor} from './moments-config.ts';
-import type {BurstStyle, SoundPack} from './moments-config.ts';
-import {configureSounds, playSound} from './sound.ts';
-import type {SoundCue, SoundEventSettings} from './sound.ts';
+import type {BurstStyle} from './moments-config.ts';
+import {configureAudio, playCue} from '../../audio/index.ts';
+import type {SoundCue, SoundSettings} from '../../audio/index.ts';
 import {triggerThemeFx} from './use-theme-fx.ts';
 
 /**
@@ -130,7 +130,7 @@ export function celebrateMilestone(milestone: number, anchor?: Element | null) {
   const x = rect && rect.width ? rect.left + rect.width * Math.min(1, milestone / 100) : innerWidth / 2;
   const y = rect && rect.width ? rect.top + rect.height / 2 : innerHeight * 0.3;
   spawnBurst(moments.burst, x, y, done ? 1.3 : 1);
-  playSound(moments.sound, done ? 'complete' : 'milestone');
+  playCue(done ? 'complete' : 'milestone', {themePack: moments.sound});
   triggerThemeFx('milestone');
   return true;
 }
@@ -143,13 +143,18 @@ export function announceMoment(eyebrow: string, title: string, {burst = true, cu
   setTimeout(() => {
     const moments = momentsFor(root().dataset.skin);
     if (burst) spawnBurst(moments.burst, innerWidth / 2, innerHeight - 60, 0.8);
-    playSound(moments.sound, cue);
+    playCue(cue, {themePack: moments.sound});
   }, wait);
 }
 
+/** The active theme's sound pack: the one bridge from themes to the audio layer. */
+export function themeSoundPack() {
+  return momentsFor(typeof document === 'undefined' ? undefined : root().dataset.skin).sound;
+}
+
 /** Plays a cue in the active theme's pack (or the learner's chosen pack). */
-export function playThemeSound(cue: SoundCue, options?: {force?: boolean}) {
-  playSound(momentsFor(root().dataset.skin).sound, cue, options);
+export function playThemeSound(cue: SoundCue) {
+  playCue(cue, {themePack: themeSoundPack()});
 }
 
 function onPress(event: PointerEvent) {
@@ -157,7 +162,7 @@ function onPress(event: PointerEvent) {
   const target = (event.target as Element | null)?.closest?.<HTMLElement>(PRESSABLE);
   if (!target || target.matches(':disabled, [aria-disabled="true"]')) return;
   const moments = momentsFor(root().dataset.skin);
-  playSound(moments.sound, 'click');
+  playCue('click', {themePack: moments.sound});
   if (!particlesAllowed()) return;
   const {press} = moments;
   if (press === 'glitch' || press === 'shimmer') {
@@ -183,11 +188,11 @@ function syncPress() {
 }
 
 /** Wires click feedback and sound settings for a page. Call once per surface. */
-export function useThemeMoments(prefs: {motivation: boolean; sounds: boolean; soundVolume: number; soundPack: SoundPack | 'theme'; soundEvents: SoundEventSettings}) {
+export function useThemeMoments(prefs: {motivation: boolean; sound: SoundSettings}) {
   useEffect(() => {
     state.motivation = prefs.motivation;
-    configureSounds({enabled: prefs.sounds, volume: prefs.soundVolume, pack: prefs.soundPack, events: prefs.soundEvents});
-  }, [prefs.motivation, prefs.sounds, prefs.soundVolume, prefs.soundPack, prefs.soundEvents]);
+    configureAudio(prefs.sound);
+  }, [prefs.motivation, prefs.sound]);
 
   useEffect(() => {
     syncPress();

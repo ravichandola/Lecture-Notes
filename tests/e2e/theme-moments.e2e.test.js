@@ -129,9 +129,9 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
     await player.locator('#theme-sound-pack').selectOption('taiko');
     await player.locator('.sound-settings').screenshot({ path: 'output/theme-sound-settings.png' });
     const comfortPrefs = await player.evaluate(async () => (await chrome.storage.local.get('lectureNotesComfort')).lectureNotesComfort);
-    assert.equal(comfortPrefs.soundEvents.xp.on, false);
-    assert.equal(comfortPrefs.soundEvents.reward.on, true);
-    assert.equal(comfortPrefs.soundPack, 'taiko');
+    assert.equal(comfortPrefs.sound.events.xp.on, false);
+    assert.equal(comfortPrefs.sound.events.reward.on, true);
+    assert.equal(comfortPrefs.sound.pack, 'taiko');
     await player.locator('#theme-sounds').uncheck();
     await player.locator('#theme-motivation').uncheck();
     await player.keyboard.press('Escape');

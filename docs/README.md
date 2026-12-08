@@ -4,7 +4,7 @@ Welcome. This folder explains **how NoteStream works inside**, from the 10,000-f
 
 > **NoteStream** (shown as *Lecture Notes* in older docs) is a Chrome Manifest V3 extension. While a YouTube, Udemy or local video plays, it reads the captions, asks an AI model (Google Gemini or Chrome's built-in Gemini Nano) to write timestamped study notes, grabs useful screenshots, and then lets you study with Ask, quizzes, interview questions and spaced-repetition flashcards. Everything is stored locally in the browser.
 
-The end-user guide is the root [README.md](../README.md). The older developer handoff is [project-handoff.md](project-handoff.md). Where these docs and the handoff disagree, these docs were written from the current code (see [Known drift](12-contributing.md#known-documentation-drift)).
+The end-user guide is the root [README.md](../README.md). The older developer handoff is [project-handoff.md](project-handoff.md). Where these docs and the handoff disagree, these docs were written from the current code (see [Known drift](12-contributing.md#124-known-documentation-drift)).
 
 ## Reading order
 
@@ -22,6 +22,7 @@ The end-user guide is the root [README.md](../README.md). The older developer ha
 | 10 | [Themes, FX & XP](10-lld-themes-fx-xp.md) | Reading comfort, theme skins, ambient canvas engine, celebrations, XP | **LLD** |
 | 11 | [Testing & CI](11-testing.md) | Node tests, Playwright e2e, fixtures, mocks, CI | Quality |
 | 12 | [Contributing guide](12-contributing.md) | Invariants you must not break, recipes, gotchas, known drift | Must read before a PR |
+| 13 | [Audio layer](13-lld-audio.md) | Theme sounds: cues, packs, mixer, per-event volumes, settings | **LLD** |
 
 ## One-picture summary
 
