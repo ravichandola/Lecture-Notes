@@ -1,4 +1,5 @@
 import type {FxModule, ModuleId} from '../types.ts';
+import {cinemaClips} from './cinema.ts';
 import {embers, floatingLights, leaves, particles, snowfall} from './drifters.ts';
 import {gradientDrift, glowPulse, scanlines, spectrumBeam} from './glow.ts';
 import {hyperspaceStreak, lightning, rain, searchlight, starfield} from './sky.ts';
@@ -25,4 +26,5 @@ export const MODULES: Record<ModuleId, FxModule> = {
   'neon-grid': neonGrid,
   'eq-bars': eqBars,
   'rune-shimmer': runeShimmer,
+  'cinema-clips': cinemaClips,
 };

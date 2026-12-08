@@ -9,11 +9,16 @@ export const MODULE_IDS = [
   'rain', 'starfield', 'hyperspace-streak', 'lightning', 'searchlight',
   'gradient-drift', 'glow-pulse', 'spectrum-beam', 'scanlines',
   'parallax-silhouette', 'web-lines', 'neon-grid', 'eq-bars', 'rune-shimmer',
+  'cinema-clips',
 ] as const;
 export type ModuleId = typeof MODULE_IDS[number];
 
 export interface Palette {accent: string; secondary: string; canvas: string; surface: string; ink: string}
 export type Params = Record<string, number | string | boolean>;
+
+export interface Rect {x: number; y: number; w: number; h: number}
+/** Empty areas of the page (CSS px), refreshed by the host as the layout changes; `version` bumps on each change. */
+export interface FreeSpace {tiles: Rect[]; version: number}
 
 export interface ModuleContext {
   width: number;
@@ -29,6 +34,8 @@ export interface ModuleContext {
   state: {playing: boolean};
   /** Pre-renders a reusable bitmap; null where no canvas is available (tests). */
   sprite: (width: number, height: number, paint: (g: CanvasRenderingContext2D) => void) => CanvasImageSource | null;
+  /** Free page areas for modules that place content where nothing else is (only tracked when a scene needs it). */
+  space?: FreeSpace;
 }
 
 export interface FxInstance {
@@ -56,4 +63,6 @@ export interface SceneConfig {
   scrim: {vignette: number; underText: number};
   /** CSS background used as the base backdrop and as the reduced-motion still scene. Gradients only. */
   staticScene: string;
+  /** Optional full-page cinematic sweep played on theme enter, lecture start and tab changes. */
+  transition?: 'sunset-sweep';
 }
