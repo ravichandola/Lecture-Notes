@@ -2,15 +2,17 @@
  * Exam mode in Study Studio: create an exam from a playlist or picked lectures, then see the countdown, readiness,
  * today's checklist and the plan to the exam. See docs/plans/exam-mode-and-revision-planner.md §1.
  */
-import {useEffect, useMemo, useState} from 'react';
-import type {FormEvent} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import type {ChangeEvent, FormEvent} from 'react';
 import {
   DAILY_MINUTES_OPTIONS, DEFAULT_DAILY_MINUTES, EXAMS_KEY, addDays, checkToday, createExam, markRevised, planExam,
   taskKey, todaysTasks, toggleTick,
 } from '../../domain/exam-plan.ts';
 import type {Exam, ExamDayLog, ExamPlan, PlanDay, PlanTask, SyllabusLecture} from '../../domain/exam-plan.ts';
+import {MAX_PACK_BYTES, findPackPlaylist, packEntries, parseExamPack} from '../../domain/exam-pack.ts';
+import type {ExamPack} from '../../domain/exam-pack.ts';
 import {dayKey} from '../../domain/gamification/days.ts';
-import type {Playlist} from '../../domain/playlist.ts';
+import type {Playlist, PlaylistEntry} from '../../domain/playlist.ts';
 import {timestamp} from '../../domain/transcript.ts';
 import {extensionApi} from '../../platform/extension-api.ts';
 import type {StorageListener} from '../../platform/extension-api.ts';
@@ -68,11 +70,18 @@ export function pickExam(exams: readonly Exam[], id: string, now = Date.now()) {
 // ---------------------------------------------------------------------------------------------------------
 // Form
 
-function ExamForm({exam, lectures, playlists, presetPlaylistId, onSaved, onCancel}: {
+/** Saves a new playlist and returns it, keeping the page's playlist list in step. */
+export type CreatePlaylist = (title: string, entries: readonly Omit<PlaylistEntry, 'addedAt'>[]) => Promise<Playlist>;
+
+/** The syllabus source value for an imported exam pack; playlist ids are UUIDs, so it cannot clash. */
+const PACK_SOURCE = 'pack';
+
+function ExamForm({exam, lectures, playlists, presetPlaylistId, onCreatePlaylist, onSaved, onCancel}: {
   exam?: Exam;
   lectures: readonly LectureSummary[];
   playlists: readonly Playlist[];
   presetPlaylistId?: string;
+  onCreatePlaylist?: CreatePlaylist;
   onSaved: (exam: Exam) => void;
   onCancel?: () => void;
 }) {
@@ -86,9 +95,39 @@ function ExamForm({exam, lectures, playlists, presetPlaylistId, onSaved, onCance
   const [picked, setPicked] = useState<string[]>(exam?.lectureIds ?? []);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [pack, setPack] = useState<ExamPack | null>(null);
+  const [packNote, setPackNote] = useState('');
+  const packInput = useRef<HTMLInputElement>(null);
 
-  const playlist = playlists.find(item => item.id === source);
-  const lectureIds = playlist ? playlist.items.map(item => item.videoId) : picked;
+  const usePack = source === PACK_SOURCE && pack !== null;
+  const playlist = usePack ? undefined : playlists.find(item => item.id === source);
+  const lectureIds = usePack ? pack.lectures.map(item => item.videoId) : playlist ? playlist.items.map(item => item.videoId) : picked;
+
+  async function importPack(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    setPackNote('');
+    if (file.size > MAX_PACK_BYTES) return setError('This file is too large to be an exam pack.');
+    const read = parseExamPack(await file.text().catch(() => ''));
+    if (!read.ok) return setError(read.error);
+    setError('');
+    setPack(read.pack);
+    setSource(PACK_SOURCE);
+    setTitle(read.pack.title);
+    if (read.pack.suggestedDailyMinutes) setMinutes(read.pack.suggestedDailyMinutes);
+    const count = plural(read.pack.lectures.length, 'lecture');
+    setPackNote(`Imported “${read.pack.title}”: ${count}` + (read.skipped ? `, ${plural(read.skipped, 'entry')} skipped (not a YouTube video, or listed twice).` : '.'));
+  }
+
+  /** The playlist an imported pack becomes: one already imported from the same pack, else a new one. */
+  async function packPlaylist(from: ExamPack) {
+    const existing = findPackPlaylist(from, playlists);
+    if (existing) return existing;
+    if (!onCreatePlaylist) throw new Error('Playlists are not available here.');
+    return onCreatePlaylist(from.title, packEntries(from));
+  }
   const minuteOptions = [...new Set([...DAILY_MINUTES_OPTIONS, minutes])].sort((a, b) => a - b);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -100,9 +139,10 @@ function ExamForm({exam, lectures, playlists, presetPlaylistId, onSaved, onCance
     setSaving(true);
     setError('');
     try {
-      const fields = {title, examDay, lectureIds, dailyMinutes: minutes, studyDays: days, playlistId: playlist?.id};
-      const base = exam ? {...exam, ...fields, playlistId: playlist?.id} : createExam(fields);
-      if (!playlist) delete base.playlistId;
+      const syllabusPlaylist = usePack ? await packPlaylist(pack) : playlist;
+      const fields = {title, examDay, lectureIds, dailyMinutes: minutes, studyDays: days, playlistId: syllabusPlaylist?.id};
+      const base = exam ? {...exam, ...fields, playlistId: syllabusPlaylist?.id} : createExam(fields);
+      if (!syllabusPlaylist) delete base.playlistId;
       await saveExam(base);
       onSaved(base);
     } catch {
@@ -117,6 +157,11 @@ function ExamForm({exam, lectures, playlists, presetPlaylistId, onSaved, onCance
       <h2 id="exam-form-title" className="tw:m-0">{exam ? 'Edit exam' : 'Plan an exam'}</h2>
       <p className="tw:m-0 tw:text-sm tw:text-muted">Pick the date and the syllabus. You get a day-by-day plan that adjusts itself as you study.</p>
     </div>
+    {!exam && onCreatePlaylist && <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-sm">
+      <button type="button" id="exam-pack-button" className="pl-button" onClick={() => packInput.current?.click()}>Import exam pack…</button>
+      <input ref={packInput} id="exam-pack-file" type="file" accept=".json,application/json" hidden tabIndex={-1} onChange={event => void importPack(event)} />
+      <span className="tw:text-muted" role="status" data-exam-pack-note="">{packNote || 'A ready syllabus file (.json). Its lectures become a playlist.'}</span>
+    </div>}
     <label className="tw:flex tw:flex-col tw:gap-1 tw:text-sm tw:font-semibold">Exam name
       <input id="exam-title" type="text" value={title} maxLength={120} placeholder="Sem 5 · Operating Systems" onChange={event => setTitle(event.currentTarget.value)} />
     </label>
@@ -141,11 +186,13 @@ function ExamForm({exam, lectures, playlists, presetPlaylistId, onSaved, onCance
     </fieldset>
     <label className="tw:flex tw:flex-col tw:gap-1 tw:text-sm tw:font-semibold">Syllabus
       <select id="exam-source" value={source} onChange={event => setSource(event.currentTarget.value)}>
+        {pack && <option value={PACK_SOURCE}>Exam pack: {pack.title} ({plural(pack.lectures.length, 'lecture')})</option>}
         {playlists.map(item => <option key={item.id} value={item.id}>Playlist: {item.title} ({plural(item.items.length, 'lecture')})</option>)}
         <option value="">Pick lectures from my library</option>
       </select>
     </label>
-    {playlist ? <p className="tw:m-0 tw:text-sm tw:text-muted">{plural(playlist.items.length, 'lecture')}, in playlist order. Reorder the playlist to change the study order.</p>
+    {usePack ? <p className="tw:m-0 tw:text-sm tw:text-muted">{plural(pack.lectures.length, 'lecture')}, in the pack’s order. They are saved as a playlist when you create the plan.</p>
+      : playlist ? <p className="tw:m-0 tw:text-sm tw:text-muted">{plural(playlist.items.length, 'lecture')}, in playlist order. Reorder the playlist to change the study order.</p>
       : <fieldset className="tw:m-0 tw:max-h-64 tw:overflow-auto tw:rounded-lg tw:border tw:border-solid tw:border-line tw:p-2" aria-label="Syllabus lectures">
         {!lectures.length && <p className="tw:m-0 tw:text-sm tw:text-muted">No saved lectures yet.</p>}
         {lectures.map(lecture => <label key={lecture.videoId} className="tw:flex tw:items-center tw:gap-2 tw:py-1 tw:text-sm">
@@ -202,12 +249,14 @@ const PHASE_LABEL: Record<ExamPlan['phase'], string> = {
   learn: 'Learning', revise: 'Revision', final: 'Final day', 'exam-day': 'Exam day', over: 'Done',
 };
 
-export function ExamMode({examId, lectures, playlists, presetPlaylistId, reviewLeft, onSelectExam, onExit, onOpenReview, onOpenLecture, onJump}: {
+export function ExamMode({examId, lectures, playlists, presetPlaylistId, onCreatePlaylist, reviewLeft, onSelectExam, onExit, onOpenReview, onOpenLecture, onJump}: {
   /** '' picks the nearest exam, 'new' opens the form. */
   examId: string;
   lectures: readonly LectureSummary[];
   playlists: readonly Playlist[];
   presetPlaylistId?: string;
+  /** Saves an imported exam pack as a playlist. Without it, packs cannot be imported. */
+  onCreatePlaylist?: CreatePlaylist;
   /** Cards left in today's Review all, null while unknown. */
   reviewLeft: number | null;
   onSelectExam: (id: string) => void;
@@ -262,7 +311,7 @@ export function ExamMode({examId, lectures, playlists, presetPlaylistId, reviewL
   if (examId === 'new' || !exam || editing) {
     return <section className="exam-mode" aria-label="Exam plan">
       <ExamForm key={editing ? exam?.id : 'new'} exam={editing ? exam : undefined} lectures={lectures} playlists={playlists}
-        presetPlaylistId={presetPlaylistId}
+        presetPlaylistId={presetPlaylistId} onCreatePlaylist={onCreatePlaylist}
         onSaved={saved => { setEditing(false); onSelectExam(saved.id); }}
         onCancel={editing ? () => setEditing(false) : exams.length ? () => onSelectExam('') : onExit} />
     </section>;

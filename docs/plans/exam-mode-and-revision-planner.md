@@ -1,6 +1,6 @@
 # Plan: Exam mode + revision planner
 
-Status: **Phases A–D done** (planner, storage, exam screen, exam-aware Review all, exam reminders). Next: Phase E (exam packs, docs). · Date: 2026-12-08 · Defaults in §8 still need the owner's sign-off
+Status: **Phases A–E done** (planner, storage, exam screen, exam-aware Review all, exam reminders, exam pack import, docs). Next: the decisions in §8, then the pack store (§7). · Date: 2026-12-08 · Defaults in §8 still need the owner's sign-off
 
 Goal: a learner says "my exam is on 14 March and these lectures are the syllabus", and gets **a day-by-day plan to the exam** that adjusts itself as they study or miss days: what to watch, what to revise, when to fix weak topics, and a mock test on the last day.
 
@@ -91,7 +91,7 @@ flowchart LR
 | — | **Release 1: Exam planner** | **~1 week** |
 | C ✅ | Review all: `capDueForExam` on every rating (Review all and the lecture's Flashcards tab, via `rateRevision`); syllabus cards first in an exam's last 7 days (`examFocusLectures` → `composeGlobalDeck` focus); "Only <exam>" / "Exam only" filter in Review all; revision-round tick when a lecture's cards for today are finished after opening it from the exam checklist | 2 days |
 | D ✅ | Reminder copy with the countdown and today's plan minutes (`loadExamReminder` in the service worker: same plan, frozen list and progress checks as the exam screen); the plan's open minutes keep the reminder even when the review goal is met; exam-day "All the best" note; "Today's plan" button and click open the exam (`reminderTarget`); badge unchanged | 1 day |
-| E | Exam pack format + import from file (§7), docs (README, [08-lld-study-studio.md](../08-lld-study-studio.md)), store text | 2 days |
+| E ✅ | Exam pack format + import from file (§7): [exam-pack.ts](../../src/domain/exam-pack.ts) (`parseExamPack`, YouTube ids or URLs, ≤ 500 lectures, ≤ 1 MB, a sentence for every refusal), **Import exam pack…** in the exam form (fills name, lectures and study time; saved as a playlist on **Create plan**, reused on a repeat import), exam form reachable from the empty library; docs (README, [08-lld-study-studio.md](../08-lld-study-studio.md) §8.9, store text, PRIVACY), [sample pack](../examples/exam-pack.sample.json); [unit](../../tests/exam-pack.test.js) and e2e tests | 2 days |
 | — | **Release 2: Exam mode** | **~2 weeks total** |
 
 ---
@@ -114,8 +114,8 @@ An **exam pack** is a ready syllabus for a specific exam: an ordered lecture lis
  "suggestedDailyMinutes": 120, "notes": "optional: pre-generated notes bundle"}
 ```
 
-- Phase E ships **import from a file** only, so packs can be tested by hand. The store, payments and pre-generated notes depend on the backend in [managed-ai-and-sync.md](managed-ai-and-sync.md).
-- `weight` is reserved: Phase E can use it to give high-weightage chapters an extra revision round.
+- Phase E ships **import from a file** only, so packs can be tested by hand (done; see the README's *Exam packs*). The store, payments and pre-generated notes depend on the backend in [managed-ai-and-sync.md](managed-ai-and-sync.md).
+- `weight` is reserved: a later phase can use it to give high-weightage chapters an extra revision round. Phase E accepts and ignores it, and `notes`.
 - Content rights: packs only reference public videos by ID; we sell the structure, notes and questions, not the videos.
 
 ---

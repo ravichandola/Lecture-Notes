@@ -979,11 +979,13 @@ function StudyApp() {
         review={lectures.length ? { count: reviewSummary?.count ?? 0, lectures: reviewSummary?.lectures ?? 0, minutes: reviewSummary?.minutes ?? 0, active: reviewMode, onOpen: openReview } : undefined} />}
       <main className="library-main studio-main">
       {loadError && <div className="studio-load-error" role="alert"><p>{loadError}</p><button type="button" onClick={() => void loadLecturesAndActive(videoId, language)}>Try again</button></div>}
-      {loading ? <div className="empty"><h3>Loading study workspace…</h3></div> : !lectures.length ? <div className="empty">
+      {loading ? <div className="empty"><h3>Loading study workspace…</h3></div> : !lectures.length && examMode === null ? <div className="empty">
         <span className="empty-mark" aria-hidden="true"><i /><i /></span>
         <h3>No saved lectures yet</h3>
         <p>Open a YouTube or Udemy lecture and launch NoteStream in the side panel first. You can already import a YouTube playlist from <strong>Library → Playlists</strong>.</p>
+        <p>Preparing for an exam? <button type="button" id="studio-empty-exam" className="pl-link-button" onClick={() => openExam('new')}>Plan an exam or import an exam pack</button>.</p>
       </div> : examMode !== null ? <ExamMode examId={examMode} lectures={lectures} playlists={playlists.playlists} presetPlaylistId={examPreset}
+        onCreatePlaylist={playlists.create}
         reviewLeft={reviewSummary ? reviewSummary.count : null}
         onSelectExam={id => setExamMode(id)} onExit={() => setExamMode(null)} onOpenReview={openReview}
         onOpenLecture={(id, tab, revise) => {

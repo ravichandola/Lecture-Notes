@@ -280,3 +280,82 @@ test('Daily reminder: an exam plan for today is reason enough to remind, even wi
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Exam pack: import from a file with an empty library, plan from it, and reuse the playlist on a second import', { timeout: 60000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ln-exam-pack-'));
+  const context = await launchExtension(dir);
+  try {
+    await context.route(/^https?:/, route => route.abort());
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const page = await context.newPage();
+    await page.goto(new URL('/study.html', worker.url()).href);
+
+    // A new learner: no saved lectures, but the empty screen leads to the exam form.
+    await page.locator('#studio-empty-exam').click();
+    await page.locator('#exam-form-title', { hasText: 'Plan an exam' }).waitFor();
+
+    const file = (name, body) => ({ name, mimeType: 'application/json', buffer: Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)) });
+    await page.locator('#exam-pack-file').setInputFiles(file('notes.json', { format: 'something-else' }));
+    await page.getByRole('alert').filter({ hasText: 'not a NoteStream exam pack' }).waitFor();
+
+    const pack = {
+      format: 'notestream-exam-pack', version: 1, title: 'GATE CSE · Operating Systems', suggestedDailyMinutes: 120,
+      lectures: [
+        { videoId: 'aaaaaaaaaaa', title: 'Processes', duration: 1200, weight: 3 },
+        { videoId: 'https://www.youtube.com/watch?v=bbbbbbbbbbb', title: 'Threads', duration: 900 },
+        { videoId: 'udemy:/course/os/learn/lecture/1' },
+      ],
+    };
+    await page.locator('#exam-pack-file').setInputFiles(file('os-pack.json', pack));
+    await page.locator('[data-exam-pack-note]', { hasText: 'Imported “GATE CSE · Operating Systems”: 2 lectures, 1 entry skipped' }).waitFor();
+    assert.equal(await page.getByRole('alert').count(), 0, 'a good file clears the earlier error');
+    assert.equal(await page.locator('#exam-title').inputValue(), 'GATE CSE · Operating Systems');
+    assert.equal(await page.locator('#exam-minutes').inputValue(), '120', 'the pack suggests the study time');
+    assert.equal(await page.locator('#exam-source').inputValue(), 'pack');
+
+    const examDay = await page.evaluate(day => new Date(Date.now() + day * 14).toLocaleDateString('en-CA'), DAY);
+    await page.locator('#exam-date').fill(examDay);
+    await page.locator('#exam-save').click();
+    await page.locator('#exam-title', { hasText: 'GATE CSE · Operating Systems' }).waitFor();
+    await page.locator('[data-exam-countdown]', { hasText: '14 days to go' }).waitFor();
+    await page.locator('[data-exam-today] li[data-task="watch:aaaaaaaaaaa:0"]').waitFor();
+
+    const stored = () => page.evaluate(async () => {
+      const exams = (await chrome.storage.local.get('notestreamExams')).notestreamExams ?? [];
+      const playlists = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('notestream-playlists', 1);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const read = request.result.transaction('playlists').objectStore('playlists').getAll();
+          read.onsuccess = () => { request.result.close(); resolve(read.result); };
+          read.onerror = () => reject(read.error);
+        };
+      });
+      return { exams, playlists };
+    });
+    let { exams, playlists } = await stored();
+    assert.equal(playlists.length, 1, 'the pack became one playlist');
+    assert.equal(playlists[0].title, 'GATE CSE · Operating Systems');
+    assert.deepEqual(playlists[0].items.map(item => [item.videoId, item.duration]), [['aaaaaaaaaaa', 1200], ['bbbbbbbbbbb', 900]]);
+    assert.equal(exams.length, 1);
+    assert.deepEqual(exams[0].lectureIds, ['aaaaaaaaaaa', 'bbbbbbbbbbb'], 'syllabus in pack order');
+    assert.equal(exams[0].playlistId, playlists[0].id);
+    assert.equal(exams[0].dailyMinutes, 120);
+
+    // Importing the same pack again (say, for a retake) plans from the playlist already there.
+    await page.getByRole('button', { name: 'New exam' }).click();
+    await page.locator('#exam-pack-file').setInputFiles(file('os-pack.json', pack));
+    await page.locator('[data-exam-pack-note]', { hasText: 'Imported' }).waitFor();
+    await page.locator('#exam-title').fill('OS retake');
+    await page.locator('#exam-date').fill(examDay);
+    await page.locator('#exam-save').click();
+    await page.locator('#exam-title', { hasText: 'OS retake' }).waitFor();
+    ({ exams, playlists } = await stored());
+    assert.equal(playlists.length, 1, 'no duplicate playlist');
+    assert.equal(exams.length, 2);
+    assert.equal(exams[1].playlistId, playlists[0].id);
+  } finally {
+    await context.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

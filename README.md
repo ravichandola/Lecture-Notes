@@ -14,6 +14,7 @@ Lecture Notes is a desktop Chrome extension for learning from YouTube and Udemy 
 - [Capture screenshots](#capture-screenshots)
 - [Study Studio](#study-studio)
 - [Flashcards and weak topics](#flashcards-and-weak-topics)
+- [Exam mode](#exam-mode)
 - [Saved Library and resume](#saved-library-and-resume)
 - [Export notes and flashcards](#export-notes-and-flashcards)
 - [Reading Comfort](#reading-comfort)
@@ -210,6 +211,40 @@ The Today strip’s review and new-card quests open this session.
 | **1**, **2**, **3**, **4** after checking | Rate **Again**, **Hard**, **Good**, or **Easy**, when the rating is available. |
 
 Flashcard answer drafts stay in memory. Review ratings, schedules and weak topics are saved locally.
+
+## Exam mode
+
+Tell NoteStream when your exam is and which lectures are on the syllabus, and you get a day-by-day plan to the exam. The plan is recomputed from your real progress every time you open it, so a missed day is spread over the days that are left.
+
+**Create an exam** with the **Exam** button in the Study Studio header, or **Plan an exam from this playlist** on an open playlist in the Library sidebar. Choose the exam name, date, study time per day (default 90 min) and study weekdays. The syllabus is a playlist, in playlist order, or lectures you pick from your library. You can keep up to 10 exams.
+
+The exam screen shows:
+
+- **Countdown and readiness.** Readiness is an estimate from what you have watched, revision rounds done, cards in long-term memory and open weak topics. A status line says whether the plan is on track, tight, or needs more time per day.
+- **Today's checklist.** Review all, lectures to watch (with the exact range, e.g. 0:00–38:00), revision rounds, weak topics, and a mock test on the last study day. Items tick themselves from real progress. Revision rounds tick when you finish the lecture's cards for today after opening it from the checklist, or by hand with **Mark revised**. Today's list stays fixed for the day, so finishing a task does not pull in tomorrow's work.
+- **Plan to the exam.** The rest of the study days with their tasks and minutes. A lecture you have never opened is estimated from its playlist duration, or 30 min if unknown, until you open it.
+
+Exams also change **Review all**: a syllabus card is always due again before the exam, syllabus cards come first in an exam's last 7 days, and the **Exam only** filter shows just that exam's cards. With the daily reminder on, it leads with your nearest exam (for example "OS exam: 5 din bache" / "Aaj ka plan 70 min"), keeps reminding while today's plan has work left even if the review goal is met, and says "All the best! 🍀" on exam day. Clicking it opens the exam plan. The toolbar badge still counts Review all cards.
+
+### Exam packs
+
+An exam pack is a ready syllabus in a `.json` file. In the exam form, choose **Import exam pack…**: the pack fills in the exam name, the lectures in order and, if given, the suggested study time. You only pick the date. When you create the plan, the lectures are saved as a playlist; importing the same pack again reuses that playlist. With an empty library, **Plan an exam or import an exam pack** on the start screen opens the same form.
+
+```json
+{"format": "notestream-exam-pack", "version": 1, "title": "GATE CSE · Operating Systems",
+ "suggestedDailyMinutes": 120,
+ "lectures": [{"videoId": "VIDEO_ID_1", "title": "Processes", "duration": 2710}]}
+```
+
+| Field | Rules |
+| --- | --- |
+| `format`, `version` | Must be `notestream-exam-pack` and `1`. A higher version asks you to update the extension. |
+| `title` | Exam name, up to 120 characters. |
+| `lectures` | 1–500 entries, in study order. `videoId` is a YouTube video id or a YouTube video URL (`url` also works). `title` and `duration` (seconds) are optional. Other videos and repeats are skipped and counted. |
+| `suggestedDailyMinutes` | Optional, 15–960. |
+| `weight`, `notes` | Accepted and ignored for now. |
+
+Files over 1 MB are refused. A sample is in [docs/examples/exam-pack.sample.json](docs/examples/exam-pack.sample.json); replace its placeholder ids with real ones. Packs only reference public videos: nothing is downloaded until you open a lecture.
 
 ## Saved Library and resume
 
