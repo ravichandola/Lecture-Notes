@@ -23,7 +23,10 @@ export function PlayerIcon({name, size = 20}: {
     | 'menu'
     | 'back'
     | 'replay'
-    | 'trash';
+    | 'trash'
+    | 'edit'
+    | 'check'
+    | 'clock';
   size?: number;
 }) {
   const common = {width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true as const};
@@ -74,6 +77,12 @@ export function PlayerIcon({name, size = 20}: {
       return <svg {...common}><path d="M15 6l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
     case 'replay':
       return <svg {...common}><path d="M4 12a8 8 0 102.3-5.6L4 8.5M4 4v4.5h4.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+    case 'edit':
+      return <svg {...common}><path d="M4 20h4L18.5 9.5a2.1 2.1 0 00-3-3L5 17v3zM14 8l3 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+    case 'check':
+      return <svg {...common}><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+    case 'clock':
+      return <svg {...common}><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.8" /><path d="M12 7.5V12l3 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
     case 'trash':
       return <svg {...common}><path d="M5 7h14M9.5 7V4.8c0-.44.36-.8.8-.8h3.4c.44 0 .8.36.8.8V7M7.5 7l.7 11.4c.05.9.8 1.6 1.7 1.6h4.2c.9 0 1.65-.7 1.7-1.6L16.5 7" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" /></svg>;
   }

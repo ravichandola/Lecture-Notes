@@ -3,7 +3,7 @@
  * today's checklist and the plan to the exam. See docs/plans/exam-mode-and-revision-planner.md §1.
  */
 import {useEffect, useMemo, useRef, useState} from 'react';
-import type {ChangeEvent, FormEvent} from 'react';
+import type {ChangeEvent, FormEvent, ReactNode} from 'react';
 import {
   DAILY_MINUTES_OPTIONS, DEFAULT_DAILY_MINUTES, EXAMS_KEY, addDays, checkToday, createExam, markRevised, planExam,
   taskKey, todaysTasks, toggleTick,
@@ -152,58 +152,86 @@ function ExamForm({exam, lectures, playlists, presetPlaylistId, onCreatePlaylist
     }
   }
 
-  return <form className="exam-form tw:flex tw:flex-col tw:gap-4 tw:max-w-2xl" onSubmit={submit} noValidate aria-labelledby="exam-form-title">
-    <div>
-      <h2 id="exam-form-title" className="tw:m-0">{exam ? 'Edit exam' : 'Plan an exam'}</h2>
-      <p className="tw:m-0 tw:text-sm tw:text-muted">Pick the date and the syllabus. You get a day-by-day plan that adjusts itself as you study.</p>
+  const lectureCount = usePack ? pack.lectures.length : playlist ? playlist.items.length : picked.length;
+  const step = (n: number, title: string, hint: string) => <div className="tw:flex tw:items-center tw:gap-3">
+    <span aria-hidden="true" className="tw:grid tw:size-8 tw:flex-none tw:place-items-center tw:rounded-xl tw:bg-lavender tw:text-sm tw:font-black tw:text-accent">{n}</span>
+    <div><h3 className="tw:m-0 tw:text-base tw:font-extrabold tw:text-ink">{title}</h3><p className="tw:m-0 tw:text-xs tw:text-muted">{hint}</p></div>
+  </div>;
+  const card = 'tw:flex tw:flex-col tw:gap-4 tw:rounded-2xl tw:border-2 tw:border-solid tw:border-line tw:bg-canvas tw:p-4 tw:sm:p-5 tw:anim:animate-card-in';
+
+  return <form className="exam-form tw:flex tw:flex-col tw:gap-5" onSubmit={submit} noValidate aria-labelledby="exam-form-title">
+    <div className="tw:flex tw:items-start tw:gap-3">
+      <span aria-hidden="true" className="tw:grid tw:size-11 tw:flex-none tw:place-items-center tw:rounded-2xl tw:bg-lavender tw:text-accent">
+        <StudioIcon name="calendar" size={22} />
+      </span>
+      <div>
+        <h2 id="exam-form-title" className="tw:m-0">{exam ? 'Edit exam' : 'Plan an exam'}</h2>
+        <p className="tw:m-0 tw:mt-1 tw:text-sm tw:text-muted">Pick the date and the syllabus. You get a day-by-day plan that adjusts itself as you study.</p>
+      </div>
     </div>
-    {!exam && onCreatePlaylist && <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-sm">
+    {!exam && onCreatePlaylist && <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:rounded-2xl tw:border-2 tw:border-dashed tw:border-line tw:bg-linear-to-br tw:from-lavender tw:to-surface tw:p-4 tw:text-sm">
+      <span aria-hidden="true" className="tw:grid tw:size-9 tw:flex-none tw:place-items-center tw:rounded-xl tw:bg-surface tw:text-accent"><StudioIcon name="sparkles" size={18} /></span>
+      <div className="tw:flex tw:min-w-0 tw:flex-1 tw:basis-56 tw:flex-col">
+        <strong className="tw:text-ink">Have a ready syllabus?</strong>
+        <span className="tw:text-muted" role="status" data-exam-pack-note="">{packNote || 'Import an exam pack (.json). Its lectures become a playlist.'}</span>
+      </div>
       <button type="button" id="exam-pack-button" className="pl-button" onClick={() => packInput.current?.click()}>Import exam pack…</button>
       <input ref={packInput} id="exam-pack-file" type="file" accept=".json,application/json" hidden tabIndex={-1} onChange={event => void importPack(event)} />
-      <span className="tw:text-muted" role="status" data-exam-pack-note="">{packNote || 'A ready syllabus file (.json). Its lectures become a playlist.'}</span>
     </div>}
-    <label className="tw:flex tw:flex-col tw:gap-1 tw:text-sm tw:font-semibold">Exam name
-      <input id="exam-title" type="text" value={title} maxLength={120} placeholder="Sem 5 · Operating Systems" onChange={event => setTitle(event.currentTarget.value)} />
-    </label>
-    <div className="tw:flex tw:flex-wrap tw:gap-4">
-      <label className="tw:flex tw:flex-col tw:gap-1 tw:text-sm tw:font-semibold">Exam date
-        <input id="exam-date" type="date" value={examDay} min={tomorrow} onChange={event => setExamDay(event.currentTarget.value)} />
+
+    <section className={card}>
+      {step(1, 'The exam', 'What it is called and when it is')}
+      <label className="tw:flex tw:flex-col tw:gap-1.5 tw:text-sm tw:font-bold tw:text-ink">Exam name
+        <input id="exam-title" type="text" value={title} maxLength={120} placeholder="Sem 5 · Operating Systems" onChange={event => setTitle(event.currentTarget.value)} />
       </label>
-      <label className="tw:flex tw:flex-col tw:gap-1 tw:text-sm tw:font-semibold">Study time per day
-        <select id="exam-minutes" value={minutes} onChange={event => setMinutes(Number(event.currentTarget.value))}>
-          {minuteOptions.map(option => <option key={option} value={option}>{formatMinutes(option)}</option>)}
+      <div className="tw:flex tw:flex-wrap tw:gap-4">
+        <label className="tw:flex tw:flex-col tw:gap-1.5 tw:text-sm tw:font-bold tw:text-ink">Exam date
+          <input id="exam-date" type="date" value={examDay} min={tomorrow} onChange={event => setExamDay(event.currentTarget.value)} />
+        </label>
+        <label className="tw:flex tw:flex-col tw:gap-1.5 tw:text-sm tw:font-bold tw:text-ink">Study time per day
+          <select id="exam-minutes" value={minutes} onChange={event => setMinutes(Number(event.currentTarget.value))}>
+            {minuteOptions.map(option => <option key={option} value={option}>{formatMinutes(option)}</option>)}
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section className={card}>
+      {step(2, 'Study days', `${plural(days.length, 'day')} a week`)}
+      <fieldset className="tw:m-0 tw:border-0 tw:p-0">
+        <legend className="tw:sr-only">Study days</legend>
+        <div className="exam-weekdays tw:flex tw:flex-wrap tw:gap-1" role="group">
+          {WEEKDAYS.map((label, day) => <button key={day} type="button" className="pl-button" aria-pressed={days.includes(day)}
+            aria-label={WEEKDAY_NAMES[day]} data-weekday={day}
+            onClick={() => setDays(current => current.includes(day) ? current.filter(item => item !== day) : [...current, day].sort())}>{label}</button>)}
+        </div>
+      </fieldset>
+    </section>
+
+    <section className={card}>
+      {step(3, 'Syllabus', plural(lectureCount, 'lecture') + ' picked')}
+      <label className="tw:flex tw:flex-col tw:gap-1.5 tw:text-sm tw:font-bold tw:text-ink">Lectures from
+        <select id="exam-source" value={source} onChange={event => setSource(event.currentTarget.value)}>
+          {pack && <option value={PACK_SOURCE}>Exam pack: {pack.title} ({plural(pack.lectures.length, 'lecture')})</option>}
+          {playlists.map(item => <option key={item.id} value={item.id}>Playlist: {item.title} ({plural(item.items.length, 'lecture')})</option>)}
+          <option value="">Pick lectures from my library</option>
         </select>
       </label>
-    </div>
-    <fieldset className="tw:m-0 tw:border-0 tw:p-0">
-      <legend className="tw:mb-1 tw:text-sm tw:font-semibold">Study days</legend>
-      <div className="exam-weekdays tw:flex tw:gap-1" role="group">
-        {WEEKDAYS.map((label, day) => <button key={day} type="button" className="pl-button" aria-pressed={days.includes(day)}
-          aria-label={WEEKDAY_NAMES[day]} data-weekday={day}
-          onClick={() => setDays(current => current.includes(day) ? current.filter(item => item !== day) : [...current, day].sort())}>{label}</button>)}
-      </div>
-    </fieldset>
-    <label className="tw:flex tw:flex-col tw:gap-1 tw:text-sm tw:font-semibold">Syllabus
-      <select id="exam-source" value={source} onChange={event => setSource(event.currentTarget.value)}>
-        {pack && <option value={PACK_SOURCE}>Exam pack: {pack.title} ({plural(pack.lectures.length, 'lecture')})</option>}
-        {playlists.map(item => <option key={item.id} value={item.id}>Playlist: {item.title} ({plural(item.items.length, 'lecture')})</option>)}
-        <option value="">Pick lectures from my library</option>
-      </select>
-    </label>
-    {usePack ? <p className="tw:m-0 tw:text-sm tw:text-muted">{plural(pack.lectures.length, 'lecture')}, in the pack’s order. They are saved as a playlist when you create the plan.</p>
-      : playlist ? <p className="tw:m-0 tw:text-sm tw:text-muted">{plural(playlist.items.length, 'lecture')}, in playlist order. Reorder the playlist to change the study order.</p>
-      : <fieldset className="tw:m-0 tw:max-h-64 tw:overflow-auto tw:rounded-lg tw:border tw:border-solid tw:border-line tw:p-2" aria-label="Syllabus lectures">
-        {!lectures.length && <p className="tw:m-0 tw:text-sm tw:text-muted">No saved lectures yet.</p>}
-        {lectures.map(lecture => <label key={lecture.videoId} className="tw:flex tw:items-center tw:gap-2 tw:py-1 tw:text-sm">
-          <input type="checkbox" checked={picked.includes(lecture.videoId)} data-lecture={lecture.videoId}
-            onChange={() => setPicked(current => current.includes(lecture.videoId) ? current.filter(id => id !== lecture.videoId) : [...current, lecture.videoId])} />
-          {lecture.title || lecture.videoId}
-        </label>)}
-      </fieldset>}
-    {error && <p role="alert" className="tw:m-0">{error}</p>}
-    <div className="tw:flex tw:flex-wrap tw:gap-2">
-      <button id="exam-save" type="submit" className="pl-button is-primary" disabled={saving}>{exam ? 'Save changes' : 'Create plan'}</button>
+      {usePack ? <p className="tw:m-0 tw:text-sm tw:text-muted">{plural(pack.lectures.length, 'lecture')}, in the pack’s order. They are saved as a playlist when you create the plan.</p>
+        : playlist ? <p className="tw:m-0 tw:text-sm tw:text-muted">{plural(playlist.items.length, 'lecture')}, in playlist order. Reorder the playlist to change the study order.</p>
+        : <fieldset className="tw:m-0 tw:grid tw:max-h-72 tw:gap-1.5 tw:overflow-auto tw:border-0 tw:p-0" aria-label="Syllabus lectures">
+          {!lectures.length && <p className="tw:m-0 tw:rounded-xl tw:border-2 tw:border-dashed tw:border-line tw:p-4 tw:text-center tw:text-sm tw:text-muted">No saved lectures yet.</p>}
+          {lectures.map(lecture => <label key={lecture.videoId} className="tw:flex tw:cursor-pointer tw:items-center tw:gap-3 tw:rounded-xl tw:border tw:border-solid tw:border-line tw:bg-surface tw:px-3 tw:py-2 tw:text-sm tw:font-semibold tw:text-ink tw:transition tw:hover:border-accent/60 tw:has-[:checked]:border-accent tw:has-[:checked]:bg-lavender">
+            <input type="checkbox" className="tw:size-4 tw:flex-none tw:accent-accent" checked={picked.includes(lecture.videoId)} data-lecture={lecture.videoId}
+              onChange={() => setPicked(current => current.includes(lecture.videoId) ? current.filter(id => id !== lecture.videoId) : [...current, lecture.videoId])} />
+            <span className="tw:min-w-0 tw:truncate">{lecture.title || lecture.videoId}</span>
+          </label>)}
+        </fieldset>}
+    </section>
+    {error && <p role="alert" className="tw:m-0 tw:rounded-xl tw:border tw:border-solid tw:border-bad-line tw:bg-bad-bg tw:p-3 tw:text-sm tw:font-semibold tw:text-bad-ink tw:anim:animate-shake">{error}</p>}
+    <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2 tw:border-0 tw:border-t tw:border-solid tw:border-line tw:pt-4">
       {onCancel && <button type="button" className="pl-button" onClick={onCancel}>Cancel</button>}
+      <button id="exam-save" type="submit" className="pl-button is-primary" disabled={saving}>{saving ? 'Saving…' : exam ? 'Save changes' : 'Create plan'}</button>
     </div>
   </form>;
 }
@@ -220,6 +248,31 @@ function taskLabel(task: PlanTask) {
     case 'mock': return 'Mock test';
   }
 }
+
+/** Today's task split for its card: what to do, on which lecture, and the detail line. */
+function taskParts(task: PlanTask): {verb: string; title: string; detail: string} {
+  switch (task.kind) {
+    case 'review': return {verb: 'Review', title: 'Review all', detail: 'Due flashcards across your lectures'};
+    case 'watch': return {verb: 'Watch', title: task.title, detail: `${timestamp(task.from)}–${timestamp(task.to)}`};
+    case 'revise': return {verb: 'Revise', title: task.title, detail: `Round ${task.round}`};
+    case 'weak': return {verb: 'Weak topics', title: task.title, detail: plural(task.count, 'weak topic')};
+    case 'mock': return {verb: 'Mock test', title: 'Mock test', detail: 'A timed quiz on the weakest lecture'};
+  }
+}
+
+const TASK_ICON: Record<PlanTask['kind'], ReactNode> = {
+  review: <StudioIcon name="cards" size={18} />,
+  watch: <span className="tw:text-sm tw:leading-none">▶</span>,
+  revise: <StudioIcon name="cards" size={18} />,
+  weak: <StudioIcon name="sparkles" size={18} />,
+  mock: <StudioIcon name="quiz" size={18} />,
+};
+
+const STATUS_TONE: Record<ExamPlan['status'], string> = {
+  overloaded: 'tw:border-warn-line tw:bg-warn-bg tw:text-warn-ink',
+  tight: 'tw:border-warn-line tw:bg-warn-bg tw:text-warn-ink',
+  'on-track': 'tw:border-good-line tw:bg-good-bg tw:text-good-ink',
+};
 
 function daySummary(day: PlanDay) {
   const count = (kind: PlanTask['kind']) => new Set(day.tasks.filter(task => task.kind === kind).map(task => 'videoId' in task ? task.videoId : kind)).size;
@@ -349,87 +402,108 @@ export function ExamMode({examId, lectures, playlists, presetPlaylistId, onCreat
   }
 
   function action(task: PlanTask, done: boolean) {
+    // The task's next step stands out until it is done; the rest stay quiet.
+    const main = done ? 'pl-button' : 'pl-button is-primary';
     switch (task.kind) {
-      case 'review': return <button type="button" className="pl-button" onClick={onOpenReview}>Open review</button>;
-      case 'watch': return <button type="button" className="pl-button" onClick={() => void onJump(task.videoId, task.from)}>{done ? 'Watch again' : task.from > 0 ? 'Resume' : 'Watch'}</button>;
+      case 'review': return <button type="button" className={main} onClick={onOpenReview}>Open review</button>;
+      case 'watch': return <button type="button" className={main} onClick={() => void onJump(task.videoId, task.from)}>{done ? 'Watch again' : task.from > 0 ? 'Resume' : 'Watch'}</button>;
       case 'revise': return <>
-        {saved.has(task.videoId) && <button type="button" className="pl-button" data-open-revision={task.videoId}
+        {saved.has(task.videoId) && <button type="button" className={main} data-open-revision={task.videoId}
           onClick={() => onOpenLecture(task.videoId, 'flashcards', done ? undefined : {examId: exam!.id, title: exam!.title, round: task.round})}>Open</button>}
         <button type="button" className="pl-button" data-mark-revised={task.videoId}
           onClick={() => void markRound(task.videoId, done ? task.round - 1 : task.round)}>{done ? 'Undo' : 'Mark revised'}</button>
       </>;
-      case 'weak': return <button type="button" className="pl-button" onClick={() => onOpenLecture(task.videoId, 'flashcards')}>Fix now</button>;
+      case 'weak': return <button type="button" className={main} onClick={() => onOpenLecture(task.videoId, 'flashcards')}>Fix now</button>;
       case 'mock': return <>
-        {mockLecture && <button type="button" className="pl-button" onClick={() => onOpenLecture(mockLecture.videoId, 'quiz')}>Open quiz</button>}
+        {mockLecture && <button type="button" className={main} onClick={() => onOpenLecture(mockLecture.videoId, 'quiz')}>Open quiz</button>}
         <button type="button" className="pl-button" data-tick="mock" onClick={() => void tick(task)}>{done ? 'Undo' : 'Mark done'}</button>
       </>;
     }
   }
 
-  return <section className="exam-mode tw:flex tw:flex-col tw:gap-4" aria-labelledby="exam-title">
+  return <section className="exam-mode tw:flex tw:flex-col tw:gap-6" aria-labelledby="exam-title">
     <div className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-3">
-      <div>
-        <h2 id="exam-title" className="tw:m-0">{exam.title}</h2>
-        <p className="tw:m-0 tw:text-sm tw:text-muted">
-          <strong data-exam-countdown="">{plan ? countdown(plan) : '…'}</strong> · {formatDay(exam.examDay, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})}
-          {plan && plan.daysLeft > 0 && <> · {PHASE_LABEL[plan.phase]}</>} · {plural(exam.lectureIds.length, 'lecture')}
-        </p>
+      <div className="tw:flex tw:min-w-0 tw:items-start tw:gap-3">
+        <span aria-hidden="true" className="tw:grid tw:size-11 tw:flex-none tw:place-items-center tw:rounded-2xl tw:bg-lavender tw:text-accent">
+          <StudioIcon name="calendar" size={22} />
+        </span>
+        <div className="tw:min-w-0">
+          <h2 id="exam-title" className="tw:m-0 tw:break-words">{exam.title}</h2>
+          <p className="tw:m-0 tw:mt-1 tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:text-sm tw:text-muted">
+            <strong data-exam-countdown="" className="tw:rounded-full tw:bg-accent tw:px-2.5 tw:py-0.5 tw:text-xs tw:font-extrabold tw:text-on-accent">{plan ? countdown(plan) : '…'}</strong>
+            <span>{formatDay(exam.examDay, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})}</span>
+            {plan && plan.daysLeft > 0 && <span>· {PHASE_LABEL[plan.phase]}</span>}
+            <span>· {plural(exam.lectureIds.length, 'lecture')}</span>
+          </p>
+        </div>
       </div>
-      <div className="tw:flex tw:flex-wrap tw:gap-2">
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         {exams.length > 1 && <select aria-label="Choose exam" value={exam.id} onChange={event => onSelectExam(event.currentTarget.value)}>
           {exams.map(item => <option key={item.id} value={item.id}>{item.title} · {formatDay(item.examDay)}</option>)}
         </select>}
         <button type="button" className="pl-button" onClick={() => setEditing(true)}>Edit</button>
         <button type="button" className="pl-button" onClick={() => onSelectExam('new')}>New exam</button>
-        <button type="button" className="pl-button" onClick={() => void remove()}>Delete</button>
-        <button type="button" onClick={onExit}>Back to lecture</button>
+        <button type="button" className="pl-button exam-delete" onClick={() => void remove()}>Delete</button>
+        <button type="button" className="pl-button is-primary" onClick={onExit}>Back to lecture</button>
       </div>
     </div>
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p role="status" className="tw:m-0 tw:rounded-xl tw:border tw:border-solid tw:border-warn-line tw:bg-warn-bg tw:p-3 tw:text-sm tw:text-warn-ink">{notice}</p>}
 
     {!plan ? <div className="empty"><h3>Building your plan…</h3></div> : <>
-      <div className="tw:flex tw:flex-col tw:gap-1">
-        <div className="tw:flex tw:items-center tw:justify-between tw:text-sm">
-          <span><strong>Readiness</strong> <span className="tw:text-muted">(an estimate from watching, revision, memory and weak topics)</span></span>
-          <strong data-exam-readiness="">{plan.readiness}%</strong>
+      <div className="tw:flex tw:flex-col tw:gap-3 tw:rounded-3xl tw:border-2 tw:border-solid tw:border-line tw:bg-linear-to-br tw:from-lavender tw:to-surface tw:p-5 tw:anim:animate-pop-in">
+        <div className="tw:flex tw:items-end tw:justify-between tw:gap-3">
+          <div>
+            <strong className="tw:text-xs tw:font-black tw:uppercase tw:tracking-wider tw:text-accent">Readiness</strong>
+            <p className="tw:m-0 tw:text-sm tw:text-muted">An estimate from watching, revision, memory and weak topics</p>
+          </div>
+          <strong data-exam-readiness="" className="tw:text-3xl tw:font-black tw:leading-none tw:text-ink">{plan.readiness}%</strong>
         </div>
-        <div className="tw:h-2 tw:overflow-hidden tw:rounded-full tw:bg-line" role="progressbar" aria-label="Exam readiness"
+        <div className="tw:h-2.5 tw:overflow-hidden tw:rounded-full tw:bg-canvas" role="progressbar" aria-label="Exam readiness"
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={plan.readiness}>
-          <div className="tw:h-full tw:bg-accent" style={{width: plan.readiness + '%'}} />
+          <div className="tw:h-full tw:rounded-full tw:bg-accent tw:transition-[width] tw:duration-500" style={{width: plan.readiness + '%'}} />
         </div>
-        {plan.daysLeft > 0 && <p className="tw:m-0 tw:text-sm" data-exam-status={plan.status}>{statusLine(plan, exam)}</p>}
+        {plan.daysLeft > 0 && <p className={'tw:m-0 tw:rounded-xl tw:border tw:border-solid tw:px-3 tw:py-2 tw:text-sm tw:font-semibold ' + STATUS_TONE[plan.status]}
+          data-exam-status={plan.status}>{statusLine(plan, exam)}</p>}
       </div>
 
       {plan.daysLeft > 0 && <section aria-labelledby="exam-today-title">
-        <div className="tw:flex tw:items-baseline tw:justify-between tw:gap-2">
-          <h3 id="exam-today-title" className="tw:my-2">Today</h3>
-          {todayMinutes > 0 && <span className="tw:text-sm tw:text-muted">{formatMinutes(doneMinutes)} of {formatMinutes(todayMinutes)} done</span>}
+        <div className="tw:mb-3 tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-2">
+          <h3 id="exam-today-title" className="tw:m-0 tw:text-lg tw:font-extrabold">Today</h3>
+          {todayMinutes > 0 && <span className="tw:rounded-full tw:bg-surface-subtle tw:px-3 tw:py-1 tw:text-xs tw:font-bold tw:text-muted">{formatMinutes(doneMinutes)} of {formatMinutes(todayMinutes)} done</span>}
         </div>
-        {!checked.length ? <p className="tw:text-sm tw:text-muted">{exam.studyDays.includes(new Date().getDay()) ? 'Nothing planned for today.' : 'Not a study day. Rest, or get ahead with Review all.'}</p>
-          : <ul className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-2 tw:p-0" data-exam-today="">
-            {checked.map(({task, done}) => <li key={taskKey(task)} data-task={taskKey(task)} data-done={done ? 'true' : 'false'}
-              className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-lg tw:border tw:border-solid tw:border-line tw:p-3 tw:text-sm">
-              <span className="tw:flex tw:items-center tw:gap-2">
-                <span aria-hidden="true" className={done ? 'tw:text-accent' : 'tw:text-muted'}>{done ? <StudioIcon name="check" size={16} /> : '○'}</span>
-                <span style={done ? {textDecoration: 'line-through', opacity: 0.7} : undefined}>{taskLabel(task)}</span>
-                <span className="tw:text-sm tw:text-muted">· {formatMinutes(task.minutes)}</span>
-                {done && <span className="sr-only">(done)</span>}
-              </span>
-              <span className="tw:flex tw:gap-2">{action(task, done)}</span>
-            </li>)}
+        {!checked.length ? <p className="tw:m-0 tw:rounded-2xl tw:border-2 tw:border-dashed tw:border-line tw:p-5 tw:text-center tw:text-sm tw:text-muted">{exam.studyDays.includes(new Date().getDay()) ? 'Nothing planned for today.' : 'Not a study day. Rest, or get ahead with Review all.'}</p>
+          : <ul className="tw:m-0 tw:grid tw:list-none tw:gap-2.5 tw:p-0" data-exam-today="">
+            {checked.map(({task, done}) => {
+              const {verb, title, detail} = taskParts(task);
+              return <li key={taskKey(task)} data-task={taskKey(task)} data-done={done ? 'true' : 'false'}
+                className={'tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:rounded-2xl tw:border-2 tw:border-solid tw:p-3 tw:transition tw:duration-200 tw:sm:p-4 tw:anim:animate-card-in '
+                  + (done ? 'tw:border-good-line tw:bg-good-bg/40' : 'tw:border-line tw:bg-canvas tw:hover:border-accent/60 tw:hover:shadow-md')}>
+                <span aria-hidden="true" className={'tw:grid tw:size-10 tw:flex-none tw:place-items-center tw:rounded-xl tw:transition tw:duration-300 '
+                  + (done ? 'tw:bg-good tw:text-on-accent' : 'tw:bg-lavender tw:text-accent')}>
+                  {done ? <StudioIcon name="check" size={18} /> : TASK_ICON[task.kind]}
+                </span>
+                <span className="tw:flex tw:min-w-0 tw:flex-1 tw:basis-56 tw:flex-col tw:gap-0.5">
+                  <span className="tw:text-xs tw:font-black tw:uppercase tw:tracking-wider tw:text-accent">{verb}</span>
+                  <span className={'tw:font-bold tw:leading-snug tw:text-ink ' + (done ? 'tw:line-through tw:opacity-70' : '')}>{title}</span>
+                  <span className="tw:text-sm tw:text-muted">{detail} · {formatMinutes(task.minutes)}</span>
+                  <span className="sr-only">{taskLabel(task)}{done ? ' (done)' : ''}</span>
+                </span>
+                <span className="tw:ml-auto tw:flex tw:flex-wrap tw:gap-2">{action(task, done)}</span>
+              </li>;
+            })}
           </ul>}
       </section>}
 
       {upcoming.length > 0 && <section aria-labelledby="exam-calendar-title">
-        <h3 id="exam-calendar-title" className="tw:my-2">Plan to the exam</h3>
-        <ol className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-1 tw:p-0" data-exam-calendar="">
+        <h3 id="exam-calendar-title" className="tw:m-0 tw:mb-3 tw:text-lg tw:font-extrabold">Plan to the exam</h3>
+        <ol className="tw:m-0 tw:list-none tw:overflow-hidden tw:rounded-2xl tw:border-2 tw:border-solid tw:border-line tw:bg-canvas tw:p-0" data-exam-calendar="">
           {(showAll ? upcoming : upcoming.slice(0, 7)).map(day => <li key={day.day} data-day={day.day}
-            className="tw:flex tw:flex-wrap tw:justify-between tw:gap-2 tw:border-0 tw:border-b tw:border-solid tw:border-line tw:py-2 tw:text-sm">
-            <span><strong>{formatDay(day.day)}</strong>{day.kind === 'final' && <> · <em>Final day</em></>}</span>
+            className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:border-0 tw:border-b tw:border-solid tw:border-line tw:px-4 tw:py-3 tw:text-sm tw:last:border-b-0">
+            <span className="tw:flex tw:items-center tw:gap-2"><strong>{formatDay(day.day)}</strong>{day.kind === 'final' && <span className="tw:rounded-full tw:bg-lavender tw:px-2 tw:py-0.5 tw:text-xs tw:font-bold tw:text-accent">Final day</span>}</span>
             <span className="tw:text-muted" title={day.tasks.map(taskLabel).join('\n')}>{daySummary(day)} · {formatMinutes(day.minutes)}</span>
           </li>)}
         </ol>
-        {upcoming.length > 7 && <button type="button" className="pl-link-button" onClick={() => setShowAll(value => !value)}>
+        {upcoming.length > 7 && <button type="button" className="pl-link-button tw:mt-2" onClick={() => setShowAll(value => !value)}>
           {showAll ? 'Show less' : `Show all ${upcoming.length} days`}</button>}
       </section>}
 

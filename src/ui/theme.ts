@@ -238,7 +238,7 @@ export function useReadingComfort() {
   const cycleQuickTheme = useCallback(() => {
     updatePrefs(prev => {
       const resolved = resolveTheme(prev.theme, prev.autoMethod);
-      const next = resolved === 'light' ? 'sepia' : resolved === 'sepia' ? 'dark' : 'light';
+      const next = resolved === 'light' ? 'sepia' : resolved === 'sepia' ? 'dark' : resolved === 'dark' ? 'ember' : 'light';
       setAnnouncement('Theme changed to ' + next[0].toUpperCase() + next.slice(1));
       return {...prev, theme: next, skin: null, seasonal: false, seasonalPinned: false};
     });

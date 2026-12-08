@@ -1,4 +1,5 @@
 import {ThemeGallery} from '../../ui/theme-gallery.tsx';
+import {ThemeCycleButton} from '../../ui/theme-cycle-button.tsx';
 import {XpBadge} from '../../ui/xp-badge.tsx';
 import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -26,6 +27,9 @@ import {celebrateMilestone, useThemeMoments} from '../../ui/fx/moments.ts';
 import {momentsFor} from '../../ui/fx/moments-config.ts';
 import {MilestoneTracker} from '../../ui/fx/milestones.ts';
 import {PlayerIcon} from './player-icons.tsx';
+import {LectureTitleEditor} from './lecture-title-editor.tsx';
+import {splitLessonNumber, tidyLectureTitle} from './lecture-title.ts';
+import {CinemaFeatures, CinemaHeadline, CinemaPreview} from './cinema-landing.tsx';
 import {PlayerSettingsMenu} from './player-settings-menu.tsx';
 import {Scrubber} from './scrubber.tsx';
 import type {TimelineMarker} from './scrubber.tsx';
@@ -48,12 +52,6 @@ type FilePickerWindow = Window & {
 };
 
 const PLAYER_PREFS_KEY = 'notestream-player-prefs';
-const HERO_PHRASES = [
-  'Your Personal Study Cinema',
-  'Unlock Your Lecture Vault',
-  'Drop a Video. Spark Instant Notes.',
-  'Press Play on Smarter Learning',
-] as const;
 
 function readPlayerPrefs() {
   try {
@@ -155,7 +153,6 @@ async function persistTranscriptRows(
 
 function LocalPlayerApp() {
   const comfort = useReadingComfort();
-  const {resolvedTheme: theme, cycleQuickTheme: toggleTheme} = comfort;
   const initialParams = useRef(new URLSearchParams(location.search));
   const requestedVideoId = localLectureId(initialParams.current.get('video') ?? '') ?? '';
   const initialSeek = Math.max(0, Number(initialParams.current.get('t') ?? '0') || 0);
@@ -198,7 +195,6 @@ function LocalPlayerApp() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [endState, setEndState] = useState<'none' | 'countdown' | 'suggestions'>('none');
   const [nextCountdown, setNextCountdown] = useState(4);
-  const [heroPhraseIndex, setHeroPhraseIndex] = useState(0);
   const [playlist, setPlaylist] = useState<PlaylistItem[]>([]);
   const [recentLectures, setRecentLectures] = useState<LectureSummary[]>([]);
   const [allLectures, setAllLectures] = useState<LectureSummary[]>([]);
@@ -306,14 +302,6 @@ function LocalPlayerApp() {
     const timer = setTimeout(() => setNextCountdown(prev => prev - 1), 1000);
     return () => clearTimeout(timer);
   }, [endState, nextCountdown, playlist, videoId]);
-
-  useEffect(() => {
-    if (videoUrl || savedMeta) return;
-    const timer = setInterval(() => {
-      setHeroPhraseIndex(prev => (prev + 1) % HERO_PHRASES.length);
-    }, 3200);
-    return () => clearInterval(timer);
-  }, [videoUrl, savedMeta]);
 
   useEffect(() => {
     const api = (globalThis as {chrome?: {windows?: {getCurrent?: () => Promise<{id?: number}>}}}).chrome;
@@ -1014,6 +1002,9 @@ function LocalPlayerApp() {
     window.open(url, '_blank', 'noopener');
   }
 
+  /** A playlist the player can play: one with a local video, or an empty one of the learner's own to fill. */
+  const playsHere = (target: Playlist) => target.items.some(item => localLectureId(item.videoId)) || (!target.source && !target.items.length);
+
   function openSavedPlaylist(target: Playlist) {
     setActivePlaylistId(target.id);
     selectPlaylistInUrl(target.id);
@@ -1134,12 +1125,25 @@ function LocalPlayerApp() {
     return idx >= 0 ? rows[idx] : undefined;
   })() : undefined;
 
-  const transcriptLabel =
-    transcriptSource === 'uploaded' ? `${rows.length} lines · Uploaded` :
-    transcriptSource === 'gemini' ? `${rows.length} lines · Gemini` :
-    transcriptSource === 'whisper' ? `${rows.length} lines · Local Whisper` :
-    transcriptSource === 'saved' ? `${rows.length} lines · Saved` :
-    autoStatusNote || 'Preparing background transcript…';
+  // The pill says what matters (is the transcript there?); line counts and engines stay in the tooltip.
+  const transcriptLabel = rows.length ? 'Transcript ready' : autoStatusNote || 'Preparing transcript…';
+  const transcriptDetail = !rows.length ? undefined : `${rows.length} lines · ` + (
+    transcriptSource === 'uploaded' ? 'from your subtitle file' :
+    transcriptSource === 'gemini' ? 'transcribed with Gemini' :
+    transcriptSource === 'whisper' ? 'transcribed on this device' : 'saved on this device');
+
+  function renameLecture(nextTitle: string) {
+    if (!videoId) return;
+    setTitle(nextTitle);
+    setPlaylist(prev => prev.map(item => (item.id === videoId ? {...item, title: nextTitle} : item)));
+    void writeHistory(videoId, [['progress', {
+      title: nextTitle,
+      duration: Number.isFinite(duration) ? duration : 0,
+      chapters,
+      fullTranscript: rows.length > 0,
+      watchedThrough: Math.ceil(watchedThroughRef.current),
+    }]]).then(() => notifyHistoryChange('study-updated', videoId)).catch(() => {});
+  }
 
   return <div className={theaterMode ? 'player-shell is-theater' : drawerOpen ? 'player-shell has-drawer-open' : 'player-shell'}>
     <header className="player-header">
@@ -1160,15 +1164,12 @@ function LocalPlayerApp() {
           </button>
         )}
         <div className="brand">
-          <BrandMark size={34} />
-          <div>
-            <h1>NoteStream Player</h1>
-          </div>
+          <BrandMark size={46} />
+          <h1 className="ns-wordmark">Note<span className="ns-wordmark-accent">Stream</span> <span className="studio-brand-title">Player</span></h1>
         </div>
       </div>
       <div className="player-header-actions">
         <XpBadge comfort={comfort} />
-        <ThemeGallery comfort={comfort} />
         {videoUrl && (
           <button
             id="player-back-home"
@@ -1181,10 +1182,6 @@ function LocalPlayerApp() {
             <span>Library</span>
           </button>
         )}
-        <button id="player-theme-toggle" className="icon-button theme-button" type="button" onClick={toggleTheme}
-          aria-label={'Toggle theme (current: ' + theme + ')'} title={'Theme: ' + theme}>
-          <span aria-hidden="true">{theme === 'dark' ? '☀' : theme === 'sepia' ? '◐' : '☾'}</span>
-        </button>
         <button
           id="player-open-panel"
           type="button"
@@ -1197,6 +1194,11 @@ function LocalPlayerApp() {
         {videoUrl && <button id="player-change-video" type="button" className="export-button" onClick={() => void pickVideoFile()}>
           Change video
         </button>}
+        {/* Same quiet icon group as Study Studio's header. */}
+        <div className="header-tools" role="group" aria-label="Player tools">
+          <ThemeGallery comfort={comfort} />
+          <ThemeCycleButton comfort={comfort} id="player-theme-toggle" />
+        </div>
       </div>
     </header>
 
@@ -1231,7 +1233,8 @@ function LocalPlayerApp() {
     {!videoUrl ? (
       <div className="player-landing">
         <section
-          className={dragging ? 'player-dropzone player-hero-card is-dragging' : 'player-dropzone player-hero-card'}
+          className={'player-dropzone player-hero-card tw:relative tw:grid tw:items-center tw:gap-10 tw:overflow-visible tw:rounded-[2rem] tw:border-2 tw:border-solid tw:px-6 tw:py-10 tw:text-left tw:transition tw:duration-300 tw:sm:px-10 tw:lg:grid-cols-[1.1fr_1fr] tw:lg:py-14 '
+            + (dragging ? 'is-dragging tw:scale-[1.01] tw:border-accent tw:shadow-2xl' : 'tw:border-line')}
           onDragOver={event => { event.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
           onDrop={event => {
@@ -1242,83 +1245,77 @@ function LocalPlayerApp() {
             });
           }}
         >
-          <div className="player-hero-stage-art" aria-hidden="true">
-            {/* Inside the art so the glow stays behind the badge wherever the card centres its content. */}
-            <div className="player-hero-glow" />
-            <div className="player-hero-eq">
-              <span />
-              <span />
-              <span />
-              <span />
+          {/* Ambient light that drifts behind the hero. */}
+          <div aria-hidden="true" className="tw:pointer-events-none tw:absolute tw:inset-0 tw:overflow-hidden tw:rounded-[2rem]">
+            <div className="tw:absolute tw:-left-24 tw:-top-24 tw:size-80 tw:rounded-full tw:bg-accent/20 tw:blur-3xl tw:anim:animate-float" />
+            <div className="tw:absolute tw:-bottom-28 tw:right-10 tw:size-96 tw:rounded-full tw:bg-lavender/60 tw:blur-3xl tw:anim:animate-bob" />
+          </div>
+          {dragging && <div aria-hidden="true" className="tw:pointer-events-none tw:absolute tw:inset-3 tw:z-10 tw:grid tw:place-items-center tw:rounded-[1.6rem] tw:border-2 tw:border-dashed tw:border-accent tw:bg-surface/85 tw:backdrop-blur-sm tw:anim:animate-fade-in">
+            <span className="tw:flex tw:flex-col tw:items-center tw:gap-3 tw:text-xl tw:font-black tw:text-ink">
+              <span className="tw:grid tw:size-16 tw:place-items-center tw:rounded-2xl tw:bg-accent tw:text-on-accent tw:shadow-xl tw:anim:animate-bob"><PlayerIcon name="play" size={28} /></span>
+              Drop to start watching
+            </span>
+          </div>}
+
+          <div className="tw:relative tw:flex tw:flex-col tw:items-start tw:gap-5">
+            <span className="tw:inline-flex tw:items-center tw:gap-2 tw:rounded-full tw:border tw:border-solid tw:border-line tw:bg-surface tw:px-3 tw:py-1 tw:text-xs tw:font-extrabold tw:uppercase tw:tracking-widest tw:text-accent tw:anim:animate-rise-in">
+              <span aria-hidden="true" className="tw:size-2 tw:rounded-full tw:bg-good tw:anim:animate-pulse" /> Live notes for any video file
+            </span>
+            {savedMeta ? (
+              <h2 className="tw:m-0 tw:text-3xl tw:font-black tw:leading-tight tw:text-ink tw:sm:text-4xl">{`Resume “${splitLessonNumber(tidyLectureTitle(savedMeta.title)).text}”`}</h2>
+            ) : <CinemaHeadline />}
+            <p className="player-hero-sub tw:m-0 tw:max-w-xl tw:text-base tw:leading-relaxed tw:text-muted tw:sm:text-lg">
+              {savedMeta
+                ? `Your saved progress${savedMeta.watchedThrough ? ` (${timestamp(savedMeta.watchedThrough)})` : ''} and ${savedMeta.rowCount} transcript lines are ready. Re-open the file to jump straight back in.`
+                : 'Play lecture videos from your computer. NoteStream transcribes them, splits them into chapters and writes your notes while you watch.'}
+            </p>
+            <div className="player-dropzone-actions tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+              {savedHandle && (
+                <button id="resume-saved-file" type="button" className="primary player-cta-btn" onClick={() => void resumeSavedHandle()}>
+                  Resume saved video
+                </button>
+              )}
+              <button id="choose-local-video" type="button"
+                className={savedHandle ? 'player-secondary-btn' : 'primary player-cta-btn tw:min-h-12 tw:px-7 tw:text-base'}
+                onClick={() => void pickVideoFile()}>
+                <span className="tw:relative tw:inline-flex tw:items-center tw:gap-2"><PlayerIcon name="play" size={16} /> Choose video file(s)</span>
+              </button>
+              {savedMeta && (
+                <button id="back-to-recent-btn" type="button" className="player-ghost-btn" onClick={clearSavedResume}>
+                  ← All recent lectures
+                </button>
+              )}
             </div>
-            <div className="player-hero-badge-wrap">
-              <span className="player-hero-ring" />
-              <span className="player-hero-ring is-outer" />
-              <div className="player-hero-badge">
-                <PlayerIcon name="play" size={26} />
+            <span className="player-drop-hint tw:opacity-100 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-sm tw:text-muted">
+              or drag &amp; drop
+              {['MP4', 'WebM', 'MKV', 'MPEG'].map(format => <span key={format}
+                className="tw:rounded-md tw:border tw:border-solid tw:border-line tw:bg-surface tw:px-2 tw:py-0.5 tw:text-xs tw:font-bold tw:text-ink">{format}</span>)}
+            </span>
+            <span className="tw:-mt-3 tw:text-sm tw:text-muted">Have subtitles? Add a <strong className="tw:text-ink">.srt</strong> or <strong className="tw:text-ink">.vtt</strong> file once the video plays.</span>
+            {conversion && (
+              <div id="mpeg-conversion" className="player-conversion" role="status" aria-live="polite">
+                <p>
+                  {conversion.ratio === null
+                    ? 'Preparing MPEG video for playback…'
+                    : `Converting MPEG video for playback… ${Math.round(conversion.ratio * 100)}%`}
+                </p>
+                <progress max={1} value={conversion.ratio ?? undefined} aria-label="MPEG conversion progress" />
+                <span>Converted on this device and kept for next time. Large lectures can take a while.</span>
+                <button id="cancel-mpeg-conversion" type="button" className="player-ghost-btn" onClick={() => {
+                  openTokenRef.current++;
+                  convertAbortRef.current?.abort();
+                  setConversion(null);
+                }}>Cancel</button>
               </div>
-            </div>
-            <div className="player-hero-eq is-right">
-              <span />
-              <span />
-              <span />
-              <span />
-            </div>
-          </div>
-          {savedMeta ? (
-            <h2>{`Resume "${savedMeta.title}"`}</h2>
-          ) : (
-            <h2 key={heroPhraseIndex} className="player-hero-headline">
-              {HERO_PHRASES[heroPhraseIndex]}
-            </h2>
-          )}
-          <p className="player-hero-sub">
-            {savedMeta
-              ? `Your saved progress${savedMeta.watchedThrough ? ` (${timestamp(savedMeta.watchedThrough)})` : ''} and ${savedMeta.rowCount} transcript lines are ready. Re-open the file to jump straight back in.`
-              : 'Play local lectures with automatic background Whisper or Gemini transcripts, synced chapters, slide capture, and multi-file queues.'}
-          </p>
-          {!savedMeta && (
-            <div className="player-hero-chips" aria-hidden="true">
-              <span>Auto AI Transcript</span>
-              <span>Synced Chapters</span>
-              <span>Slide Capture</span>
-              <span>Multi-file Queue</span>
-            </div>
-          )}
-          <div className="player-dropzone-actions">
-            {savedHandle && (
-              <button id="resume-saved-file" type="button" className="primary player-cta-btn" onClick={() => void resumeSavedHandle()}>
-                Resume saved video
-              </button>
             )}
-            <button id="choose-local-video" type="button" className={savedHandle ? 'player-secondary-btn' : 'primary player-cta-btn'} onClick={() => void pickVideoFile()}>
-              Choose video file(s)
-            </button>
-            {savedMeta && (
-              <button id="back-to-recent-btn" type="button" className="player-ghost-btn" onClick={clearSavedResume}>
-                ← All recent lectures
-              </button>
-            )}
+            {error && <p className="player-error" role="alert">{error}</p>}
           </div>
-          <span className="player-drop-hint">or drag &amp; drop MP4, WebM, MKV, MPEG files here</span>
-          {conversion && (
-            <div id="mpeg-conversion" className="player-conversion" role="status" aria-live="polite">
-              <p>
-                {conversion.ratio === null
-                  ? 'Preparing MPEG video for playback…'
-                  : `Converting MPEG video for playback… ${Math.round(conversion.ratio * 100)}%`}
-              </p>
-              <progress max={1} value={conversion.ratio ?? undefined} aria-label="MPEG conversion progress" />
-              <span>Converted on this device and kept for next time. Large lectures can take a while.</span>
-              <button id="cancel-mpeg-conversion" type="button" className="player-ghost-btn" onClick={() => {
-                openTokenRef.current++;
-                convertAbortRef.current?.abort();
-                setConversion(null);
-              }}>Cancel</button>
-            </div>
-          )}
-          {error && <p className="player-error" role="alert">{error}</p>}
+          <div className="tw:relative tw:hidden tw:sm:block">
+            <CinemaPreview />
+          </div>
         </section>
+
+        {!savedMeta && <CinemaFeatures />}
 
         {recentLectures.length > 0 && !savedMeta && (
           <section className="player-recent-section" aria-label="Recent local lectures">
@@ -1385,9 +1382,11 @@ function LocalPlayerApp() {
           <section className="player-recent-section player-playlists-section" aria-label="Your playlists">
             <div className="player-recent-head">
               <h3>Your playlists</h3>
-              <span className="player-recent-count">{playlists.playlists.length}</span>
+              <span className="player-recent-count">{playlists.playlists.filter(playsHere).length}</span>
             </div>
-            <PlaylistShelf api={playlists} watched={watchedMap} onOpen={openSavedPlaylist} />
+            {/* The player plays files from this computer, so YouTube imports and YouTube-only playlists live in Study Studio. */}
+            <PlaylistShelf api={playlists} watched={watchedMap} onOpen={openSavedPlaylist} youtube={false} show={playsHere}
+              emptyText="No playlists yet. Name one above, or open several videos and save the queue as a playlist." />
           </section>
         )}
       </div>
@@ -1788,14 +1787,14 @@ function LocalPlayerApp() {
           <section className="player-info-card" aria-label="Video and transcript controls">
             <div className="player-title-row">
               <div className="player-title-col">
-                <h2 id="local-video-title">{title}</h2>
+                <LectureTitleEditor title={title || 'Local video'} onRename={renameLecture} />
                 <div className="player-meta-row">
-                  {duration > 0 && <span className="player-meta-item">{timestamp(duration)}</span>}
-                  <span id="player-ai-engine" className="player-meta-item">
-                    {engine === 'gemini' ? 'Gemini Audio' : 'Local Whisper'}
-                  </span>
+                  {duration > 0 && <span className="player-meta-item"><PlayerIcon name="clock" size={14} />{timestamp(duration)}</span>}
                   <span
                     id="transcript-status-text"
+                    data-engine={engine}
+                    data-lines={rows.length || undefined}
+                    title={transcriptDetail}
                     className={
                       rows.length
                         ? 'player-meta-pill is-ready'

@@ -1,4 +1,5 @@
 import {ThemeGallery} from '../../ui/theme-gallery.tsx';
+import {ThemeCycleButton} from '../../ui/theme-cycle-button.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
@@ -959,11 +960,10 @@ function StudyApp() {
     <header className="app-header" ref={headerRef}>
       <div className="brand">
         <BrandMark size={46} />
-        <h1><span className="studio-brand-name">NoteStream <span className="studio-brand-slash">/</span> </span><span className="studio-brand-title">Study Studio</span></h1>
+        <h1 className="ns-wordmark">Study <span className="ns-wordmark-accent">Studio</span></h1>
       </div>
       <div className="header-actions">
         <XpBadge comfort={comfort} />
-        <ThemeGallery comfort={comfort} />
         <button type="button" id="studio-review-button" className="export-button tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95" aria-pressed={reviewMode} onClick={() => reviewMode ? setReviewMode(false) : openReview()}
           title={reviewSummary?.count ? `${reviewSummary.count} cards due across your lectures` : 'Review all lectures'}>
           <StudioIcon name="cards" size={18} /> <span className="studio-review-label">Review all</span>{!!reviewSummary?.count && <span className="study-tab-badge tw:rounded-full tw:bg-accent tw:px-2 tw:text-xs tw:font-extrabold tw:text-on-accent" data-review-count="">{reviewSummary.count}</span>}
@@ -973,8 +973,13 @@ function StudyApp() {
           title={nextExam ? `${nextExam.title} · ${formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay))}` : 'Plan an exam'}>
           <StudioIcon name="calendar" size={18} /> <span className="studio-review-label">Exam</span>{nextExam && <span className="study-tab-badge" data-exam-days="">{formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay), true)}</span>}
         </button>
-        <button type="button" id="studio-library-toggle" className="export-button tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95" aria-label="Library" aria-expanded={libraryOpen} aria-controls="studio-library" onClick={() => setLibraryOpen(value => !value)}><StudioIcon name="library" size={18} /> <span className="studio-review-label">Library</span></button>
-        <button type="button" className="icon-button" aria-label="Study Studio settings" title="Study Studio settings" onClick={() => settingsRef.current?.showModal()}><StudioIcon name="settings" /></button>
+        {/* Secondary tools sit together as one quiet icon group, so the two study actions stand out. */}
+        <div className="header-tools" role="group" aria-label="Studio tools">
+          <ThemeGallery comfort={comfort} />
+          <ThemeCycleButton comfort={comfort} id="studio-theme-toggle" />
+          <button type="button" id="studio-library-toggle" className="icon-button" aria-label="Library" title="Library" aria-expanded={libraryOpen} aria-controls="studio-library" onClick={() => setLibraryOpen(value => !value)}><StudioIcon name="library" size={18} /></button>
+          <button type="button" className="icon-button" aria-label="Study Studio settings" title="Study Studio settings" onClick={() => settingsRef.current?.showModal()}><StudioIcon name="settings" /></button>
+        </div>
       </div>
     </header>
 

@@ -85,7 +85,7 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
       </div>
       <div className="tw:mt-5 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         <span className="tw:text-sm tw:text-muted">Classic appearance</span>
-        {(['auto', 'light', 'sepia', 'dark'] as const).map(mode => <button key={mode} type="button" className={themeButton} aria-pressed={!active && prefs.theme === mode} onClick={() => comfort.setThemeMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}
+        {(['auto', 'light', 'sepia', 'dark', 'ember'] as const).map(mode => <button key={mode} type="button" className={themeButton} aria-pressed={!active && prefs.theme === mode} onClick={() => comfort.setThemeMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}
         <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-ink"><input type="checkbox" checked={prefs.reduceMotion} onChange={e => comfort.setReduceMotion(e.target.checked)} />Reduce motion</label>
       </div>
       <div className="tw:mt-3 tw:flex tw:flex-wrap tw:items-center tw:gap-2" role="group" aria-labelledby="theme-effects-label">

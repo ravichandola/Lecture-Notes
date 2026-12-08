@@ -137,8 +137,10 @@ test('YouTube playlists import, sync and show the description in Study Studio an
     player.on('pageerror', error => errors.push(error.message));
     await player.setViewportSize({ width: 1440, height: 1000 });
     await player.goto(new URL('/player.html', worker.url()).href);
-    await player.locator('.player-playlists-section .pl-card', { hasText: 'Graph Algorithms Course' }).waitFor();
-    await player.locator('.player-playlists-section .pl-card', { hasText: 'Revise before exam' }).waitFor();
+    // The player plays files from this computer: no YouTube import, and YouTube-only playlists stay in Study Studio.
+    await player.locator('.player-playlists-section .pl-empty').waitFor();
+    assert.equal(await player.getByLabel('YouTube playlist link').count(), 0);
+    assert.equal(await player.locator('.player-playlists-section .pl-card').count(), 0);
     if (SHOTS) await player.screenshot({ path: join(SHOTS, 'player-playlists.png'), fullPage: true });
 
     // Two local files make a queue; save it as a playlist and give the first video a description.
@@ -147,7 +149,8 @@ test('YouTube playlists import, sync and show the description in Study Studio an
     writeFileSync(first, await sampleWebm(player, 'Arrays'));
     writeFileSync(second, await sampleWebm(player, 'Linked lists'));
     await player.setInputFiles('#local-video-input', [first, second]);
-    await player.locator('#local-video-title', { hasText: '01 Arrays' }).waitFor();
+    await player.locator('#local-video-title', { hasText: 'Arrays' }).waitFor();
+    assert.equal(await player.locator('.player-lesson-eyebrow').textContent(), 'Lesson 1');
     const playerDescription = player.locator('#video-description');
     await playerDescription.getByRole('button', { name: 'Add description' }).click();
     await player.locator('#pl-description-input').fill('Arrays recap.\n0:01 Indexing\nhttps://example.com/arrays');
@@ -163,6 +166,9 @@ test('YouTube playlists import, sync and show the description in Study Studio an
     assert.deepEqual(await drawerPanel.locator('.pl-entry-copy strong').allTextContents(), ['01 Arrays', '02 Linked lists']);
     await player.locator('#save-to-playlist', { hasText: 'Saved' }).waitFor();
     if (SHOTS) await player.screenshot({ path: join(SHOTS, 'player-video.png'), fullPage: true });
+    await player.locator('#player-back-home').click();
+    await player.locator('.player-playlists-section .pl-card', { hasText: 'Data structures (local)' }).waitFor();
+    assert.equal(await player.locator('.player-playlists-section .pl-card').count(), 1, 'only the playlist with local videos');
 
     // The description is stored with the lecture, so a reload keeps it.
     await player.reload();

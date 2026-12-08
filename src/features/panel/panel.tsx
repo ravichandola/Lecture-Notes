@@ -1,4 +1,6 @@
 import {ThemeGallery} from '../../ui/theme-gallery.tsx';
+import {HeroHeadline, HeroTicker} from './panel-hero.tsx';
+import {ThemeCycleButton} from '../../ui/theme-cycle-button.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LANGUAGES, LANGUAGE_IDS, getLanguage, isSupportedLanguage } from '../../domain/languages.ts';
@@ -58,11 +60,7 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
       {/* Appearance lives here, not in the header, so the 420px side panel header stays uncluttered. */}
       <div className="settings-appearance" role="group" aria-label="Appearance">
         <ThemeGallery comfort={comfort} />
-        <button id="theme-toggle" className="icon-button theme-button" type="button" onClick={comfort.cycleQuickTheme}
-          aria-label={'Cycle theme (current: ' + comfort.resolvedTheme + ')'}
-          title={'Theme: ' + comfort.resolvedTheme + ' (click to cycle)'}>
-          <span aria-hidden="true">{comfort.resolvedTheme === 'dark' ? '☀' : comfort.resolvedTheme === 'sepia' ? '◐' : '☾'}</span>
-        </button>
+        <ThemeCycleButton comfort={comfort} id="theme-toggle" />
       </div>
       <details id="ai-engine-section" className="setup reading-settings">
         <summary>
@@ -128,7 +126,7 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
           <div className="reading-group">
             <div className="reading-label-row">
               <strong id="reading-theme-label">Theme</strong>
-              <small>Paper, sepia, dark gray, or automatic.</small>
+              <small>Paper, sepia, dark gray, ember, or automatic.</small>
             </div>
             <div className="reading-segmented" role="group" aria-labelledby="reading-theme-label">
               {THEME_OPTIONS.map(mode => (
@@ -217,12 +215,6 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
           onChange={event => setAutoFrames(event.currentTarget.checked)} /> Auto screenshots</label>
       </div>
       <div className="setting-row setting-actions">
-        <button id="open-local-video" type="button" onClick={() => {
-          if (details.current) details.current.open = false;
-          void openLocalVideo();
-        }}>
-          Open local video
-        </button>
         <button id="open-self-check" type="button" hidden={view.udemy || view.local} onClick={() => {
           if (details.current) details.current.open = false;
           onOpenSelfCheck();
@@ -478,14 +470,15 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
   const playback = lecture?.ad ? 'Ad break' : !lecture ? 'Loading' : lecture.ended ? 'Ended' :
     lecture.paused ? 'Paused' : ready ? 'Playing' : 'Waiting for CC';
   const compact = Boolean(sessionId && lecture && ready && view.aiReady && !playbackError);
-  const status = requiresExtension ? 'Open a YouTube, Udemy, or local lecture and launch NoteStream from Chrome’s Extensions menu.' :
-    playbackError || (!sessionId ? 'Notes generate automatically from lecture captions, or open a local video to play and transcribe.' :
+  const status = requiresExtension ? 'Open any lecture video, then launch NoteStream from Chrome’s Extensions menu.' :
+    playbackError || (!sessionId ? 'Press play on any lecture and clean, timestamped notes write themselves. Have a recording instead? Bring it in and we’ll transcribe it.' :
       lecture && !ready && !lecture.ad ? (view.udemy ? 'Turn on Udemy CC and play the lecture to collect captions.' :
         view.local ? 'Upload a .vtt / .srt transcript or click Transcribe in the local video player tab.' :
           'Turn on YouTube CC if captions are available.') :
         ready && !view.aiReady ? 'Live captions ready — connect a free Gemini key or enable Chrome Built-in AI for study notes.' : '');
-  return <section className={compact ? 'lecture is-compact' : 'lecture'} aria-label="Lecture playback">
+  return <section className={compact ? 'lecture is-compact' : !sessionId ? 'lecture is-idle' : 'lecture'} aria-label="Lecture playback">
     <span className="lecture-art" aria-hidden="true" />
+    {!sessionId && <span className="lecture-eyebrow">✦ Ready when you are</span>}
     <div className="lecture-top">
       <span id="playback-state" className="playback-state" data-state={state} role="status" hidden={!sessionId}>{playback}</span>
       {compact && lecture && <div className="clock clock-inline">
@@ -493,7 +486,8 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
         {lecture.duration > 0 && <span id="duration">/ {timestamp(lecture.duration)}</span>}
       </div>}
     </div>
-    <h2 id="title">{lecture?.title || (sessionId ? 'Loading lecture…' : 'Open a YouTube, Udemy, or local video')}</h2>
+    {sessionId ? <h2 id="title">{lecture?.title || 'Loading lecture…'}</h2> : <HeroHeadline />}
+    {!sessionId && !requiresExtension && <HeroTicker />}
     {lecture && <div id="playback" className="playback">
       <progress id="progress" aria-label="Lecture playback position" max={lecture.duration || 1}
         value={lecture.time} hidden={!lecture.duration} />
@@ -502,9 +496,9 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
     </div>}
     {status && <p id="status" className="status" role="status">{status}</p>}
     {!sessionId && !requiresExtension && <div className="caption-actions">
-      <button id="open-local-video-hero" type="button" className="hero-cta-primary" onClick={() => void openLocalVideo()}>Open local video</button>
-      <button type="button" onClick={onOpenSample}>Try Sample Lecture</button>
-      {!view.connected && <button type="button" onClick={openGemini}>Connect Gemini</button>}
+      <button id="open-local-video-hero" type="button" className="hero-cta-primary" onClick={() => void openLocalVideo()}>Choose a video</button>
+      <button type="button" onClick={onOpenSample}>See a sample</button>
+      {!view.connected && <button type="button" className="hero-cta-ghost" onClick={openGemini}>Connect Gemini →</button>}
     </div>}
     {sessionId && ready && !view.aiReady && <div className="caption-actions">
       {view.chromeAiNeedsDownload && (
@@ -968,7 +962,7 @@ function Panel() {
   return <>
     <p id="reading-announcement" className="sr-only" role="status" aria-live="polite">{comfort.announcement}</p>
     <header className="app-header" ref={headerRef}>
-      <div className="brand"><BrandMark size={34} /><h1>NoteStream</h1></div>
+      <div className="brand"><BrandMark size={34} /><h1 className="ns-wordmark">Note<span className="ns-wordmark-accent">Stream</span></h1></div>
       <div className="header-actions">
         <XpBadge comfort={comfort} />
         <button id="open-study" className="export-button study-nav-button" type="button"
@@ -980,6 +974,16 @@ function Panel() {
             </span>
           )}
         </button>
+        {/* The player is a place to go, like Study Studio, so it sits next to it rather than inside Settings.
+            Hidden while the lecture already plays in the player. */}
+        {!view.local && <button id="open-player" className="icon-button" type="button"
+          aria-label="Open video player" title="Video player: play a lecture file from your computer"
+          onClick={() => void openLocalVideo()}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M10 9.2v5.6a.5.5 0 0 0 .76.43l4.5-2.8a.5.5 0 0 0 0-.86l-4.5-2.8a.5.5 0 0 0-.76.43Z" fill="currentColor" />
+          </svg>
+        </button>}
         <Settings view={view} details={settings} onOpenSelfCheck={openSelfCheckPanel} comfort={comfort} />
       </div>
     </header>
