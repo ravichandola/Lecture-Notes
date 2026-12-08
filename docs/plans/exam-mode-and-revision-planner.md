@@ -1,6 +1,6 @@
 # Plan: Exam mode + revision planner
 
-Status: **Phases A–C done** (planner, storage, exam screen, exam-aware Review all). Next: Phase D (reminder copy). · Date: 2026-12-08 · Defaults in §8 still need the owner's sign-off
+Status: **Phases A–D done** (planner, storage, exam screen, exam-aware Review all, exam reminders). Next: Phase E (exam packs, docs). · Date: 2026-12-08 · Defaults in §8 still need the owner's sign-off
 
 Goal: a learner says "my exam is on 14 March and these lectures are the syllabus", and gets **a day-by-day plan to the exam** that adjusts itself as they study or miss days: what to watch, what to revise, when to fix weak topics, and a mock test on the last day.
 
@@ -18,7 +18,7 @@ Everything stays local, like the global review queue: no server, no account, no 
 | **Study Studio → Exam** (`study.html?mode=exam&id=…`) | Countdown ("12 din bache"), readiness score, **today's checklist**, and the plan calendar to the exam. A status line: on track / tight / "90 min/day chahiye, aapne 60 rakha hai". |
 | **Today's checklist** | Review all (~15 min) · Watch *Lecture 4, 0:00–38:00* · Revise *Lecture 2* (round 1) · Weak topics · Mock test. Each item opens the right page; ticks come from real progress. |
 | **Review all** | Exam-syllabus cards come back at least once before the exam (§4). An "Exam only" filter. |
-| **Reminders / badge** | The daily reminder mentions the exam: "OS exam mein 5 din · aaj ka plan 70 min". |
+| **Reminders / badge** | The daily reminder leads with the nearest exam: "OS exam: 5 din bache" / "Aaj ka plan 70 min · 14 cards due hain", and a click opens the exam plan. On exam day: "All the best! 🍀". The badge still shows the Review all count. |
 
 ---
 
@@ -90,7 +90,7 @@ flowchart LR
 | B ✅ | Exam screen in Study Studio ([exam-mode.tsx](../../src/features/study/exam-mode.tsx), [exam-data.ts](../../src/features/study/exam-data.ts)): create/edit form, countdown, readiness, today's checklist, calendar; header **Exam** button with a days-left badge; "Plan an exam from this playlist" in the Library sidebar (Library lives in Study Studio); playlist durations used for unopened lectures; [e2e](../../tests/e2e/exam-mode.e2e.test.js) | 4–5 days |
 | — | **Release 1: Exam planner** | **~1 week** |
 | C ✅ | Review all: `capDueForExam` on every rating (Review all and the lecture's Flashcards tab, via `rateRevision`); syllabus cards first in an exam's last 7 days (`examFocusLectures` → `composeGlobalDeck` focus); "Only <exam>" / "Exam only" filter in Review all; revision-round tick when a lecture's cards for today are finished after opening it from the exam checklist | 2 days |
-| D | Reminder copy with the countdown and today's plan minutes; badge unchanged; exam-day "All the best" note | 1 day |
+| D ✅ | Reminder copy with the countdown and today's plan minutes (`loadExamReminder` in the service worker: same plan, frozen list and progress checks as the exam screen); the plan's open minutes keep the reminder even when the review goal is met; exam-day "All the best" note; "Today's plan" button and click open the exam (`reminderTarget`); badge unchanged | 1 day |
 | E | Exam pack format + import from file (§7), docs (README, [08-lld-study-studio.md](../08-lld-study-studio.md)), store text | 2 days |
 | — | **Release 2: Exam mode** | **~2 weeks total** |
 

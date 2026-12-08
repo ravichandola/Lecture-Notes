@@ -237,3 +237,46 @@ test('Exam mode in Review all: revision round from the deck, exam-only filter, d
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Daily reminder: an exam plan for today is reason enough to remind, even with no cards due', { timeout: 45000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ln-exam-reminder-'));
+  const context = await launchExtension(dir);
+  try {
+    await context.route(/^https?:/, route => route.abort());
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const page = await context.newPage();
+    await page.goto(new URL('/study.html', worker.url()).href);
+    // One lecture, never watched and without notes: nothing to review.
+    await page.evaluate(async () => {
+      const { writeHistory } = await import('./build/history.js');
+      await writeHistory('osa', [['progress', { title: 'Processes', duration: 600, watchedThrough: 0, chapters: [] }]]);
+      await chrome.storage.local.remove(['notestreamExams', 'notestreamExamDay', 'notestreamReminderLog']);
+      await chrome.storage.local.set({ notestreamReminders: { enabled: true, time: '07:15', days: [0, 1, 2, 3, 4, 5, 6] } });
+    });
+    const skip = () => page.evaluate(async () => (await chrome.storage.local.get('notestreamReminderLog')).notestreamReminderLog?.lastSkip ?? null);
+    const run = async expected => {
+      await page.evaluate(() => chrome.storage.local.remove('notestreamReminderLog'));
+      await worker.evaluate(() => chrome.alarms.create('review-reminder', { when: Date.now() + 50 }));
+      const deadline = Date.now() + 10000;
+      while (await skip() !== expected) {
+        if (Date.now() > deadline) assert.fail(`expected ${expected}, got ${await skip()}`);
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    };
+
+    await run('daily:nothing-due');
+
+    // With an exam in 5 days, today's plan (watch the lecture) makes the reminder show; only the missing
+    // notification permission stops it.
+    await page.evaluate(async () => {
+      const today = new Date();
+      const examDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 5).toLocaleDateString('en-CA');
+      await chrome.storage.local.set({ notestreamExams: [{ id: 'os', title: 'OS exam', examDay, lectureIds: ['osa'],
+        dailyMinutes: 90, studyDays: [0, 1, 2, 3, 4, 5, 6], revised: {}, createdAt: Date.now() }] });
+    });
+    await run('daily:no-permission');
+  } finally {
+    await context.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

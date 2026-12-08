@@ -278,3 +278,92 @@ test('runReminder: a streak saver run does not reschedule the daily alarm', asyn
   assert.deepEqual(calls.alarms, []);
   assert.equal(calls.logs.at(-1).streakShownDay, '2026-12-08');
 });
+
+// ------------------------------------------------------------------------------------------------ exam mode
+
+const {reminderTarget} = await import('../src/domain/reminders.ts');
+const {loadExamReminder} = await import('../src/features/study/exam-data.ts');
+const {createExam, planExam, addDays} = await import('../src/domain/exam-plan.ts');
+
+const osExam = (patch = {}) => ({id: 'os', title: 'OS exam', daysLeft: 5, planMinutes: 70, ...patch});
+
+test('reminder: an exam ahead leads with the countdown and today\'s plan', () => {
+  assert.deepEqual(decideReminder(input({exam: osExam()})),
+    {show: true, kind: 'exam', title: 'OS exam: 5 din bache', body: 'Aaj ka plan 70 min · 14 cards due hain'});
+  assert.deepEqual(decideReminder(input({exam: osExam({daysLeft: 1, planMinutes: 0}), language: 'english'})),
+    {show: true, kind: 'exam', title: 'OS exam is tomorrow', body: '14 cards due'});
+  assert.equal(decideReminder(input({exam: osExam(), language: 'hindi'})).title, 'OS exam: 5 दिन बाकी');
+  // The review goal is met but the plan is not done: still remind. Nothing left anywhere: the usual skip.
+  assert.equal(decideReminder(input({exam: osExam(), goalMet: true})).kind, 'exam');
+  assert.equal(reason({exam: osExam({planMinutes: 0}), goalMet: true}), 'goal-met');
+  assert.equal(reason({exam: osExam({planMinutes: 0}), due: 0}), 'nothing-due');
+  // Rules that protect the learner still apply.
+  assert.equal(reason({exam: osExam(), lastStudiedAt: TUE - 60_000}), 'studying');
+  assert.equal(reason({exam: osExam(), settings: {...on(), enabled: false}}), 'disabled');
+  // The streak saver stays about the streak.
+  const streak = input({trigger: 'streak', exam: osExam(), streak: {current: 5, atRisk: true},
+    log: {...EMPTY_REMINDER_LOG, lastShownDay: '2026-12-08'}});
+  assert.equal(decideReminder(streak).kind, 'streak');
+});
+
+test('reminder: exam day is a short "all the best", even with the goal met or nothing due', () => {
+  const examDay = osExam({daysLeft: 0, planMinutes: 0});
+  assert.deepEqual(decideReminder(input({exam: examDay, goalMet: true, due: 0})),
+    {show: true, kind: 'exam-day', title: 'All the best! 🍀', body: 'OS exam aaj hai. Halka sa revision, aur tension mat lo.'});
+  assert.equal(decideReminder(input({exam: examDay, language: 'english'})).body, 'OS exam is today. A light revision, then go in calm.');
+  assert.equal(reason({exam: examDay, log: {...EMPTY_REMINDER_LOG, lastShownDay: '2026-12-08'}}), 'already-shown');
+  assert.equal(reason({exam: examDay, trigger: 'snooze', due: 0, weakOpen: 0}), 'nothing-due', 'only the daily run wishes luck');
+  assert.match(decideReminder(input({exam: osExam({title: 'Semester 5 · Operating Systems and Computer Networks'})})).title, /^Semester 5 · Operating Systems and Comp…: 5 din bache$/);
+});
+
+test('exam reminder: plan button, and a click opens that exam\'s plan only on the day it was shown', () => {
+  assert.deepEqual(reminderButtons('hinglish', 'exam'), ['Aaj ka plan dekho', '1 ghante baad']);
+  assert.deepEqual(reminderButtons('english', 'exam-day'), ['Open today\'s plan', 'Snooze 1 hr']);
+  assert.deepEqual(reminderButtons('english', 'due'), ['Review now', 'Snooze 1 hr']);
+  const shown = noteReminderShown(EMPTY_REMINDER_LOG, 'daily', TUE, 'os');
+  assert.equal(shown.examId, 'os');
+  assert.deepEqual(reminderTarget(shown, TUE), {mode: 'exam', examId: 'os'});
+  assert.deepEqual(reminderTarget(shown, TUE + 86_400_000), {mode: 'review'}, 'a stale log opens Review all');
+  assert.equal(noteReminderShown(shown, 'streak', TUE).examId, 'os', 'the streak saver keeps it');
+  assert.equal(noteReminderShown(shown, 'daily', TUE).examId, null);
+  assert.equal(normalizeReminderLog({examId: 'os'}).examId, 'os');
+  assert.equal(normalizeReminderLog({examId: 5}).examId, null);
+});
+
+test('runReminder: an exam reminder sends its kind and logs the exam', async () => {
+  const {env, calls} = fakeEnv({snapshot: {input: input({exam: osExam()})}});
+  const kinds = [];
+  const notify = env.notify;
+  env.notify = async (title, body, language, kind) => { kinds.push(kind); await notify(title, body, language); };
+  await runReminder('daily', TUE, env);
+  assert.deepEqual(kinds, ['exam']);
+  assert.equal(calls.logs.at(-1).examId, 'os');
+});
+
+test('loadExamReminder: nearest exam, minutes left of today\'s plan, null without an exam', async () => {
+  const today = '2026-12-08';
+  const os = createExam({title: 'OS exam', examDay: addDays(today, 5), lectureIds: ['a', 'b']}, TUE, 'os');
+  const later = createExam({title: 'DBMS', examDay: addDays(today, 9), lectureIds: ['c']}, TUE, 'db');
+  const done = createExam({title: 'Old', examDay: addDays(today, -2), lectureIds: ['c']}, TUE, 'old');
+  const deps = (exams, stored) => ({exams: async () => exams, lectures: async () => [], playlists: async () => [],
+    examDay: async () => stored, readParts: async () => []});
+
+  assert.equal(await loadExamReminder(0, TUE, deps([])), null);
+  assert.equal(await loadExamReminder(0, TUE, deps([done])), null);
+  assert.equal(await loadExamReminder(0, TUE, {...deps([os]), exams: async () => { throw new Error('broken'); }}), null);
+
+  const fresh = await loadExamReminder(0, TUE, deps([later, os, done]));
+  const plan = planExam(os, ['a', 'b'].map(videoId => ({videoId, title: videoId, duration: 0, watchedThrough: 0, noteSections: 0,
+    weakTopics: 0, cards: 0, reviewedCards: 0, masteredCards: 0})), TUE);
+  const todays = plan.days.find(day => day.day === today);
+  assert.deepEqual(fresh, {id: 'os', title: 'OS exam', daysLeft: 5, planMinutes: todays.minutes});
+  assert.ok(fresh.planMinutes > 0);
+
+  // Today's frozen list wins, and ticked tasks are not counted.
+  const stored = {examId: 'os', day: today, tasks: [{kind: 'mock', minutes: 30}, {kind: 'watch', videoId: 'a', title: 'A', from: 0, to: 600, minutes: 12}], ticked: ['mock']};
+  assert.equal((await loadExamReminder(0, TUE, deps([os], stored))).planMinutes, 12);
+
+  const examDay = createExam({title: 'Today', examDay: today, lectureIds: ['a']}, TUE, 'td');
+  assert.deepEqual(await loadExamReminder(0, TUE, {...deps([examDay]), lectures: async () => { throw new Error('not needed'); }}),
+    {id: 'td', title: 'Today', daysLeft: 0, planMinutes: 0});
+});
