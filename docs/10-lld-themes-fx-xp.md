@@ -203,3 +203,23 @@ under the chip, 22 rem wide, scrolls when tall and fades in (no animation with r
 XP gains, rewards (level-up, chest, achievements, quests, daily goal) and lecture milestones each have their
 own sound. They are controlled per moment in Themes → **🔊 Theme sounds** and are off by default. The audio
 lives in its own layer: see [13 Audio](13-lld-audio.md).
+
+## 10.7 Themed dropdowns
+
+Every `<select>` in the extension (notes language, scope, sort, sound style…) uses the theme instead of the
+OS menu. [select.css](../extension/styles/select.css) is loaded last on the panel, Study Studio and player
+pages. It switches selects to Chrome's **customizable select** (`appearance: base-select`, Chrome 135+):
+
+| Part | Styled as |
+| --- | --- |
+| Closed button | Page's own select styles, plus a chevron (`::picker-icon`) that turns when open and an accent ring while open |
+| Open list (`::picker(select)`) | Surface card, accent-tinted border, 14 px radius, shadow, at least as wide as the button, max 360 px tall with scrolling, short fade/slide in (none with reduced motion) |
+| Options | 34 px rows with rounded hover/focus highlight; the selected option is bold in the accent colour with a ✓ on the right |
+
+The element stays a real `<select>`, so keyboard use (arrows, type-ahead, Enter, Esc), screen readers,
+`onChange` and Playwright's `selectOption` work unchanged. Chrome older than 135 skips the whole block and
+shows the native menu (the manifest allows Chrome 114+).
+
+When adding a select, write a plain `<select>` with page styles for its size only. Do not set
+`appearance: none` or draw your own chevron; `select.css` already provides both. The language pill's
+old `::after` chevron is hidden in favour of the built-in icon.

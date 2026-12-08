@@ -83,6 +83,7 @@ pack, adding a cue and switching to recorded CC0 files are in [13.11](13-lld-aud
 | Gemini works in panel but not Studio | Key is in session storage; after a Chrome restart reconnect. |
 | Whisper slow | No WebGPU → WASM, 1 thread. Upload subtitles or use a Gemini key. |
 | PDF says expired | Print jobs live 1 hour. |
+| A dropdown looks native or shows two arrows | It sets `appearance: none` or draws its own chevron. Remove both: [select.css](../extension/styles/select.css) themes every `<select>` ([10.7](10-lld-themes-fx-xp.md#107-themed-dropdowns)). Chrome < 135 always shows the native menu. |
 | No sound at all | Theme sounds are off by default: Themes → 🔊 Theme sounds. More in [13.12](13-lld-audio.md#1312-troubleshooting). |
 | XP badge gone from the header | **Celebrations & XP** is off and the header shows **✦ Show XP** instead; a brand-new profile with no progress shows nothing. |
 
