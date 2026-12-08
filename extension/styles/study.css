@@ -67,7 +67,7 @@
   grid-template-columns: var(--library-w) minmax(0, 1fr);
   align-items: start;
   max-width: 1440px;
-  min-height: calc(100dvh - 69px);
+  min-height: calc(100dvh - var(--studio-header-h, 71px));
   margin-inline: auto;
   /* The divider is painted on the shell so it runs the full page height, not just the sticky sidebar's. */
   background: linear-gradient(var(--line), var(--line)) var(--library-w) 0 / 1px 100% no-repeat;

@@ -80,7 +80,7 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose,
   const stored = lectures.reduce((sum, item) => sum + item.bytes, 0);
 
   return <aside id="studio-library" aria-label="Lecture Library"
-    className={'studio-library tw:sticky tw:top-0 tw:flex tw:h-[calc(100dvh-69px)] tw:min-w-0 tw:flex-col tw:gap-3 tw:overflow-hidden tw:px-4 tw:pt-5 tw:pb-4 ' +
+    className={'studio-library tw:sticky tw:top-0 tw:flex tw:h-[calc(100dvh-var(--studio-header-h,71px))] tw:min-w-0 tw:flex-col tw:gap-3 tw:overflow-hidden tw:px-4 tw:pt-5 tw:pb-4 ' +
       'tw:max-[980px]:fixed tw:max-[980px]:h-dvh tw:max-[980px]:inset-y-0 tw:max-[980px]:left-0 tw:max-[980px]:z-41 tw:max-[980px]:w-[min(360px,90vw)] ' +
       'tw:max-[980px]:border-r tw:max-[980px]:border-line tw:max-[980px]:bg-surface tw:max-[980px]:shadow-2xl tw:max-[980px]:anim:animate-drawer-in'}>
 

@@ -233,6 +233,19 @@ function StudyApp() {
   const practiceAbortRef = useRef<AbortController | null>(null);
   const settingsRef = useRef<HTMLDialogElement>(null);
   const managerRef = useRef<HTMLDialogElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+
+  // The header's real height (it depends on the theme's fonts), so the shell and the sticky library fill exactly
+  // the rest of the window: a fixed guess left the page a few pixels taller than the window.
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header || typeof ResizeObserver !== 'function') return;
+    const update = () => document.documentElement.style.setProperty('--studio-header-h', header.offsetHeight + 'px');
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    update();
+    return () => observer.disconnect();
+  }, []);
   const loadVersion = useRef(0);
   const currentVideo = useRef(initialVideo);
   const lecturePreferences = useRef(asRecord(savedWorkspace.lectures) ?? {});
@@ -911,7 +924,7 @@ function StudyApp() {
   }
 
   return <>
-    <header className="app-header">
+    <header className="app-header" ref={headerRef}>
       <div className="brand">
         <BrandMark size={46} />
         <h1><span className="studio-brand-name">NoteStream <span className="studio-brand-slash">/</span> </span><span className="studio-brand-title">Study Studio</span></h1>
