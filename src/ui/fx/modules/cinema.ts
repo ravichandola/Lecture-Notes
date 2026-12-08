@@ -1,10 +1,13 @@
 import type {FxModule, Rect} from '../types.ts';
 import {TAU, clamp, num, rgba, rng} from '../util.ts';
+import {carRear, figure, speedboat, sportsCar, starPath} from './vehicles.ts';
 
 /**
  * Small "video" tiles that play wherever the page has empty space: procedural, original mini-cinematics
- * (a sunset highway drive, a beach at dusk, a night skyline over water, a rainy neon street) that cut
- * between shots with wipe, flash, whip-pan and panel transitions. No footage, logos or official artwork.
+ * of a sun-soaked coastal crime story: a top-down convertible on the highway, Ocean Drive deco hotels,
+ * an outlaw duo at sunset, a night police chase, a speedboat bay run, the beach, the skyline and rainy
+ * neon streets. They cut between shots with wipe, flash, whip-pan and panel transitions and carry a
+ * short location card. No footage, logos or official artwork.
  */
 
 type Shot = (g: CanvasRenderingContext2D, w: number, h: number, t: number, seed: number) => void;
@@ -98,14 +101,12 @@ const highway: Shot = (g, w, h, t) => {
     const half = 0.5 + p * 2.5;
     g.fillRect(cx - half, y0, half * 2, y1 - y0);
   }
-  // Tail lights of a car ahead.
-  const carY = horizon + (h - horizon) * 0.34;
-  const carX = cx + Math.sin(t * 0.4) * w * 0.04;
-  g.fillStyle = '#12080f';
-  g.fillRect(carX - w * 0.05, carY - h * 0.035, w * 0.1, h * 0.05);
-  g.fillStyle = rgba('#ff2d55', 0.95);
-  g.fillRect(carX - w * 0.045, carY - h * 0.012, w * 0.018, h * 0.012);
-  g.fillRect(carX + w * 0.027, carY - h * 0.012, w * 0.018, h * 0.012);
+  // A far car's tail lights.
+  const farY = horizon + (h - horizon) * 0.12;
+  const farX = cx + Math.sin(t * 0.4) * w * 0.02;
+  g.fillStyle = rgba('#ff2d55', 0.8);
+  g.fillRect(farX - w * 0.014, farY, w * 0.008, h * 0.006);
+  g.fillRect(farX + w * 0.006, farY, w * 0.008, h * 0.006);
   // Palms passing both shoulders.
   g.strokeStyle = '#0e0614';
   for (let i = 0; i < 4; i++) {
@@ -116,6 +117,234 @@ const highway: Shot = (g, w, h, t) => {
     palm(g, cx - off, y, size, Math.sin(t + i));
     palm(g, cx + off, y, size, Math.sin(t * 1.1 + i));
   }
+  // Chase-cam: our convertible with the duo up front, drifting gently between lanes.
+  carRear(g, w * 0.5 + Math.sin(t * 0.5) * w * 0.06, h * 0.92 + Math.sin(t * 9) * 0.6, w * 0.3, t);
+};
+
+const DECO = [
+  {tone: '#f4a3c4', neon: '#4ff3ff', name: 'CORAL'},
+  {tone: '#8fd9d0', neon: '#ff4fa3', name: 'TIDES'},
+  {tone: '#f6d38f', neon: '#ff4fa3', name: 'ROSA'},
+  {tone: '#c6b2f2', neon: '#ffe08a', name: 'PALMS'},
+  {tone: '#ffb38a', neon: '#4ff3ff', name: 'MARLIN'},
+];
+
+/** Art Deco hotel: pastel facade dimmed by dusk, eyebrow ledges, stepped crown and a vertical neon sign. */
+function decoHotel(g: CanvasRenderingContext2D, x: number, ground: number, w: number, h: number, style: typeof DECO[number], t: number, i: number) {
+  const top = ground - h;
+  g.fillStyle = style.tone;
+  g.fillRect(x, top, w, h);
+  g.fillRect(x + w * 0.28, top - h * 0.1, w * 0.44, h * 0.1);
+  g.fillRect(x + w * 0.42, top - h * 0.18, w * 0.16, h * 0.08);
+  // Dusk shade so the pastel reads as evening, not a flat poster.
+  g.fillStyle = 'rgba(40,12,60,.5)';
+  g.fillRect(x, top - h * 0.18, w, h * 1.18);
+  // Eyebrow ledges and warm windows.
+  for (let f = 0; f < 4; f++) {
+    const fy = top + h * (0.16 + f * 0.19);
+    g.fillStyle = 'rgba(15,6,24,.55)';
+    g.fillRect(x - 2, fy, w + 4, Math.max(1.5, h * 0.025));
+    for (let k = 0; k < 4; k++) {
+      const lit = Math.sin(i * 7.3 + f * 3.1 + k * 5.7) > -0.2;
+      g.fillStyle = lit ? 'rgba(255,214,150,.75)' : 'rgba(20,10,30,.6)';
+      g.fillRect(x + w * (0.1 + k * 0.22), fy + h * 0.05, w * 0.12, h * 0.08);
+    }
+  }
+  // Neon trim with a soft halo; flickers occasionally.
+  const on = Math.sin(t * 2.7 + i * 4.1) > -0.92;
+  for (const [width, a] of [[5, 0.18], [1.5, 0.95]] as const) {
+    g.strokeStyle = rgba(style.neon, on ? a : a * 0.25);
+    g.lineWidth = width;
+    g.beginPath();
+    g.moveTo(x, ground - h * 0.02); g.lineTo(x, top); g.lineTo(x + w * 0.28, top); g.lineTo(x + w * 0.28, top - h * 0.1);
+    g.lineTo(x + w * 0.42, top - h * 0.1); g.lineTo(x + w * 0.42, top - h * 0.18); g.lineTo(x + w * 0.58, top - h * 0.18);
+    g.lineTo(x + w * 0.58, top - h * 0.1); g.lineTo(x + w * 0.72, top - h * 0.1); g.lineTo(x + w * 0.72, top); g.lineTo(x + w, top);
+    g.lineTo(x + w, ground - h * 0.02);
+    g.stroke();
+  }
+  // Vertical sign.
+  const size = Math.max(6, w * 0.11);
+  const sx = x + w * 0.5 - size * 0.6, sy = top + h * 0.06;
+  g.fillStyle = 'rgba(10,4,18,.85)';
+  g.fillRect(sx, sy, size * 1.2, size * style.name.length * 1.05 + size * 0.3);
+  g.font = `800 ${size}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'top';
+  g.fillStyle = rgba(style.neon, on ? 1 : 0.3);
+  [...style.name].forEach((ch, k) => g.fillText(ch, sx + size * 0.6, sy + size * 0.2 + k * size * 1.05));
+  g.textAlign = 'start';
+}
+
+/** Ocean Drive at dusk: deco hotels and palms slide by while the convertible cruises with the top down. */
+const oceanDrive: Shot = (g, w, h, t) => {
+  g.fillStyle = skyGradient(g, h, [[0, '#2b1650'], [0.45, '#b23a86'], [0.75, '#ff9a6b'], [1, '#ffcf8a']]);
+  g.fillRect(0, 0, w, h);
+  const ground = h * 0.8;
+  const pan = t * w * 0.12;
+  const span = w * 1.8;
+  const hw = w * 0.32;
+  for (let i = 0; i < 6; i++) {
+    const bx = ((i * w * 0.3 - pan) % span + span) % span - w * 0.35;
+    decoHotel(g, bx, ground, hw * (0.85 + (i % 3) * 0.12), h * (0.42 + (i % 2) * 0.12), DECO[i % DECO.length], t, i);
+  }
+  // Sidewalk, curb and road.
+  g.fillStyle = '#2a1534';
+  g.fillRect(0, ground, w, h * 0.04);
+  g.fillStyle = '#ff7ab8';
+  g.fillRect(0, ground + h * 0.04, w, 1.5);
+  g.fillStyle = '#160b20';
+  g.fillRect(0, ground + h * 0.04 + 1.5, w, h);
+  g.fillStyle = rgba('#ffe7b0', 0.6);
+  const dash = w * 0.12;
+  for (let x = -((pan * 1.6) % (dash * 2)); x < w; x += dash * 2) g.fillRect(x, h * 0.94, dash, 2);
+  // Foreground palms move faster than the hotels for depth.
+  g.strokeStyle = '#0e0614';
+  for (let i = 0; i < 3; i++) {
+    const px = ((i * w * 0.55 - pan * 1.7) % (w * 1.65) + w * 1.65) % (w * 1.65) - w * 0.2;
+    palm(g, px, ground + h * 0.02, h * 0.7, Math.sin(t * 0.9 + i));
+  }
+  sportsCar(g, w * 0.3 + Math.sin(t * 0.5) * w * 0.03, h * 0.93, w * 0.38, {body: '#ff4fa3', trim: '#ffe08a', people: 2, t});
+};
+
+/** Poster shot: the duo in front of their car at sunset, slow push-in, patrol lights pulsing on the horizon. */
+const duo: Shot = (g, w, h, t) => {
+  const zoom = 1 + (t % 30) * 0.004;
+  g.save();
+  g.translate(w / 2, h * 0.75);
+  g.scale(zoom, zoom);
+  g.translate(-w / 2, -h * 0.75);
+  const horizon = h * 0.66;
+  const sky = '#e0628e';
+  g.fillStyle = skyGradient(g, horizon, [[0, '#1f0f3d'], [0.5, '#a3317c'], [1, '#ff8a5c']]);
+  g.fillRect(0, 0, w, horizon);
+  sun(g, w * 0.62, horizon, h * 0.26, sky);
+  // Far skyline silhouette and patrol lights.
+  g.fillStyle = '#2a0f33';
+  for (let i = 0; i < 16; i++) g.fillRect(i * w / 16, horizon - h * (0.03 + ((i * 37) % 11) / 90), w / 16 - 1, h * 0.2);
+  const flip = Math.floor(t * 3) % 2;
+  for (const [fx, hex] of [[0.12, flip ? '#ff2d55' : '#2d8cff'], [0.2, flip ? '#2d8cff' : '#ff2d55']] as const) {
+    const glow = g.createRadialGradient(w * fx, horizon, 0, w * fx, horizon, h * 0.12);
+    glow.addColorStop(0, rgba(hex, 0.6));
+    glow.addColorStop(1, rgba(hex, 0));
+    g.fillStyle = glow;
+    g.fillRect(w * fx - h * 0.12, horizon - h * 0.12, h * 0.24, h * 0.24);
+  }
+  // Tarmac with sunset sheen.
+  g.fillStyle = skyGradient(g, h, [[0, '#2a0f2a'], [0.66, '#3a1534'], [1, '#0c0610']]);
+  g.fillRect(0, horizon, w, h - horizon);
+  g.fillStyle = rgba('#ffb070', 0.25);
+  g.fillRect(w * 0.45, horizon, w * 0.35, 2);
+  sportsCar(g, w * 0.04, h * 0.9, w * 0.62, {body: '#140a1c', trim: '#ff9a6b', roof: true, t: 0});
+  figure(g, w * 0.66, h * 0.93, h * 0.62, 'him', t, '#ffb38a');
+  figure(g, w * 0.8, h * 0.93, h * 0.56, 'her', t + 1, '#ffb38a');
+  g.restore();
+};
+
+/** Night causeway chase: our coupe flat out, a cruiser on its tail, a helicopter searchlight and a heat meter. */
+const chase: Shot = (g, w, h, t, seed) => {
+  g.fillStyle = skyGradient(g, h, [[0, '#070614'], [0.55, '#1d0f35'], [0.7, '#4a1a52'], [1, '#0b0814']]);
+  g.fillRect(0, 0, w, h);
+  const rand = rng(seed + 3);
+  // Distant city glow.
+  g.fillStyle = '#120a22';
+  for (let i = 0; i < 22; i++) g.fillRect(i * w / 22, h * (0.38 + rand() * 0.18), w / 22 - 1, h);
+  g.fillStyle = rgba('#ffd38a', 0.55);
+  for (let i = 0; i < 40; i++) g.fillRect(rand() * w, h * (0.42 + rand() * 0.2), 1.5, 1.5);
+  // Bridge deck and rushing lamp posts.
+  const deck = h * 0.82;
+  g.fillStyle = '#0b0814';
+  g.fillRect(0, deck, w, h - deck);
+  const pace = t * w * 1.6;
+  for (let i = 0; i < 6; i++) {
+    const x = w - (((pace + i * w * 0.3) % (w * 1.8)));
+    g.fillStyle = '#1d1428';
+    g.fillRect(x, deck - h * 0.42, 2, h * 0.42);
+    const lamp = g.createRadialGradient(x, deck - h * 0.42, 0, x, deck - h * 0.42, h * 0.08);
+    lamp.addColorStop(0, 'rgba(255,200,130,.7)');
+    lamp.addColorStop(1, 'rgba(255,200,130,0)');
+    g.fillStyle = lamp;
+    g.fillRect(x - h * 0.08, deck - h * 0.5, h * 0.16, h * 0.16);
+  }
+  g.strokeStyle = rgba('#ff7ab8', 0.5);
+  g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, deck - h * 0.05); g.lineTo(w, deck - h * 0.05); g.stroke();
+  // Speed streaks.
+  g.strokeStyle = 'rgba(255,255,255,.18)';
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const y = deck - h * 0.02 + rand() * h * 0.12;
+    const x = ((rand() * w - t * w * 2) % w + w) % w;
+    g.moveTo(x, y); g.lineTo(x + w * 0.15, y);
+  }
+  g.stroke();
+  // Searchlight from a helicopter top-right, sweeping over the car.
+  const carX = w * 0.5 + Math.sin(t * 0.7) * w * 0.05;
+  const heliX = w * 0.82 + Math.sin(t * 0.4) * w * 0.04, heliY = h * 0.18;
+  const spotX = carX + w * 0.12 + Math.sin(t * 1.3) * w * 0.08;
+  const beam = g.createLinearGradient(heliX, heliY, spotX, deck);
+  beam.addColorStop(0, 'rgba(230,245,255,.35)');
+  beam.addColorStop(1, 'rgba(230,245,255,.08)');
+  g.fillStyle = beam;
+  g.beginPath(); g.moveTo(heliX, heliY); g.lineTo(spotX - w * 0.12, deck); g.lineTo(spotX + w * 0.12, deck); g.closePath(); g.fill();
+  g.fillStyle = '#05030a';
+  g.beginPath(); g.ellipse(heliX, heliY, w * 0.035, h * 0.025, 0, 0, TAU); g.fill();
+  g.fillRect(heliX - w * 0.09, heliY - 1, w * 0.06, 2);
+  g.strokeStyle = 'rgba(200,200,220,.5)';
+  g.beginPath(); const rotor = Math.sin(t * 40) * w * 0.06; g.moveTo(heliX - rotor, heliY - h * 0.035); g.lineTo(heliX + rotor, heliY - h * 0.035); g.stroke();
+  g.fillStyle = Math.floor(t * 2) % 2 ? '#ff2d55' : '#2d8cff';
+  g.fillRect(heliX - 1, heliY + h * 0.02, 2, 2);
+  // The cars: police behind, ours ahead with headlights on.
+  const bounce = Math.sin(t * 22) * 0.6;
+  sportsCar(g, w * 0.02 + Math.sin(t * 0.9) * w * 0.04, deck + h * 0.1, w * 0.34, {body: '#10121c', police: true, lights: true, t});
+  sportsCar(g, carX, deck + h * 0.1 + bounce, w * 0.36, {body: '#7a1fb0', trim: '#4ff3ff', roof: true, lights: true, t});
+  // Heat meter: five stars, three burning.
+  const sr = Math.max(4, h * 0.035);
+  for (let i = 0; i < 5; i++) {
+    starPath(g, w - sr * 2 - (4 - i) * sr * 2.4, h * 0.13, sr);
+    const lit = i < 3 && (Math.floor(t * 2.5) % 2 === 0 || i < 2);
+    g.fillStyle = lit ? '#ffe08a' : 'rgba(0,0,0,.35)';
+    g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.7)';
+    g.lineWidth = 1;
+    g.stroke();
+  }
+};
+
+/** Bay run at golden hour: a speedboat carving a wake past the skyline. */
+const bayRun: Shot = (g, w, h, t) => {
+  const horizon = h * 0.48;
+  g.fillStyle = skyGradient(g, horizon, [[0, '#33195a'], [0.6, '#e0568f'], [1, '#ffc07a']]);
+  g.fillRect(0, 0, w, horizon);
+  g.fillStyle = rgba(SUN_TOP, 0.9);
+  g.beginPath(); g.arc(w * 0.25, horizon - h * 0.02, h * 0.09, 0, TAU); g.fill();
+  g.fillStyle = '#3a1a4a';
+  for (let i = 0; i < 18; i++) {
+    const bh = h * (0.04 + ((i * 53) % 13) / 70);
+    g.fillRect(w * 0.45 + i * w * 0.03, horizon - bh, w * 0.028, bh);
+  }
+  g.fillStyle = skyGradient(g, h, [[0, '#5a2468'], [0.48, '#6b2a6e'], [1, '#0e2236']]);
+  g.fillRect(0, horizon, w, h - horizon);
+  for (let i = 0; i < 10; i++) {
+    const y = horizon + 3 + i * (h - horizon) * 0.06;
+    g.fillStyle = rgba('#ffd08a', 0.55 - i * 0.05);
+    g.fillRect(w * 0.25 - w * 0.04 + Math.sin(t * 1.6 + i) * 5, y, w * 0.08, 1.5);
+  }
+  // Boat crosses the frame on a loop; wake widens behind it.
+  const p = (t * 0.09) % 1;
+  const bx = -w * 0.35 + p * w * 1.5, water = h * 0.74 + Math.sin(t * 2) * 1.5;
+  const len = w * 0.34;
+  g.strokeStyle = 'rgba(255,255,255,.55)';
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(bx + len * 0.05, water + 2); g.lineTo(bx - w * 0.6, water - h * 0.05);
+  g.moveTo(bx + len * 0.05, water + 4); g.lineTo(bx - w * 0.6, water + h * 0.14);
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.35)';
+  for (let i = 0; i < 12; i++) {
+    const sx = bx + len * (0.6 + Math.sin(t * 9 + i) * 0.15), sy = water - ((t * 30 + i * 7) % 12);
+    g.fillRect(sx, sy, 2, 2);
+  }
+  speedboat(g, bx, water, len, t);
 };
 
 const beach: Shot = (g, w, h, t) => {
@@ -271,7 +500,12 @@ const neonStreet: Shot = (g, w, h, t, seed) => {
   g.stroke();
 };
 
-export const SHOTS: readonly Shot[] = [highway, beach, skyline, neonStreet];
+export const SHOTS: readonly Shot[] = [highway, oceanDrive, duo, chase, beach, bayRun, skyline, neonStreet];
+/** Location cards shown briefly at the start of each shot, matching SHOTS by index. */
+export const SHOT_LABELS: readonly string[] = [
+  'US-1 · SOUTHBOUND', 'OCEAN DRIVE · 7:42 PM', 'PARTNERS IN CRIME', 'CAUSEWAY · 2:14 AM',
+  'SOUTH BEACH', 'BISCAYNE BAY', 'DOWNTOWN', 'AFTER HOURS',
+];
 export const TRANSITIONS: readonly Transition[] = ['wipe', 'flash', 'whip', 'panels'];
 export const TRANSITION_S = 0.8;
 
@@ -423,6 +657,24 @@ export const cinemaClips: FxModule = ctx => {
     g.textBaseline = 'middle';
     g.fillStyle = 'rgba(255,255,255,.8)';
     g.fillText(`00:${String(secs % 60).padStart(2, '0')}`, w - fontSize * 4, h * 0.035 + fontSize * 0.1);
+    // Location card: slides in, holds, fades out over the first few seconds of each shot.
+    const card = since - 0.4;
+    if (card > 0 && card < 3.2) {
+      const a = Math.min(1, card / 0.4, (3.2 - card) / 0.6);
+      const label = SHOT_LABELS[tile.shot];
+      const size = Math.max(9, Math.round(h * 0.075));
+      g.font = `800 ${size}px system-ui, sans-serif`;
+      g.textBaseline = 'alphabetic';
+      const lx = size * 0.9 - (1 - a) * size * 1.5, ly = h * 0.9;
+      g.globalAlpha = alpha * a;
+      g.fillStyle = 'rgba(0,0,0,.55)';
+      g.fillText(label, lx + 1, ly + 1);
+      g.fillStyle = '#fff4e6';
+      g.fillText(label, lx, ly);
+      g.fillStyle = ctx.palette.accent;
+      g.fillRect(lx, ly + size * 0.25, Math.min(g.measureText(label).width, size * 6) * a, Math.max(1.5, size * 0.12));
+      g.globalAlpha = alpha;
+    }
     g.restore();
     roundedPath(g, 0.5, 0.5, w - 1, h - 1, radius);
     g.lineWidth = 1;

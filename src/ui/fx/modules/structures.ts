@@ -1,5 +1,6 @@
 import type {FxModule, ModuleContext} from '../types.ts';
 import {TAU, clamp, color, num, rgba, softBlob, str} from '../util.ts';
+import {sportsCar} from './vehicles.ts';
 
 type Shape = {x: number; w: number; h: number; lit: number[]};
 
@@ -12,6 +13,12 @@ export const parallaxSilhouette: FxModule = ctx => {
   const depths = clamp(Math.round(num(ctx, 'layers', 3)), 1, 3);
   let layers: {shapes: Shape[]; span: number; offset: number; depth: number}[] = [];
   let px = 0, py = 0;
+  // Optional boulevard traffic for the palms scene: low silhouettes cruising along the ground line.
+  const trafficCount = clamp(Math.round(num(ctx, 'traffic', 0)), 0, 3);
+  const traffic = Array.from({length: trafficCount}, (_, i) => ({
+    x: ctx.rand() * ctx.width, dir: i % 2 ? -1 : 1, speed: 40 + ctx.rand() * 50, len: 150 + ctx.rand() * 60,
+  }));
+  let clock = 0;
 
   function build(depth: number) {
     const span = ctx.width * 1.5;
@@ -78,6 +85,12 @@ export const parallaxSilhouette: FxModule = ctx => {
       const ty = ctx.pointer.active ? (ctx.pointer.y / Math.max(1, ctx.height) - 0.5) : 0;
       px += (tx - px) * Math.min(1, dt * 2);
       py += (ty - py) * Math.min(1, dt * 2);
+      clock += dt * ctx.speed;
+      for (const car of traffic) {
+        car.x += car.dir * car.speed * dt * ctx.speed;
+        if (car.dir > 0 && car.x > ctx.width + 40) car.x = -car.len - 200 - ctx.rand() * 600;
+        if (car.dir < 0 && car.x < -car.len - 40) car.x = ctx.width + 200 + ctx.rand() * 600;
+      }
     },
     draw(g, alpha) {
       const ground = ctx.height * num(ctx, 'ground', 1) + 2;
@@ -96,6 +109,16 @@ export const parallaxSilhouette: FxModule = ctx => {
           }
         }
         g.restore();
+      }
+      if (traffic.length) {
+        const ground = ctx.height * Math.min(1, num(ctx, 'ground', 1)) - 2;
+        g.globalAlpha = alpha * num(ctx, 'alpha', 0.55);
+        for (const car of traffic) {
+          g.save();
+          if (car.dir < 0) { g.translate(car.x * 2 + car.len, 0); g.scale(-1, 1); }
+          sportsCar(g, car.x, ground, car.len, {body: tone, trim: glow, roof: true, lights: true, t: clock});
+          g.restore();
+        }
       }
     },
   };

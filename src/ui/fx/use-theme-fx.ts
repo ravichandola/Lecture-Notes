@@ -32,6 +32,9 @@ interface Options {
  * reading-prefs pipeline sets (including seasonal changes and cross-tab sync), so it needs no props for theme.
  * Off loads nothing; reduced motion shows a still CSS scene; Low/Full lazy-load the engine chunk.
  */
+/** Length of the full-page sweep, letterbox included. */
+const SWEEP_MS = 1100;
+
 export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Options = {}) {
   const engineRef = useRef<ThemeFxEngine | null>(null);
   const playingRef = useRef(playing);
@@ -90,17 +93,40 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
     function sweep() {
       const kind = activeScene?.transition;
       const mode = root.dataset.fx;
-      if (!kind || !mode || mode === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!kind || !mode || mode === 'off' || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const now = performance.now();
       if (now - lastSweepAt < 1200) return;
       lastSweepAt = now;
+      playSweep(kind);
+    }
+    /**
+     * Drives the sweep from wall-clock time rather than CSS animations: a tab that stops painting (background,
+     * occluded) would freeze a CSS animation mid-way and park the bright bands over the text. Here, a late
+     * frame simply finds the sweep finished and removes it.
+     */
+    function playSweep(kind: NonNullable<SceneConfig['transition']>) {
       const el = document.createElement('div');
       el.className = 'theme-fx-transition';
       el.dataset.kind = kind;
       el.setAttribute('aria-hidden', 'true');
-      el.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+      const bands = [0, 90, 170].map(delay => {
+        const band = document.createElement('i');
+        el.append(band);
+        return {band, delay};
+      });
       document.body.append(el);
-      setTimeout(() => el.remove(), 1400);
+      const start = performance.now();
+      const ease = (x: number) => x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+      const frame = () => {
+        const t = performance.now() - start;
+        if (t >= SWEEP_MS || !el.isConnected) { el.remove(); return; }
+        const box = t / SWEEP_MS;
+        el.style.setProperty('--fx-letterbox', String(box < 0.3 ? box / 0.3 : box > 0.7 ? (1 - box) / 0.3 : 1));
+        for (const {band, delay} of bands) band.style.setProperty('--fx-band', String(ease(Math.min(1, Math.max(0, (t - delay) / 950)))));
+        requestAnimationFrame(frame);
+      };
+      frame();
+      setTimeout(() => el.remove(), SWEEP_MS + 100);
     }
 
     function destroyEngine() {

@@ -68,16 +68,15 @@
 /* Cinematic sweep between scenes (Sunset Heist): light bands and letterbox bars, above content, never interactive. */
 .theme-fx-transition { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; overflow: hidden; }
 .theme-fx-transition::before,
-.theme-fx-transition::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #000; animation: fx-letterbox 1100ms ease-in-out forwards; }
+.theme-fx-transition::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #000; transform: scaleY(var(--fx-letterbox, 0)); }
 .theme-fx-transition::before { top: 0; transform-origin: top; }
 .theme-fx-transition::after { bottom: 0; transform-origin: bottom; }
+/* Progress (--fx-letterbox, --fx-band: 0..1) is driven from script by wall-clock time, so a tab that stops painting never leaves bands parked over text. */
 .theme-fx-transition i { position: absolute; top: -10%; bottom: -10%; left: 0; width: 42%; mix-blend-mode: screen; opacity: .8;
-  transform: translateX(-140%) skewX(-18deg); animation: fx-sunset-sweep 950ms cubic-bezier(.7, 0, .3, 1) forwards; }
+  transform: translateX(calc(-140% + var(--fx-band, 0) * 480%)) skewX(-18deg); }
 .theme-fx-transition i:nth-child(1) { background: linear-gradient(90deg, transparent, var(--skin-accent, #ffb38a), transparent); }
-.theme-fx-transition i:nth-child(2) { width: 26%; background: linear-gradient(90deg, transparent, #ff7ab8, transparent); animation-delay: 90ms; }
-.theme-fx-transition i:nth-child(3) { width: 14%; background: linear-gradient(90deg, transparent, var(--skin-secondary, #7dd3fc), transparent); animation-delay: 170ms; }
-@keyframes fx-sunset-sweep { to { transform: translateX(340%) skewX(-18deg); } }
-@keyframes fx-letterbox { 0%, 100% { transform: scaleY(0); } 30%, 70% { transform: scaleY(1); } }
+.theme-fx-transition i:nth-child(2) { width: 26%; background: linear-gradient(90deg, transparent, #ff7ab8, transparent); }
+.theme-fx-transition i:nth-child(3) { width: 14%; background: linear-gradient(90deg, transparent, var(--skin-secondary, #7dd3fc), transparent); }
 @media (prefers-reduced-motion: reduce) { .theme-fx-transition { display: none; } }
 
 /* ── Themed scrubber ───────────────────────────────────────────────────────────────────────────

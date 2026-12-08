@@ -185,7 +185,7 @@ export const SCENES: Record<SkinId, SceneConfig> = {
     layers: [
       layer('cinema-clips', I(0.95, 0.4, 0.4), {speed: 1, params: {shot: 9, radius: 12}}),
       layer('gradient-drift', I(0.8, 0.3, 0.3), {params: {alpha: 0.18, blobs: 3, color: 'accent', color2: '#f472b6'}, speed: 0.35}),
-      layer('parallax-silhouette', I(0.8, 0.2, 0.25), {params: {kind: 'palms', color: '#0f0614', layers: 1, ground: 1.02, scroll: 5, alpha: 0.7}}),
+      layer('parallax-silhouette', I(0.8, 0.2, 0.25), {params: {kind: 'palms', color: '#0f0614', windows: '#ff7ab8', layers: 1, ground: 1.02, scroll: 5, alpha: 0.7, traffic: 2}}),
       layer('glow-pulse', I(0.8, 0.3, 0.3), {params: {x: 0.5, y: 1.1, radius: 0.65, period: 12, base: 0.2, amp: 0.08, color: '#ff7ab8'}}),
     ],
     scrim: {vignette: 0.42, underText: 0.17},

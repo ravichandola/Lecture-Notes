@@ -72,7 +72,7 @@ export const MOMENTS: Record<SkinId, ThemeMoments> = {
   'vice-horizon': {press: 'glitch', burst: burst('ray', 'radial', 12, 100, A, S), sound: 'synth',
     end: {eyebrow: 'Sunset reached', title: 'Cruise back through your notes'}},
   'sunset-heist': {press: 'glitch', burst: burst('ray', 'sweep', 14, 120, A, S), sound: 'synth',
-    end: {eyebrow: 'Mission complete', title: 'Roll the replay on your notes'}},
+    end: {eyebrow: 'Mission passed', title: 'Clean getaway: every note secured'}},
   'dark-prism': {press: 'shimmer', burst: burst('ray', 'radial', 14, 100, 'spectrum'), sound: 'glass',
     end: {eyebrow: 'Full spectrum', title: 'Every idea refracted into notes'}},
   'heavy-chrome': {press: 'spark', burst: burst('dot', 'radial', 18, 90, A, '#e2e8f0'), sound: 'metal',
