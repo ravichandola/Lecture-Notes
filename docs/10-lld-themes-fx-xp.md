@@ -85,7 +85,7 @@ Contrast is protected by e2e test [theme-contrast.e2e.test.js](../tests/e2e/them
 
 ## 10.5 XP, levels, streaks, achievements
 
-Pure logic in [xp.ts](../src/ui/fx/xp.ts); persistence in [xp-store.ts](../src/ui/fx/xp-store.ts); badge UI in [xp-badge.tsx](../src/ui/xp-badge.tsx).
+Pure logic in [domain/gamification/xp.ts](../src/domain/gamification/xp.ts); persistence in [xp-store.ts](../src/ui/fx/xp-store.ts); badge UI in [xp-badge.tsx](../src/ui/xp-badge.tsx).
 
 ```mermaid
 sequenceDiagram

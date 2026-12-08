@@ -1,16 +1,15 @@
 import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useReadingComfort} from './theme.ts';
-import {ACHIEVEMENTS, currentStreak, levelProgress} from './fx/xp.ts';
-import type {AchievementId} from './fx/xp.ts';
-import {resetProgress, useXp} from './fx/xp-store.ts';
+import {ACHIEVEMENT_IDS, ACHIEVEMENTS, currentStreak, levelProgress} from '../domain/gamification/index.ts';
+import {resetProgress, useProgress} from './fx/xp-store.ts';
 
 /**
  * Compact level chip for the page header, with a mini XP bar; opens a small card with streak and
  * achievements. Renders nothing when the motivational extras are off, so hiding it is one switch.
  */
 export function XpBadge({comfort}: {comfort: ReturnType<typeof useReadingComfort>}) {
-  const xp = useXp();
+  const xp = useProgress();
   const [open, setOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -68,9 +67,9 @@ export function XpBadge({comfort}: {comfort: ReturnType<typeof useReadingComfort
       </div>
       <p className="tw:mt-1 tw:mb-3 tw:text-xs tw:text-muted">{span - into} XP to level {level + 1}</p>
       <p className="tw:my-0 tw:text-sm">{streak ? `${streak}-day streak` : 'No streak yet. Study today to start one.'}
-        {xp.best > 1 && <span className="tw:text-muted"> · best {xp.best}</span>}</p>
+        {xp.streak.best > 1 && <span className="tw:text-muted"> · best {xp.streak.best}</span>}</p>
       <ul className="tw:mt-3 tw:mb-0 tw:grid tw:list-none tw:gap-1.5 tw:p-0" aria-label="Achievements">
-        {(Object.keys(ACHIEVEMENTS) as AchievementId[]).map(id => {
+        {ACHIEVEMENT_IDS.map(id => {
           const done = Boolean(xp.achievements[id]);
           return <li key={id} data-achievement={id} data-unlocked={done}
             className={'tw:flex tw:flex-col tw:rounded-lg tw:border tw:border-solid tw:px-2.5 tw:py-1.5 ' + (done ? 'tw:border-accent' : 'tw:border-line tw:border-dashed')}>

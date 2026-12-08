@@ -33,7 +33,7 @@ import {useThemeFx} from '../../ui/fx/use-theme-fx.ts';
 import {useThemeMoments} from '../../ui/fx/moments.ts';
 import {XpBadge} from '../../ui/xp-badge.tsx';
 import {recordStudy} from '../../ui/fx/xp-store.ts';
-import {quizKey} from '../../ui/fx/xp.ts';
+import {quizKey} from '../../domain/gamification/index.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
 import { StudioIcon } from './studio-art.tsx';
 import type { StudioIconName } from './studio-art.tsx';
@@ -724,7 +724,9 @@ function StudyApp() {
   }
 
   function handleReviewCard(card: Flashcard, rating: Rating) {
-    void recordStudy({ type: 'flashcard', cardId: (card.videoId ?? videoId) + ':' + card.id });
+    const { intervalDays, reps, lastReviewedAt } = card.state;
+    void recordStudy({ type: 'card', cardId: (card.videoId ?? videoId) + ':' + card.id, rating,
+      previous: { intervalDays, reps, lastReviewedAt } });
     return updateRevision(current => rateRevision(current, card, rating));
   }
 
