@@ -1,6 +1,6 @@
 # Plan: Global review queue + review reminders
 
-Status: **Phases A–C done** (Review all and the toolbar badge shipped; notifications not started) · Date: 2026-12-08 · Defaults in §8.1 confirmed by the owner
+Status: **Phases A–D done** (Review all, the toolbar badge and the daily reminder built; docs and store text in Phase E remain) · Date: 2026-12-08 · Defaults in §8.1 confirmed by the owner
 
 Goal: turn flashcard review from "open each lecture and review it" into **one daily session across every lecture**, and bring the learner back to it every day.
 
@@ -231,6 +231,13 @@ export function decideReminder(input: {
 The estimate uses ~25 s per card. Buttons are **Review now** and **Snooze 1 hr**. macOS can hide notification buttons, so clicking the notification body must always open the review.
 
 **Counting "ignored":** a reminder counts as ignored when that day ends with no click and no review. Reset `ignoredInRow` on any click or review.
+
+**As built (Phase D):** [reminders.ts](../../src/domain/reminders.ts) holds `decideReminder`, scheduling and copy. [extension/reminders.ts](../../src/extension/reminders.ts) gathers the input (the due count comes from the same deck as Review all) and handles the alarms and clicks. Settings are in [reminder-settings.tsx](../../src/features/study/reminder-settings.tsx). Differences from the sketch above:
+- There is no stored "preferred language". Copy follows the language of the lecture rated most recently, else Hinglish.
+- The streak saver fires 2.5 h after the reminder time (21:30 for 19:00), and not when that would pass midnight.
+- The worker reacts to `storage.onChanged` for `notestreamReminders` instead of a `reminders-changed` message.
+- "Remind me daily again" in settings resets `ignoredInRow` when fatigue has paused reminders to weekly.
+- A skipped run stores its reason in `notestreamReminderLog.lastSkip` (e.g. `daily:goal-met`), for debugging.
 
 ### 4.4 Service worker changes
 

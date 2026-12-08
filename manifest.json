@@ -30,6 +30,9 @@
   "side_panel": {
     "default_path": "panel.html"
   },
+  "optional_permissions": [
+    "notifications"
+  ],
   "optional_host_permissions": [
     "https://generativelanguage.googleapis.com/*"
   ],

@@ -104,6 +104,15 @@
 .studio-appearance { display: flex; gap: 16px; align-items: center; border-top: 1px solid var(--line); padding-top: 20px; }
 .studio-appearance strong { font-size: var(--text-md); }
 .studio-appearance p { color: var(--muted); font-size: var(--text-xs); margin-top: 4px; }
+.studio-reminders { align-items: flex-start; }
+.studio-reminders [data-reminders-paused], .studio-reminders [role="status"] { color: var(--ink); }
+.studio-reminder-days { display: flex; gap: 4px; border: 0; padding: 0; margin: 0; }
+.studio-reminder-days label { position: relative; }
+.studio-reminder-days input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.studio-reminder-days span { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--line); font-size: var(--text-xs); color: var(--muted); }
+.studio-reminder-days input:checked + span { background: var(--purple); border-color: var(--purple); color: #fff; }
+.studio-reminder-days input:focus-visible + span { outline: 2px solid var(--purple); outline-offset: 2px; }
+.studio-reminder-days:disabled span { opacity: .5; }
 .studio-appearance button { display: inline-flex; align-items: center; gap: 10px; font-size: var(--text-sm); }
 .studio-practice-title { margin-bottom: 15px; }
 .studio-tool-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--radius-md); background: var(--lavender); color: var(--purple); margin-bottom: 16px; }

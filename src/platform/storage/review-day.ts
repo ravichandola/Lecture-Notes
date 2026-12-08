@@ -1,8 +1,8 @@
 import {extensionApi} from '../extension-api.ts';
 import {REVIEW_DAY_KEY, REVIEW_SETTINGS_KEY, bumpReviewDay, normalizeReviewSettings, readReviewDay} from '../../domain/global-review.ts';
 import type {ReviewDayLog, ReviewSettings} from '../../domain/global-review.ts';
-import {REMINDER_SETTINGS_KEY, normalizeReminderSettings} from '../../domain/reminders.ts';
-import type {ReminderSettings} from '../../domain/reminders.ts';
+import {REMINDER_LOG_KEY, REMINDER_SETTINGS_KEY, normalizeReminderLog, normalizeReminderSettings} from '../../domain/reminders.ts';
+import type {ReminderLog, ReminderSettings} from '../../domain/reminders.ts';
 
 const LOCK = 'notestream-review-day';
 
@@ -46,6 +46,21 @@ export async function saveReminderSettings(patch: Partial<ReminderSettings>): Pr
   const stored = (await area.get(REMINDER_SETTINGS_KEY))[REMINDER_SETTINGS_KEY];
   const current = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
   await area.set({[REMINDER_SETTINGS_KEY]: {...current, ...normalizeReminderSettings({...current, ...patch})}});
+}
+
+export async function loadReminderLog(): Promise<ReminderLog> {
+  try {
+    return normalizeReminderLog((await local()?.get(REMINDER_LOG_KEY))?.[REMINDER_LOG_KEY]);
+  } catch {
+    return normalizeReminderLog(undefined);
+  }
+}
+
+/** "Turn reminders back on" after ignored reminders paused them: the ignored run starts again from zero. */
+export async function resumeReminders(): Promise<void> {
+  const area = local();
+  if (!area) return;
+  await area.set({[REMINDER_LOG_KEY]: {...await loadReminderLog(), ignoredInRow: 0}});
 }
 
 export async function loadReviewDay(now = new Date()): Promise<ReviewDayLog> {

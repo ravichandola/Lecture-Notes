@@ -161,9 +161,68 @@ test('The toolbar badge shows the Review all count and follows ratings and the s
     await page.getByRole('button', { name: 'Study Studio settings' }).click();
     await page.locator('#review-badge').uncheck();
     await waitForBadge('', 'turned off in settings');
-    assert.deepEqual(await page.evaluate(async () => (await chrome.storage.local.get('notestreamReminders')).notestreamReminders), { badge: false });
+    assert.equal(await page.evaluate(async () => (await chrome.storage.local.get('notestreamReminders')).notestreamReminders.badge), false);
     await page.locator('#review-badge').check();
     await waitForBadge('1', 'turned back on');
+  } finally {
+    await context.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Reminder settings schedule the daily alarm, and a run without the notification permission shows nothing', { timeout: 45000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ln-global-review-reminder-'));
+  const context = await launchExtension(dir);
+  try {
+    await context.route(/^https?:/, route => route.abort());
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const alarm = () => worker.evaluate(async () => (await chrome.alarms.get('review-reminder'))?.scheduledTime ?? null);
+    const waitFor = async (check, message) => {
+      const deadline = Date.now() + 10000;
+      while (!await check()) {
+        if (Date.now() > deadline) assert.fail(message);
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    };
+    const page = await context.newPage();
+    await page.goto(new URL('/study.html', worker.url()).href);
+    await seed(page);
+
+    // Off by default: no alarm, and the time and day fields are disabled until it is turned on.
+    assert.equal(await alarm(), null);
+    await page.getByRole('button', { name: 'Study Studio settings' }).click();
+    const settings = page.locator('[data-reminder-settings]');
+    await settings.waitFor();
+    assert.equal(await page.locator('#reminder-enabled').isChecked(), false);
+    assert.equal(await page.locator('#reminder-time').isDisabled(), true);
+
+    // The permission prompt cannot be automated, so turn it on in storage as the toggle would after a grant.
+    await page.evaluate(() => chrome.storage.local.set({ notestreamReminders: { enabled: true, time: '07:15', days: [0, 1, 2, 3, 4, 5, 6] } }));
+    await waitFor(async () => (await alarm()) !== null, 'the worker schedules the daily alarm');
+    const scheduled = new Date(await alarm());
+    assert.equal(scheduled.getHours() * 60 + scheduled.getMinutes(), 7 * 60 + 15);
+    assert.ok(scheduled.getTime() - Date.now() <= 86_400_000 + 3_600_000, 'within the next day');
+
+    // Settings saved from the page keep the other fields.
+    await page.reload();
+    await page.getByRole('button', { name: 'Study Studio settings' }).click();
+    await page.locator('#reminder-time').fill('20:45');
+    await page.getByRole('checkbox', { name: 'Sunday' }).uncheck({ force: true });
+    await waitFor(async () => {
+      const stored = await page.evaluate(async () => (await chrome.storage.local.get('notestreamReminders')).notestreamReminders);
+      return stored.time === '20:45' && !stored.days.includes(0) && stored.enabled === true && stored.badge === true;
+    }, 'time and days saved with the rest');
+    await waitFor(async () => new Date(await alarm()).getMinutes() === 45, 'the alarm follows the new time');
+
+    // A daily run now: cards are due, but the notification permission was never granted.
+    await worker.evaluate(() => chrome.alarms.create('review-reminder', { when: Date.now() + 50 }));
+    await waitFor(() => page.evaluate(async () =>
+      (await chrome.storage.local.get('notestreamReminderLog')).notestreamReminderLog?.lastSkip === 'daily:no-permission'), 'the run is logged as skipped');
+    await waitFor(async () => (await alarm()) > Date.now() + 60_000, 'the next reminder is scheduled after the run');
+
+    // Turning it off clears the alarm.
+    await page.locator('#reminder-enabled').uncheck();
+    await waitFor(async () => (await alarm()) === null, 'the alarm is cleared');
   } finally {
     await context.close();
     rmSync(dir, { recursive: true, force: true });

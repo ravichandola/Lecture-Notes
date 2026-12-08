@@ -37,6 +37,7 @@ import type {QuestTarget} from './quest-target.ts';
 import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {isNewCard} from '../../domain/global-review.ts';
 import {GlobalReview, ReviewSettingsFields, useGlobalReviewSummary} from './global-review.tsx';
+import {ReminderSettingsFields} from './reminder-settings.tsx';
 import {noteReviewed} from '../../platform/storage/review-day.ts';
 import {quizKey} from '../../domain/gamification/index.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
@@ -911,6 +912,7 @@ function StudyApp() {
         </div>
       )}
       <ReviewSettingsFields onSaved={() => setReviewVersion(value => value + 1)} />
+      <ReminderSettingsFields />
       <div className="studio-appearance"><div><strong>Appearance</strong><p>Choose a comfortable light, sepia or dark workspace.</p></div><button type="button" onClick={toggleTheme}>{theme === 'dark' ? 'Dark' : theme === 'sepia' ? 'Sepia' : 'Light'} <StudioIcon name={theme === 'dark' ? 'moon' : 'sun'} size={16} /></button></div>
     </dialog>
 
