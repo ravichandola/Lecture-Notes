@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MilestoneTracker} from '../src/ui/fx/milestones.ts';
 import {DEFAULT_MOMENTS, MILESTONE_LABELS, MOMENTS, momentsFor} from '../src/ui/fx/moments-config.ts';
-import {VOICES, cueNotes} from '../src/ui/fx/sound.ts';
+import {VOICES} from '../src/audio/index.ts';
 import {THEME_SKINS} from '../src/ui/theme-skins.ts';
 import {DEFAULT_READING_PREFS, normalizePrefs} from '../src/ui/reading-prefs.ts';
 
@@ -71,27 +71,14 @@ test('every theme has moments: press style, burst, sound pack and original end-s
   assert.deepEqual(Object.keys(MILESTONE_LABELS).map(Number), [25, 50, 75, 100]);
 });
 
-test('sound cues are short, ordered and within the audible UI range', () => {
-  for (const pack of Object.keys(VOICES)) {
-    for (const cue of ['click', 'milestone', 'complete', 'error']) {
-      const notes = cueNotes(pack, cue);
-      assert.ok(notes.length >= 1 && notes.length <= 4, pack + ' ' + cue);
-      const end = Math.max(...notes.map(n => n.at + n.length));
-      assert.ok(end <= 1.7, `${pack} ${cue} lasts ${end}s`);
-      assert.ok(notes.every(n => n.freq >= 80 && n.freq <= 4200));
-    }
-    assert.equal(cueNotes(pack, 'complete').length, cueNotes(pack, 'milestone').length + 1);
-  }
-});
-
-test('motivation and sounds prefs default to on and off and normalise safely', () => {
+test('motivation prefs default to on and normalise safely; sound settings live under prefs.sound', () => {
   assert.equal(DEFAULT_READING_PREFS.motivation, true);
-  assert.equal(DEFAULT_READING_PREFS.sounds, false);
-  assert.deepEqual(
-    (({motivation, sounds, soundVolume}) => ({motivation, sounds, soundVolume}))(normalizePrefs({motivation: false, sounds: true, soundVolume: 0.4})),
-    {motivation: false, sounds: true, soundVolume: 0.4});
-  const junk = normalizePrefs({motivation: 'no', sounds: 'yes', soundVolume: 7});
-  assert.equal(junk.motivation, true);
-  assert.equal(junk.sounds, false);
-  assert.equal(junk.soundVolume, DEFAULT_READING_PREFS.soundVolume);
+  assert.equal(normalizePrefs({motivation: false}).motivation, false);
+  assert.equal(normalizePrefs({motivation: 'no'}).motivation, true);
+  assert.equal(DEFAULT_READING_PREFS.sound.enabled, false);
+  assert.equal(normalizePrefs({sound: {enabled: true, pack: 'koto'}}).sound.pack, 'koto');
+  // Older versions stored flat keys; they still load.
+  const legacy = normalizePrefs({sounds: true, soundVolume: 0.4});
+  assert.equal(legacy.sound.enabled, true);
+  assert.equal(legacy.sound.volume, 0.4);
 });

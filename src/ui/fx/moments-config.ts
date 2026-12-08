@@ -1,4 +1,7 @@
 import type {SkinId} from '../theme-skins.ts';
+import type {SoundPack} from '../../audio/index.ts';
+
+export type {SoundPack};
 
 /**
  * Per-theme "moments": the one-shot feedback layer on top of the ambient scene — click bursts, milestone
@@ -22,7 +25,6 @@ export interface BurstStyle {
 }
 /** Click feedback. CSS-only styles have no particles. */
 export type PressStyle = 'soft' | 'ripple' | 'spark' | 'weighty' | 'glitch' | 'pulse' | 'shimmer';
-export type SoundPack = 'bell' | 'bright' | 'glass' | 'noir' | 'pluck' | 'hum' | 'crystal' | 'synth' | 'taiko' | 'koto' | 'blip' | 'grace' | 'rune' | 'metal' | 'lofi';
 
 export interface ThemeMoments {
   press: PressStyle;

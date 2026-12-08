@@ -94,7 +94,7 @@ flowchart TB
         F1["panel"] ~~~ F2["study"] ~~~ F3["player"] ~~~ F4["library"] ~~~ F5["notes"] ~~~ F6["exports"] ~~~ F7["diagnostics"]
     end
     subgraph L3["Cross-cutting UI — src/ui/*"]
-        U1["theme + reading prefs"] ~~~ U2["skins + seasonal"] ~~~ U3["ThemeFX engine"] ~~~ U4["moments + sound"] ~~~ U5["XP store"]
+        U1["theme + reading prefs"] ~~~ U2["skins + seasonal"] ~~~ U3["ThemeFX engine"] ~~~ U4["moments"] ~~~ U6["audio (src/audio)"] ~~~ U5["XP store"]
     end
     subgraph L2["Platform adapters — src/platform/*"]
         A1["ai/router + client"] ~~~ A2["gemini.ts"] ~~~ A3["chrome-ai/*"] ~~~ A4["youtube/*"] ~~~ A5["udemy/*"] ~~~ A6["local/*"] ~~~ A7["storage/*"]
@@ -111,7 +111,7 @@ flowchart TB
 | --- | --- |
 | **Domain** | No `chrome.*`, no DOM, no network. Deterministic functions + types. Imported by Node tests directly. |
 | **Platform** | The only place that knows about Chrome APIs, site DOM selectors, Gemini HTTP, IndexedDB. Each function is small and returns domain types. |
-| **UI** | Theme/FX/XP shared by all pages. |
+| **UI** | Theme/FX/XP shared by all pages. Audio is its own module in `src/audio/` with one public entry ([13 Audio](13-lld-audio.md)). |
 | **Features** | Screens and their state. May call platform + domain + ui. |
 
 ## 3.4 Key end-to-end flow: watching a lecture

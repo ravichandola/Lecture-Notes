@@ -16,6 +16,8 @@
 | 10 | `src/domain` stays pure | Node tests import it directly | — |
 | 11 | Locked sections (Helpful / personal note) are never auto-regenerated | User trust | `needsNotes` |
 | 12 | Imports end in `.ts`/`.tsx`; only erasable TS syntax | Node runs sources via type stripping | [tsconfig.json](../tsconfig.json) |
+| 13 | Outside `src/audio/`, import only `src/audio/index.ts` (and `sound-settings.tsx` for the panel); `src/audio/` imports nothing from the app | One person can own and change audio safely | [13 Audio](13-lld-audio.md#131-module-map-and-boundaries), enforced by `tests/audio.test.js` |
+| 14 | Sound stays opt-in, and no copyrighted audio ships (synth only, or CC0/self-made files with the licence recorded) | Learner trust; legal | [13.13](13-lld-audio.md#1313-invariants) |
 
 ## 12.2 Recipes
 
@@ -60,7 +62,13 @@ flowchart LR
 
 1. Add a tuple to `packs` in [theme-skins.ts](../src/ui/theme-skins.ts) and an entry in `SKIN_APPEARANCE`.
 2. Add a `SceneConfig` in [scenes.ts](../src/ui/fx/scenes.ts) using existing modules (must pass `validateScene`).
-3. Add `MOMENTS` styling in [moments-config.ts](../src/ui/fx/moments-config.ts).
+3. Add `MOMENTS` styling in [moments-config.ts](../src/ui/fx/moments-config.ts), including its `sound` pack ([13.5](13-lld-audio.md#135-sound-packs)).
+
+### Add or change a sound
+
+Work only inside [src/audio/](../src/audio/index.ts). The recipes for changing a moment's sound, adding a
+pack, adding a cue and switching to recorded CC0 files are in [13.11](13-lld-audio.md#1311-recipes). Run
+`node --test tests/audio.test.js`, then **listen** with the ▶ buttons in Themes → 🔊 Theme sounds.
 4. Run `theme-*.test.js` and `theme-contrast.e2e.test.js` (AA contrast).
 
 ## 12.3 Gotchas
@@ -75,6 +83,8 @@ flowchart LR
 | Gemini works in panel but not Studio | Key is in session storage; after a Chrome restart reconnect. |
 | Whisper slow | No WebGPU → WASM, 1 thread. Upload subtitles or use a Gemini key. |
 | PDF says expired | Print jobs live 1 hour. |
+| No sound at all | Theme sounds are off by default: Themes → 🔊 Theme sounds. More in [13.12](13-lld-audio.md#1312-troubleshooting). |
+| XP badge gone from the header | **Celebrations & XP** is off and the header shows **✦ Show XP** instead; a brand-new profile with no progress shows nothing. |
 
 ## 12.4 Known documentation drift
 
@@ -85,7 +95,7 @@ The following were found while writing these docs from the code (December 2026).
 | Auto screenshot policy | ≥ 14 s between attempts, skip if a frame within 45 s, max 40 frames ([project-handoff.md](project-handoff.md)) | ≥ 7 s between attempts, skip if a frame within 5 s (20 s when the section already has one), max 120 frames (`takeFrame`) |
 | Udemy screenshots | "outside this implementation" (handoff) | Supported via `inspectPlayer(udemyPath)` (root README agrees) |
 | Product name | "Lecture Notes" | Manifest name is **NoteStream** |
-| Features not in the handoff | — | Local video player + Whisper, Chrome built-in AI engine and AI mode, ThemeFX, skins, celebrations, XP |
+| Features not in the handoff | — | Local video player + Whisper, Chrome built-in AI engine and AI mode, ThemeFX, skins, celebrations, XP, audio layer with per-moment sounds |
 | Library ZIP version | — | `buildLibraryZipBlob` defaults `version = '2.0.2'`; keep callers passing the manifest version |
 
 ## 12.5 Before you open a PR

@@ -2,6 +2,8 @@ import {resolveSkin} from './seasonal-calendar.ts';
 import {applySkin, getThemeSkin} from './theme-skins.ts';
 import type {SkinId} from './theme-skins.ts';
 import {asRecord} from '../domain/validation.ts';
+import {DEFAULT_SOUND_SETTINGS, normalizeSoundSettings} from '../audio/index.ts';
+import type {SoundSettings} from '../audio/index.ts';
 
 export type Theme = 'auto' | 'light' | 'sepia' | 'dark';
 export type AutoMethod = 'time' | 'system';
@@ -20,9 +22,8 @@ export interface ReadingPrefs {
   effects: EffectsMode;
   /** Motivational extras: milestone celebrations now, XP and streaks later. */
   motivation: boolean;
-  /** Synthesized theme sounds; off by default. */
-  sounds: boolean;
-  soundVolume: number;
+  /** Theme sounds; owned by the audio layer (src/audio), stored here with the other prefs. */
+  sound: SoundSettings;
 }
 
 export const THEME_OPTIONS: readonly Theme[] = ['auto', 'light', 'sepia', 'dark'];
@@ -30,7 +31,6 @@ export const AUTO_METHODS: readonly AutoMethod[] = ['time', 'system'];
 export const EFFECTS_MODES: readonly EffectsMode[] = ['off', 'low', 'full'];
 export const FONT_SIZES = [14, 15, 16, 18, 20];
 export const LINE_HEIGHTS = [1.5, 1.7, 1.9];
-export const SOUND_VOLUMES = [0.2, 0.4, 0.6, 0.8, 1];
 
 export const DEFAULT_READING_PREFS = Object.freeze<ReadingPrefs>({
   skin: null,
@@ -44,8 +44,7 @@ export const DEFAULT_READING_PREFS = Object.freeze<ReadingPrefs>({
   reduceMotion: false,
   effects: 'low',
   motivation: true,
-  sounds: false,
-  soundVolume: 0.6,
+  sound: DEFAULT_SOUND_SETTINGS,
 });
 
 export function normalizePrefs(value: unknown): ReadingPrefs {
@@ -58,9 +57,9 @@ export function normalizePrefs(value: unknown): ReadingPrefs {
   const reduceMotion = Boolean(raw.reduceMotion);
   const effects = EFFECTS_MODES.find(mode => mode === raw.effects) ?? DEFAULT_READING_PREFS.effects;
   const motivation = raw.motivation !== false;
-  const sounds = raw.sounds === true;
-  const soundVolume = SOUND_VOLUMES.includes(Number(raw.soundVolume)) ? Number(raw.soundVolume) : DEFAULT_READING_PREFS.soundVolume;
-  return {skin: getThemeSkin(raw.skin)?.id ?? null, theme, autoMethod, fontSize, lineHeight, reduceMotion, effects, motivation, sounds, soundVolume,
+  // Older versions stored flat `sounds` / `soundVolume`; the audio layer migrates them.
+  const sound = normalizeSoundSettings(raw.sound, {sounds: raw.sounds, soundVolume: raw.soundVolume});
+  return {skin: getThemeSkin(raw.skin)?.id ?? null, theme, autoMethod, fontSize, lineHeight, reduceMotion, effects, motivation, sound,
     seasonal: raw.seasonal === true, seasonalPinned: raw.seasonalPinned === true,
     seasonalSkip: typeof raw.seasonalSkip === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.seasonalSkip) ? raw.seasonalSkip : null,
   };

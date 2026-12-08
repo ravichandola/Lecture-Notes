@@ -4,7 +4,7 @@ import {normalizePrefs} from '../reading-prefs.ts';
 import {PROGRESS_VERSION, award, emptyProgress, migrateV1, needsPlanning, normalizeProgress, planDay, storedVersion} from '../../domain/gamification/index.ts';
 import {reviewLoad} from '../../platform/storage/history.ts';
 import type {AwardResult, Outcome, ProgressState, StudyEvent} from '../../domain/gamification/index.ts';
-import {announceMoment} from './moments.ts';
+import {announceMoment, playThemeSound} from './moments.ts';
 import {toastsFor} from './outcome-copy.ts';
 
 /** v2 progress. A new key, so a page still running v1 code cannot overwrite it (v1 resets unknown versions). */
@@ -54,9 +54,12 @@ function lock<T>(run: () => Promise<T>): Promise<T> {
   return locks ? locks.request(LOCK, run) as Promise<T> : run();
 }
 
-/** Turns an action's outcomes into at most two themed toasts, most important first (see `toastsFor`). */
+/** Turns an action's outcomes into at most two themed toasts (with the reward sound), most important first (see `toastsFor`). */
 function presentOutcomes(outcomes: readonly Outcome[]) {
-  for (const toast of toastsFor(outcomes)) announceMoment(toast.eyebrow, toast.title);
+  const toasts = toastsFor(outcomes);
+  for (const toast of toasts) announceMoment(toast.eyebrow, toast.title);
+  // A plain XP gain has no toast; it still gets its own small sound (rewards above already play theirs).
+  if (!toasts.length && outcomes.some(o => o.kind === 'xp')) playThemeSound('xp');
 }
 
 /**

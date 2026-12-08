@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import type {CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {useReadingComfort} from './theme.ts';
 import {ACHIEVEMENT_IDS, todayStatus} from '../domain/gamification/index.ts';
@@ -21,17 +22,6 @@ function useGain(value: number) {
   return gain;
 }
 
-function Meter({title, caption, label, value, max}: {title: string; caption: string; label: string; value: number; max: number}) {
-  return <div>
-    <strong className="tw:block tw:text-sm">{title}</strong>
-    <div className="tw:mt-1.5 tw:h-2 tw:overflow-hidden tw:rounded-full tw:bg-canvas" role="progressbar" aria-label={label}
-      aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}>
-      <div className="tw:h-full tw:rounded-full tw:bg-accent" style={{width: Math.round(Math.min(1, value / max) * 100) + '%'}} />
-    </div>
-    <p className="tw:mt-1 tw:mb-0 tw:text-xs tw:text-muted">{caption}</p>
-  </div>;
-}
-
 /** One quest with its progress bar. Shared by the badge card and the Studio Today strip. */
 export function QuestProgress({quest}: {quest: TodayStatus['quests'][number]}) {
   const done = quest.doneAt !== null;
@@ -44,21 +34,48 @@ export function QuestProgress({quest}: {quest: TodayStatus['quests'][number]}) {
   </span>;
 }
 
+const ACHIEVEMENT_ICONS: Record<string, string> = {
+  'first-finish': '🎬', 'streak-3': '🔥', 'streak-7': '📅', 'notes-50': '📝', 'quiz-ace': '🎯', 'cards-100': '🃏',
+  'lectures-5': '📚', 'deep-memory': '🧠', 'weak-slayer': '⚔️', 'streak-30': '🏔️', 'saved-by-freeze': '❄️',
+  'comeback': '💪', 'perfect-day': '🌟', 'rank-scholar': '🎓',
+};
+
 /** Today's goal, the three quests and the chest. */
 function TodayPanel({today}: {today: TodayStatus}) {
-  return <section className="xp-card-today tw:mt-3 tw:border-0 tw:border-t tw:border-solid tw:border-line tw:pt-3" aria-label="Today">
-    <div className="tw:flex tw:items-baseline tw:justify-between tw:gap-2">
-      <strong className="tw:text-sm">Today</strong>
-      <span className={'tw:text-xs ' + (today.goal.met ? 'tw:text-accent tw:font-bold' : 'tw:text-muted')}>{goalText(today.goal)}</span>
-    </div>
-    {today.quests.length > 0 ? <ul className="tw:mt-2 tw:mb-0 tw:grid tw:list-none tw:gap-2 tw:p-0" aria-label="Daily quests">
-      {today.quests.map(quest => <li key={quest.id} data-quest={quest.id} data-done={quest.doneAt !== null} className="tw:flex">
-        <QuestProgress quest={quest} /></li>)}
-      <li className="xp-card-chest tw:text-xs tw:text-muted" data-open={today.chestClaimed}>
-        <span aria-hidden="true">{today.chestClaimed ? '✨ ' : '🎁 '}</span>
-        {today.chestClaimed ? 'Chest opened. See you tomorrow!' : `${today.questsDone} of ${today.quests.length} quests done: finish all to open the chest`}
+  const total = today.quests.length;
+  return <section className="xp-card-today xpc-panel" aria-label="Today">
+    <header className="xpc-head">
+      <h3 className="xpc-title">Today’s quests</h3>
+      <span className="xpc-goal" data-met={today.goal.met || undefined}>{today.goal.met ? '✓ ' : ''}{goalText(today.goal)}</span>
+    </header>
+    {total > 0 ? <ul className="xpc-quests" aria-label="Daily quests">
+      {today.quests.map(quest => {
+        const done = quest.doneAt !== null;
+        const pct = Math.round(Math.min(1, quest.progress / quest.target) * 100);
+        return <li key={quest.id} data-quest={quest.id} data-done={done} className="xpc-quest">
+          <span className="xpc-quest-check" aria-hidden="true">{done ? '✓' : ''}</span>
+          <span className="xpc-quest-body">
+            <span className="xpc-quest-row">
+              <span className="xpc-quest-text">{questText(quest)}</span>
+              <span className="xpc-quest-count">{Math.min(quest.progress, quest.target)}/{quest.target}</span>
+            </span>
+            <span className="xpc-bar xpc-bar-sm" role="progressbar" aria-label={questText(quest)}
+              aria-valuemin={0} aria-valuemax={quest.target} aria-valuenow={quest.progress}>
+              <span style={{width: pct + '%'}} />
+            </span>
+          </span>
+        </li>;
+      })}
+      <li className="xp-card-chest xpc-chest" data-open={today.chestClaimed}>
+        <span className="xpc-chest-icon" aria-hidden="true">{today.chestClaimed ? '✨' : '🎁'}</span>
+        <span className="xpc-chest-text">
+          {today.chestClaimed ? 'Chest opened. See you tomorrow!' : `${today.questsDone} of ${total} quests done: finish all to open the chest`}
+        </span>
+        <span className="xpc-pips" aria-hidden="true">
+          {today.quests.map((q, i) => <i key={q.id} data-on={i < today.questsDone || undefined} />)}
+        </span>
       </li>
-    </ul> : <p className="tw:mt-2 tw:mb-0 tw:text-xs tw:text-muted">Today’s quests appear once you open a lecture.</p>}
+    </ul> : <p className="xpc-empty">Today’s quests appear once you open a lecture.</p>}
   </section>;
 }
 
@@ -99,7 +116,12 @@ export function XpBadge({comfort}: {comfort: ReturnType<typeof useReadingComfort
       document.removeEventListener('keydown', close);
     };
   }, [open]);
-  if (!comfort.prefs.motivation) return null;
+  // Hidden XP leaves a quiet chip in the header, so turning it back on is one click away (not only in Themes).
+  if (!comfort.prefs.motivation) return <button type="button" id="xp-show" title="Show XP, streaks and celebrations"
+    onClick={() => comfort.updatePrefs({motivation: true}, {message: 'Celebrations and XP on'})}
+    className="xp-show tw:flex tw:items-center tw:gap-1.5 tw:rounded-xl tw:border tw:border-dashed tw:border-line tw:bg-transparent tw:px-2.5 tw:py-1.5 tw:text-xs tw:font-semibold tw:text-muted tw:cursor-pointer tw:hover:border-accent tw:hover:text-accent">
+    <span aria-hidden="true">✦</span><span className="xp-show-label">Show XP</span>
+  </button>;
   const today = todayStatus(xp);
   const {level, into, span, ratio} = today.level;
   const {streak} = today;
@@ -124,41 +146,70 @@ export function XpBadge({comfort}: {comfort: ReturnType<typeof useReadingComfort
     </button>
     {open && anchor && createPortal(<div ref={card} id="xp-card" role="dialog" aria-label="Study progress"
       style={{top: anchor.top, right: anchor.right}}
-      className="xp-card tw:fixed tw:z-[2147482000] tw:w-80 tw:max-w-[calc(100vw-16px)] tw:max-h-[calc(100vh-80px)] tw:overflow-y-auto tw:rounded-2xl tw:border tw:border-solid tw:border-line tw:bg-surface tw:p-4 tw:text-left tw:text-sm tw:text-ink tw:shadow-2xl">
-      <div className="tw:grid tw:grid-cols-2 tw:gap-3">
-        <Meter title={`Level ${level}`} caption={`${span - into} XP to level ${level + 1}`} label="Progress to next level"
-          value={into} max={span} />
-        <Meter title={rank} caption={today.rank.span ? `${today.rank.span - today.rank.into} mastery to next rank` : 'Top rank'}
-          label="Progress to next rank" value={today.rank.span ? today.rank.into : 1} max={today.rank.span || 1} />
-      </div>
-      <TodayPanel today={today} />
-      <section className="tw:mt-3" aria-label="Streak">
-        <p className="xp-card-streak tw:my-0 tw:text-sm" data-at-risk={streak.atRisk || undefined}>{streakText(today)}
-          {streak.best > 1 && <span className="tw:text-muted"> · best {streak.best}</span>}</p>
-        <p className="tw:mt-1 tw:mb-0 tw:text-xs tw:text-muted">
-          {streak.freezes ? `❄ ${streak.freezes} ${streak.freezes === 1 ? 'freeze' : 'freezes'} held: each covers one missed day.`
-            : 'Earn a freeze every 7 days of streak (hold up to 2).'}</p>
-        {today.repair && <p className="xp-card-repair tw:mt-2 tw:mb-0 tw:rounded-lg tw:border tw:border-solid tw:border-accent tw:px-2.5 tw:py-1.5 tw:text-xs">
-          {repairText(today.repair)}</p>}
+      className="xp-card tw:fixed tw:z-[2147482000] tw:w-[22rem] tw:max-w-[calc(100vw-16px)] tw:max-h-[calc(100vh-80px)] tw:overflow-y-auto tw:text-left tw:text-ink">
+      <section className="xpc-hero" aria-label="Level and rank">
+        <div className="xpc-ring" style={{'--p': Math.round(ratio * 100)} as CSSProperties}
+          role="progressbar" aria-label="Progress to next level" aria-valuemin={0} aria-valuemax={span} aria-valuenow={into}>
+          <span className="xpc-ring-inner"><small>Level</small><b>{level}</b></span>
+        </div>
+        <div className="xpc-hero-info">
+          <span className="xpc-rank-chip">{rank}</span>
+          <p className="xpc-hero-line"><b>{span - into} XP</b> to level {level + 1}</p>
+          <span className="xpc-bar" role="progressbar" aria-label="Progress to next rank"
+            aria-valuemin={0} aria-valuemax={today.rank.span || 1} aria-valuenow={today.rank.span ? today.rank.into : 1}>
+            <span style={{width: Math.round((today.rank.span ? Math.min(1, today.rank.into / today.rank.span) : 1) * 100) + '%'}} />
+          </span>
+          <p className="xpc-sub">{today.rank.span ? `${today.rank.span - today.rank.into} mastery to next rank` : 'Top rank reached'}</p>
+        </div>
       </section>
-      <ul className="tw:mt-3 tw:mb-0 tw:grid tw:list-none tw:gap-1.5 tw:p-0" aria-label="Achievements">
-        {ACHIEVEMENT_IDS.map(id => {
-          const done = Boolean(xp.achievements[id]);
-          return <li key={id} data-achievement={id} data-unlocked={done}
-            className={'tw:flex tw:flex-col tw:rounded-lg tw:border tw:border-solid tw:px-2.5 tw:py-1.5 ' + (done ? 'tw:border-accent' : 'tw:border-line tw:border-dashed')}>
-            <span className={'tw:text-xs tw:font-bold ' + (done ? 'tw:text-ink' : 'tw:text-muted')}>{done ? '★ ' : ''}{DEFAULT_COPY.achievements[id].title}</span>
-            <span className="tw:text-xs tw:text-muted">{DEFAULT_COPY.achievements[id].detail}</span>
-          </li>;
-        })}
-      </ul>
-      <div className="tw:mt-3 tw:flex tw:flex-wrap tw:gap-2">
-        <button type="button" className="tw:rounded-lg tw:border tw:border-solid tw:border-line tw:bg-transparent tw:px-2 tw:py-1 tw:text-xs tw:text-muted tw:cursor-pointer"
-          onClick={() => comfort.updatePrefs({motivation: false}, {message: 'Celebrations and XP hidden. Turn them back on in Themes.'})}>Hide XP</button>
-        <button type="button" className="tw:rounded-lg tw:border tw:border-solid tw:border-line tw:bg-transparent tw:px-2 tw:py-1 tw:text-xs tw:text-muted tw:cursor-pointer"
-          onClick={() => { if (confirmReset) { void resetProgress(); setConfirmReset(false); } else setConfirmReset(true); }}>
-          {confirmReset ? 'Confirm reset' : 'Reset progress'}</button>
-      </div>
-      <p className="tw:mt-2 tw:mb-0 tw:text-xs tw:text-muted">Stored only on this device.</p>
+
+      <section className="xpc-streak" aria-label="Streak" data-at-risk={streak.atRisk || undefined} data-active={streak.current > 0 || undefined}>
+        <span className="xpc-streak-flame" aria-hidden="true">🔥</span>
+        <div className="xpc-streak-body">
+          <p className="xp-card-streak xpc-streak-title" data-at-risk={streak.atRisk || undefined}>{streakText(today)}
+            {streak.best > 1 && <span className="xpc-muted"> · best {streak.best}</span>}</p>
+          <p className="xpc-sub">
+            {streak.freezes ? `${streak.freezes} ${streak.freezes === 1 ? 'freeze' : 'freezes'} held: each covers one missed day.`
+              : 'Earn a freeze every 7 days of streak (hold up to 2).'}</p>
+        </div>
+        <span className="xpc-freezes" aria-hidden="true" title="Streak freezes">
+          {[0, 1].map(i => <i key={i} data-on={i < streak.freezes || undefined}>❄</i>)}
+        </span>
+      </section>
+      {today.repair && <p className="xp-card-repair xpc-repair">{repairText(today.repair)}</p>}
+
+      <TodayPanel today={today} />
+
+      <section className="xpc-panel" aria-label="Achievements">
+        <header className="xpc-head">
+          <h3 className="xpc-title">Achievements</h3>
+          <span className="xpc-count">{ACHIEVEMENT_IDS.filter(id => xp.achievements[id]).length}/{ACHIEVEMENT_IDS.length}</span>
+        </header>
+        <ul className="xpc-badges" aria-label="Achievements">
+          {[...ACHIEVEMENT_IDS].sort((a, b) => Number(Boolean(xp.achievements[b])) - Number(Boolean(xp.achievements[a]))).map(id => {
+            const done = Boolean(xp.achievements[id]);
+            const copy = DEFAULT_COPY.achievements[id];
+            return <li key={id} data-achievement={id} data-unlocked={done} className="xpc-badge" title={copy.detail}>
+              <span className="xpc-badge-icon" aria-hidden="true">{done ? ACHIEVEMENT_ICONS[id] ?? '★' : '🔒'}</span>
+              <span className="xpc-badge-text">
+                <span className="xpc-badge-title">{copy.title}</span>
+                <span className="xpc-badge-detail">{copy.detail}</span>
+              </span>
+            </li>;
+          })}
+        </ul>
+      </section>
+
+      <footer className="xpc-foot">
+        <span className="xpc-muted">🔒 Stored only on this device.</span>
+        <span className="xpc-foot-actions">
+          <button type="button" className="xpc-link"
+            onClick={() => comfort.updatePrefs({motivation: false}, {message: 'Celebrations and XP hidden. Turn them back on in Themes.'})}>Hide XP</button>
+          <button type="button" className="xpc-link" data-danger={confirmReset || undefined}
+            onClick={() => { if (confirmReset) { void resetProgress(); setConfirmReset(false); } else setConfirmReset(true); }}>
+            {confirmReset ? 'Confirm reset' : 'Reset progress'}</button>
+        </span>
+      </footer>
     </div>, document.body)}
   </div>;
 }
