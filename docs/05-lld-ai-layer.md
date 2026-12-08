@@ -112,6 +112,15 @@ There are **two retry levels**: `requestJson` retries once immediately for trans
 | `explainSlideWithGemini` | JPEG data URL + context | text | — |
 | `transformTextWithGemini` / `translateTextWithGemini` | text | text | — |
 | `generateChaptersWithGemini` | sampled transcript, duration | 3–8 chapters | deduped, sorted, `Intro` prepended if needed |
+| `writeReviewQuestionsWithGemini` | ≤12 review cards per request (template question, topic, answer) | one question per card id | `normalizeReviewQuestions` — unknown ids, questions under 8 chars or containing the answer are dropped |
+| `gradeRecallBatchWithGemini` | every typed answer of a finished review session, in **one** request (question, reference, answer) | per id: verdict `correct`/`partial`/`incorrect`, score 0–100, feedback, missing | `normalizeRecallGrades` — score clamped to its verdict's band |
+
+### Review questions and session scoring
+
+Both live in [domain/recall-grade.ts](../src/domain/recall-grade.ts) (prompts, schemas, validation, scorecard) and run through `writeReviewQuestions` / `gradeRecallAnswers` in the façade, which use the session's Gemini key, else Chrome built-in AI when ready, else nothing.
+
+- **Questions.** [ai-questions.ts](../src/features/study/ai-questions.ts) replaces the template question of term, concept and diagram cards while Today's review loads. Card ids and schedules never change. Results are cached in `chrome.storage.local` (`aiCardQuestions`, keyed by lecture, language and card id, with a signature of the card's notes; at most 3,000 entries). The rewrite gives up after 15 s and keeps the templates it has not replaced.
+- **Scoring.** During a session the learner rates each card themselves (that rating schedules it). When the queue empties, the first attempt of every typed answer goes to the model together, and the scorecard shows accuracy (partial counts ½), counts, mean AI score and each question with feedback. Multiple-choice cards are scored by their key and "I don't remember" counts as incorrect, without the model. With no AI, or if the request fails, the scorecard uses the learner's ratings.
 
 Timeouts: note & regenerate jobs **35 s** (panel), Ask & practice **45 s**, Study Studio language backfill **150 s per section**.
 

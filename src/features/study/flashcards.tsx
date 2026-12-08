@@ -2,6 +2,8 @@ import {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {FormattedText, TimeLink} from '../notes/note-content.tsx';
 import {showAnswerFeedback} from './answer-feedback.tsx';
+import {verdictForRating} from '../../domain/recall-grade.ts';
+import type {CardOutcome} from '../../domain/recall-grade.ts';
 import {DAILY_LIMIT, canRateCard, dailyDeck, formatIntervalLabel, isRetryDue, localMidnight, reviewedToday} from './revision.ts';
 
 import type {Screenshot, WeakTopic} from '../../domain/lecture.ts';
@@ -71,7 +73,8 @@ export interface FlashcardCardProps {
   context?: ReactNode;
   /** Message when the card cannot be rated, for example "Daily limit reached." */
   lockedMessage?: string;
-  onRate: (rating: Rating) => void;
+  /** The rating, and how the attempt went (for the session scorecard). */
+  onRate: (rating: Rating, outcome: AttemptOutcome) => void;
   /** Offers "Next card" while answering (browse mode). */
   onNext?: () => void;
   /** Offers "Next card" when the card cannot be rated. */
@@ -82,6 +85,9 @@ export interface FlashcardCardProps {
   /** Loads a nearby screenshot when the card has none, once its answer is shown. */
   loadFrame?: (card: Flashcard) => Promise<Screenshot | undefined>;
 }
+
+/** How one attempt went, without the session's card key. */
+export type AttemptOutcome = Omit<CardOutcome, 'key' | 'lectureTitle' | 'language'>;
 
 /**
  * One flashcard: the prompt, a typed or multiple-choice attempt, the answer and the rating buttons, with the
@@ -94,7 +100,8 @@ export function FlashcardCard({
   const [choice, setChoice] = useState<number | undefined>(undefined);
   const [response, setResponse] = useState('');
   const [loadedFrame, setLoadedFrame] = useState<Screenshot | undefined>(undefined);
-  const [result, setResult] = useState<'right' | 'wrong' | null>(null);
+  const [result, setResult] = useState<'right' | 'partial' | 'wrong' | null>(null);
+
   const root = useRef<HTMLDivElement>(null);
   const answerRef = useRef<HTMLDivElement>(null);
   const answerVisible = revealed !== null;
@@ -129,14 +136,24 @@ export function FlashcardCard({
     }
   }
 
+  function outcomeFor(rating: Rating): AttemptOutcome {
+    const answer = multipleChoice ? card.options?.[choice ?? -1] : response.trim();
+    const base = {question: card.front, reference: [card.back, card.explanation].filter(Boolean).join('\n'),
+      answer: revealed?.forgot ? undefined : answer || undefined};
+    if (revealed?.forgot) return {...base, verdict: 'incorrect', source: 'self', forgot: true};
+    if (multipleChoice) return {...base, verdict: incorrectChoice ? 'incorrect' : 'correct', source: 'choice'};
+    return {...base, verdict: verdictForRating(rating), source: 'self'};
+  }
+
   function rate(rating: Rating) {
     if (!answerVisible || !canRate || pending || (retryOnly && rating !== 'again')) return;
-    // A typed answer is graded by the learner's own rating; choices and "I don't remember" were already judged.
+    // A typed answer is judged by the learner's own rating now; AI scores it with the rest at the session's end.
     if (!multipleChoice && !revealed?.forgot) {
       showAnswerFeedback(rating === 'again' ? 'wrong' : rating === 'hard' ? 'almost' : 'right');
     }
-    onRate(rating);
+    onRate(rating, outcomeFor(rating));
   }
+
 
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
@@ -160,7 +177,8 @@ export function FlashcardCard({
   });
 
   const resultRing = result === 'right' ? ' tw:border-good-line tw:anim:animate-glow'
-    : result === 'wrong' ? ' tw:border-bad-line tw:anim:animate-shake' : ' tw:border-line tw:anim:animate-card-in';
+    : result === 'wrong' ? ' tw:border-bad-line tw:anim:animate-shake'
+      : result === 'partial' ? ' tw:border-warn-line' : ' tw:border-line tw:anim:animate-card-in';
 
   return <div ref={root} data-result={result ?? undefined}
     className={'flashcard tw:relative tw:grid tw:gap-5 tw:overflow-hidden tw:rounded-3xl tw:border tw:bg-surface tw:p-5 tw:sm:p-7 ' +
@@ -168,6 +186,7 @@ export function FlashcardCard({
     <span aria-hidden="true" className={'tw:pointer-events-none tw:absolute tw:inset-x-0 tw:top-0 tw:h-1.5 tw:bg-[length:200%_100%] tw:anim:animate-shine ' + (result === 'right'
       ? 'tw:bg-[linear-gradient(90deg,var(--teal),#34d399,var(--teal))]'
       : result === 'wrong' ? 'tw:bg-[linear-gradient(90deg,var(--rose),#fb7185,var(--rose))]'
+        : result === 'partial' ? 'tw:bg-[linear-gradient(90deg,var(--amber),#fbbf24,var(--amber))]'
         : 'tw:bg-[linear-gradient(90deg,var(--purple),#ec4899,#f59e0b,var(--purple))]')} />
 
     <div className="flashcard-meta tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-xs">
@@ -440,3 +459,4 @@ export function FlashcardsDeck({
     </section>}
   </div>;
 }
+

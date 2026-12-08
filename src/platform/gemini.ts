@@ -3,6 +3,10 @@ import {DEFAULT_LANGUAGE, getLanguage} from '../domain/languages.ts';
 import type {AnswerSegment, AskTurn, InterviewQuestion, NoteReference, NoteTopic, QuizQuestion} from '../domain/lecture.ts';
 import type {CaptionRow} from '../domain/timeline.ts';
 import {asList, asRecord, isInteger} from '../domain/validation.ts';
+import {
+  RECALL_GRADE_INSTRUCTIONS, REVIEW_QUESTION_INSTRUCTIONS, normalizeRecallGrades, normalizeReviewQuestions, recallGradesSchema, reviewQuestionsSchema,
+} from '../domain/recall-grade.ts';
+import type {GradeItem, QuestionSource, RecallGrade} from '../domain/recall-grade.ts';
 
 interface AskNote extends NoteReference {
   text: string;
@@ -583,4 +587,23 @@ export async function generateChaptersWithGemini(
     const start = typeof ch?.start === 'number' && Number.isFinite(ch.start) ? Math.max(0, Math.floor(ch.start)) : NaN;
     return title && Number.isFinite(start) ? [{title, start}] : [];
   });
+}
+
+/** Scores a whole session's typed answers in one request. Ids missing from the map were not scored. */
+export async function gradeRecallBatchWithGemini(apiKey: string, language: string, items: readonly GradeItem[], signal?: AbortSignal): Promise<Map<number, RecallGrade>> {
+  const instructions = [RECALL_GRADE_INSTRUCTIONS, 'Write feedback and missing in this language: ' + getLanguage(language).instruction].join('\n\n');
+  const raw = await requestJson(apiKey, instructions, {items: items.map(item => ({
+    id: item.id, question: bounded(item.question, 500), referenceAnswer: bounded(item.reference, 1200), learnerAnswer: bounded(item.answer, 1200),
+  }))}, recallGradesSchema, Math.min(8000, 400 + items.length * 220), signal, 'answer scoring');
+  return normalizeRecallGrades(raw, items);
+}
+
+/** Rewrites template flashcard questions into specific ones, by request id. Missing ids keep their template. */
+export async function writeReviewQuestionsWithGemini(apiKey: string, language: string, cards: readonly QuestionSource[], signal?: AbortSignal): Promise<Map<number, string>> {
+  const instructions = [REVIEW_QUESTION_INSTRUCTIONS, 'Write the questions in this language: ' + getLanguage(language).instruction].join('\n\n');
+  const raw = await requestJson(apiKey, instructions, {cards: cards.map(card => ({
+    id: card.id, kind: card.kind, topic: bounded(card.topic, 120), chapter: bounded(card.chapter, 120),
+    templateQuestion: bounded(card.current, 300), answer: bounded(card.answer, 700),
+  }))}, reviewQuestionsSchema, 2400, signal, 'review questions');
+  return normalizeReviewQuestions(raw, cards);
 }
