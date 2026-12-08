@@ -914,7 +914,7 @@
   color: #dc2626;
 }
 
-[data-theme="dark"] .player-recent-delete:hover {
+[data-theme="dark"] .player-recent-delete:hover, [data-theme="ember"] .player-recent-delete:hover {
   background: rgba(248, 113, 113, 0.16);
   border-color: rgba(248, 113, 113, 0.35);
   color: #f87171;
@@ -1480,7 +1480,7 @@
   opacity: 0.74;
 }
 
-[data-theme="dark"] .player-video-wrap.has-ambient .player-ambient-canvas {
+[data-theme="dark"] .player-video-wrap.has-ambient .player-ambient-canvas, [data-theme="ember"] .player-video-wrap.has-ambient .player-ambient-canvas {
   opacity: 0.88;
 }
 
@@ -2083,7 +2083,7 @@
   font-size: var(--text-base);
 }
 
-[data-theme="dark"] .player-error {
+[data-theme="dark"] .player-error, [data-theme="ember"] .player-error {
   color: #fc8181;
 }
 

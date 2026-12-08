@@ -1,4 +1,5 @@
 import {ThemeGallery} from '../../ui/theme-gallery.tsx';
+import {ThemeCycleButton} from '../../ui/theme-cycle-button.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LANGUAGES, LANGUAGE_IDS, getLanguage, isSupportedLanguage } from '../../domain/languages.ts';
@@ -58,11 +59,7 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
       {/* Appearance lives here, not in the header, so the 420px side panel header stays uncluttered. */}
       <div className="settings-appearance" role="group" aria-label="Appearance">
         <ThemeGallery comfort={comfort} />
-        <button id="theme-toggle" className="icon-button theme-button" type="button" onClick={comfort.cycleQuickTheme}
-          aria-label={'Cycle theme (current: ' + comfort.resolvedTheme + ')'}
-          title={'Theme: ' + comfort.resolvedTheme + ' (click to cycle)'}>
-          <span aria-hidden="true">{comfort.resolvedTheme === 'dark' ? '☀' : comfort.resolvedTheme === 'sepia' ? '◐' : '☾'}</span>
-        </button>
+        <ThemeCycleButton comfort={comfort} id="theme-toggle" />
       </div>
       <details id="ai-engine-section" className="setup reading-settings">
         <summary>
@@ -128,7 +125,7 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
           <div className="reading-group">
             <div className="reading-label-row">
               <strong id="reading-theme-label">Theme</strong>
-              <small>Paper, sepia, dark gray, or automatic.</small>
+              <small>Paper, sepia, dark gray, ember, or automatic.</small>
             </div>
             <div className="reading-segmented" role="group" aria-labelledby="reading-theme-label">
               {THEME_OPTIONS.map(mode => (

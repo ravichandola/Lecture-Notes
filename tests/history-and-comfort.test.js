@@ -47,6 +47,8 @@ test('CMF Reading Comfort: defaults, clock-based Auto theme windows, and malform
   assert.equal(resolveTheme('auto', 'time', evening), 'sepia');
   assert.equal(resolveTheme('auto', 'time', night), 'dark');
   assert.equal(resolveTheme('sepia', 'time', night), 'sepia');
+  assert.equal(resolveTheme('ember', 'time', morning), 'ember');
+  assert.equal(normalizePrefs({theme: 'ember'}).theme, 'ember');
 });
 
 test('saved note projection reads legacy notes with missing optional fields and skips damaged frames', async () => {

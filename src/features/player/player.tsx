@@ -1,4 +1,5 @@
 import {ThemeGallery} from '../../ui/theme-gallery.tsx';
+import {ThemeCycleButton} from '../../ui/theme-cycle-button.tsx';
 import {XpBadge} from '../../ui/xp-badge.tsx';
 import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -150,7 +151,6 @@ async function persistTranscriptRows(
 
 function LocalPlayerApp() {
   const comfort = useReadingComfort();
-  const {resolvedTheme: theme, cycleQuickTheme: toggleTheme} = comfort;
   const initialParams = useRef(new URLSearchParams(location.search));
   const requestedVideoId = localLectureId(initialParams.current.get('video') ?? '') ?? '';
   const initialSeek = Math.max(0, Number(initialParams.current.get('t') ?? '0') || 0);
@@ -1182,10 +1182,7 @@ function LocalPlayerApp() {
         {/* Same quiet icon group as Study Studio's header. */}
         <div className="header-tools" role="group" aria-label="Player tools">
           <ThemeGallery comfort={comfort} />
-          <button id="player-theme-toggle" className="icon-button theme-button" type="button" onClick={toggleTheme}
-            aria-label={'Toggle theme (current: ' + theme + ')'} title={'Theme: ' + theme}>
-            <span aria-hidden="true">{theme === 'dark' ? '☀' : theme === 'sepia' ? '◐' : '☾'}</span>
-          </button>
+          <ThemeCycleButton comfort={comfort} id="player-theme-toggle" />
         </div>
       </div>
     </header>

@@ -5,7 +5,7 @@ import {asRecord} from '../domain/validation.ts';
 import {DEFAULT_SOUND_SETTINGS, normalizeSoundSettings} from '../audio/index.ts';
 import type {SoundSettings} from '../audio/index.ts';
 
-export type Theme = 'auto' | 'light' | 'sepia' | 'dark';
+export type Theme = 'auto' | 'light' | 'sepia' | 'dark' | 'ember';
 export type AutoMethod = 'time' | 'system';
 export type EffectsMode = 'off' | 'low' | 'full';
 
@@ -26,7 +26,7 @@ export interface ReadingPrefs {
   sound: SoundSettings;
 }
 
-export const THEME_OPTIONS: readonly Theme[] = ['auto', 'light', 'sepia', 'dark'];
+export const THEME_OPTIONS: readonly Theme[] = ['auto', 'light', 'sepia', 'dark', 'ember'];
 export const AUTO_METHODS: readonly AutoMethod[] = ['time', 'system'];
 export const EFFECTS_MODES: readonly EffectsMode[] = ['off', 'low', 'full'];
 export const FONT_SIZES = [14, 15, 16, 18, 20];
@@ -66,7 +66,7 @@ export function normalizePrefs(value: unknown): ReadingPrefs {
 }
 
 export function resolveTheme(theme: Theme, autoMethod: AutoMethod = 'time', date = new Date()) {
-  if (theme === 'light' || theme === 'sepia' || theme === 'dark') return theme;
+  if (theme === 'light' || theme === 'sepia' || theme === 'dark' || theme === 'ember') return theme;
   if (autoMethod === 'system') {
     return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }

@@ -1,4 +1,5 @@
 import {ThemeGallery} from '../../ui/theme-gallery.tsx';
+import {ThemeCycleButton} from '../../ui/theme-cycle-button.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GEMINI_ORIGIN } from '../../platform/gemini.ts';
@@ -975,6 +976,7 @@ function StudyApp() {
         {/* Secondary tools sit together as one quiet icon group, so the two study actions stand out. */}
         <div className="header-tools" role="group" aria-label="Studio tools">
           <ThemeGallery comfort={comfort} />
+          <ThemeCycleButton comfort={comfort} id="studio-theme-toggle" />
           <button type="button" id="studio-library-toggle" className="icon-button" aria-label="Library" title="Library" aria-expanded={libraryOpen} aria-controls="studio-library" onClick={() => setLibraryOpen(value => !value)}><StudioIcon name="library" size={18} /></button>
           <button type="button" className="icon-button" aria-label="Study Studio settings" title="Study Studio settings" onClick={() => settingsRef.current?.showModal()}><StudioIcon name="settings" /></button>
         </div>
