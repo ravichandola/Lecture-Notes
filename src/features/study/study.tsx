@@ -1000,7 +1000,7 @@ function StudyApp() {
     </dialog>
 
     <div className={libraryOpen ? 'studio-shell' : 'studio-shell is-library-collapsed'}>
-      {libraryOpen && <div className="studio-library-backdrop" aria-hidden="true" onClick={() => setLibraryOpen(false)} />}
+      {libraryOpen && <div className="studio-library-backdrop tw:hidden tw:max-[980px]:fixed tw:max-[980px]:inset-0 tw:max-[980px]:z-40 tw:max-[980px]:block tw:max-[980px]:bg-black/40 tw:max-[980px]:backdrop-blur-sm tw:anim:animate-fade-in" aria-hidden="true" onClick={() => setLibraryOpen(false)} />}
       {libraryOpen && <LectureSidebar lectures={lectures} videoId={reviewMode || examMode !== null ? '' : videoId} onSelect={id => void selectLecture(id)} onManage={() => { setManagerOpen(true); if (isDrawerViewport()) setLibraryOpen(false); }} onClose={() => setLibraryOpen(false)}
         view={sidebarView} onChangeView={setSidebarView} playlists={playlists} activePlaylist={activePlaylist} watched={watched}
         onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlanExam={playlist => openExam('new', playlist.id)} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)}
