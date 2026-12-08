@@ -246,6 +246,13 @@ function StudyApp() {
     update();
     return () => observer.disconnect();
   }, []);
+  // On narrow screens the tab bar scrolls sideways: keep the active tab centred in view.
+  useEffect(() => {
+    const tab = document.getElementById(`study-tab-${activeTab}`);
+    const bar = tab?.parentElement;
+    if (!tab || !bar || bar.scrollWidth <= bar.clientWidth) return;
+    bar.scrollTo({left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth'});
+  }, [activeTab, loading]);
   const loadVersion = useRef(0);
   const currentVideo = useRef(initialVideo);
   const lecturePreferences = useRef(asRecord(savedWorkspace.lectures) ?? {});
@@ -899,12 +906,18 @@ function StudyApp() {
     }
   }
 
-  const connectionFooter = <div className="studio-connection-footer">
-    <button type="button" className="studio-connect-button" onClick={() => settingsRef.current?.showModal()}>
-      <StudioIcon name="sparkles" /> {geminiKey && aiState?.mode !== 'chrome' ? 'Gemini connected' : usingBuiltIn ? 'Built-in AI active' : 'Connect Gemini'}
+  const connectionFooter = <div className="studio-connection-footer tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:rounded-2xl tw:border tw:border-dashed tw:border-line tw:bg-canvas/60 tw:p-2.5">
+    <button type="button" onClick={() => settingsRef.current?.showModal()}
+      className="studio-connect-button tw:group tw:inline-flex tw:min-h-9 tw:cursor-pointer tw:items-center tw:gap-2 tw:rounded-full tw:border-0 tw:bg-lavender tw:px-4 tw:text-sm tw:font-bold tw:text-accent tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95">
+      <span aria-hidden="true" className="tw:inline-flex tw:transition-transform tw:duration-500 tw:group-hover:rotate-[20deg] tw:group-hover:scale-125"><StudioIcon name="sparkles" size={17} /></span>
+      {geminiKey && aiState?.mode !== 'chrome' ? 'Gemini connected' : usingBuiltIn ? 'Built-in AI active' : 'Connect Gemini'}
     </button>
-    <span className="studio-connection-status" role="status">
-      {aiReady ? <><span className="studio-status-check"><StudioIcon name="check" size={13} /></span> Ready for your questions</> : 'Connect AI to ask questions'}
+    <span className="studio-connection-status tw:inline-flex tw:items-center tw:gap-2 tw:text-sm tw:font-semibold tw:text-muted" role="status">
+      {aiReady ? <>
+        <span aria-hidden="true" className="tw:relative tw:flex tw:size-2.5">
+          <span className="tw:absolute tw:inline-flex tw:size-full tw:rounded-full tw:bg-good tw:opacity-70 tw:anim:animate-ping" />
+          <span className="tw:relative tw:inline-flex tw:size-2.5 tw:rounded-full tw:bg-good" />
+        </span> Ready for your questions</> : <><span aria-hidden="true">🔌</span> Connect AI to ask questions</>}
     </span>
   </div>;
 
@@ -932,21 +945,21 @@ function StudyApp() {
       <div className="header-actions">
         <XpBadge comfort={comfort} />
         <ThemeGallery comfort={comfort} />
-        <button className="icon-button theme-button" type="button" onClick={toggleTheme}
+        <button className="icon-button theme-button tw:transition tw:duration-300 tw:hover:-rotate-12 tw:active:scale-90" type="button" onClick={toggleTheme}
           aria-label={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}
           title={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}>
           <StudioIcon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
-        <button type="button" id="studio-review-button" className="export-button" aria-pressed={reviewMode} onClick={() => reviewMode ? setReviewMode(false) : openReview()}
+        <button type="button" id="studio-review-button" className="export-button tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95" aria-pressed={reviewMode} onClick={() => reviewMode ? setReviewMode(false) : openReview()}
           title={reviewSummary?.count ? `${reviewSummary.count} cards due across your lectures` : 'Review all lectures'}>
-          <StudioIcon name="cards" size={18} /> <span className="studio-review-label">Review all</span>{!!reviewSummary?.count && <span className="study-tab-badge" data-review-count="">{reviewSummary.count}</span>}
+          <StudioIcon name="cards" size={18} /> <span className="studio-review-label">Review all</span>{!!reviewSummary?.count && <span className="study-tab-badge tw:rounded-full tw:bg-accent tw:px-2 tw:text-xs tw:font-extrabold tw:text-on-accent tw:anim:animate-bob" data-review-count="">{reviewSummary.count}</span>}
         </button>
-        <button type="button" id="studio-exam-button" className="export-button" aria-pressed={examMode !== null}
+        <button type="button" id="studio-exam-button" className="export-button tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95" aria-pressed={examMode !== null}
           onClick={() => examMode !== null ? setExamMode(null) : openExam(nextExam ? nextExam.id : exams?.length ? '' : 'new')}
           title={nextExam ? `${nextExam.title} · ${formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay))}` : 'Plan an exam'}>
           <StudioIcon name="calendar" size={18} /> <span className="studio-review-label">Exam</span>{nextExam && <span className="study-tab-badge" data-exam-days="">{formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay), true)}</span>}
         </button>
-        <button type="button" id="studio-library-toggle" className="export-button" aria-label="Library" aria-expanded={libraryOpen} aria-controls="studio-library" onClick={() => setLibraryOpen(value => !value)}><StudioIcon name="library" size={18} /> <span className="studio-review-label">Library</span></button>
+        <button type="button" id="studio-library-toggle" className="export-button tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95" aria-label="Library" aria-expanded={libraryOpen} aria-controls="studio-library" onClick={() => setLibraryOpen(value => !value)}><StudioIcon name="library" size={18} /> <span className="studio-review-label">Library</span></button>
         <button type="button" className="icon-button" aria-label="Study Studio settings" title="Study Studio settings" onClick={() => settingsRef.current?.showModal()}><StudioIcon name="settings" /></button>
       </div>
     </header>
@@ -1036,7 +1049,8 @@ function StudyApp() {
         onJump={(id, start) => jumpToLecture(id, start)} /> : reviewMode ? <GlobalReview version={reviewVersion} onExit={() => setReviewMode(false)}
         onJump={(id, start) => jumpToLecture(id, start)}
         onOpenLecture={(id, lang) => void selectLecture(id, 'flashcards', lang)} /> : <>
-        <section className="study-context-bar" aria-label="Lecture and language selector">
+        <section className="study-context-bar tw:relative tw:overflow-hidden tw:rounded-3xl tw:shadow-sm tw:anim:animate-rise-in" aria-label="Lecture and language selector">
+          <span aria-hidden="true" className="tw:absolute tw:inset-x-0 tw:top-0 tw:h-1 tw:bg-linear-to-r tw:from-accent tw:via-good tw:to-accent" />
           <div className="study-context-top">
             <div className="study-select-group study-select-lecture">
               <h2 className="studio-lecture-title">{currentLecture?.title || videoId}</h2>
@@ -1050,6 +1064,13 @@ function StudyApp() {
                   Change lecture
                 </button>
               </p>
+              {!!parsed?.watchedThrough && !!currentLecture?.duration && <div className="tw:mt-1 tw:flex tw:max-w-md tw:items-center tw:gap-2" aria-hidden="true">
+                <span className="tw:h-2 tw:flex-1 tw:overflow-hidden tw:rounded-full tw:bg-line">
+                  <span className="tw:block tw:h-full tw:rounded-full tw:bg-linear-to-r tw:from-accent tw:to-good tw:transition-[width] tw:duration-1000 tw:ease-out"
+                    style={{width: Math.min(100, Math.round(parsed.watchedThrough / currentLecture.duration * 100)) + '%'}} />
+                </span>
+                <span className="tw:text-xs tw:font-extrabold tw:tabular-nums tw:text-accent">{Math.min(100, Math.round(parsed.watchedThrough / currentLecture.duration * 100))}%</span>
+              </div>}
             </div>
             <div className="study-context-actions">
               <div className="study-select-group study-select-lang">
@@ -1065,14 +1086,16 @@ function StudyApp() {
                 duration: currentLecture?.duration || videoMeta.meta?.duration || 0,
                 channel: videoMeta.meta?.channel || undefined, thumbnail: videoMeta.meta?.thumbnail || youtubeThumbnail(videoId) || undefined,
               }} />
-              {parsed && <a className="library-link-button" href={resumeLink(parsed.watchedThrough)}
+              {parsed && <a className="library-link-button tw:group tw:relative tw:overflow-hidden tw:rounded-xl tw:border-0 tw:bg-linear-to-br tw:from-accent tw:to-accent-hover tw:font-extrabold tw:text-on-accent tw:shadow-lg tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-xl tw:active:scale-95" href={resumeLink(parsed.watchedThrough)}
                 target="_blank" rel="noopener noreferrer"
                 onClick={event => {
                   if (!localLectureId(videoId)) return;
                   event.preventDefault();
                   void openLocalPlayerTab(videoId, parsed.watchedThrough);
                 }}>
-                {parsed.watchedThrough > 0 ? 'Resume at ' + timestamp(parsed.watchedThrough) : 'Open video'} <StudioIcon name="arrow" size={16} />
+                <span aria-hidden="true" className="tw:absolute tw:inset-y-0 tw:left-0 tw:w-1/3 tw:bg-white/20 tw:anim:animate-sheen" />
+                <span aria-hidden="true">▶</span> {parsed.watchedThrough > 0 ? 'Resume at ' + timestamp(parsed.watchedThrough) : 'Open video'}
+                <span aria-hidden="true" className="tw:inline-flex tw:transition-transform tw:duration-200 tw:group-hover:translate-x-0.5 tw:group-hover:-translate-y-0.5"><StudioIcon name="arrow" size={16} /></span>
               </a>}
             </div>
           </div>
@@ -1083,18 +1106,29 @@ function StudyApp() {
         </section>
 
         <TodayStrip enabled={comfort.prefs.motivation} onOpen={openQuest} />
-        <nav className="study-tabs" role="tablist" aria-label="Study tools" onKeyDown={handleTabKeyDown}>
-          {TABS.map(tab => <button key={tab.id} id={`study-tab-${tab.id}`} type="button" role="tab"
-            aria-selected={activeTab === tab.id}
-            aria-controls="study-tool-panel"
-            tabIndex={activeTab === tab.id ? 0 : -1}
-            className={activeTab === tab.id ? 'study-tab is-active' : 'study-tab'}
-            onClick={() => selectTab(tab.id)}>
-            <StudioIcon name={tab.icon} size={19} /><span>{tab.label}</span>
-            {tab.id === 'ask' && !!parsed?.chat.length && <span className="study-tab-badge">{parsed.chat.length}</span>}
-            {tab.id === 'flashcards' && (dueCount > 0 || flashcards.length > 0) &&
-              <span className="study-tab-badge">{dueCount > 0 ? dueCount + ' due' : flashcards.length}</span>}
-          </button>)}
+        <nav role="tablist" aria-label="Study tools" onKeyDown={handleTabKeyDown}
+          className="study-tabs tw:sticky tw:top-3 tw:z-20 tw:mb-5 tw:flex tw:w-full tw:gap-1.5 tw:overflow-x-auto tw:rounded-2xl tw:border tw:border-line tw:bg-surface/85 tw:p-1.5 tw:shadow-lg tw:backdrop-blur-xl tw:[scrollbar-width:none]">
+          {TABS.map(tab => {
+            const active = activeTab === tab.id;
+            const badge = tab.id === 'ask' && parsed?.chat.length ? String(parsed.chat.length)
+              : tab.id === 'flashcards' && (dueCount > 0 || flashcards.length > 0) ? (dueCount > 0 ? dueCount + ' due' : String(flashcards.length)) : '';
+            return <button key={tab.id} id={`study-tab-${tab.id}`} type="button" role="tab"
+              aria-selected={active}
+              aria-controls="study-tool-panel"
+              tabIndex={active ? 0 : -1}
+              className={'study-tab tw:group tw:relative tw:flex tw:min-h-12 tw:min-w-max tw:flex-1 tw:cursor-pointer tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border-0 tw:px-4 tw:text-[15px] tw:font-bold tw:transition tw:duration-200 tw:after:hidden '
+                + (active ? 'is-active tw:bg-linear-to-br tw:from-accent tw:to-accent-hover tw:text-on-accent tw:shadow-md tw:anim:animate-tab-in'
+                  : 'tw:bg-transparent tw:text-muted tw:hover:bg-lavender tw:hover:text-accent tw:active:scale-95')}
+              onClick={() => selectTab(tab.id)}>
+              <span aria-hidden="true" className={'tw:grid tw:size-7 tw:place-items-center tw:rounded-lg tw:transition tw:duration-300 '
+                + (active ? 'tw:bg-white/20' : 'tw:group-hover:-rotate-6 tw:group-hover:scale-110')}>
+                <StudioIcon name={tab.icon} size={17} />
+              </span>
+              <span>{tab.label}</span>
+              {badge && <span className={'study-tab-badge tw:m-0 tw:rounded-full tw:px-2 tw:py-0.5 tw:text-xs tw:font-extrabold tw:tabular-nums '
+                + (active ? 'tw:bg-white/25 tw:text-on-accent' : 'tw:bg-accent tw:text-on-accent tw:shadow-sm tw:anim:animate-bob')}>{badge}</span>}
+            </button>;
+          })}
         </nav>
 
         <section id="study-tool-panel" className="study-stage practice-pane" role="tabpanel" tabIndex={0} aria-labelledby={`study-tab-${activeTab}`} data-script={getLanguage(language).script}>
@@ -1145,24 +1179,36 @@ function StudyApp() {
             onJump={jumpToVideo}
           />}
 
-          {(activeTab === 'interview' || activeTab === 'quiz') && <div className="study-practice-panel">
-            <div className="study-practice-head">
-              <div className="studio-practice-title">
-                <h2>{activeTab === 'quiz' ? 'Quiz' : 'Interview practice'}</h2>
-                <p id="practice-status" role="status">
-                  {practiceBusy ? `Preparing your ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}…` :
-                    practiceError ? practiceError :
-                      activePracticeResult ? `Based on ${sectionsText(activePracticeResult.sectionCount ?? readySections)}.` :
-                        readySections ? `Ready to generate from ${sectionsText(readySections)}.` :
-                          'Generate lecture notes in the side panel first.'}
-                </p>
+          {(activeTab === 'interview' || activeTab === 'quiz') && <div className="study-practice-panel tw:anim:animate-rise-in" key={activeTab}>
+            <div className="study-practice-head tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-4 tw:border-0 tw:border-b tw:border-line tw:pb-5">
+              <div className="studio-practice-title tw:flex tw:min-w-0 tw:items-center tw:gap-4">
+                <span aria-hidden="true" className="tw:grid tw:size-14 tw:flex-none tw:place-items-center tw:rounded-2xl tw:bg-linear-to-br tw:from-accent tw:to-accent-hover tw:text-2xl tw:shadow-lg tw:anim:animate-bob">
+                  {activeTab === 'quiz' ? '🎯' : '🎤'}
+                </span>
+                <div className="tw:grid tw:min-w-0 tw:gap-1">
+                  <h2 className="tw:m-0 tw:text-2xl tw:font-black tw:tracking-tight tw:text-ink">{activeTab === 'quiz' ? 'Quiz challenge' : 'Interview practice'}</h2>
+                  <p id="practice-status" role="status" className={'tw:m-0 tw:text-sm ' + (practiceError ? 'tw:font-semibold tw:text-bad-ink' : 'tw:text-muted')}>
+                    {practiceBusy ? `Preparing your ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}…` :
+                      practiceError ? practiceError :
+                        activePracticeResult ? `Based on ${sectionsText(activePracticeResult.sectionCount ?? readySections)}.` :
+                          readySections ? `Ready to generate from ${sectionsText(readySections)}.` :
+                            'Generate lecture notes in the side panel first.'}
+                  </p>
+                </div>
               </div>
-              <button type="button" className={activePracticeResult ? 'pl-button' : 'primary'} disabled={practiceBusy || !readySections}
+              <button type="button" disabled={practiceBusy || !readySections}
+                className={(activePracticeResult ? 'pl-button tw:bg-surface tw:text-accent tw:border-2 tw:border-line tw:hover:border-accent tw:hover:bg-lavender' : 'primary tw:border-0 tw:bg-linear-to-br tw:from-accent tw:to-accent-hover tw:text-on-accent tw:shadow-lg tw:hover:shadow-xl')
+                  + ' tw:group tw:inline-flex tw:min-h-11 tw:cursor-pointer tw:items-center tw:gap-2 tw:rounded-2xl tw:px-5 tw:text-[15px] tw:font-extrabold tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:active:scale-95 tw:disabled:translate-y-0 tw:disabled:cursor-not-allowed tw:disabled:opacity-50'}
                 onClick={() => void handleGeneratePractice(activeTab)}>
+                <span aria-hidden="true" className={'tw:inline-block tw:transition-transform tw:duration-500 ' + (practiceBusy ? 'tw:animate-spin' : 'tw:group-hover:rotate-180')}>{activePracticeResult ? '🔄' : '✨'}</span>
                 {activePracticeResult ? 'Generate new set' :
                   `Generate ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}`}
               </button>
             </div>
+            {practiceBusy && !activePracticeResult && <div className="tw:grid tw:gap-3" aria-hidden="true">
+              {[0, 1, 2].map(i => <div key={i} style={{animationDelay: i * 120 + 'ms'}}
+                className="tw:h-24 tw:animate-pulse tw:rounded-3xl tw:border-2 tw:border-line tw:bg-linear-to-r tw:from-surface-subtle tw:via-lavender tw:to-surface-subtle" />)}
+            </div>}
             {activeTab === 'quiz' && parsed?.quizResult &&
               <Quiz result={parsed.quizResult} videoId={videoId} onSaveQuiz={handleSaveQuiz} onJump={jumpToVideo} />}
             {activeTab === 'interview' && parsed?.interviewResult &&
@@ -1170,7 +1216,7 @@ function StudyApp() {
             {connectionFooter}
           </div>}
         </section>
-        <footer className="studio-page-footer"><span><StudioIcon name="sparkles" size={15} /> One concept at a time. You’ve got this.</span><span>Made for your curious mind.</span></footer>
+        <footer className="studio-page-footer"><span><span aria-hidden="true" className="tw:inline-flex tw:anim:animate-wiggle"><StudioIcon name="sparkles" size={15} /></span> One concept at a time. You’ve got this.</span><span>Made for your curious mind.</span></footer>
       </>}
       </main>
     </div>

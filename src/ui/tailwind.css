@@ -55,6 +55,40 @@
   --animate-vignette: vignette 1300ms ease-out both;
   --animate-drawer-in: drawer-in 280ms cubic-bezier(.2, .9, .25, 1) both;
   --animate-fade-in: fade-in 200ms ease-out both;
+  --animate-wiggle: wiggle 1.8s ease-in-out infinite;
+  --animate-bob: bob 2.4s ease-in-out infinite;
+  --animate-sheen: sheen 2.8s ease-in-out infinite;
+  --animate-stripes: stripes 1s linear infinite;
+  --animate-tick: tick 420ms cubic-bezier(.2, .9, .3, 1.5) both;
+  --animate-tab-in: tab-in 300ms cubic-bezier(.2, .9, .3, 1.25) both;
+
+  @keyframes wiggle {
+    0%, 70%, 100% { transform: rotate(0) scale(1); }
+    76% { transform: rotate(-14deg) scale(1.12); }
+    82% { transform: rotate(12deg) scale(1.12); }
+    88% { transform: rotate(-8deg) scale(1.06); }
+    94% { transform: rotate(5deg) scale(1.03); }
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  @keyframes sheen {
+    0%, 55% { transform: translateX(-120%) skewX(-20deg); }
+    100% { transform: translateX(320%) skewX(-20deg); }
+  }
+  @keyframes stripes {
+    from { background-position: 0 0; }
+    to { background-position: 24px 0; }
+  }
+  @keyframes tick {
+    0% { opacity: 0; transform: scale(.2) rotate(-30deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0); }
+  }
+  @keyframes tab-in {
+    0% { transform: scale(.92); }
+    100% { transform: scale(1); }
+  }
 
   @keyframes card-in {
     from { opacity: 0; transform: translateY(18px) scale(.97); }

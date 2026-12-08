@@ -3,7 +3,7 @@
  *
  * Layout breakpoints (keep DRAWER_QUERY in study.tsx in step):
  *   > 1200px  library column 280px beside the lecture
- *   981–1200  library column 248px, tab icons hidden
+ *   981–1200  library column 248px
  *   <= 980px  library becomes an overlay drawer
  *   <= 640px  phone: icon-only header, scrolling tabs, tighter cards
  */
@@ -58,6 +58,7 @@
 .study-page .header-actions button[aria-pressed="true"],
 .study-page .header-actions button[aria-expanded="true"] { background: var(--lavender); border-color: color-mix(in srgb, var(--purple) 40%, var(--line)); }
 .study-page .header-actions .study-tab-badge { margin-left: 0; }
+.study-page .study-tabs::-webkit-scrollbar, .today-quests::-webkit-scrollbar { display: none; }
 .study-page .header-actions #theme-studio-open { color: var(--ink); }
 
 /* ── Shell: library column + main ─────────────────────────────────────── */
@@ -127,39 +128,7 @@
 .study-context-bar .pl-description-empty { font-size: var(--text-sm); }
 .study-context-bar .pl-description-footer .pl-link-button { font-size: var(--text-sm); }
 
-/* ── Today strip ──────────────────────────────────────────────────────── */
-.today-strip {
-  display: flex; align-items: center; gap: 16px;
-  margin-bottom: 14px; padding: 10px 14px;
-  border: 1px solid var(--line); border-radius: var(--radius-md);
-  background: var(--surface);
-}
-.today-goal { display: grid; gap: 1px; flex: none; max-width: 210px; }
-.today-goal strong { font-size: var(--text-md); font-weight: 720; }
-.today-goal span { font-size: var(--text-xs); line-height: 1.4; color: var(--muted); }
-.today-goal span[data-met] { color: var(--purple); font-weight: 650; }
-.today-quests { display: flex; gap: 8px; flex: 1; min-width: 0; }
-.study-page .today-quest {
-  position: relative;
-  display: flex; align-items: center; gap: 8px;
-  flex: 1 1 0; min-width: 0; min-height: 40px;
-  padding: 0 12px 2px;
-  border: 1px solid var(--line); border-radius: var(--radius-sm);
-  background: transparent; color: var(--ink);
-  font-size: var(--text-sm); font-weight: 600; text-align: left;
-  overflow: hidden; cursor: pointer;
-}
-.study-page .today-quest:hover:not(:disabled) { border-color: var(--purple); background: var(--surface-subtle); }
-.study-page .today-quest:disabled { cursor: default; opacity: 1; }
-.today-quest-check { display: grid; place-items: center; flex: none; width: 16px; height: 16px; border: 1.5px solid var(--line-strong); border-radius: 50%; font-size: 10px; font-weight: 800; }
-.today-quest[data-done="true"] .today-quest-check { border-color: var(--purple); background: var(--purple); color: var(--skin-on-accent, #fff); }
-.today-quest-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.today-quest[data-done="true"] .today-quest-text { color: var(--muted); text-decoration: line-through; }
-.today-quest-count { flex: none; font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--muted); }
-.today-quest-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line); }
-.today-quest-bar i { display: block; height: 100%; background: var(--purple); }
-.today-chest { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: var(--text-lg); }
-.today-chest small { font-size: var(--text-xs); font-weight: 650; color: var(--muted); }
+/* ── Today strip: styled with Tailwind in today-strip.tsx ── */
 
 /* Flashcard controls sit inside the reading-size workspace; keep them at UI size like every other control. */
 .study-page .flashcards-workspace > p:first-child { font-size: var(--text-md); color: var(--muted); }
@@ -173,25 +142,7 @@
 .study-page .flashcard-draft { font-size: var(--text-md); }
 .study-page .flashcard-draft textarea { font-size: var(--text-base); }
 
-/* ── Tool tabs ────────────────────────────────────────────────────────── */
-.study-page .study-tabs {
-  position: sticky; top: 8px; z-index: 5;
-  display: flex; gap: 4px;
-  width: 100%; margin-bottom: 16px; padding: 4px;
-  border: 1px solid var(--line); border-radius: var(--radius-md);
-  background: var(--tab-track);
-  box-shadow: var(--shadow-sm);
-  overflow-x: auto; scrollbar-width: none;
-}
-.study-page .study-tabs::-webkit-scrollbar { display: none; }
-.study-page .study-tabs button {
-  flex: 1 1 0; justify-content: center; gap: 8px;
-  min-width: max-content; min-height: 42px; padding: 6px 12px;
-  border-radius: var(--radius-sm); font-size: var(--text-md); white-space: nowrap;
-}
-.study-page .study-tabs button[aria-selected="true"] { border-color: transparent; background: var(--surface); box-shadow: var(--shadow-sm); }
-.study-page .study-tabs button[aria-selected="true"]::after { inset: auto 16px 2px; border-block-end-width: 2.5px; }
-.study-page .study-tab-badge { padding: 1px 6px; font-size: var(--text-2xs); }
+/* ── Tool tabs: styled with Tailwind in study.tsx ── */
 
 /* ── Tool panel ───────────────────────────────────────────────────────── */
 .study-page .study-stage { padding: 28px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
@@ -260,12 +211,7 @@
 .study-page .ask-question { padding: 10px 16px; border-radius: 16px 16px 4px 16px; background: var(--lavender); color: var(--ink); font-size: var(--text-base); }
 .study-page .ask-answer { padding: 16px; border-radius: 16px 16px 16px 4px; font-size: var(--reader-font-size); line-height: var(--reader-line-height); }
 
-/* AI connection footer (Ask, Quiz, Interview) */
-.studio-connection-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-.study-page .studio-connect-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 34px; padding: 6px 14px; border: 0; border-radius: var(--radius-full); background: var(--lavender); color: var(--purple); font-size: var(--text-sm); font-weight: 650; }
-.study-page .studio-connect-button:hover { box-shadow: inset 0 0 0 1px var(--purple); }
-.studio-connection-status { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--muted); }
-.studio-status-check { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--teal-bg); color: var(--teal-ink); }
+/* AI connection footer (Ask, Quiz, Interview): styled with Tailwind in study.tsx */
 
 /* Flashcards */
 .study-page .flashcard { border-radius: var(--radius-lg); }
@@ -363,7 +309,6 @@
 @media (max-width: 1200px) {
   .studio-shell { --library-w: 248px; }
   .study-page .studio-main { padding-inline: 22px; }
-  .study-page .study-tabs button > svg { display: none; }
   .study-page .study-stage { padding: 24px; }
 }
 
@@ -398,14 +343,6 @@
   .study-page .studio-main { padding: 14px 14px 24px; }
   .study-page .study-context-bar { padding: 14px 16px; border-radius: var(--radius-md); }
   .studio-lecture-meta { font-size: var(--text-xs); }
-  .today-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px; }
-  .today-goal { max-width: none; }
-  .today-quests { grid-column: 1 / -1; grid-row: 2; margin-inline: -12px; padding-inline: 12px; overflow-x: auto; scrollbar-width: none; }
-  .today-quests::-webkit-scrollbar { display: none; }
-  .study-page .today-quest { flex: 0 0 auto; width: max-content; max-width: 260px; }
-  /* Tabs scroll sideways instead of stacking into a grid. */
-  .study-page .study-tabs { position: static; box-shadow: none; }
-  .study-page .study-tabs button { flex: none; min-height: 38px; padding: 6px 12px; font-size: var(--text-sm); }
   .study-page .study-stage { padding: 18px 16px; border-radius: var(--radius-md); }
   .studio-notes-toolbar h2, .studio-practice-title h2 { font-size: var(--text-lg); }
   .studio-ask-heading h2 { font-size: var(--text-2xl); letter-spacing: -.6px; }
