@@ -282,12 +282,18 @@ export function PlaylistPanel({playlist, currentId, watched, api, onPlay, onClos
 }
 
 /** Grid/list of playlists with create and YouTube import, used by both surfaces. */
-export function PlaylistShelf({api, watched, onOpen, compact = false}: {
+export function PlaylistShelf({api, watched, onOpen, compact = false, youtube = true, show, emptyText}: {
   api: PlaylistsApi;
   watched: WatchedMap;
   onOpen: (playlist: Playlist) => void;
   compact?: boolean;
+  /** Offer the YouTube import. Off where YouTube videos cannot play (the local player). */
+  youtube?: boolean;
+  /** Only the playlists this surface can use; all of them when left out. */
+  show?: (playlist: Playlist) => boolean;
+  emptyText?: string;
 }) {
+  const shown = show ? api.playlists.filter(show) : api.playlists;
   const [title, setTitle] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -301,10 +307,10 @@ export function PlaylistShelf({api, watched, onOpen, compact = false}: {
         onChange={event => setTitle(event.currentTarget.value)} />
       <button type="submit" className="pl-button" disabled={!title.trim()}><PlaylistIcon name="plus" size={14} /> New</button>
     </form>
-    <ImportYouTubeForm api={api} />
-    {api.sync.playlistId === null && <SyncStatus sync={api.sync} onDismiss={api.clearSync} />}
+    {youtube && <ImportYouTubeForm api={api} />}
+    {youtube && api.sync.playlistId === null && <SyncStatus sync={api.sync} onDismiss={api.clearSync} />}
     <ul className="pl-shelf-list">
-      {api.playlists.map(playlist => {
+      {shown.map(playlist => {
         const progress = playlistProgress(playlist, watched);
         const cover = playlist.items[0];
         const syncing = api.sync.status === 'syncing' && api.sync.playlistId === playlist.id;
@@ -339,7 +345,7 @@ export function PlaylistShelf({api, watched, onOpen, compact = false}: {
           </span>
         </li>;
       })}
-      {api.loaded && !api.playlists.length && <li className="pl-muted pl-empty">No playlists yet. Create one, or import a YouTube playlist to study it in order.</li>}
+      {api.loaded && !shown.length && <li className="pl-muted pl-empty">{emptyText ?? 'No playlists yet. Create one, or import a YouTube playlist to study it in order.'}</li>}
     </ul>
   </div>;
 }
