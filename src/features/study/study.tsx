@@ -17,6 +17,11 @@ import { FlashcardsDeck, useReviewClock } from './flashcards.tsx';
 import { buildLectureNotes } from '../library/library-data.ts';
 import { LibraryManager } from '../library/library.tsx';
 import { LectureSidebar } from './lecture-sidebar.tsx';
+import type { SidebarView } from './lecture-sidebar.tsx';
+import { usePlaylists, useVideoMeta } from '../playlists/use-playlists.ts';
+import { PlaylistStepper, SaveToPlaylist, VideoDescription } from '../playlists/playlist-ui.tsx';
+import { isYouTubeVideoId, playlistHas, resumeEntry, youtubeThumbnail, youtubeWatchUrl } from '../../domain/playlist.ts';
+import type { Playlist, PlaylistEntry } from '../../domain/playlist.ts';
 import { StudyNotes } from './study-notes.tsx';
 import { InterviewQuestions, Quiz } from './practice.tsx';
 import {
@@ -185,6 +190,9 @@ function StudyApp() {
   const [focusSection, setFocusSection] = useState<number | null>(null);
   const [languageNotes, setLanguageNotes] = useState<LanguageNotesState>(IDLE_LANGUAGE_NOTES);
   const [languageNotesRun, setLanguageNotesRun] = useState(0);
+  const [sidebarView, setSidebarView] = useState<SidebarView>(() => initialParams.get('playlist') || savedWorkspace.sidebarView === 'playlists' ? 'playlists' : 'lectures');
+  const [activePlaylistId, setActivePlaylistId] = useState(() => initialParams.get('playlist') || (typeof savedWorkspace.playlistId === 'string' ? savedWorkspace.playlistId : ''));
+  const playlists = usePlaylists({ autoSync: true });
 
   const askAbortRef = useRef<AbortController | null>(null);
   const practiceAbortRef = useRef<AbortController | null>(null);
@@ -205,11 +213,13 @@ function StudyApp() {
     else url.searchParams.delete('video');
     url.searchParams.set('lang', language);
     url.searchParams.set('tab', activeTab);
+    if (activePlaylistId) url.searchParams.set('playlist', activePlaylistId);
+    else url.searchParams.delete('playlist');
     history.replaceState(null, '', url);
     if (videoId) lecturePreferences.current[videoId] = { language, tab: activeTab };
-    try { localStorage.setItem('notestream-study-workspace', JSON.stringify({ videoId, language, tab: activeTab, libraryOpen, lectures: lecturePreferences.current })); }
+    try { localStorage.setItem('notestream-study-workspace', JSON.stringify({ videoId, language, tab: activeTab, libraryOpen, sidebarView, playlistId: activePlaylistId, lectures: lecturePreferences.current })); }
     catch { /* Storage may be unavailable. The URL still preserves this workspace. */ }
-  }, [loading, loadError, videoId, language, activeTab, libraryOpen]);
+  }, [loading, loadError, videoId, language, activeTab, libraryOpen, sidebarView, activePlaylistId]);
 
   const loadKey = useCallback(async () => {
     try {
@@ -379,6 +389,15 @@ function StudyApp() {
     }));
   }, [parsed]);
 
+  const watched = useMemo(() => new Map(lectures.map(item => [item.videoId, { watchedThrough: item.watchedThrough, duration: item.duration }])), [lectures]);
+  const savedIds = useMemo(() => new Set(lectures.map(item => item.videoId)), [lectures]);
+  const currentLecture = lectures.find(item => item.videoId === videoId);
+  const activePlaylist = playlists.playlists.find(item => item.id === activePlaylistId) ?? null;
+  // The stepper follows the open playlist, else the first playlist this lecture is in.
+  const stepperPlaylist = activePlaylist && playlistHas(activePlaylist, videoId) ? activePlaylist
+    : playlists.playlists.find(item => playlistHas(item, videoId)) ?? null;
+  const videoMeta = useVideoMeta(videoId, { title: currentLecture?.title || '', duration: currentLecture?.duration || 0 });
+
   const now = useReviewClock();
   const dueCount = dailyDeck(flashcards, reviewedToday(parsed?.revision.cards, now), now).length;
   const weakTopics = useMemo(() => (parsed ? listWeakTopics(parsed.revision) : []), [parsed]);
@@ -443,6 +462,38 @@ function StudyApp() {
     } finally {
       setConnecting(false);
     }
+  }
+
+  async function openExternal(url: string) {
+    const tabs = extensionApi()?.tabs;
+    if (tabs?.create) await tabs.create({ url });
+    else window.open(url, '_blank', 'noopener');
+  }
+
+  /** Plays a playlist entry where it lives: studied lectures open here; new ones open on YouTube (inside the playlist) or in the local player. */
+  async function playPlaylistEntry(entry: PlaylistEntry, playlist: Playlist | null = activePlaylist ?? stepperPlaylist) {
+    if (playlist && playlist.id !== activePlaylistId) setActivePlaylistId(playlist.id);
+    if (savedIds.has(entry.videoId)) {
+      await selectLecture(entry.videoId);
+      return;
+    }
+    if (localLectureId(entry.videoId)) {
+      await openLocalPlayerTab(entry.videoId, 0, playlist?.id);
+      return;
+    }
+    await openExternal(isYouTubeVideoId(entry.videoId) ? youtubeWatchUrl(entry.videoId, playlist?.source?.listId) : videoLink(entry.videoId, 0));
+  }
+
+  function openPlaylist(playlist: Playlist) {
+    setActivePlaylistId(playlist.id);
+    setSidebarView('playlists');
+    const resume = resumeEntry(playlist, watched);
+    if (resume && savedIds.has(resume.videoId) && resume.videoId !== videoId) void selectLecture(resume.videoId);
+  }
+
+  function resumeLink(start: number) {
+    const listId = stepperPlaylist?.source?.listId;
+    return listId && isYouTubeVideoId(videoId) ? youtubeWatchUrl(videoId, listId, start) : videoLink(videoId, start);
   }
 
   async function jumpToVideo(start: number) {
@@ -812,13 +863,15 @@ function StudyApp() {
     </dialog>
 
     <div className={libraryOpen ? 'studio-shell' : 'studio-shell is-library-collapsed'}>
-      {libraryOpen && <LectureSidebar lectures={lectures} videoId={videoId} onSelect={id => void selectLecture(id)} onManage={() => setManagerOpen(true)} onClose={() => setLibraryOpen(false)} />}
+      {libraryOpen && <LectureSidebar lectures={lectures} videoId={videoId} onSelect={id => void selectLecture(id)} onManage={() => setManagerOpen(true)} onClose={() => setLibraryOpen(false)}
+        view={sidebarView} onChangeView={setSidebarView} playlists={playlists} activePlaylist={activePlaylist} watched={watched}
+        onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)} />}
       <main className="library-main studio-main">
       {loadError && <div className="studio-load-error" role="alert"><p>{loadError}</p><button type="button" onClick={() => void loadLecturesAndActive(videoId, language)}>Try again</button></div>}
       {loading ? <div className="empty"><h3>Loading study workspace…</h3></div> : !lectures.length ? <div className="empty">
         <span className="empty-mark" aria-hidden="true"><i /><i /></span>
         <h3>No saved lectures yet</h3>
-        <p>Open a YouTube or Udemy lecture and launch NoteStream in the side panel first.</p>
+        <p>Open a YouTube or Udemy lecture and launch NoteStream in the side panel first. You can already import a YouTube playlist from <strong>Library → Playlists</strong>.</p>
       </div> : <>
         <section className="study-context-bar" aria-label="Lecture and language selector">
           <div className="study-select-group study-select-lecture">
@@ -837,7 +890,12 @@ function StudyApp() {
               </option>)}
             </select>
           </div>
-          {parsed && <a className="library-link-button" href={videoLink(videoId, parsed.watchedThrough)}
+          <SaveToPlaylist api={playlists} className="pl-button studio-save-button" entry={{
+            videoId, title: currentLecture?.title || videoMeta.meta?.title || videoId,
+            duration: currentLecture?.duration || videoMeta.meta?.duration || 0,
+            channel: videoMeta.meta?.channel || undefined, thumbnail: videoMeta.meta?.thumbnail || youtubeThumbnail(videoId) || undefined,
+          }} />
+          {parsed && <a className="library-link-button" href={resumeLink(parsed.watchedThrough)}
             target="_blank" rel="noopener noreferrer"
             onClick={event => {
               if (!localLectureId(videoId)) return;
@@ -847,6 +905,10 @@ function StudyApp() {
             {parsed.watchedThrough > 0 ? 'Resume at ' + timestamp(parsed.watchedThrough) : 'Open video'} <StudioIcon name="arrow" size={17} />
           </a>}
         </section>
+        {stepperPlaylist && <PlaylistStepper playlist={stepperPlaylist} currentId={videoId} onPlay={entry => void playPlaylistEntry(entry, stepperPlaylist)} />}
+        <VideoDescription meta={videoMeta.meta} status={videoMeta.status} title={currentLecture?.title || videoId}
+          duration={currentLecture?.duration || 0} onSeek={seconds => void jumpToVideo(seconds)}
+          onSave={videoMeta.saveDescription} onReload={videoMeta.reload} />
 
         <nav className="study-tabs" role="tablist" aria-label="Study tools" onKeyDown={handleTabKeyDown}>
           {TABS.map(tab => <button key={tab.id} id={`study-tab-${tab.id}`} type="button" role="tab"

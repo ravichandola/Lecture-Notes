@@ -33,6 +33,11 @@ import {PlayerSidebar} from './player-sidebar.tsx';
 import type {SidebarTab} from './player-sidebar.tsx';
 import {VideoStage} from './video-stage.tsx';
 import {PLAYBACK_SPEEDS, activeCueIndex, clampTime, shouldLoopAb, sortFilesNaturally} from './player-helpers.ts';
+import {usePlaylists, useVideoMeta} from '../playlists/use-playlists.ts';
+import {PlaylistPanel, PlaylistShelf, SaveToPlaylist, VideoDescription} from '../playlists/playlist-ui.tsx';
+import {isYouTubeVideoId, resumeEntry, youtubeWatchUrl} from '../../domain/playlist.ts';
+import type {Playlist, PlaylistEntry} from '../../domain/playlist.ts';
+import {videoLink} from '../../domain/transcript.ts';
 import type {LoopRange} from './player-helpers.ts';
 
 type FilePickerWindow = Window & {
@@ -74,9 +79,15 @@ function readPlayerPrefs() {
 interface PlaylistItem {
   id: string;
   title: string;
-  file: File;
+  /** Missing for saved-playlist entries not opened yet: they reopen through their saved file handle. */
+  file?: File;
   handle?: FileSystemFileHandle;
 }
+
+type PermissionHandle = FileSystemFileHandle & {
+  queryPermission?: (opts: {mode: 'read'}) => Promise<PermissionState>;
+  requestPermission?: (opts: {mode: 'read'}) => Promise<PermissionState>;
+};
 
 function stripExtension(name: string): string {
   return name.replace(/\.[^/.]+$/, '') || name;
@@ -190,6 +201,10 @@ function LocalPlayerApp() {
   const [heroPhraseIndex, setHeroPhraseIndex] = useState(0);
   const [playlist, setPlaylist] = useState<PlaylistItem[]>([]);
   const [recentLectures, setRecentLectures] = useState<LectureSummary[]>([]);
+  const [allLectures, setAllLectures] = useState<LectureSummary[]>([]);
+  const [activePlaylistId, setActivePlaylistId] = useState(() => initialParams.current.get('playlist') ?? '');
+  const playlists = usePlaylists();
+  const activePlaylist = playlists.playlists.find(item => item.id === activePlaylistId) ?? null;
   const [recentHandles, setRecentHandles] = useState<Record<string, FileSystemFileHandle>>({});
   const [currentTime, setCurrentTime] = useState(0);
   const [bufferedEnd, setBufferedEnd] = useState(0);
@@ -206,6 +221,22 @@ function LocalPlayerApp() {
     triggerThemeFx('lecture-start');
   }, [paused, videoId]);
   const [duration, setDuration] = useState(0);
+
+  const watchedMap = new Map(allLectures.map(item => [item.videoId, {watchedThrough: item.watchedThrough, duration: item.duration}]));
+  const videoMeta = useVideoMeta(videoId, {title, duration});
+
+  // A saved playlist drives the queue: its local videos, in its order (files already opened are kept).
+  useEffect(() => {
+    if (!activePlaylist) return;
+    const locals = activePlaylist.items.filter(item => localLectureId(item.videoId));
+    setPlaylist(prev => {
+      const known = new Map(prev.map(item => [item.id, item]));
+      const next: PlaylistItem[] = locals.map(entry => known.get(entry.videoId) ?? {id: entry.videoId, title: entry.title});
+      const playing = prev.find(item => item.id === stateRef.current.videoId);
+      if (playing && !next.some(item => item.id === playing.id)) next.push(playing);
+      return next;
+    });
+  }, [activePlaylist]);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -266,7 +297,7 @@ function LocalPlayerApp() {
       if (idx >= 0 && idx < playlist.length - 1) {
         setEndState('none');
         pendingSeekRef.current = 0;
-        void openFile(playlist[idx + 1].file, playlist[idx + 1].handle);
+        void playQueueItem(playlist[idx + 1], false).then(ok => { if (!ok) setEndState('suggestions'); });
       } else {
         setEndState('suggestions');
       }
@@ -369,6 +400,7 @@ function LocalPlayerApp() {
   useEffect(() => {
     let active = true;
     void listLectures().then(async items => {
+      if (active) setAllLectures(items);
       const locals = items.filter(item => Boolean(localLectureId(item.videoId))).slice(0, 6);
       if (!active) return;
       setRecentLectures(locals);
@@ -604,7 +636,9 @@ function LocalPlayerApp() {
       pendingSeekRef.current = restoredWatched;
     }
     setPlaylist(prev => {
-      if (prev.some(item => item.id === nextId)) return prev;
+      if (prev.some(item => item.id === nextId)) {
+        return prev.map(item => (item.id === nextId ? {...item, file: selected, handle: handle ?? item.handle} : item));
+      }
       return [...prev, {id: nextId, title: restoredTitle, file: selected, handle}];
     });
 
@@ -625,12 +659,19 @@ function LocalPlayerApp() {
         .map(item => ({...item, name: item.file.name})),
     );
     if (!valid.length) return;
-    const items: PlaylistItem[] = valid.map(entry => ({
+    const items: (PlaylistItem & {file: File})[] = valid.map(entry => ({
       id: makeLocalLectureId(entry.file),
       title: stripExtension(entry.file.name),
       file: entry.file,
       handle: entry.handle,
     }));
+    if (!appendOnly) {
+      // A fresh selection starts a new queue, so it leaves any saved playlist.
+      setActivePlaylistId('');
+      const url = new URL(location.href);
+      url.searchParams.delete('playlist');
+      history.replaceState(null, '', url);
+    }
     setPlaylist(prev => {
       const merged = appendOnly ? [...prev] : [];
       for (const item of items) {
@@ -643,13 +684,13 @@ function LocalPlayerApp() {
     }
   }, [openFile, file]);
 
-  async function pickVideoFile(appendOnly = false) {
-    setError('');
+  async function pickVideoFile(appendOnly = false, single = false) {
+    if (!single) setError('');
     const picker = (window as FilePickerWindow).showOpenFilePicker;
     if (picker) {
       try {
         const handles = await picker({
-          multiple: true,
+          multiple: !single,
           types: [{
             description: 'Video files',
             accept: {'video/*': ['.mp4', '.webm', '.mkv', '.mov', '.m4v', '.avi', '.mpeg', '.mpg', '.mpe']},
@@ -657,6 +698,12 @@ function LocalPlayerApp() {
         });
         if (!handles?.length) return;
         const resolved = await Promise.all(handles.map(async handle => ({file: await handle.getFile(), handle})));
+        if (single) {
+          setError('');
+          pendingSeekRef.current = 0;
+          await openFile(resolved[0].file, resolved[0].handle);
+          return;
+        }
         await openFiles(resolved, appendOnly);
         return;
       } catch (err) {
@@ -914,11 +961,79 @@ function LocalPlayerApp() {
   const recapSections = recap ? Math.max(0, ...Object.values(recap.languages).map(stats => stats.sections)) : 0;
   const endSuggestions = recentLectures.filter(item => item.videoId !== videoId).slice(0, 3);
 
+  /**
+   * Opens a queue item. Items from a saved playlist may have no File yet: they reopen through the saved
+   * handle. Without a user click (autoplay) Chrome may refuse the permission prompt; then we return false.
+   */
+  async function playQueueItem(target: PlaylistItem, interactive = true): Promise<boolean> {
+    pendingSeekRef.current = 0;
+    if (target.file) {
+      await openFile(target.file, target.handle);
+      return true;
+    }
+    const handle = (target.handle ?? await readLocalFileHandle(target.id)) as PermissionHandle | null;
+    if (handle) {
+      try {
+        let state = await handle.queryPermission?.({mode: 'read'}) ?? 'granted';
+        if (state !== 'granted' && interactive) state = await handle.requestPermission?.({mode: 'read'}) ?? 'denied';
+        if (state === 'granted') {
+          await openFile(await handle.getFile(), handle);
+          return true;
+        }
+      } catch {
+        // Fall through to asking for the file.
+      }
+    }
+    setError(interactive
+      ? `Choose “${target.title}” from your computer to keep playing this playlist.`
+      : `Up next: “${target.title}”. Click it in the playlist to continue (Chrome needs a click to reopen the file).`);
+    if (interactive) await pickVideoFile(true, true);
+    return false;
+  }
+
   function playPlaylistIndex(index: number) {
     const target = playlist[index];
-    if (!target) return;
-    pendingSeekRef.current = 0;
-    void openFile(target.file, target.handle);
+    if (target) void playQueueItem(target);
+  }
+
+  function selectPlaylistInUrl(id: string) {
+    const url = new URL(location.href);
+    if (id) url.searchParams.set('playlist', id);
+    else url.searchParams.delete('playlist');
+    history.replaceState(null, '', url);
+  }
+
+  /** Plays a saved-playlist entry: local files here, YouTube/Udemy entries in a new tab. */
+  function playPlaylistEntry(entry: PlaylistEntry) {
+    if (localLectureId(entry.videoId)) {
+      const item = playlist.find(queued => queued.id === entry.videoId) ?? {id: entry.videoId, title: entry.title};
+      void playQueueItem(item);
+      return;
+    }
+    const url = isYouTubeVideoId(entry.videoId) ? youtubeWatchUrl(entry.videoId, activePlaylist?.source?.listId) : videoLink(entry.videoId, 0);
+    window.open(url, '_blank', 'noopener');
+  }
+
+  function openSavedPlaylist(target: Playlist) {
+    setActivePlaylistId(target.id);
+    selectPlaylistInUrl(target.id);
+    setSidebarTab('playlist');
+    const locals = target.items.filter(item => localLectureId(item.videoId));
+    const first = resumeEntry({...target, items: locals}, watchedMap);
+    if (first) playPlaylistEntry(first);
+    else setError('This playlist has no local videos. Open it in Study Studio to watch its YouTube lectures.');
+  }
+
+  async function saveQueueAsPlaylist() {
+    const name = (prompt('Name this playlist', title ? `${title} & more` : 'My lectures') ?? '').trim();
+    if (!name) return;
+    const created = await playlists.create(name, playlist.map(item => ({
+      videoId: item.id,
+      title: item.title,
+      duration: item.id === videoId ? duration : allLectures.find(lecture => lecture.videoId === item.id)?.duration ?? 0,
+    })));
+    setActivePlaylistId(created.id);
+    selectPlaylistInUrl(created.id);
   }
 
   function clearSavedResume() {
@@ -1265,6 +1380,16 @@ function LocalPlayerApp() {
             </div>
           </section>
         )}
+
+        {!savedMeta && (
+          <section className="player-recent-section player-playlists-section" aria-label="Your playlists">
+            <div className="player-recent-head">
+              <h3>Your playlists</h3>
+              <span className="player-recent-count">{playlists.playlists.length}</span>
+            </div>
+            <PlaylistShelf api={playlists} watched={watchedMap} onOpen={openSavedPlaylist} />
+          </section>
+        )}
       </div>
     ) : (
       <div className={drawerOpen ? 'player-drawer-stage is-drawer-open' : 'player-drawer-stage'}>
@@ -1304,7 +1429,19 @@ function LocalPlayerApp() {
               onGenerateChapters={() => void handleGenerateChapters()}
               chaptersBusy={chaptersBusy}
               playlistCount={playlist.length}
-              playlistSlot={
+              playlistSlot={activePlaylist ? (
+                <div className="player-sidebar-panel">
+                  <PlaylistPanel
+                    playlist={activePlaylist}
+                    currentId={videoId}
+                    watched={watchedMap}
+                    api={playlists}
+                    onPlay={playPlaylistEntry}
+                    available={entry => Boolean(localLectureId(entry.videoId))}
+                    onClose={() => { setActivePlaylistId(''); selectPlaylistInUrl(''); }}
+                  />
+                </div>
+              ) : (
                 <div className="player-sidebar-panel">
                   <div className="player-queue-toolbar">
                     <span className="player-queue-summary">
@@ -1313,6 +1450,11 @@ function LocalPlayerApp() {
                     <button id="player-add-queue-btn" type="button" className="player-queue-add-btn" onClick={() => void pickVideoFile(true)}>
                       + Add videos
                     </button>
+                    {playlist.length > 0 && (
+                      <button id="player-save-queue-btn" type="button" className="player-queue-add-btn" onClick={() => void saveQueueAsPlaylist()}>
+                        Save as playlist
+                      </button>
+                    )}
                   </div>
                   <div className="player-queue-list">
                     {playlist.map((item, idx) => {
@@ -1350,7 +1492,7 @@ function LocalPlayerApp() {
                     ))}
                   </div>
                 </div>
-              }
+              )}
             />
           </div>
         </aside>
@@ -1721,6 +1863,30 @@ function LocalPlayerApp() {
             )}
 
             {error && <p className="player-error" role="alert">{error}</p>}
+
+            <div className="player-info-actions">
+              <SaveToPlaylist api={playlists} entry={{videoId, title: title || 'Local video', duration}} />
+              {activePlaylist && (
+                <button type="button" className="pl-button" onClick={() => { setSidebarTab('playlist'); setDrawerOpen(true); }}>
+                  {activePlaylist.title} · {Math.max(1, playlistIndex + 1)}/{playlist.length}
+                </button>
+              )}
+            </div>
+            <VideoDescription
+              meta={videoMeta.meta}
+              status={videoMeta.status}
+              title={title || 'Local video'}
+              duration={duration}
+              onSeek={seconds => {
+                seekTo(seconds);
+                void videoRef.current?.play().catch(() => {});
+              }}
+              onSave={videoMeta.saveDescription}
+              extra={<>
+                {rows.length > 0 && <span>{rows.length} transcript lines</span>}
+                {chapters.length > 0 && <span>{chapters.length} chapters</span>}
+              </>}
+            />
           </section>
         </div>
       </main>

@@ -177,6 +177,10 @@ sequenceDiagram
 
 ONNX Runtime files are copied to `build/ort/` by the build script, which is why the manifest CSP allows `'wasm-unsafe-eval'`.
 
+### Playlists and description
+
+`player.html?playlist=<id>` (or choosing a playlist on the landing page) makes the saved playlist drive the queue: its local entries, in order. Entries not opened yet reopen through their saved file handle (`queryPermission`, then `requestPermission` on a click); autoplay-next without a click falls back to asking the user to click. The queue drawer can save the current queue as a playlist. Under the video, a YouTube-style description card can be written per lecture; timestamps in it seek the video.
+
 ### Re-opening local lectures
 
 [file-handles.ts](../src/platform/local/file-handles.ts) stores the `FileSystemFileHandle` per lecture id in a separate IndexedDB. Library "Resume" calls `openLocalPlayerTab(id, t)`, which focuses an existing player tab for that id (seeking it), or opens `player.html?video=<id>&t=<s>`. The player asks for read permission on the saved handle; if denied, the user picks the file again.

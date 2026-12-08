@@ -66,7 +66,7 @@ export async function captureLocalFrame(tabId: number, videoId: string): Promise
   return result?.image && Number.isFinite(result.start) ? result : null;
 }
 
-export async function openLocalPlayerTab(videoId?: string, start?: number): Promise<void> {
+export async function openLocalPlayerTab(videoId?: string, start?: number, playlistId?: string): Promise<void> {
   const api = (globalThis as {
     chrome?: {
       runtime?: {getURL?: (path: string) => string};
@@ -84,6 +84,7 @@ export async function openLocalPlayerTab(videoId?: string, start?: number): Prom
   const params = new URLSearchParams();
   if (videoId && localLectureId(videoId)) params.set('video', videoId);
   if (typeof start === 'number' && Number.isFinite(start) && start > 0) params.set('t', String(Math.floor(start)));
+  if (playlistId) params.set('playlist', playlistId);
   const targetUrl = params.toString() ? baseUrl + '?' + params.toString() : baseUrl;
 
   try {
@@ -99,7 +100,13 @@ export async function openLocalPlayerTab(videoId?: string, start?: number): Prom
       : existing[0];
 
     if (matching?.id !== undefined) {
-      if (videoId && typeof start === 'number' && Number.isFinite(start) && start >= 0) {
+      const openPlaylist = (() => {
+        try { return matching.url ? new URL(matching.url).searchParams.get('playlist') : null; } catch { return null; }
+      })();
+      if (playlistId && openPlaylist !== playlistId) {
+        // A reload would lose the opened file, so only re-target the tab when it shows another playlist.
+        await api.tabs.update?.(matching.id, {url: targetUrl, active: true});
+      } else if (videoId && typeof start === 'number' && Number.isFinite(start) && start >= 0) {
         const sought = await seekLocalLecture(matching.id, videoId, start).catch(() => false);
         await api.tabs.update?.(matching.id, sought ? {active: true} : {url: targetUrl, active: true});
       } else {

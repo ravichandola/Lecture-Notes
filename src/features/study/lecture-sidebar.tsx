@@ -3,21 +3,45 @@ import { filterAndSortLectures, formatBytes, totalTopics } from '../library/libr
 import { timestamp } from '../../domain/transcript.ts';
 import { StudioIcon } from './studio-art.tsx';
 import type { LectureSummary } from '../../platform/storage/history.ts';
+import type { Playlist, PlaylistEntry } from '../../domain/playlist.ts';
+import type { PlaylistsApi } from '../playlists/use-playlists.ts';
+import { PlaylistIcon, PlaylistPanel, PlaylistShelf } from '../playlists/playlist-ui.tsx';
+import type { WatchedMap } from '../playlists/playlist-ui.tsx';
 
-export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose }: {
+export type SidebarView = 'lectures' | 'playlists';
+
+export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose, view, onChangeView, playlists, activePlaylist, watched, onOpenPlaylist, onClosePlaylist, onPlayEntry }: {
   lectures: LectureSummary[];
   videoId: string;
   onSelect: (id: string) => void;
   onManage: () => void;
   onClose: () => void;
+  view: SidebarView;
+  onChangeView: (view: SidebarView) => void;
+  playlists: PlaylistsApi;
+  activePlaylist: Playlist | null;
+  watched: WatchedMap;
+  onOpenPlaylist: (playlist: Playlist) => void;
+  onClosePlaylist: () => void;
+  onPlayEntry: (entry: PlaylistEntry) => void;
 }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('title');
   const filtered = useMemo(() => filterAndSortLectures(lectures, query, sort), [lectures, query, sort]);
   return <aside id="studio-library" className="studio-library" aria-label="Lecture Library">
-    <div className="studio-library-heading"><h2>Lecture Library <span>{lectures.length}</span></h2>
+    <div className="studio-library-heading"><h2>{view === 'lectures' ? <>Lecture Library <span>{lectures.length}</span></> : <>Playlists <span>{playlists.playlists.length}</span></>}</h2>
       <button type="button" className="studio-library-close" aria-label="Close lecture library" onClick={onClose}><StudioIcon name="close" size={17} /></button>
     </div>
+    <div className="pl-switch" role="tablist" aria-label="Library view">
+      <button id="studio-view-lectures" type="button" role="tab" aria-selected={view === 'lectures'} onClick={() => onChangeView('lectures')}><StudioIcon name="library" size={14} /> Lectures</button>
+      <button id="studio-view-playlists" type="button" role="tab" aria-selected={view === 'playlists'} onClick={() => onChangeView('playlists')}><PlaylistIcon name="playlist" size={14} /> Playlists</button>
+    </div>
+    {view === 'playlists' ? <div className="studio-playlists">
+      {activePlaylist ? <>
+        <button type="button" className="pl-link-button pl-back" onClick={onClosePlaylist}>← All playlists</button>
+        <PlaylistPanel playlist={activePlaylist} currentId={videoId} watched={watched} api={playlists} onPlay={onPlayEntry} />
+      </> : <PlaylistShelf api={playlists} watched={watched} onOpen={onOpenPlaylist} compact />}
+    </div> : <>
     <label className="sr-only" htmlFor="studio-library-search">Search lectures, notes and terms</label>
     <input id="studio-library-search" type="search" value={query} placeholder="Search lectures, notes…" onChange={event => setQuery(event.currentTarget.value)} />
     <div className="studio-library-sort"><span>{filtered.length} {filtered.length === 1 ? 'lecture' : 'lectures'}</span><select aria-label="Sort lectures" value={sort} onChange={event => setSort(event.currentTarget.value)}>
@@ -32,6 +56,7 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose 
       </button>)}
       {!filtered.length && <p className="studio-library-empty">{lectures.length ? 'No matching lectures or notes.' : 'Your saved lectures will appear here.'}{query && <button type="button" onClick={() => setQuery('')}>Clear search</button>}</p>}
     </div>
+    </>}
     <div className="studio-library-footer"><button type="button" onClick={onManage}><StudioIcon name="settings" size={16} /> Manage library</button><span>{formatBytes(lectures.reduce((sum, item) => sum + item.bytes, 0))} stored locally</span></div>
   </aside>;
 }
