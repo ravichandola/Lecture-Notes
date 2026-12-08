@@ -39,17 +39,40 @@ function loadVoices(api: SpeechSynthesis, timeoutMs = 2000): Promise<SpeechSynth
   });
 }
 
-/** Prefers hi-IN, and among those a Google voice (clearer than most system voices). */
-export function pickHindiVoice(voices: readonly Pick<SpeechSynthesisVoice, 'lang' | 'name'>[]) {
-  const hindi = voices.filter(voice => /^hi([-_]|$)/i.test(voice.lang));
-  return hindi.find(voice => /google/i.test(voice.name)) ?? hindi.find(voice => /^hi[-_]IN$/i.test(voice.lang)) ?? hindi[0] ?? null;
+type VoiceLike = Pick<SpeechSynthesisVoice, 'lang' | 'name'> & Partial<Pick<SpeechSynthesisVoice, 'localService'>>;
+
+const isHindi = (voice: VoiceLike) => /^hi([-_]|$)/i.test(voice.lang);
+
+/**
+ * The learner's chosen voice when it is installed; otherwise a Google voice (clearer than most system voices),
+ * then hi-IN, then any Hindi voice.
+ */
+export function pickHindiVoice<T extends VoiceLike>(voices: readonly T[], preferredName = ''): T | null {
+  const hindi = voices.filter(isHindi);
+  return (preferredName ? hindi.find(voice => voice.name === preferredName) : undefined)
+    ?? hindi.find(voice => /google/i.test(voice.name))
+    ?? hindi.find(voice => /^hi[-_]IN$/i.test(voice.lang))
+    ?? hindi[0]
+    ?? null;
 }
 
-export async function createHindiSpeech(): Promise<HindiSpeech> {
+/** A Hindi voice the learner can pick. On-device voices start speaking faster than network (Google) ones. */
+export interface HindiVoiceOption {
+  name: string;
+  onDevice: boolean;
+}
+
+export async function listHindiVoices(): Promise<HindiVoiceOption[]> {
+  const api = speechApi();
+  if (!api) return [];
+  return (await loadVoices(api)).filter(isHindi).map(voice => ({name: voice.name, onDevice: voice.localService}));
+}
+
+export async function createHindiSpeech(preferredName = ''): Promise<HindiSpeech> {
   const api = speechApi();
   if (!api) throw new HindiVoiceUnavailableError('no-speech-api');
   const voices = await loadVoices(api);
-  const voice = pickHindiVoice(voices) as SpeechSynthesisVoice | null;
+  const voice = pickHindiVoice(voices, preferredName);
   if (!voice) throw new HindiVoiceUnavailableError('no-voice');
 
   let current: SpeechSynthesisUtterance | null = null;

@@ -44,13 +44,10 @@ function chromeTranslator(instance: ChromeTranslatorInstance): HindiTranslator {
   return {
     engine: 'chrome',
     async translate(lines, signal) {
-      const out: string[] = [];
-      for (const line of lines) {
-        throwIfAborted(signal);
-        const translated = (await instance.translate(line, {signal})).trim();
-        out.push(translated || line);
-      }
-      return out;
+      throwIfAborted(signal);
+      // One request per line, all in flight together: the batch is ready as soon as its slowest line is.
+      const translated = await Promise.all(lines.map(line => instance.translate(line, {signal})));
+      return translated.map((text, index) => text.trim() || lines[index]);
     },
     destroy: () => instance.destroy(),
   };

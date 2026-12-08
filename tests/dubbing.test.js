@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DUB_DUCK_LEVEL,
   MAX_SPEECH_RATE,
+  MIN_SPEECH_RATE,
   buildDubCues,
+  dubSpeechRate,
+  normalizeDuckLevel,
   dubCueIndexAt,
-  fitSpeechRate,
   nextDubAction,
   packNumberedLines,
   pendingTranslationIndexes,
@@ -46,22 +49,28 @@ test('dubCueIndexAt finds the active cue', () => {
   assert.equal(dubCueIndexAt([], 1), -1);
 });
 
-test('fitSpeechRate follows playback speed and speeds up long lines within a cap', () => {
-  assert.equal(fitSpeechRate('छोटा', 5, 1), 1);
-  assert.equal(fitSpeechRate('छोटा', 5, 1.5), 1.5);
-  assert.ok(fitSpeechRate('अ'.repeat(70), 3, 1) > 1);
-  assert.equal(fitSpeechRate('अ'.repeat(1000), 1, 1), MAX_SPEECH_RATE);
+test('dubSpeechRate stays calm and follows the video speed only within a narrow band', () => {
+  assert.equal(dubSpeechRate(1), 1);
+  assert.equal(dubSpeechRate(1.1), 1.1);
+  assert.equal(dubSpeechRate(2), MAX_SPEECH_RATE);
+  assert.equal(dubSpeechRate(0.5), MIN_SPEECH_RATE);
+  assert.equal(dubSpeechRate(Number.NaN), 1);
 });
 
-test('nextDubAction speaks once, waits for translations, and interrupts overruns', () => {
+test('nextDubAction speaks every line in full and holds the video instead of rushing or cutting', () => {
   const cues = buildDubCues(rows, 20);
   const all = () => true;
-  assert.deepEqual(nextDubAction({cues, time: 0.2, lastStarted: -1, speakingIndex: -1, isTranslated: all}), {type: 'speak', index: 0, interrupt: false});
+  assert.deepEqual(nextDubAction({cues, time: 0.2, lastStarted: -1, speakingIndex: -1, isTranslated: all}), {type: 'speak', index: 0});
   assert.deepEqual(nextDubAction({cues, time: 1, lastStarted: 0, speakingIndex: 0, isTranslated: all}), {type: 'none'});
-  assert.deepEqual(nextDubAction({cues, time: 0.2, lastStarted: -1, speakingIndex: -1, isTranslated: () => false}), {type: 'wait'});
-  assert.deepEqual(nextDubAction({cues, time: 3.5, lastStarted: 0, speakingIndex: 0, isTranslated: all}), {type: 'wait'});
-  assert.deepEqual(nextDubAction({cues, time: 5, lastStarted: 0, speakingIndex: 0, isTranslated: all}), {type: 'speak', index: 1, interrupt: true});
-  assert.deepEqual(nextDubAction({cues, time: 16, lastStarted: 2, speakingIndex: -1, isTranslated: all}), {type: 'none'});
+  // Next line arrives while the previous one is still being spoken: the video waits for the voice.
+  assert.deepEqual(nextDubAction({cues, time: 3.1, lastStarted: 0, speakingIndex: 0, isTranslated: all}), {type: 'hold', reason: 'voice'});
+  assert.deepEqual(nextDubAction({cues, time: 9, lastStarted: 0, speakingIndex: 0, isTranslated: all}), {type: 'hold', reason: 'voice'});
+  // Previous line done: the waiting line starts, however late.
+  assert.deepEqual(nextDubAction({cues, time: 3.1, lastStarted: 0, speakingIndex: -1, isTranslated: all}), {type: 'speak', index: 1});
+  // Line not translated yet: the video waits for the translation.
+  assert.deepEqual(nextDubAction({cues, time: 0.2, lastStarted: -1, speakingIndex: -1, isTranslated: () => false}), {type: 'hold', reason: 'translation'});
+  // Gaps and the end never hold.
+  assert.deepEqual(nextDubAction({cues, time: 16, lastStarted: 2, speakingIndex: 2, isTranslated: all}), {type: 'none'});
 });
 
 test('pendingTranslationIndexes looks ahead from the playhead and skips done lines', () => {
@@ -80,6 +89,13 @@ test('numbered line packing round-trips and rejects mismatched replies', () => {
   assert.equal(unpackNumberedLines('[1] एक', 2), null);
 });
 
+test('normalizeDuckLevel keeps known levels and defaults the rest', () => {
+  assert.equal(normalizeDuckLevel(0), 0);
+  assert.equal(normalizeDuckLevel(0.3), 0.3);
+  assert.equal(normalizeDuckLevel(0.42), DUB_DUCK_LEVEL);
+  assert.equal(normalizeDuckLevel('0.5'), DUB_DUCK_LEVEL);
+});
+
 test('pickHindiVoice prefers a Google hi-IN voice', () => {
   const voices = [
     {lang: 'en-US', name: 'Samantha'},
@@ -90,6 +106,9 @@ test('pickHindiVoice prefers a Google hi-IN voice', () => {
   assert.equal(pickHindiVoice(voices.slice(0, 2))?.name, 'Lekha');
   assert.equal(pickHindiVoice([{lang: 'en-GB', name: 'Daniel'}]), null);
   assert.equal(pickHindiVoice([{lang: 'hif', name: 'Fiji Hindi?'}]), null);
+  assert.equal(pickHindiVoice(voices, 'Lekha')?.name, 'Lekha');
+  assert.equal(pickHindiVoice(voices, 'Removed voice')?.name, 'Google हिन्दी');
+  assert.equal(pickHindiVoice(voices, 'Samantha')?.name, 'Google हिन्दी');
 });
 
 test('createHindiTranslator passes Hindi captions through and reports when no engine exists', async () => {

@@ -1897,6 +1897,12 @@
   transform: translateX(-50%);
 }
 
+.player-osd-pill.is-soft {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+}
+
 .player-shortcuts-overlay {
   position: absolute;
   top: 52px;

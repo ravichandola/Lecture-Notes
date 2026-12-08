@@ -77,34 +77,37 @@ export function dubCueIndexAt(cues: readonly DubCue[], time: number): number {
   return found >= 0 && time < cues[found].end ? found : -1;
 }
 
-/** Roughly how many characters of Hindi a TTS voice says per second at rate 1. */
-export const HINDI_CHARS_PER_SECOND = 14;
-export const MIN_SPEECH_RATE = 0.8;
-export const MAX_SPEECH_RATE = 2;
-
 /**
- * Speech rate that makes `text` fit the time its cue has on screen. Follows the video's playback speed, speeds
- * up (to a cap) when the line is long, and never slows below the video's pace. `remainingSeconds` is video time.
+ * The dub speaks at a calm, natural pace instead of squeezing each line into its time slot (squeezed Hindi is
+ * hard to follow). It follows the video's speed only within this narrow band.
  */
-export function fitSpeechRate(text: string, remainingSeconds: number, playbackRate = 1): number {
+export const MIN_SPEECH_RATE = 0.9;
+export const MAX_SPEECH_RATE = 1.2;
+
+/** Natural speech rate for the dub at the video's playback speed. */
+export function dubSpeechRate(playbackRate = 1): number {
   const videoRate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1;
-  const realSeconds = Math.max(0.5, remainingSeconds) / videoRate;
-  const neededSeconds = text.length / HINDI_CHARS_PER_SECOND;
-  const rate = Math.max(videoRate, neededSeconds / realSeconds);
-  return Math.round(Math.min(MAX_SPEECH_RATE, Math.max(MIN_SPEECH_RATE, rate)) * 100) / 100;
+  return Math.round(Math.min(MAX_SPEECH_RATE, Math.max(MIN_SPEECH_RATE, videoRate)) * 100) / 100;
 }
+
+/** Why the video is held: the voice is still finishing a line, or the next line is not translated yet. */
+export type DubHoldReason = 'voice' | 'translation';
 
 export type DubAction =
   | {type: 'none'}
-  | {type: 'wait'}
-  | {type: 'speak'; index: number; interrupt: boolean};
-
-/** A cue that is still speaking may run into the next one by this much before being cut off. */
-export const DUB_OVERRUN_GRACE_SECONDS = 1.5;
+  | {type: 'hold'; reason: DubHoldReason}
+  | {type: 'speak'; index: number};
 
 /**
- * What the dub should do on a playback tick. A line is started at most once per pass (`lastStarted`). A line that
- * overruns into the next cue gets a short grace period, then is interrupted so the dub never drifts behind.
+ * Longest the video may be held for one line. A safety net for a voice that never reports finishing; a
+ * 180-character line at natural pace takes about 13 s.
+ */
+export const DUB_MAX_HOLD_SECONDS = 20;
+
+/**
+ * What the dub should do on a playback tick, like a dubbed video: every line is spoken in full at a natural
+ * pace, and when a line is longer than its moment the video waits for it instead of the voice rushing or being
+ * cut off. A line is started at most once per pass (`lastStarted`).
  */
 export function nextDubAction({
   cues,
@@ -122,11 +125,9 @@ export function nextDubAction({
 }): DubAction {
   const index = dubCueIndexAt(cues, time);
   if (index < 0 || index === lastStarted) return {type: 'none'};
-  if (!isTranslated(index)) return {type: 'wait'};
-  if (speakingIndex < 0) return {type: 'speak', index, interrupt: false};
-  const late = time - cues[index].start;
-  if (speakingIndex === index - 1 && late < DUB_OVERRUN_GRACE_SECONDS) return {type: 'wait'};
-  return {type: 'speak', index, interrupt: true};
+  if (speakingIndex >= 0) return {type: 'hold', reason: 'voice'};
+  if (!isTranslated(index)) return {type: 'hold', reason: 'translation'};
+  return {type: 'speak', index};
 }
 
 /**
@@ -172,5 +173,14 @@ export function unpackNumberedLines(reply: string, expected: number): string[] |
   return Array.from({length: expected}, (_, index) => found.get(index + 1) ?? '');
 }
 
-/** Original-audio volume multiplier while the dub plays, so the dub stays understandable. */
-export const DUB_DUCK_LEVEL = 0.15;
+/** Original-audio volume multipliers the learner can pick while the dub plays. */
+export const DUB_DUCK_LEVELS = [0, 0.15, 0.3, 0.5] as const;
+export type DubDuckLevel = typeof DUB_DUCK_LEVELS[number];
+export const DUB_DUCK_LEVEL: DubDuckLevel = 0.15;
+
+export function normalizeDuckLevel(value: unknown): DubDuckLevel {
+  return DUB_DUCK_LEVELS.find(level => level === value) ?? DUB_DUCK_LEVEL;
+}
+
+/** How many lines to translate before the dub reports ready, so the first lines never wait. */
+export const DUB_PRELOAD_LINES = 4;

@@ -179,7 +179,7 @@ ONNX Runtime files are copied to `build/ort/` by the build script, which is why 
 
 ### Hindi audio (beta)
 
-Gear menu → **Hindi audio (Beta)** reads the captions aloud in Hindi in time with the video. Full design: [14 Hindi audio](14-lld-hindi-audio.md).
+Gear menu → **Hindi audio (Beta)** reads the captions aloud in Hindi at a natural pace; the video waits for long lines. Full design: [14 Hindi audio](14-lld-hindi-audio.md).
 
 ### Playlists and description
 

@@ -293,8 +293,9 @@ For Anki import, pick the downloaded `.tsv` and use tab-separated fields. The fi
 The local video player can read a lecture aloud in Hindi while it plays. The video needs captions first: load a subtitle file or transcribe it in the player.
 
 1. Open the gear menu in the player and turn on **Hindi audio (Beta)**.
-2. The captions are translated into Hindi a few lines ahead and spoken in time with the video. The original audio is turned down while the voice speaks.
+2. The captions are translated into Hindi a few lines ahead and spoken at a calm, natural pace when each moment arrives. The original audio is turned down while the voice speaks. If a Hindi line is longer than its moment, the video waits for it (a small *Hindi line finishing…* pill shows on the video) and carries on by itself; press **Play** to skip the rest of that line.
 3. Pause or seek and the voice stops; play again and the current line is read from its start. The player's volume, mute and speed apply to the voice.
+4. Under the switch, **Hindi voice** picks the voice (on-device voices start each line sooner than online ones) and **Original audio while dubbing** sets how loud the lecture stays: muted, 15 %, 30 % or 50 %.
 
 It needs two things:
 

@@ -18,7 +18,7 @@ NoteStream turns a lecture video into study material **while you watch it**.
 | Lecture Library (search, sort, bulk export, delete) | Study Studio | No |
 | Export to PDF, HTML, Markdown, Notion ZIP, Anki TSV | Panel + Studio | No |
 | Local video player with subtitles upload or in-browser transcription | `player.html` | Optional |
-| Hindi audio (beta): captions translated and read aloud in Hindi in time with the video | `player.html` | Translator or Gemini |
+| Hindi audio (beta): captions translated and read aloud in Hindi at a natural pace; the video waits for long lines | `player.html` | Translator or Gemini |
 | Themes, ambient animations, celebrations, XP/streaks | All pages | No |
 
 Two AI engines are supported and chosen automatically:
