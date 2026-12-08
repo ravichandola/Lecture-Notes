@@ -36,6 +36,7 @@ import {TodayStrip} from './today-strip.tsx';
 import type {QuestTarget} from './quest-target.ts';
 import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {isNewCard} from '../../domain/global-review.ts';
+import {GlobalReview, ReviewSettingsFields, useGlobalReviewSummary} from './global-review.tsx';
 import {noteReviewed} from '../../platform/storage/review-day.ts';
 import {quizKey} from '../../domain/gamification/index.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
@@ -197,6 +198,9 @@ function StudyApp() {
   const [sidebarView, setSidebarView] = useState<SidebarView>(() => initialParams.get('playlist') || savedWorkspace.sidebarView === 'playlists' ? 'playlists' : 'lectures');
   const [activePlaylistId, setActivePlaylistId] = useState(() => initialParams.get('playlist') || (typeof savedWorkspace.playlistId === 'string' ? savedWorkspace.playlistId : ''));
   const playlists = usePlaylists({ autoSync: true });
+  const [reviewMode, setReviewMode] = useState(() => initialParams.get('mode') === 'review');
+  const [reviewVersion, setReviewVersion] = useState(0);
+  const reviewSummary = useGlobalReviewSummary(reviewVersion);
 
   const askAbortRef = useRef<AbortController | null>(null);
   const practiceAbortRef = useRef<AbortController | null>(null);
@@ -219,11 +223,13 @@ function StudyApp() {
     url.searchParams.set('tab', activeTab);
     if (activePlaylistId) url.searchParams.set('playlist', activePlaylistId);
     else url.searchParams.delete('playlist');
+    if (reviewMode) url.searchParams.set('mode', 'review');
+    else url.searchParams.delete('mode');
     history.replaceState(null, '', url);
     if (videoId) lecturePreferences.current[videoId] = { language, tab: activeTab };
     try { localStorage.setItem('notestream-study-workspace', JSON.stringify({ videoId, language, tab: activeTab, libraryOpen, sidebarView, playlistId: activePlaylistId, lectures: lecturePreferences.current })); }
     catch { /* Storage may be unavailable. The URL still preserves this workspace. */ }
-  }, [loading, loadError, videoId, language, activeTab, libraryOpen, sidebarView, activePlaylistId]);
+  }, [loading, loadError, videoId, language, activeTab, libraryOpen, sidebarView, activePlaylistId, reviewMode]);
 
   const loadKey = useCallback(async () => {
     try {
@@ -413,6 +419,7 @@ function StudyApp() {
 
   async function selectLecture(nextId: string, tab?: StudyTab, lang?: string) {
     if (window.innerWidth <= 760) setLibraryOpen(false);
+    setReviewMode(false);
     const saved = asRecord(lecturePreferences.current[nextId]);
     const nextTab = tab || TABS.find(item => item.id === saved?.tab)?.id;
     if (nextTab) setActiveTab(nextTab);
@@ -422,6 +429,11 @@ function StudyApp() {
 
   /** A Today quest shortcut: open the lecture where the work is, then the tab where it is done. */
   function openQuest(target: QuestTarget) {
+    if (target.review) {
+      openReview();
+      return;
+    }
+    setReviewMode(false);
     if (target.videoId && target.videoId !== videoId) {
       void selectLecture(target.videoId, target.tab, target.language);
       return;
@@ -511,12 +523,21 @@ function StudyApp() {
     return listId && isYouTubeVideoId(videoId) ? youtubeWatchUrl(videoId, listId, start) : videoLink(videoId, start);
   }
 
-  async function jumpToVideo(start: number) {
-    if (localLectureId(videoId)) {
-      await openLocalPlayerTab(videoId, start);
+  function openReview() {
+    if (window.innerWidth <= 760) setLibraryOpen(false);
+    setReviewMode(true);
+  }
+
+  function jumpToVideo(start: number) {
+    return jumpToLecture(videoId, start);
+  }
+
+  async function jumpToLecture(id: string, start: number) {
+    if (localLectureId(id)) {
+      await openLocalPlayerTab(id, start);
       return;
     }
-    const url = videoLink(videoId, start);
+    const url = videoLink(id, start);
     const tabs = extensionApi()?.tabs;
     if (tabs?.create) await tabs.create({ url });
     else window.open(url, '_blank', 'noopener');
@@ -829,6 +850,10 @@ function StudyApp() {
           title={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}>
           <StudioIcon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
+        <button type="button" id="studio-review-button" className="export-button" aria-pressed={reviewMode} onClick={() => reviewMode ? setReviewMode(false) : openReview()}
+          title={reviewSummary?.count ? `${reviewSummary.count} cards due across your lectures` : 'Review all lectures'}>
+          <StudioIcon name="cards" size={18} /> <span className="studio-review-label">Review all</span>{!!reviewSummary?.count && <span className="study-tab-badge" data-review-count="">{reviewSummary.count}</span>}
+        </button>
         <button type="button" className="export-button" aria-expanded={libraryOpen} aria-controls="studio-library" onClick={() => setLibraryOpen(value => !value)}><StudioIcon name="library" size={18} /> Library</button>
         <button type="button" className="icon-button" aria-label="Study Studio settings" title="Study Studio settings" onClick={() => settingsRef.current?.showModal()}><StudioIcon name="settings" /></button>
       </div>
@@ -885,6 +910,7 @@ function StudyApp() {
           </button>
         </div>
       )}
+      <ReviewSettingsFields onSaved={() => setReviewVersion(value => value + 1)} />
       <div className="studio-appearance"><div><strong>Appearance</strong><p>Choose a comfortable light, sepia or dark workspace.</p></div><button type="button" onClick={toggleTheme}>{theme === 'dark' ? 'Dark' : theme === 'sepia' ? 'Sepia' : 'Light'} <StudioIcon name={theme === 'dark' ? 'moon' : 'sun'} size={16} /></button></div>
     </dialog>
 
@@ -894,16 +920,19 @@ function StudyApp() {
     </dialog>
 
     <div className={libraryOpen ? 'studio-shell' : 'studio-shell is-library-collapsed'}>
-      {libraryOpen && <LectureSidebar lectures={lectures} videoId={videoId} onSelect={id => void selectLecture(id)} onManage={() => setManagerOpen(true)} onClose={() => setLibraryOpen(false)}
+      {libraryOpen && <LectureSidebar lectures={lectures} videoId={reviewMode ? '' : videoId} onSelect={id => void selectLecture(id)} onManage={() => setManagerOpen(true)} onClose={() => setLibraryOpen(false)}
         view={sidebarView} onChangeView={setSidebarView} playlists={playlists} activePlaylist={activePlaylist} watched={watched}
-        onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)} />}
+        onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)}
+        review={lectures.length ? { count: reviewSummary?.count ?? 0, lectures: reviewSummary?.lectures ?? 0, minutes: reviewSummary?.minutes ?? 0, active: reviewMode, onOpen: openReview } : undefined} />}
       <main className="library-main studio-main">
       {loadError && <div className="studio-load-error" role="alert"><p>{loadError}</p><button type="button" onClick={() => void loadLecturesAndActive(videoId, language)}>Try again</button></div>}
       {loading ? <div className="empty"><h3>Loading study workspace…</h3></div> : !lectures.length ? <div className="empty">
         <span className="empty-mark" aria-hidden="true"><i /><i /></span>
         <h3>No saved lectures yet</h3>
         <p>Open a YouTube or Udemy lecture and launch NoteStream in the side panel first. You can already import a YouTube playlist from <strong>Library → Playlists</strong>.</p>
-      </div> : <>
+      </div> : reviewMode ? <GlobalReview version={reviewVersion} onExit={() => setReviewMode(false)}
+        onJump={(id, start) => jumpToLecture(id, start)}
+        onOpenLecture={(id, lang) => void selectLecture(id, 'flashcards', lang)} /> : <>
         <section className="study-context-bar" aria-label="Lecture and language selector">
           <div className="study-select-group study-select-lecture">
             <h2 className="studio-lecture-title">{lectures.find(item => item.videoId === videoId)?.title || videoId}</h2>

@@ -10,7 +10,7 @@ import type { WatchedMap } from '../playlists/playlist-ui.tsx';
 
 export type SidebarView = 'lectures' | 'playlists';
 
-export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose, view, onChangeView, playlists, activePlaylist, watched, onOpenPlaylist, onClosePlaylist, onPlayEntry }: {
+export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose, view, onChangeView, playlists, activePlaylist, watched, onOpenPlaylist, onClosePlaylist, onPlayEntry, review }: {
   lectures: LectureSummary[];
   videoId: string;
   onSelect: (id: string) => void;
@@ -24,6 +24,8 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose,
   onOpenPlaylist: (playlist: Playlist) => void;
   onClosePlaylist: () => void;
   onPlayEntry: (entry: PlaylistEntry) => void;
+  /** Today's global review, listed above the lectures. */
+  review?: { count: number; lectures: number; minutes: number; active: boolean; onOpen: () => void };
 }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('title');
@@ -48,6 +50,11 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose,
       <option value="title">Title A–Z</option><option value="notes">Most notes</option><option value="watched">Furthest watched</option><option value="size">Largest size</option>
     </select></div>
     <div className="studio-library-list">
+      {review && <button type="button" id="studio-review-row" className="studio-review-row" aria-current={review.active ? 'true' : undefined} onClick={review.onOpen}>
+        <span className="studio-library-item-icon"><StudioIcon name="cards" size={18} /></span><span className="studio-library-item-copy"><strong>Today’s review</strong>
+          <small>{review.count ? `${review.count} ${review.count === 1 ? 'card' : 'cards'} · ${review.lectures} ${review.lectures === 1 ? 'lecture' : 'lectures'} · ~${review.minutes} min` : 'All caught up'}</small>
+        </span>
+      </button>}
       {filtered.map(({ lecture, totalMatches, matches }) => <button key={lecture.videoId} type="button" className="studio-library-item" aria-current={lecture.videoId === videoId ? 'true' : undefined} onClick={() => onSelect(lecture.videoId)}>
         <span className="studio-library-item-icon"><StudioIcon name="library" size={18} /></span><span className="studio-library-item-copy"><strong>{lecture.title || lecture.videoId}</strong>
           <small>{totalTopics(lecture)} topics · {lecture.watchedThrough ? `${timestamp(lecture.watchedThrough)} watched` : 'Ready to study'}</small>

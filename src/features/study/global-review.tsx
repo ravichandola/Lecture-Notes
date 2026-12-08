@@ -1,0 +1,275 @@
+/**
+ * Review all: one flashcard session across every lecture and language, plus the settings that size it and the
+ * due-count summary for the header. See docs/plans/global-review-and-reminders.md §3.
+ */
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {DAILY_CAP_OPTIONS, NEW_PER_DAY_OPTIONS, isNewCard} from '../../domain/global-review.ts';
+import type {ReviewSettings} from '../../domain/global-review.ts';
+import {LANGUAGES, isSupportedLanguage} from '../../domain/languages.ts';
+import type {Revision, WeakTopic} from '../../domain/lecture.ts';
+import type {CardSchedule, Rating} from '../../domain/review-schedule.ts';
+import {
+  HISTORY_CHANNEL, changeRevision, isOwnHistoryChange, readFrameNear, readLectureParts, readRevision, scanReviewSources,
+} from '../../platform/storage/history.ts';
+import {loadReviewDay, loadReviewSettings, noteReviewed, saveReviewSettings} from '../../platform/storage/review-day.ts';
+import {recordStudy} from '../../ui/fx/xp-store.ts';
+import {TimeLink} from '../notes/note-content.tsx';
+import {FlashcardCard} from './flashcards.tsx';
+import {loadGlobalDeck} from './global-deck.ts';
+import type {GlobalDeck, GlobalFlashcard} from './global-deck.ts';
+import {applyRating, cardKey, deferCard, dropLecture, lectureKey, sessionStats, startSession, syncLecture} from './review-session.ts';
+import type {ReviewSession} from './review-session.ts';
+import {isRetryDue, listWeakTopics, localMidnight, newlyResolvedTopics, rateRevision} from './revision.ts';
+import type {Flashcard} from './revision.ts';
+import {StudioIcon} from './studio-art.tsx';
+
+type Summary = Pick<GlobalDeck, 'lectures' | 'minutes'> & {count: number};
+
+async function loadToday() {
+  const [settings, day] = await Promise.all([loadReviewSettings(), loadReviewDay()]);
+  return loadGlobalDeck(settings, day.newIntroduced);
+}
+
+const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
+const languageLabel = (language: string) => isSupportedLanguage(language) ? LANGUAGES[language].label : language;
+
+/**
+ * Today's global review size for the header and sidebar. Recomputed when `version` changes, when any page saves
+ * study data (debounced), and when the window regains focus.
+ */
+export function useGlobalReviewSummary(version: number): Summary | null {
+  const [summary, setSummary] = useState<Summary | null>(null);
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = () => void loadToday()
+      .then(deck => { if (live) setSummary({count: deck.cards.length, lectures: deck.lectures, minutes: deck.minutes}); })
+      .catch(() => {});
+    const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 800); };
+    run();
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(HISTORY_CHANNEL) : null;
+    if (channel) channel.onmessage = schedule;
+    window.addEventListener('focus', schedule);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      channel?.close();
+      window.removeEventListener('focus', schedule);
+    };
+  }, [version]);
+  return summary;
+}
+
+/** Daily review size, shown in Studio settings. Saves on change and then calls `onSaved`. */
+export function ReviewSettingsFields({onSaved}: {onSaved: () => void}) {
+  const [settings, setSettings] = useState<ReviewSettings | null>(null);
+  useEffect(() => { void loadReviewSettings().then(setSettings); }, []);
+  if (!settings) return null;
+  async function update(patch: Partial<ReviewSettings>) {
+    const next = {...settings!, ...patch};
+    setSettings(next);
+    await saveReviewSettings(next);
+    onSaved();
+  }
+  return <div className="studio-appearance" data-review-settings="">
+    <div>
+      <strong>Daily review</strong>
+      <p>How much Review all asks of you each day, across every lecture.</p>
+    </div>
+    <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+      <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm">Reviews
+        <select id="review-daily-cap" value={settings.dailyCap ?? 'none'}
+          onChange={event => void update({dailyCap: event.currentTarget.value === 'none' ? null : Number(event.currentTarget.value)})}>
+          {DAILY_CAP_OPTIONS.map(option => <option key={String(option)} value={option ?? 'none'}>{option ?? 'No limit'}</option>)}
+        </select>
+      </label>
+      <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm">New cards
+        <select id="review-new-per-day" value={settings.newPerDay}
+          onChange={event => void update({newPerDay: Number(event.currentTarget.value)})}>
+          {NEW_PER_DAY_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}
+        </select>
+      </label>
+      <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm">
+        <input id="review-interleave" type="checkbox" checked={settings.interleave}
+          onChange={event => void update({interleave: event.currentTarget.checked})} /> Mix lectures
+      </label>
+    </div>
+  </div>;
+}
+
+interface FinishedSummary {
+  weak: {videoId: string; language: string; title: string; topic: WeakTopic}[];
+  tomorrow: number | null;
+}
+
+export function GlobalReview({version, onExit, onJump, onOpenLecture}: {
+  version: number;
+  onExit: () => void;
+  onJump: (videoId: string, start: number) => void | Promise<void>;
+  onOpenLecture: (videoId: string, language: string) => void;
+}) {
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [session, setSession] = useState<ReviewSession>(() => startSession([]));
+  const [planned, setPlanned] = useState<Summary>({count: 0, lectures: 0, minutes: 0});
+  const [pending, setPending] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [finished, setFinished] = useState<FinishedSummary | null>(null);
+  const [reload, setReload] = useState(0);
+  const saving = useRef(false);
+  const workspace = useRef<HTMLDivElement>(null);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const revisions = useRef(new Map<string, Revision>());
+  const titles = useRef(new Map<string, string>());
+
+  useEffect(() => {
+    let live = true;
+    setStatus('loading');
+    setFinished(null);
+    setNotice('');
+    void loadToday().then(deck => {
+      if (!live) return;
+      for (const card of deck.cards) titles.current.set(card.videoId, card.lectureTitle);
+      revisions.current.clear();
+      setSession(startSession(deck.cards));
+      setPlanned({count: deck.cards.length, lectures: deck.lectures, minutes: deck.minutes});
+      setStatus('ready');
+    }).catch(() => { if (live) setStatus('error'); });
+    return () => { live = false; };
+  }, [version, reload]);
+
+  // Ratings saved in another tab: drop or refresh the affected cards.
+  useEffect(() => {
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(HISTORY_CHANNEL) : null;
+    if (!channel) return;
+    channel.onmessage = ({data}) => {
+      if (isOwnHistoryChange(data) || typeof data?.videoId !== 'string') return;
+      const videoId: string = data.videoId;
+      if (data.type === 'deleted') { setSession(current => dropLecture(current, videoId)); return; }
+      if (data.type !== 'revision-updated') return;
+      const languages = new Set(sessionRef.current.queue.filter(card => card.videoId === videoId).map(card => card.language));
+      for (const language of languages) {
+        void readLectureParts(videoId, language).then(parts => {
+          const revision = readRevision(parts.find(part => part.part === 'revision:' + language)?.value);
+          setSession(current => syncLecture(current, videoId, language, revision));
+        }).catch(() => {});
+      }
+    };
+    return () => channel.close();
+  }, []);
+
+  const card = session.queue[0];
+
+  // When the queue empties after some ratings: weak topics left in the lectures studied, and tomorrow's load.
+  useEffect(() => {
+    if (status !== 'ready' || card || !session.done || finished) return;
+    const weak = session.touched.flatMap(key => {
+      const revision = revisions.current.get(key);
+      const [videoId, language] = key.split('|');
+      return revision ? listWeakTopics(revision).slice(0, 3).map(topic => ({videoId, language, title: titles.current.get(videoId) || videoId, topic})) : [];
+    }).slice(0, 6);
+    setFinished({weak, tomorrow: null});
+    void scanReviewSources(localMidnight(Date.now(), 1) + 1)
+      .then(sources => setFinished(current => current && {...current, tomorrow: sources.reduce((sum, item) => sum + item.reviewedDue, 0)}))
+      .catch(() => {});
+  }, [status, card, session, finished]);
+
+  async function rate(rated: GlobalFlashcard, rating: Rating) {
+    if (saving.current) return;
+    saving.current = true;
+    setPending(true);
+    setNotice('');
+    try {
+      let prior: CardSchedule | undefined;
+      let accepted = false;
+      let resolved: ReturnType<typeof newlyResolvedTopics> = [];
+      const revision = await changeRevision(rated.videoId, rated.language, current => {
+        const next = rateRevision(current, rated, rating);
+        prior = current.cards[rated.id];
+        accepted = next !== current;
+        resolved = accepted ? newlyResolvedTopics(current.weakTopics, next.weakTopics) : [];
+        return next;
+      });
+      revisions.current.set(lectureKey(rated.videoId, rated.language), revision);
+      if (accepted) {
+        const previous = prior as CardSchedule | undefined;
+        void noteReviewed(isNewCard({sourceType: rated.sourceType, state: previous}));
+        void recordStudy({type: 'card', cardId: rated.videoId + ':' + rated.id, rating,
+          previous: previous ? {intervalDays: previous.intervalDays, reps: previous.reps, lastReviewedAt: previous.lastReviewedAt} : null});
+        for (const {topicKey, missedAt} of resolved)
+          void recordStudy({type: 'weak-resolved', videoId: rated.videoId, language: rated.language, topicKey, missedAt});
+      } else {
+        setNotice('Skipped a card that was already reviewed elsewhere or reached its lecture’s daily limit.');
+      }
+      setSession(current => applyRating(current, rated, rating, revision, accepted));
+      setAttempt(value => value + 1);
+      workspace.current?.focus();
+    } catch {
+      setNotice('Could not save this review. Try again.');
+    } finally {
+      saving.current = false;
+      setPending(false);
+    }
+  }
+
+  const loadFrame = useCallback((item: Flashcard) => readFrameNear(item.videoId ?? '', item.start), []);
+  const total = session.done + session.queue.length;
+  const stats = sessionStats(session);
+
+  return <section className="global-review" aria-labelledby="global-review-title">
+    <div className="tw:mb-3 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+      <div>
+        <h2 id="global-review-title" className="tw:m-0">Today’s review</h2>
+        <p className="tw:m-0 tw:text-sm tw:text-muted" data-review-plan="">
+          {status === 'ready' && planned.count
+            ? `${plural(planned.count, 'card')} from ${plural(planned.lectures, 'lecture')} · about ${planned.minutes} min`
+            : 'Every lecture’s due cards in one session.'}
+        </p>
+      </div>
+      <button type="button" onClick={onExit}>Back to lecture</button>
+    </div>
+
+    {status === 'ready' && total > 0 && <div className="tw:mb-3 tw:h-1.5 tw:overflow-hidden tw:rounded-full tw:bg-line" role="progressbar"
+      aria-label="Review progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={session.done}>
+      <div className="tw:h-full tw:bg-accent" style={{width: (total ? session.done / total * 100 : 0) + '%'}} />
+    </div>}
+    {notice && <p role="status">{notice}</p>}
+
+    {status === 'loading' ? <div className="empty"><h3>Building today’s review…</h3></div>
+      : status === 'error' ? <div className="studio-load-error" role="alert"><p>Could not build today’s review.</p>
+        <button type="button" onClick={() => setReload(value => value + 1)}>Try again</button></div>
+      : <div className="flashcards-workspace" ref={workspace} tabIndex={-1}>
+        {card ? <>
+          <p>{session.done} reviewed · {plural(session.queue.length, 'card')} left · 1–4 to rate after checking</p>
+          <FlashcardCard key={cardKey(card) + ':' + attempt} card={card} videoId={card.videoId}
+            canRate retry={isRetryDue(card.state, Date.now())} pending={pending}
+            counter={(session.done + 1) + ' / ' + total}
+            context={<span className="flashcard-lecture tw:font-semibold" data-lecture={card.videoId}
+              title={card.lectureTitle}>{card.lectureTitle} · {languageLabel(card.language)}</span>}
+            onRate={rating => void rate(card, rating)}
+            onDeferRetry={() => { setSession(current => deferCard(current, card)); setAttempt(value => value + 1); }}
+            onJump={start => onJump(card.videoId, start)}
+            loadFrame={loadFrame} />
+        </> : <div className="flashcards-caught-up" data-review-done="">
+          {session.done > 0 ? <>
+            <p role="status"><strong>Session complete.</strong> {plural(session.done, 'review')} saved
+              {stats.missed > 0 && ` · Missed ${stats.missed} · Recalled on retry ${stats.recalled} · To review tomorrow ${stats.tomorrow}`}</p>
+            {finished?.tomorrow != null && <p>{finished.tomorrow
+              ? `Tomorrow: about ${plural(finished.tomorrow, 'card')} due.` : 'Nothing is scheduled for tomorrow yet.'}</p>}
+            {!!finished?.weak.length && <section className="weak-topics" aria-label="Weak topics in today’s lectures">
+              <h4>Weak topics to revisit</h4>
+              <ul>{finished.weak.map(item => <li key={item.videoId + item.language + item.topic.key}>
+                <div className="weak-topic-info"><strong>{item.topic.topic}</strong><small>{item.title} · {languageLabel(item.language)}</small></div>
+                <div className="weak-topic-actions">
+                  <TimeLink videoId={item.videoId} start={item.topic.start} onJump={start => onJump(item.videoId, start)} />
+                  <button type="button" onClick={() => onOpenLecture(item.videoId, item.language)}>Open flashcards</button>
+                </div>
+              </li>)}</ul>
+            </section>}
+          </> : <p>All caught up! No cards are due across your lectures right now.</p>}
+          <button type="button" onClick={onExit}><StudioIcon name="library" size={15} /> Back to lecture</button>
+        </div>}
+      </div>}
+  </section>;
+}

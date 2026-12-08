@@ -58,8 +58,11 @@ test('quest words and shortcuts', () => {
   assert.equal(questText(quest('review-due', 12)), 'Review 12 due cards');
   assert.equal(questText(quest('new-cards', 1)), 'Learn 1 new card');
   const pointers = {mostDue: {videoId: 'a', language: 'hindi', count: 4}, mostWeak: null};
-  assert.deepEqual(questTarget(quest('review-due', 4), pointers), {tab: 'flashcards', videoId: 'a', language: 'hindi'});
+  assert.deepEqual(questTarget(quest('review-due', 4), pointers), {tab: 'flashcards', review: true}, 'reviews happen across all lectures');
+  assert.deepEqual(questTarget(quest('new-cards', 5), pointers), {tab: 'flashcards', review: true});
   assert.deepEqual(questTarget(quest('resolve-weak'), pointers), {tab: 'flashcards'});
+  assert.deepEqual(questTarget(quest('resolve-weak'), {mostDue: null, mostWeak: {videoId: 'w', language: 'english', count: 2}}),
+    {tab: 'flashcards', videoId: 'w', language: 'english'});
   assert.deepEqual(questTarget(quest('quiz'), pointers), {tab: 'quiz'});
   assert.deepEqual(questTarget(quest('watch'), pointers), {tab: 'notes'});
 });

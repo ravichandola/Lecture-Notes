@@ -1,8 +1,9 @@
 import {useEffect, useRef, useState} from 'react';
+import type {ReactNode} from 'react';
 import {FormattedText, TimeLink} from '../notes/note-content.tsx';
 import {DAILY_LIMIT, canRateCard, dailyDeck, formatIntervalLabel, isRetryDue, localMidnight, reviewedToday} from './revision.ts';
 
-import type {WeakTopic} from '../../domain/lecture.ts';
+import type {Screenshot, WeakTopic} from '../../domain/lecture.ts';
 import type {CardSchedule, Rating} from '../../domain/review-schedule.ts';
 import type {TimeLinkProps} from '../notes/note-content.tsx';
 import type {Flashcard} from './revision.ts';
@@ -24,7 +25,7 @@ type DeckFilter = 'due' | 'weak' | 'all';
 
 const CARD_LABELS = {term: 'Term', concept: 'Concept', diagram: 'Diagram step', 'quiz-miss': 'Quiz review', quiz: 'Quiz', interview: 'Interview'};
 
-const RATINGS: {id: Rating; label: string; tone: string}[] = [
+export const RATINGS: {id: Rating; label: string; tone: string}[] = [
   {id: 'again', label: 'Again', tone: 'danger-ghost'},
   {id: 'hard', label: 'Hard', tone: ''},
   {id: 'good', label: 'Good', tone: 'primary'},
@@ -41,6 +42,179 @@ export function useReviewClock() {
   return Date.now();
 }
 
+export interface FlashcardCardProps {
+  card: Flashcard;
+  /** Fallback video for the timestamp when the card has none. */
+  videoId: string;
+  canRate: boolean;
+  retry: boolean;
+  pending: boolean;
+  /** Shown at the end of the meta row, for example "3 / 12". */
+  counter?: string;
+  /** Shown first in the meta row, for example the lecture a global card comes from. */
+  context?: ReactNode;
+  /** Message when the card cannot be rated, for example "Daily limit reached." */
+  lockedMessage?: string;
+  onRate: (rating: Rating) => void;
+  /** Offers "Next card" while answering (browse mode). */
+  onNext?: () => void;
+  /** Offers "Next card" when the card cannot be rated. */
+  onNextLocked?: () => void;
+  /** Offers "Review tomorrow" on a retry. */
+  onDeferRetry?: () => void;
+  onJump?: TimeLinkProps['onJump'];
+  /** Loads a nearby screenshot when the card has none, once its answer is shown. */
+  loadFrame?: (card: Flashcard) => Promise<Screenshot | undefined>;
+}
+
+/**
+ * One flashcard: the prompt, a typed or multiple-choice attempt, the answer and the rating buttons, with the
+ * Space and 1–4 shortcuts. Attempt state lives here, so give it a new `key` to start a fresh attempt.
+ */
+export function FlashcardCard({
+  card, videoId, canRate, retry, pending, counter, context, lockedMessage, onRate, onNext, onNextLocked, onDeferRetry, onJump, loadFrame,
+}: FlashcardCardProps) {
+  const [revealed, setRevealed] = useState<{forgot: boolean} | null>(null);
+  const [choice, setChoice] = useState<number | undefined>(undefined);
+  const [response, setResponse] = useState('');
+  const [loadedFrame, setLoadedFrame] = useState<Screenshot | undefined>(undefined);
+  const root = useRef<HTMLDivElement>(null);
+  const answerRef = useRef<HTMLDivElement>(null);
+  const answerVisible = revealed !== null;
+  const multipleChoice = Boolean(card.options?.length);
+  const readyToCheck = multipleChoice ? choice !== undefined : Boolean(response.trim());
+  const incorrectChoice = multipleChoice && choice !== undefined && choice !== card.correctIndex;
+  const retryOnly = answerVisible && (revealed?.forgot || incorrectChoice);
+  const frame = card.frame ?? loadedFrame;
+  const cardVideo = card.videoId || videoId;
+
+  useEffect(() => {
+    if (answerVisible) answerRef.current?.focus();
+  }, [answerVisible]);
+
+  useEffect(() => {
+    if (!answerVisible || card.frame || !loadFrame) return;
+    let live = true;
+    void loadFrame(card).then(found => { if (live) setLoadedFrame(found); }).catch(() => {});
+    return () => { live = false; };
+  }, [answerVisible, card, loadFrame]);
+
+  function revealAnswer(forgot = false) {
+    if (answerVisible || (!forgot && !readyToCheck)) return;
+    setRevealed({forgot});
+  }
+
+  function rate(rating: Rating) {
+    if (!answerVisible || !canRate || pending || (retryOnly && rating !== 'again')) return;
+    onRate(rating);
+  }
+
+  useEffect(() => {
+    function keydown(event: KeyboardEvent) {
+      const el = event.target;
+      if (!(el instanceof Element)) return;
+      const workspace = root.current?.closest('.flashcards-workspace');
+      if (pending || event.repeat || event.defaultPrevented || event.isComposing ||
+          event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+          el.closest?.('input,select,textarea,[contenteditable]:not([contenteditable="false"]),dialog,[aria-modal="true"]') ||
+          (el !== document.body && !workspace?.contains(el))) return;
+      if (event.key === ' ' && readyToCheck && !answerVisible && !el.closest?.('button,a')) {
+        event.preventDefault();
+        revealAnswer();
+      } else if (answerVisible && canRate && /^[1-4]$/.test(event.key)) {
+        event.preventDefault();
+        rate(RATINGS[Number(event.key) - 1].id);
+      }
+    }
+    window.addEventListener('keydown', keydown);
+    return () => window.removeEventListener('keydown', keydown);
+  });
+
+  return <div className="flashcard" ref={root}>
+    <div className="flashcard-meta">
+      {context}
+      <span className="flashcard-source" data-source={card.sourceType}>
+        {CARD_LABELS[card.sourceType]}
+      </span>
+      {retry && <span>Retry</span>}
+      {card.weak && <span className="flashcard-weak-pill">Weak topic</span>}
+      {counter && <span className="flashcard-counter">{counter}</span>}
+      <TimeLink videoId={cardVideo} start={card.start} onJump={onJump} />
+    </div>
+
+    <div className="flashcard-front">
+      <p><FormattedText text={card.front} /></p>
+      {(card.chapter || card.topic) && <small className="flashcard-context">
+        {[card.chapter, card.topic].filter(Boolean).join(' · ')}
+      </small>}
+    </div>
+
+    {multipleChoice && <ol className="flashcard-options" type="A">
+      {(card.options ?? []).map((option, index) => <li key={index}>
+        <button type="button" aria-pressed={choice === index}
+          disabled={answerVisible} onClick={() => setChoice(index)}>
+          <FormattedText text={option} />
+        </button>
+      </li>)}
+    </ol>}
+
+    {answerVisible ? <div className="flashcard-back">
+      {!revealed?.forgot && !multipleChoice && <div className="flashcard-attempt">
+        <strong>Your answer</strong>
+        <p>{response.trim()}</p>
+      </div>}
+      <div className="flashcard-answer" ref={answerRef} tabIndex={-1}>
+        <span className="callout-badge">{multipleChoice ? 'Correct answer' : 'Reference answer'}</span>
+        <p><FormattedText text={card.back} /></p>
+        {card.explanation && <p className="flashcard-explanation"><FormattedText text={card.explanation} /></p>}
+        {!revealed?.forgot && multipleChoice && <p>{incorrectChoice ? 'Your choice was incorrect.' : 'You chose correctly.'}</p>}
+        {card.yourAnswer && <p className="flashcard-missed">
+          Your choice in the original quiz <span><FormattedText text={card.yourAnswer} /></span>
+        </p>}
+        {card.hint && card.sourceType === 'term' && <p className="flashcard-hint">
+          Example: <FormattedText text={card.hint} />
+        </p>}
+      </div>
+      {frame && <figure className="flashcard-reference">
+        <img src={frame.image} alt="Saved lecture frame for this explanation" />
+        <figcaption>Lecture screenshot <TimeLink videoId={cardVideo}
+          start={frame.start} onJump={onJump} /></figcaption>
+      </figure>}
+      {canRate ? <div className="flashcard-ratings" role="group" aria-label="Rate recall difficulty">
+        {(retryOnly ? RATINGS.slice(0, 1) : RATINGS).map(rating => <button key={rating.id} type="button" className={retryOnly ? 'primary' : rating.tone}
+          disabled={pending} onClick={() => rate(rating.id)}>
+          <span>{rating.label}</span>
+          <small>{rating.id === 'again' ? 'Retry today' : formatIntervalLabel(card.state, rating.id)}</small>
+        </button>)}
+      </div> : <p>{lockedMessage} {onNextLocked && <button onClick={onNextLocked}>Next card</button>}</p>}
+    </div> : <form className="flashcard-recall" onSubmit={event => {
+      event.preventDefault();
+      revealAnswer();
+    }}>
+      {!multipleChoice && <label className="flashcard-draft">
+        Your answer
+        <textarea rows={3} value={response} placeholder="Write what you remember…"
+          onChange={event => setResponse(event.target.value)}
+          onKeyDown={event => {
+            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              revealAnswer();
+            }
+          }} />
+      </label>}
+      <div className="flashcard-reveal">
+        <button type="submit" className="primary" disabled={!readyToCheck || pending}>Check my answer</button>
+        <button type="button" disabled={pending} onClick={() => revealAnswer(true)}>
+          {canRate ? 'I don’t remember' : 'Read answer'}
+        </button>
+        {onNext &&
+          <button type="button" disabled={pending} onClick={onNext}>Next card</button>}
+      </div>
+    </form>}
+    {retry && onDeferRetry && <button type="button" disabled={pending} onClick={onDeferRetry}>Review tomorrow</button>}
+  </div>;
+}
+
 export function FlashcardsDeck({
   cards = [],
   states,
@@ -53,17 +227,14 @@ export function FlashcardsDeck({
   onJump,
 }: DeckProps) {
   const [filter, setFilter] = useState<DeckFilter>('due');
-  const [revealed, setRevealed] = useState<{id: string; forgot: boolean} | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [choice, setChoice] = useState<{id: string; index: number} | null>(null);
-  const [draft, setDraft] = useState<{id: string; text: string} | null>(null);
   const [outcomes, setOutcomes] = useState<Record<string, 'pending' | 'recalled'>>({});
   const [deferred, setDeferred] = useState<Record<string, number>>({});
   const saving = useRef(false);
   const workspace = useRef<HTMLDivElement>(null);
-  const answerRef = useRef<HTMLDivElement>(null);
   const now = useReviewClock();
   const count = reviewedToday(states, now);
   const dueCards = dailyDeck(cards, count, now).filter(card => deferred[card.id] !== localMidnight(now));
@@ -72,30 +243,12 @@ export function FlashcardsDeck({
   const activeCard = deck.find(card => card.id === selectedId) ?? deck[0];
   const cursor = deck.indexOf(activeCard);
   const retry = isRetryDue(activeCard?.state, now);
-  const canRate = activeCard && canRateCard(activeCard, count, now);
+  const canRate = Boolean(activeCard && canRateCard(activeCard, count, now));
   const retryOutcomes = Object.values(outcomes);
   const recalled = retryOutcomes.filter(outcome => outcome === 'recalled').length;
-  const answerVisible = Boolean(activeCard && revealed?.id === activeCard.id);
-  const multipleChoice = Boolean(activeCard?.options?.length);
-  const selectedOption = choice?.id === activeCard?.id ? choice?.index : undefined;
-  const response = draft?.id === activeCard?.id ? draft?.text ?? '' : '';
-  const readyToCheck = multipleChoice ? selectedOption !== undefined : Boolean(response.trim());
-  const incorrectChoice = multipleChoice && selectedOption !== undefined && selectedOption !== activeCard.correctIndex;
-  const retryOnly = answerVisible && (revealed?.forgot || incorrectChoice);
-
-  useEffect(() => {
-    if (answerVisible) answerRef.current?.focus();
-  }, [answerVisible]);
-
-  function revealAnswer(forgot = false) {
-    if (!activeCard || answerVisible || (!forgot && !readyToCheck)) return;
-    setRevealed({id: activeCard.id, forgot});
-  }
 
   function resetAttempt() {
-    setRevealed(null);
-    setChoice(null);
-    setDraft(null);
+    setAttempt(value => value + 1);
   }
 
   function selectFilter(next: DeckFilter) {
@@ -110,7 +263,7 @@ export function FlashcardsDeck({
   }
 
   async function handleRate(rating: Rating) {
-    if (!activeCard || !answerVisible || !canRate || saving.current || (retryOnly && rating !== 'again')) return;
+    if (!activeCard || saving.current) return;
     saving.current = true;
     setPending(true);
     setError('');
@@ -140,26 +293,6 @@ export function FlashcardsDeck({
     advance();
     workspace.current?.focus();
   }
-
-  useEffect(() => {
-    function keydown(event: KeyboardEvent) {
-      const el = event.target;
-      if (!(el instanceof Element)) return;
-      if (!activeCard || pending || event.repeat || event.defaultPrevented || event.isComposing ||
-          event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
-          el.closest?.('input,select,textarea,[contenteditable]:not([contenteditable="false"]),dialog,[aria-modal="true"]') ||
-          (el !== document.body && !workspace.current?.contains(el))) return;
-      if (event.key === ' ' && readyToCheck && !answerVisible && !el.closest?.('button,a')) {
-        event.preventDefault();
-        revealAnswer();
-      } else if (answerVisible && canRate && /^[1-4]$/.test(event.key)) {
-        event.preventDefault();
-        void handleRate(RATINGS[Number(event.key) - 1].id);
-      }
-    }
-    window.addEventListener('keydown', keydown);
-    return () => window.removeEventListener('keydown', keydown);
-  });
 
   if (!cards.length && !weakTopics.length) {
     return <div className="flashcards-empty">
@@ -191,88 +324,15 @@ export function FlashcardsDeck({
       </button>
     </div>
 
-    {activeCard ? <div key={activeCard.id} className="flashcard">
-      <div className="flashcard-meta">
-        <span className="flashcard-source" data-source={activeCard.sourceType}>
-          {CARD_LABELS[activeCard.sourceType]}
-        </span>
-        {retry && <span>Retry</span>}
-        {activeCard.weak && <span className="flashcard-weak-pill">Weak topic</span>}
-        <span className="flashcard-counter">{Math.min(cursor + 1, deck.length)} / {deck.length}</span>
-        <TimeLink videoId={activeCard.videoId || videoId} start={activeCard.start} onJump={onJump} />
-      </div>
-
-      <div className="flashcard-front">
-        <p><FormattedText text={activeCard.front} /></p>
-        {(activeCard.chapter || activeCard.topic) && <small className="flashcard-context">
-          {[activeCard.chapter, activeCard.topic].filter(Boolean).join(' · ')}
-        </small>}
-      </div>
-
-      {multipleChoice && <ol className="flashcard-options" type="A">
-        {(activeCard.options ?? []).map((option, index) => <li key={index}>
-          <button type="button" aria-pressed={selectedOption === index}
-            disabled={answerVisible} onClick={() => setChoice({id: activeCard.id, index})}>
-            <FormattedText text={option} />
-          </button>
-        </li>)}
-      </ol>}
-
-      {answerVisible ? <div className="flashcard-back">
-        {!revealed?.forgot && !multipleChoice && <div className="flashcard-attempt">
-          <strong>Your answer</strong>
-          <p>{response.trim()}</p>
-        </div>}
-        <div className="flashcard-answer" ref={answerRef} tabIndex={-1}>
-          <span className="callout-badge">{multipleChoice ? 'Correct answer' : 'Reference answer'}</span>
-          <p><FormattedText text={activeCard.back} /></p>
-          {activeCard.explanation && <p className="flashcard-explanation"><FormattedText text={activeCard.explanation} /></p>}
-          {!revealed?.forgot && multipleChoice && <p>{incorrectChoice ? 'Your choice was incorrect.' : 'You chose correctly.'}</p>}
-          {activeCard.yourAnswer && <p className="flashcard-missed">
-            Your choice in the original quiz <span><FormattedText text={activeCard.yourAnswer} /></span>
-          </p>}
-          {activeCard.hint && activeCard.sourceType === 'term' && <p className="flashcard-hint">
-            Example: <FormattedText text={activeCard.hint} />
-          </p>}
-        </div>
-        {activeCard.frame && <figure className="flashcard-reference">
-          <img src={activeCard.frame.image} alt="Saved lecture frame for this explanation" />
-          <figcaption>Lecture screenshot <TimeLink videoId={activeCard.videoId || videoId}
-            start={activeCard.frame.start} onJump={onJump} /></figcaption>
-        </figure>}
-        {canRate ? <div className="flashcard-ratings" role="group" aria-label="Rate recall difficulty">
-          {(retryOnly ? RATINGS.slice(0, 1) : RATINGS).map(rating => <button key={rating.id} type="button" className={retryOnly ? 'primary' : rating.tone}
-            disabled={pending} onClick={() => handleRate(rating.id)}>
-            <span>{rating.label}</span>
-            <small>{rating.id === 'again' ? 'Retry today' : formatIntervalLabel(activeCard.state, rating.id)}</small>
-          </button>)}
-        </div> : <p>{count >= DAILY_LIMIT ? "Daily limit reached." : "Reviewed today."} {deck.length > 1 && <button onClick={advance}>Next card</button>}</p>}
-      </div> : <form className="flashcard-recall" onSubmit={event => {
-        event.preventDefault();
-        revealAnswer();
-      }}>
-        {!multipleChoice && <label className="flashcard-draft">
-          Your answer
-          <textarea rows={3} value={response} placeholder="Write what you remember…"
-            onChange={event => setDraft({id: activeCard.id, text: event.target.value})}
-            onKeyDown={event => {
-              if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                revealAnswer();
-              }
-            }} />
-        </label>}
-        <div className="flashcard-reveal">
-          <button type="submit" className="primary" disabled={!readyToCheck || pending}>Check my answer</button>
-          <button type="button" disabled={pending} onClick={() => revealAnswer(true)}>
-            {canRate ? 'I don’t remember' : 'Read answer'}
-          </button>
-          {filter === 'all' && deck.length > 1 &&
-            <button type="button" disabled={pending} onClick={advance}>Next card</button>}
-        </div>
-      </form>}
-      {retry && filter === 'due' && <button type="button" disabled={pending} onClick={deferRetry}>Review tomorrow</button>}
-    </div> : <div className="flashcards-caught-up">
+    {activeCard ? <FlashcardCard key={activeCard.id + ':' + attempt} card={activeCard} videoId={videoId}
+      canRate={canRate} retry={retry} pending={pending}
+      counter={Math.min(cursor + 1, deck.length) + ' / ' + deck.length}
+      lockedMessage={count >= DAILY_LIMIT ? 'Daily limit reached.' : 'Reviewed today.'}
+      onRate={rating => void handleRate(rating)}
+      onNext={filter === 'all' && deck.length > 1 ? advance : undefined}
+      onNextLocked={deck.length > 1 ? advance : undefined}
+      onDeferRetry={filter === 'due' ? deferRetry : undefined}
+      onJump={onJump} /> : <div className="flashcards-caught-up">
       {filter === 'due' && retryOutcomes.length > 0 && <p role="status">
         Missed this session {retryOutcomes.length} · Recalled on retry {recalled} · To review tomorrow {retryOutcomes.length - recalled}
       </p>}

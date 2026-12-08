@@ -1,6 +1,6 @@
 # Plan: Global review queue + review reminders
 
-Status: **Phase A done** (data layer, no UI yet) · Date: 2026-12-08 · Defaults in §8.1 confirmed by the owner
+Status: **Phases A–B done** (Review all shipped; reminders not started) · Date: 2026-12-08 · Defaults in §8.1 confirmed by the owner
 
 Goal: turn flashcard review from "open each lecture and review it" into **one daily session across every lecture**, and bring the learner back to it every day.
 
@@ -132,8 +132,8 @@ It is written by one helper, `noteReviewed(card)`, called from **both** `handleR
 | **Today strip** | The `review-due` and `review-any` quests open the global review instead of `mostDue` (`questTarget` gains `{mode: 'review'}`). |
 | **New component** `src/features/study/global-review.tsx` | Progress (`12 / 35 · ~6 min`), and the card with a **lecture chip** (title + language) above the front. The timestamp opens the source lecture at that time. |
 | **Refactor** [flashcards.tsx](../../src/features/study/flashcards.tsx) | Extract `FlashcardCard` (front, options, recall form, answer, ratings, shortcuts) out of `FlashcardsDeck`. Both decks use it. No visible change to the per-lecture deck. |
-| **Review settings** (Study Studio → ⋯) | Daily review cap 30 / **60** / 100 / No cap; new cards per day 0 / 5 / **10** / 20; interleave lectures on/off. Stored as `notestreamReview` in `chrome.storage.local`, normalized defensively the way sound settings are. |
-| **Side panel header** (optional) | A small "14 due" chip linking to the review. |
+| **Review settings** (Studio settings → Daily review) | Daily review cap 30 / **60** / 100 / No cap; new cards per day 0 / 5 / **10** / 20; interleave lectures on/off. Stored as `notestreamReview` in `chrome.storage.local`, normalized defensively the way sound settings are. |
+| **Side panel header** (optional, not built) | A small "14 due" chip linking to the review. |
 
 ### 3.6 Performance
 

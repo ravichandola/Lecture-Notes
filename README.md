@@ -182,6 +182,18 @@ The daily limit is **20 distinct rated cards per lecture and language**. It rese
 
 **Weak topics** accumulate quiz misses and **Again** ratings. Choose the timestamp to revisit the explanation. A topic can resolve after its known missed cards are recalled with **Good** or **Easy**. **Mastered** resolves it manually. Later misses can reopen it. Quiz misses are archived by lecture and language, so replacing a quiz keeps those cards available.
 
+### Review all lectures
+
+**Review all** in the Study Studio header, or **Today’s review** at the top of the Library sidebar, opens one session with the due cards from every saved lecture and language. The count on the button is the number of cards waiting today.
+
+- Retries and quiz misses come first, then weak topics, then the cards that have waited longest. New cards are mixed in, one after every four reviews, in the order they were taught.
+- Cards from different lectures alternate when possible. Each card shows its lecture and language.
+- **Again** brings the card back after two others. **Review tomorrow** on a retry moves it out of today’s session.
+- Each rating is saved to that lecture, so its own Flashcards tab, weak topics, XP and quests stay in step. A card rated in another tab leaves the session.
+- **Studio settings → Daily review** sets the most reviews per day (30, 60, 100 or no limit; default 60), new cards per day (0, 5, 10 or 20; default 10) and **Mix lectures**. The per-lecture limit of 20 still applies.
+
+The Today strip’s review and new-card quests open this session.
+
 | Shortcut | Action |
 | --- | --- |
 | **Ctrl+Enter** or **Cmd+Enter** in the answer field | Check a typed answer. |
