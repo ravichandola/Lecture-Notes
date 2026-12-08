@@ -3,7 +3,7 @@ import {timestamp} from '../../domain/transcript.ts';
 import {PLAYBACK_SPEEDS} from './player-helpers.ts';
 import type {LoopRange} from './player-helpers.ts';
 
-type MenuView = 'main' | 'speed' | 'captions' | 'ab';
+type MenuView = 'main' | 'speed' | 'captions' | 'ab' | 'dub-voice' | 'dub-duck';
 type CaptionSize = 'small' | 'medium' | 'large';
 
 export interface PlayerSettingsMenuProps {
@@ -20,7 +20,29 @@ export interface PlayerSettingsMenuProps {
   onToggleAmbientGlow: (next: boolean) => void;
   autoPlayNext: boolean;
   onToggleAutoPlayNext: (next: boolean) => void;
+  hindiAudio: HindiAudioMenuState;
+  onToggleHindiAudio: () => void;
+  onSelectHindiVoice: (name: string) => void;
+  onSelectDubDuck: (level: number) => void;
   onClose: () => void;
+}
+
+/** What the menu shows for the Hindi audio (beta) row; the player owns the feature itself. */
+export interface HindiAudioMenuState {
+  phase: 'off' | 'starting' | 'on' | 'error';
+  /** Why the video is waiting for the dub ('' when it is not). */
+  holdReason: 'voice' | 'translation' | '';
+  message: string;
+  hasCaptions: boolean;
+  /** Installed Hindi voices; on-device ones start speaking sooner. */
+  voices: readonly {name: string; onDevice: boolean}[];
+  /** The learner's pick; '' means automatic. */
+  voiceName: string;
+  /** The voice speaking now ('' when off). */
+  activeVoice: string;
+  /** Original-audio level while the dub plays (0–1). */
+  duckLevel: number;
+  duckLevels: readonly number[];
 }
 
 const CAPTION_SIZES: readonly {value: CaptionSize; label: string}[] = [
@@ -53,7 +75,7 @@ function CheckIcon() {
   );
 }
 
-function MenuGlyph({kind}: {kind: 'speed' | 'ab' | 'captions' | 'loop' | 'glow' | 'autoplay'}) {
+function MenuGlyph({kind}: {kind: 'speed' | 'ab' | 'captions' | 'loop' | 'glow' | 'autoplay' | 'dub'}) {
   const props = {width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true as const};
   switch (kind) {
     case 'speed':
@@ -97,7 +119,23 @@ function MenuGlyph({kind}: {kind: 'speed' | 'ab' | 'captions' | 'loop' | 'glow' 
           <path d="M10 8.8v6.4l5.4-3.2-5.4-3.2z" fill="currentColor" />
         </svg>
       );
+    case 'dub':
+      return (
+        <svg {...props}>
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+          <path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+        </svg>
+      );
   }
+}
+
+const percent = (level: number) => Math.round(level * 100) + '%';
+
+function hindiAudioNote({phase, holdReason, message, hasCaptions}: HindiAudioMenuState) {
+  if (phase === 'off') return hasCaptions ? 'Reads the captions aloud in Hindi at a natural pace; the video waits for long lines.' : 'Needs captions: load subtitles or transcribe first.';
+  if (phase === 'on' && holdReason === 'translation') return 'Translating the next lines…';
+  if (phase === 'on' && holdReason === 'voice') return 'The video waits while the Hindi line finishes.';
+  return message;
 }
 
 function SwitchRow({
@@ -107,7 +145,7 @@ function SwitchRow({
   disabled = false,
   onToggle,
 }: {
-  kind: 'ab' | 'loop' | 'glow' | 'autoplay';
+  kind: 'ab' | 'loop' | 'glow' | 'autoplay' | 'dub';
   label: string;
   checked: boolean;
   disabled?: boolean;
@@ -147,6 +185,10 @@ export function PlayerSettingsMenu({
   onToggleAmbientGlow,
   autoPlayNext,
   onToggleAutoPlayNext,
+  hindiAudio,
+  onToggleHindiAudio,
+  onSelectHindiVoice,
+  onSelectDubDuck,
   onClose,
 }: PlayerSettingsMenuProps) {
   const [view, setView] = useState<MenuView>('main');
@@ -232,6 +274,105 @@ export function PlayerSettingsMenu({
             checked={autoPlayNext}
             onToggle={() => onToggleAutoPlayNext(!autoPlayNext)}
           />
+
+          <div className="player-gear-divider" role="separator" />
+          <SwitchRow
+            kind="dub"
+            label="Hindi audio (Beta)"
+            checked={hindiAudio.phase === 'on' || hindiAudio.phase === 'starting'}
+            disabled={!hindiAudio.hasCaptions && hindiAudio.phase === 'off'}
+            onToggle={onToggleHindiAudio}
+          />
+          <p
+            className={hindiAudio.phase === 'error' ? 'player-gear-note is-error' : 'player-gear-note'}
+            role="status"
+            aria-live="polite"
+          >
+            {hindiAudioNote(hindiAudio)}
+          </p>
+          {hindiAudio.hasCaptions && (
+            <>
+              <button type="button" className="player-gear-row" onClick={() => setView('dub-voice')}>
+                <span className="player-gear-row-lead">
+                  <MenuGlyph kind="dub" />
+                  <span>Hindi voice</span>
+                </span>
+                <span className="player-gear-row-meta">
+                  <span>{hindiAudio.activeVoice || hindiAudio.voiceName || 'Auto'}</span>
+                  <ChevronRightIcon />
+                </span>
+              </button>
+              <button type="button" className="player-gear-row" onClick={() => setView('dub-duck')}>
+                <span className="player-gear-row-lead">
+                  <MenuGlyph kind="dub" />
+                  <span>Original audio while dubbing</span>
+                </span>
+                <span className="player-gear-row-meta">
+                  <span>{percent(hindiAudio.duckLevel)}</span>
+                  <ChevronRightIcon />
+                </span>
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {view === 'dub-voice' && (
+        <div className="player-gear-sub">
+          <button type="button" className="player-gear-subhead" onClick={() => setView('main')}>
+            <ChevronLeftIcon />
+            <span>Hindi voice</span>
+          </button>
+          <div className="player-gear-divider" role="separator" />
+          <div className="player-gear-options">
+            {[{name: '', onDevice: false}, ...hindiAudio.voices].map(voice => {
+              const active = hindiAudio.voiceName === voice.name;
+              return (
+                <button
+                  key={voice.name || 'auto'}
+                  type="button"
+                  className={active ? 'player-gear-option is-active' : 'player-gear-option'}
+                  onClick={() => {
+                    onSelectHindiVoice(voice.name);
+                    setView('main');
+                  }}
+                >
+                  <span className="player-gear-check">{active ? <CheckIcon /> : null}</span>
+                  <span>{voice.name ? voice.name + (voice.onDevice ? ' · faster, on-device' : ' · online') : 'Auto (best available)'}</span>
+                </button>
+              );
+            })}
+          </div>
+          {!hindiAudio.voices.length && <p className="player-gear-note">No Hindi voice is installed on this system.</p>}
+        </div>
+      )}
+
+      {view === 'dub-duck' && (
+        <div className="player-gear-sub">
+          <button type="button" className="player-gear-subhead" onClick={() => setView('main')}>
+            <ChevronLeftIcon />
+            <span>Original audio while dubbing</span>
+          </button>
+          <div className="player-gear-divider" role="separator" />
+          <div className="player-gear-options">
+            {hindiAudio.duckLevels.map(level => {
+              const active = hindiAudio.duckLevel === level;
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  className={active ? 'player-gear-option is-active' : 'player-gear-option'}
+                  onClick={() => {
+                    onSelectDubDuck(level);
+                    setView('main');
+                  }}
+                >
+                  <span className="player-gear-check">{active ? <CheckIcon /> : null}</span>
+                  <span>{level === 0 ? 'Muted' : percent(level)}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

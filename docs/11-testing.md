@@ -42,6 +42,7 @@ Node ≥ 22.18 runs the `.ts` sources directly via type stripping — this is wh
 | `player-ui.test.js` | Local player helpers |
 | `stress-20-lectures.test.js` | Cross-lecture export at scale |
 | `theme-*.test.js`, `seasonal-calendar.test.js` | Skins, scenes schema, FX engine budget, moments, seasonal rotation |
+| `dubbing.test.js` | Hindi audio ([14](14-lld-hindi-audio.md#148-testing)): caption-to-line merging, active line lookup, natural speech rate, speak/hold decisions, translation look-ahead, numbered batch packing, Hindi voice choice, translator passthrough and unavailable error |
 | `audio.test.js` | Audio layer ([13](13-lld-audio.md#1310-testing)): cue limits and distinct shapes in every pack, mixer gain and switches, pack override, settings normalization and legacy keys, import boundaries of `src/audio/` |
 | `global-review.test.js`, `review-session.test.js` | Review all: scan, load plan, per-lecture limit inside the global deck, daily cap and new-card quota, 4:1 mix, interleaving, day log; session retries, stale-state refresh, cards rated in another tab |
 | `reminders.test.js` | Badge text and refresher coalescing; reminder settings and log normalization; next reminder across both DST changes (runs with `TZ=Europe/London`); every `decideReminder` skip rule, fatigue, streak saver, snooze; copy in three languages; `runReminder` with a fake environment |

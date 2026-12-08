@@ -676,6 +676,21 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
+.player-gear-note {
+  margin: 0 10px 6px 34px;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.player-gear-note:empty {
+  display: none;
+}
+
+.player-gear-note.is-error {
+  color: #fca5a5;
+}
+
 .player-switch {
   position: relative;
   display: inline-flex;
@@ -1880,6 +1895,12 @@
   font-weight: 600;
   pointer-events: none;
   transform: translateX(-50%);
+}
+
+.player-osd-pill.is-soft {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .player-shortcuts-overlay {

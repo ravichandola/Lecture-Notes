@@ -17,6 +17,8 @@ interface VideoStageProps {
   trackUrl: string;
   title: string;
   activeChapterTitle?: string;
+  /** A lasting status shown where the OSD appears (e.g. the Hindi dub holding the video). */
+  statusPill?: string;
   currentTime: number;
   duration: number;
   bufferedEnd: number;
@@ -58,6 +60,7 @@ export function VideoStage({
   trackUrl,
   title,
   activeChapterTitle,
+  statusPill = '',
   currentTime,
   duration,
   bufferedEnd,
@@ -418,6 +421,7 @@ export function VideoStage({
     )}
 
     {osdText && <div className="player-osd-pill" role="status">{osdText}</div>}
+    {!osdText && statusPill && <div className="player-osd-pill is-soft" role="status">{statusPill}</div>}
 
     {shortcutsOpen && (
       <div id="player-shortcuts-modal" className="player-shortcuts-overlay" role="dialog" aria-label="Keyboard shortcuts"

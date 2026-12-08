@@ -36,6 +36,9 @@ import type {TimelineMarker} from './scrubber.tsx';
 import {PlayerSidebar} from './player-sidebar.tsx';
 import type {SidebarTab} from './player-sidebar.tsx';
 import {VideoStage} from './video-stage.tsx';
+import {useHindiDub} from './use-hindi-dub.ts';
+import {DUB_DUCK_LEVEL, DUB_DUCK_LEVELS, normalizeDuckLevel} from '../../domain/dubbing.ts';
+import type {DubDuckLevel} from '../../domain/dubbing.ts';
 import {PLAYBACK_SPEEDS, activeCueIndex, clampTime, shouldLoopAb, sortFilesNaturally} from './player-helpers.ts';
 import {usePlaylists, useVideoMeta} from '../playlists/use-playlists.ts';
 import {PlaylistPanel, PlaylistShelf, SaveToPlaylist, VideoDescription} from '../playlists/playlist-ui.tsx';
@@ -65,11 +68,14 @@ function readPlayerPrefs() {
       captionSize: raw.captionSize === 'small' ? 'small' as const : raw.captionSize === 'large' ? 'large' as const : 'medium' as const,
       ambientGlow: raw.ambientGlow !== false,
       autoPlayNext: raw.autoPlayNext !== false,
+      dubVoice: typeof raw.dubVoice === 'string' ? raw.dubVoice.slice(0, 200) : '',
+      dubDuck: normalizeDuckLevel(raw.dubDuck),
     };
   } catch {
     return {
       volume: 1, muted: false, playbackRate: 1, theaterMode: false,
       captionsEnabled: true, captionSize: 'medium' as const, ambientGlow: true, autoPlayNext: true,
+      dubVoice: '', dubDuck: DUB_DUCK_LEVEL,
     };
   }
 }
@@ -188,6 +194,8 @@ function LocalPlayerApp() {
   const [captionSize, setCaptionSize] = useState<'small' | 'medium' | 'large'>(initialPrefs.current.captionSize);
   const [ambientGlow, setAmbientGlow] = useState(initialPrefs.current.ambientGlow);
   const [autoPlayNext, setAutoPlayNext] = useState(initialPrefs.current.autoPlayNext);
+  const [dubVoice, setDubVoice] = useState(initialPrefs.current.dubVoice);
+  const [dubDuck, setDubDuck] = useState<DubDuckLevel>(initialPrefs.current.dubDuck);
   const [loopVideo, setLoopVideo] = useState(false);
   const [loopAb, setLoopAb] = useState<LoopRange>({enabled: false, start: null, end: null});
   const [gearOpen, setGearOpen] = useState(false);
@@ -261,6 +269,14 @@ function LocalPlayerApp() {
     chapters,
     fullTrack: rows.length > 0,
   };
+
+  const hindiDub = useHindiDub({
+    videoRef, videoUrl, rows, duration, volume, muted, voiceName: dubVoice, duckLevel: dubDuck,
+  });
+  // While the Hindi dub speaks, the lecture's own audio is ducked under it.
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.volume = volume * hindiDub.duckFactor;
+  }, [volume, hindiDub.duckFactor, videoUrl]);
 
   useEffect(() => {
     if (!gearOpen) return;
@@ -378,12 +394,12 @@ function LocalPlayerApp() {
   useEffect(() => {
     try {
       localStorage.setItem(PLAYER_PREFS_KEY, JSON.stringify({
-        volume, muted, playbackRate, theaterMode, captionsEnabled, captionSize, ambientGlow, autoPlayNext,
+        volume, muted, playbackRate, theaterMode, captionsEnabled, captionSize, ambientGlow, autoPlayNext, dubVoice, dubDuck,
       }));
     } catch {
       // Ignore storage errors.
     }
-  }, [volume, muted, playbackRate, theaterMode, captionsEnabled, captionSize, ambientGlow, autoPlayNext]);
+  }, [volume, muted, playbackRate, theaterMode, captionsEnabled, captionSize, ambientGlow, autoPlayNext, dubVoice, dubDuck]);
 
   useEffect(() => {
     let active = true;
@@ -860,7 +876,7 @@ function LocalPlayerApp() {
     setVolume(nextVolume);
     setMuted(nextMuted);
     if (videoRef.current) {
-      videoRef.current.volume = nextVolume;
+      videoRef.current.volume = nextVolume * hindiDub.duckFactor;
       videoRef.current.muted = nextMuted;
     }
   }
@@ -1503,6 +1519,7 @@ function LocalPlayerApp() {
             trackUrl={trackUrl}
             title={title}
             activeChapterTitle={chapters.length ? chapterAt(chapters, currentTime)?.title : undefined}
+            statusPill={hindiDub.holdReason === 'voice' ? 'Hindi line finishing…' : hindiDub.holdReason === 'translation' ? 'Translating to Hindi…' : ''}
             currentTime={currentTime}
             duration={duration}
             bufferedEnd={bufferedEnd}
@@ -1542,7 +1559,7 @@ function LocalPlayerApp() {
             onLoadedMetadata={event => {
               const video = event.currentTarget;
               video.playbackRate = playbackRate;
-              video.volume = volume;
+              video.volume = volume * hindiDub.duckFactor;
               video.muted = muted;
               setPaused(video.paused);
               const rawDuration = video.duration;
@@ -1758,6 +1775,20 @@ function LocalPlayerApp() {
                     onToggleAmbientGlow={setAmbientGlow}
                     autoPlayNext={autoPlayNext}
                     onToggleAutoPlayNext={setAutoPlayNext}
+                    hindiAudio={{
+                      phase: hindiDub.phase,
+                      holdReason: hindiDub.holdReason,
+                      message: hindiDub.message,
+                      hasCaptions: rows.length > 0,
+                      voices: hindiDub.voices,
+                      voiceName: dubVoice,
+                      activeVoice: hindiDub.activeVoice,
+                      duckLevel: dubDuck,
+                      duckLevels: DUB_DUCK_LEVELS,
+                    }}
+                    onToggleHindiAudio={hindiDub.toggle}
+                    onSelectHindiVoice={setDubVoice}
+                    onSelectDubDuck={level => setDubDuck(normalizeDuckLevel(level))}
                     onClose={() => {
                       setGearOpen(false);
                       gearWrapRef.current?.querySelector<HTMLButtonElement>('#player-settings-btn')?.focus();
