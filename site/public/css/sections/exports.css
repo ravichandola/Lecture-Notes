@@ -1,0 +1,6 @@
+.exports { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+.export { padding: 26px 20px; border-radius: 20px; background: #fff; border: 1px solid var(--line); text-align: center; transition: transform .4s var(--ease), box-shadow .4s; }
+.export:hover { transform: translateY(-6px) rotate(-1deg); box-shadow: var(--shadow); }
+.export .file { width: 56px; height: 68px; margin: 0 auto 16px; border-radius: 8px 18px 8px 8px; display: grid; place-items: end center; padding-bottom: 10px; font: 800 12px 'Outfit', sans-serif; color: #fff; }
+.export b { display: block; font-size: 16px; }
+.export span { font-size: 13px; color: var(--muted); }

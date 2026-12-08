@@ -1,0 +1,12 @@
+{
+  "name": "notestream-site",
+  "private": true,
+  "type": "module",
+  "description": "Showcase website for NoteStream. Static files in public/, deployed to Vercel.",
+  "scripts": {
+    "dev": "python3 -m http.server 4173 --directory public",
+    "capture": "node scripts/capture.mjs",
+    "deploy": "npx vercel@latest deploy --prod",
+    "deploy:preview": "npx vercel@latest deploy"
+  }
+}

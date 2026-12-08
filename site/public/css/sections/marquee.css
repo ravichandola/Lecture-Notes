@@ -1,0 +1,5 @@
+.marquee { background: var(--night-2); color: rgba(255, 255, 255, .6); padding: 18px 0; overflow: hidden; border-top: 1px solid rgba(255, 255, 255, .06); }
+.marquee-track { display: flex; gap: 48px; width: max-content; animation: scroll-x 40s linear infinite; }
+.marquee span { white-space: nowrap; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 48px; }
+.marquee span::after { content: '✦'; color: var(--brand-3); }
+@keyframes scroll-x { to { transform: translateX(-50%); } }
