@@ -3,7 +3,7 @@
  * dropped (captions stream in, notes appear, a slide is captured), and the feature grid. Presentation only:
  * the player owns files, drag-and-drop and errors.
  */
-import {useEffect, useState} from 'react';
+import {useStep} from '../../ui/use-step.ts';
 import type {CSSProperties, ReactNode} from 'react';
 import {PlayerIcon} from './player-icons.tsx';
 
@@ -13,20 +13,6 @@ const HEADLINES = [
   ['Any', 'video.', 'Instant', 'flashcards.'],
   ['Watch', 'less.', 'Remember', 'more.'],
 ] as const;
-
-const motionOff = () => typeof matchMedia === 'function'
-  && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.reducedMotion === 'true');
-
-/** A value that steps 0…count-1 every `ms`, held at the last step when motion is off. */
-function useStep(count: number, ms: number) {
-  const [step, setStep] = useState(() => motionOff() ? count - 1 : 0);
-  useEffect(() => {
-    if (motionOff()) return;
-    const timer = setInterval(() => setStep(value => (value + 1) % count), ms);
-    return () => clearInterval(timer);
-  }, [count, ms]);
-  return step;
-}
 
 /**
  * The headline, one word at a time; the last two words carry the accent gradient. Every phrase sits in the

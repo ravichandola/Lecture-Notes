@@ -1,4 +1,5 @@
 import {ThemeGallery} from '../../ui/theme-gallery.tsx';
+import {HeroHeadline, HeroTicker} from './panel-hero.tsx';
 import {ThemeCycleButton} from '../../ui/theme-cycle-button.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -485,7 +486,8 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
         {lecture.duration > 0 && <span id="duration">/ {timestamp(lecture.duration)}</span>}
       </div>}
     </div>
-    <h2 id="title">{lecture?.title || (sessionId ? 'Loading lecture…' : 'Turn any lecture into notes you’ll actually use')}</h2>
+    {sessionId ? <h2 id="title">{lecture?.title || 'Loading lecture…'}</h2> : <HeroHeadline />}
+    {!sessionId && !requiresExtension && <HeroTicker />}
     {lecture && <div id="playback" className="playback">
       <progress id="progress" aria-label="Lecture playback position" max={lecture.duration || 1}
         value={lecture.time} hidden={!lecture.duration} />
