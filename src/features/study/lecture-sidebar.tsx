@@ -48,8 +48,10 @@ function progressOf(lecture: LectureSummary) {
 
 const ICON_BUTTON = 'tw:grid tw:h-9 tw:w-9 tw:min-h-0 tw:cursor-pointer tw:place-items-center tw:rounded-xl tw:border-0 tw:bg-transparent tw:p-0 tw:text-muted tw:transition tw:hover:bg-surface-subtle tw:hover:text-ink tw:active:scale-90';
 
-export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose, view, onChangeView, playlists, activePlaylist, watched, onOpenPlaylist, onClosePlaylist, onPlayEntry, onPlanExam, review }: {
+export function LectureSidebar({ lectures, openedAt, videoId, onSelect, onManage, onClose, view, onChangeView, playlists, activePlaylist, watched, onOpenPlaylist, onClosePlaylist, onPlayEntry, onPlanExam, review }: {
   lectures: LectureSummary[];
+  /** When each lecture was last opened in the Studio (videoId → ms), for the "Recently opened" sort. */
+  openedAt?: Readonly<Record<string, number>>;
   videoId: string;
   onSelect: (id: string) => void;
   onManage: () => void;
@@ -68,9 +70,9 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose,
   review?: { count: number; lectures: number; minutes: number; active: boolean; onOpen: () => void };
 }) {
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState('title');
+  const [sort, setSort] = useState('recent');
   const [progress, setProgress] = useState<Progress>('all');
-  const searched = useMemo(() => filterAndSortLectures(lectures, query, sort), [lectures, query, sort]);
+  const searched = useMemo(() => filterAndSortLectures(lectures, query, sort, openedAt), [lectures, query, sort, openedAt]);
   const counts = useMemo(() => {
     const result: Record<Progress, number> = { all: searched.length, progress: 0, new: 0, done: 0 };
     for (const { lecture } of searched) result[progressOf(lecture).state]++;
@@ -138,7 +140,7 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose,
         <span>{filtered.length} {filtered.length === 1 ? 'lecture' : 'lectures'}</span>
         <select aria-label="Sort lectures" value={sort} onChange={event => setSort(event.currentTarget.value)}
           className="tw:min-h-0 tw:cursor-pointer tw:rounded-lg tw:border tw:border-transparent tw:bg-transparent tw:py-1 tw:pr-6 tw:pl-2 tw:text-xs tw:font-semibold tw:text-muted tw:hover:border-line tw:focus:border-accent">
-          <option value="title">Title A–Z</option><option value="notes">Most notes</option><option value="watched">Furthest watched</option><option value="size">Largest size</option>
+          <option value="recent">Recently opened</option><option value="title">Title A–Z</option><option value="notes">Most notes</option><option value="watched">Furthest watched</option><option value="size">Largest size</option>
         </select>
       </div>
 

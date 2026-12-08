@@ -315,36 +315,59 @@ export function FlashcardCard({
 }
 
 /**
- * The deck's cards with AI-written questions. The first run (cards never written before) is waited for, with
- * progress; later changes to the deck are written in the background and keep what is already there.
+ * Cards this page has already put through the AI question writer: the AI question, or null when the card keeps
+ * its template (not rewritable, or the model failed). The deck remounts on every visit to the Flashcards tab;
+ * without this each visit waited on the writer again and, while Gemini was failing, asked it again every time.
+ */
+const triedCards = new Map<string, {front: string; template: string} | null>();
+
+function triedKey(card: Flashcard) {
+  return [card.videoId ?? '', card.language ?? '', card.id, contentSignature(card.front, card.back)].join('\u0000');
+}
+
+/**
+ * The deck's cards with AI-written questions. Cards never tried on this page are written first (waited for, with
+ * progress, when nothing is ready yet); later changes to the deck are written in the background.
  */
 function useAiQuestions(source: readonly Flashcard[]) {
-  const identity = source.map(card => card.id + ':' + contentSignature(card.front, card.back)).join('|');
-  const [written, setWritten] = useState<Map<string, {front: string; template: string}> | null>(null);
+  const pending = source.filter(card => !triedCards.has(triedKey(card)));
+  const identity = pending.map(triedKey).join('|');
+  const [ready, setReady] = useState(() => pending.length === 0);
+  /** Bumped when `triedCards` gains entries, so the cards below pick them up. */
+  const [version, setVersion] = useState(0);
   const [progress, setProgress] = useState<{done: number; total: number} | null>(null);
-  const latest = useRef(source);
-  latest.current = source;
+  const latest = useRef(pending);
+  latest.current = pending;
   useEffect(() => {
+    const cards = latest.current;
+    if (!cards.length) { setReady(true); return; }
     let live = true;
     const controller = new AbortController();
-    const cards = latest.current;
     void withAiQuestions(cards, cards[0]?.language ?? 'english', {
       signal: controller.signal,
       onProgress: (done, total) => { if (live) setProgress({done, total}); },
     }).then(result => {
+      // Cut short by leaving the tab: keep what was written and try the rest on the next visit.
+      const finished = !controller.signal.aborted;
+      result.forEach((card, index) => {
+        if (card.aiQuestion && card.templateFront) triedCards.set(triedKey(cards[index]), {front: card.front, template: card.templateFront});
+        else if (finished) triedCards.set(triedKey(cards[index]), null);
+      });
+    }).catch(() => {
+      if (!controller.signal.aborted) for (const card of cards) triedCards.set(triedKey(card), null);
+    }).finally(() => {
       if (!live) return;
-      const fronts = new Map<string, {front: string; template: string}>();
-      for (const card of result) if (card.aiQuestion && card.templateFront) fronts.set(card.id, {front: card.front, template: card.templateFront});
-      setWritten(previous => new Map([...previous ?? [], ...fronts]));
-    }).catch(() => { if (live) setWritten(previous => previous ?? new Map()); })
-      .finally(() => { if (live) setProgress(null); });
+      setProgress(null);
+      setReady(true);
+      setVersion(value => value + 1);
+    });
     return () => { live = false; controller.abort(); };
   }, [identity]);
   const cards = useMemo(() => source.map(card => {
-    const ai = written?.get(card.id);
+    const ai = triedCards.get(triedKey(card));
     return ai && ai.template === card.front ? {...card, front: ai.front} : card;
-  }), [source, written]);
-  return {cards, ready: written !== null, progress};
+  }), [source, version]); // `version` stands for `triedCards`, which lives outside React.
+  return {cards, ready, progress};
 }
 
 export function FlashcardsDeck({

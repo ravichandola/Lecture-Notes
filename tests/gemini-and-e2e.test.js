@@ -122,6 +122,38 @@ test('mocked Gemini validates notes, Ask cues, Practice, retries 503 silently, a
   );
 });
 
+test('a busy Gemini server (5xx) is retried with back-off, then explained without blaming the key', async () => {
+  const headers = {get: () => null};
+  const topics = [{heading: 'Stacks', explanation: 'Frames.', points: [], caption: {start: 5, text: 'x'}}];
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return {ok: false, status: 503, headers, json: async () => ({error: {message: 'The model is overloaded. Please try again later.'}})};
+  };
+  const started = Date.now();
+  await assert.rejects(
+    () => generatePractice('k', 'interview', 'english', topics, new AbortController().signal),
+    err => err.code === 'network' && err.status === 503 &&
+      err.message.includes('error 503') && err.message.includes('The model is overloaded') &&
+      err.message.includes('Your API key is fine') && !/retrying automatically/i.test(err.message),
+  );
+  assert.equal(calls, 3, 'tries three times before giving up');
+  assert.ok(Date.now() - started >= 5900, 'waits 2 s, then 4 s');
+
+  // Recovers on its own when the server comes back during the back-off.
+  calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls < 3) return {ok: false, status: 500, headers, json: async () => ({})};
+    return {ok: true, status: 200, headers, json: async () => ({candidates: [{content: {parts: [{text: JSON.stringify({
+      questions: [{question: 'What is a frame?', source: 0, answer: 'An active call record.'}],
+    })}]}}]})};
+  };
+  const questions = await generatePractice('k', 'interview', 'english', topics, new AbortController().signal);
+  assert.equal(questions.length, 1);
+  assert.equal(calls, 3);
+});
+
 test('REL-2: all transient patterns warn quietly across polls, seek, and capture; 5 polls triggers error + Self-check link', async () => {
   const warnings = [];
   const origWarn = console.warn;

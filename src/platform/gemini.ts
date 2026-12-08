@@ -96,8 +96,18 @@ function bounded(value: unknown, length: number) {
   return typeof value === 'string' ? value.trim().slice(0, length) : '';
 }
 
-function fail(message: string, code: string, retryAfter?: number): never {
-  throw Object.assign(new Error(message), {code, retryAfter});
+function fail(message: string, code: string, retryAfter?: number, status?: number): never {
+  throw Object.assign(new Error(message), {code, retryAfter, status});
+}
+
+/** Google's own explanation from an error response body, kept short for display. */
+async function errorDetail(response: Response) {
+  try {
+    const message = asRecord(asRecord(await response.json())?.error)?.message;
+    return typeof message === 'string' ? message.trim().slice(0, 160) : '';
+  } catch {
+    return '';
+  }
 }
 
 function humanizeApiError(status: number, detail: unknown = '') {
@@ -109,13 +119,15 @@ function humanizeApiError(status: number, detail: unknown = '') {
     return 'Gemini API is currently unavailable in your region.';
   }
   if (/quota|rate|resource_exhausted/.test(lower) || status === 429) {
-    return 'Gemini free rate limit reached. Retrying automatically in a few seconds.';
+    // States the fact only: the side panel adds "Retrying automatically." when it does retry.
+    return 'Gemini’s free rate limit was reached for this key.';
   }
   if (status === 404) {
     return 'Gemini model access was denied. Create a fresh key in Google AI Studio and try again.';
   }
   if (status >= 500) {
-    return 'Gemini is temporarily busy. Retrying automatically shortly.';
+    // Google accepted the key and then failed on its side, so say so: people otherwise blame their key.
+    return `Gemini’s servers had a problem (error ${status}${detail ? ': ' + String(detail) : ''}). Your API key is fine.`;
   }
   return 'Could not complete the Gemini request. Check your API key and try again.';
 }
@@ -212,11 +224,9 @@ async function requestJsonOnce(apiKey: string, instructions: string, input: unkn
     fail(humanizeApiError(429), 'quota', Math.max(1000, Number.isFinite(delay) ? delay : 30000));
   }
   if ([400, 401, 403, 404].includes(response.status)) {
-    const errBody = await response.json().catch(() => null);
-    const detail = asRecord(asRecord(errBody)?.error)?.message ?? '';
-    fail(humanizeApiError(response.status, detail), 'auth');
+    fail(humanizeApiError(response.status, await errorDetail(response)), 'auth', undefined, response.status);
   }
-  if (response.status >= 500) fail(humanizeApiError(response.status), 'network', 5000);
+  if (response.status >= 500) fail(humanizeApiError(response.status, await errorDetail(response)), 'network', 5000, response.status);
   if (!response.ok) fail('Could not complete ' + task + ' with Gemini. Try again shortly.', 'network');
   const data = asRecord(await response.json());
   const candidate = asRecord(asList(data?.candidates)[0]);
@@ -243,16 +253,19 @@ async function requestJsonOnce(apiKey: string, instructions: string, input: unkn
 
 async function requestJson(apiKey: string, instructions: string, input: unknown, schema: object, maxOutputTokens: number, signal: AbortSignal | undefined, task: string, customParts?: readonly GeminiPart[]): Promise<unknown> {
   let lastError;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
       return await requestJsonOnce(apiKey, instructions, input, schema, maxOutputTokens, signal, task, customParts);
     } catch (error) {
       lastError = error;
       if (signal?.aborted) throw error;
       const code = asRecord(error)?.code;
+      const status = asRecord(error)?.status;
+      // An overloaded server (5xx) usually recovers within seconds: back off twice. Other blips get one quick retry.
+      const serverError = typeof status === 'number' && status >= 500;
       const transient = error instanceof TypeError || code === 'network' || code === 'empty' || code === 'parse';
-      if (!transient || attempt >= 1) throw error;
-      await waitWithSignal(850, signal);
+      if (!transient || attempt >= (serverError ? 2 : 1)) throw error;
+      await waitWithSignal(serverError ? 2000 * (attempt + 1) : 850, signal);
     }
   }
   throw lastError;

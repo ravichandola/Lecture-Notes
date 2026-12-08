@@ -179,7 +179,6 @@ function formatExamDays(days: number, short = false) {
 
 function StudyApp() {
   const comfort = useReadingComfort();
-  const {resolvedTheme: theme, cycleQuickTheme: toggleTheme} = comfort;
   useThemeFx('study', {onDegrade: () => comfort.updatePrefs({effects: 'low'}, {message: 'Theme effects lowered to keep things smooth'})});
   useThemeMoments(comfort.prefs);
   const initialParams = useMemo(() => new URLSearchParams(location.search), []);
@@ -201,8 +200,10 @@ function StudyApp() {
   const [apiInput, setApiInput] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState('');
-  const [practiceBusy, setPracticeBusy] = useState(false);
-  const [practiceError, setPracticeError] = useState('');
+  /** Which practice set is being generated: one at a time, shown only on its own tab. */
+  const [practiceBusy, setPracticeBusy] = useState<PracticeTab | null>(null);
+  /** The last practice failure, shown only on the tab whose set failed. */
+  const [practiceError, setPracticeError] = useState<{kind: PracticeTab; message: string} | null>(null);
   const [askPending, setAskPending] = useState(false);
   const [askError, setAskError] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -256,6 +257,11 @@ function StudyApp() {
   const loadVersion = useRef(0);
   const currentVideo = useRef(initialVideo);
   const lecturePreferences = useRef(asRecord(savedWorkspace.lectures) ?? {});
+  // Taken once, so the list does not reorder under the pointer as lectures are opened.
+  const openedAt = useMemo(() => Object.fromEntries(Object.entries(lecturePreferences.current).flatMap(([id, value]) => {
+    const at = asRecord(value)?.openedAt;
+    return typeof at === 'number' ? [[id, at]] : [];
+  })), []);
 
   useEffect(() => {
     if (managerOpen) managerRef.current?.showModal();
@@ -276,7 +282,11 @@ function StudyApp() {
     if (examMode && examMode !== 'new') url.searchParams.set('exam', examMode);
     else url.searchParams.delete('exam');
     history.replaceState(null, '', url);
-    if (videoId) lecturePreferences.current[videoId] = { language, tab: activeTab };
+    if (videoId) {
+      const studying = !reviewMode && examMode === null;
+      const previous = asRecord(lecturePreferences.current[videoId])?.openedAt;
+      lecturePreferences.current[videoId] = { language, tab: activeTab, openedAt: studying ? Date.now() : previous };
+    }
     try { localStorage.setItem('notestream-study-workspace', JSON.stringify({ videoId, language, tab: activeTab, libraryOpen, sidebarView, playlistId: activePlaylistId, lectures: lecturePreferences.current })); }
     catch { /* Storage may be unavailable. The URL still preserves this workspace. */ }
   }, [loading, loadError, videoId, language, activeTab, libraryOpen, sidebarView, activePlaylistId, reviewMode, examMode]);
@@ -447,8 +457,8 @@ function StudyApp() {
     practiceAbortRef.current?.abort();
     setAskPending(false);
     setAskError('');
-    setPracticeBusy(false);
-    setPracticeError('');
+    setPracticeBusy(null);
+    setPracticeError(null);
   }, [videoId, language]);
 
   const parsed = useMemo(() => {
@@ -562,7 +572,7 @@ function StudyApp() {
       setAiState(await getAiRuntimeState(trimmed));
       setApiInput('');
       setAskError('');
-      setPracticeError('');
+      setPracticeError(null);
       settingsRef.current?.close();
     } catch {
       setConnectError('Could not connect Gemini. Try again.');
@@ -752,7 +762,7 @@ function StudyApp() {
     setAiState(runtime);
     const hasAi = runtime.engine === 'gemini' ? Boolean(geminiKey) : runtime.engine === 'chrome' && runtime.chromeReady;
     if (!hasAi) {
-      setPracticeError('Connect Gemini or enable Chrome Built-in AI to generate ' + (kind === 'quiz' ? 'a quiz.' : 'interview questions.'));
+      setPracticeError({kind, message: 'Connect Gemini or enable Chrome Built-in AI to generate ' + (kind === 'quiz' ? 'a quiz.' : 'interview questions.')});
       settingsRef.current?.showModal();
       return;
     }
@@ -765,19 +775,20 @@ function StudyApp() {
       });
     });
     if (!topics.length) {
-      setPracticeError('Generate study notes first (and make sure not all topics are marked “Needs work”).');
+      setPracticeError({kind, message: 'Generate study notes first (and make sure not all topics are marked “Needs work”).'});
       return;
     }
 
     const controller = new AbortController();
     practiceAbortRef.current = controller;
-    setPracticeBusy(true);
-    setPracticeError('');
+    setPracticeBusy(kind);
+    setPracticeError(null);
     let timedOut = false;
+    // Long enough for Gemini's own retries of a busy server (2 s and 4 s back-off) on top of a slow answer.
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, 45000);
+    }, 75000);
 
     try {
       const questions = await generateStudyPractice({geminiKey, kind, language: parsed.language, topics, signal: controller.signal});
@@ -793,14 +804,18 @@ function StudyApp() {
       }
     } catch (error) {
       if (!controller.signal.aborted || timedOut) {
-        setPracticeError(timedOut ? 'Gemini timed out. Try again.' :
-          error instanceof TypeError ? 'Could not reach Gemini. Try again.' : error instanceof Error ? error.message : 'Could not finish the request. Try again.');
+        // Nothing here retries on its own (the client already did), so a passing failure says what to do.
+        const code = asRecord(error)?.code;
+        const passing = code === 'quota' || code === 'network';
+        setPracticeError({kind, message: timedOut ? 'Gemini took too long to answer. Try again.' :
+          error instanceof TypeError ? 'Could not reach Gemini. Check your connection and try again.' :
+            error instanceof Error ? error.message + (passing ? ' Try again in a minute.' : '') : 'Could not finish the request. Try again.'});
       }
     } finally {
       clearTimeout(timer);
       if (practiceAbortRef.current === controller) {
         practiceAbortRef.current = null;
-        setPracticeBusy(false);
+        setPracticeBusy(null);
       }
     }
   }
@@ -888,6 +903,10 @@ function StudyApp() {
   const sectionsText = (count: number) => `${count} ${count === 1 ? 'section' : 'sections'} of notes`;
   const usingBuiltIn = aiState?.engine === 'chrome' && aiState.chromeReady && (!geminiKey || aiState.mode === 'chrome');
   const aiReady = Boolean(geminiKey && aiState?.engine !== 'chrome') || Boolean(usingBuiltIn);
+  /** Known (not still loading) to have no AI: Generate then opens settings, so it says so. */
+  const needsAi = aiState !== null && !aiReady;
+  const practiceBusyHere = practiceBusy !== null && practiceBusy === activeTab;
+  const practiceErrorHere = practiceError?.kind === activeTab ? practiceError.message : '';
 
   async function handleSwitchAiMode(nextMode: AiMode) {
     await setAiMode(nextMode);
@@ -945,14 +964,9 @@ function StudyApp() {
       <div className="header-actions">
         <XpBadge comfort={comfort} />
         <ThemeGallery comfort={comfort} />
-        <button className="icon-button theme-button tw:transition tw:duration-300 tw:hover:-rotate-12 tw:active:scale-90" type="button" onClick={toggleTheme}
-          aria-label={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}
-          title={'Switch to ' + (theme === 'light' ? 'sepia' : theme === 'sepia' ? 'dark' : 'light') + ' theme'}>
-          <StudioIcon name={theme === 'dark' ? 'sun' : 'moon'} />
-        </button>
         <button type="button" id="studio-review-button" className="export-button tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95" aria-pressed={reviewMode} onClick={() => reviewMode ? setReviewMode(false) : openReview()}
           title={reviewSummary?.count ? `${reviewSummary.count} cards due across your lectures` : 'Review all lectures'}>
-          <StudioIcon name="cards" size={18} /> <span className="studio-review-label">Review all</span>{!!reviewSummary?.count && <span className="study-tab-badge tw:rounded-full tw:bg-accent tw:px-2 tw:text-xs tw:font-extrabold tw:text-on-accent tw:anim:animate-bob" data-review-count="">{reviewSummary.count}</span>}
+          <StudioIcon name="cards" size={18} /> <span className="studio-review-label">Review all</span>{!!reviewSummary?.count && <span className="study-tab-badge tw:rounded-full tw:bg-accent tw:px-2 tw:text-xs tw:font-extrabold tw:text-on-accent" data-review-count="">{reviewSummary.count}</span>}
         </button>
         <button type="button" id="studio-exam-button" className="export-button tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95" aria-pressed={examMode !== null}
           onClick={() => examMode !== null ? setExamMode(null) : openExam(nextExam ? nextExam.id : exams?.length ? '' : 'new')}
@@ -1017,7 +1031,6 @@ function StudyApp() {
       )}
       <ReviewSettingsFields onSaved={() => setReviewVersion(value => value + 1)} />
       <ReminderSettingsFields />
-      <div className="studio-appearance"><div><strong>Appearance</strong><p>Choose a comfortable light, sepia or dark workspace.</p></div><button type="button" onClick={toggleTheme}>{theme === 'dark' ? 'Dark' : theme === 'sepia' ? 'Sepia' : 'Light'} <StudioIcon name={theme === 'dark' ? 'moon' : 'sun'} size={16} /></button></div>
     </dialog>
 
     <dialog className="studio-library-manager" ref={managerRef} aria-labelledby="studio-library-manager-title" onClose={() => { setManagerOpen(false); void refreshSavedData(); }}>
@@ -1027,7 +1040,7 @@ function StudyApp() {
 
     <div className={libraryOpen ? 'studio-shell' : 'studio-shell is-library-collapsed'}>
       {libraryOpen && <div className="studio-library-backdrop tw:hidden tw:max-[980px]:fixed tw:max-[980px]:inset-0 tw:max-[980px]:z-40 tw:max-[980px]:block tw:max-[980px]:bg-black/40 tw:max-[980px]:backdrop-blur-sm tw:anim:animate-fade-in" aria-hidden="true" onClick={() => setLibraryOpen(false)} />}
-      {libraryOpen && <LectureSidebar lectures={lectures} videoId={reviewMode || examMode !== null ? '' : videoId} onSelect={id => void selectLecture(id)} onManage={() => { setManagerOpen(true); if (isDrawerViewport()) setLibraryOpen(false); }} onClose={() => setLibraryOpen(false)}
+      {libraryOpen && <LectureSidebar lectures={lectures} openedAt={openedAt} videoId={reviewMode || examMode !== null ? '' : videoId} onSelect={id => void selectLecture(id)} onManage={() => { setManagerOpen(true); if (isDrawerViewport()) setLibraryOpen(false); }} onClose={() => setLibraryOpen(false)}
         view={sidebarView} onChangeView={setSidebarView} playlists={playlists} activePlaylist={activePlaylist} watched={watched}
         onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlanExam={playlist => openExam('new', playlist.id)} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)}
         review={lectures.length ? { count: reviewSummary?.count ?? 0, lectures: reviewSummary?.lectures ?? 0, minutes: reviewSummary?.minutes ?? 0, active: reviewMode, onOpen: openReview } : undefined} />}
@@ -1093,7 +1106,6 @@ function StudyApp() {
                   event.preventDefault();
                   void openLocalPlayerTab(videoId, parsed.watchedThrough);
                 }}>
-                <span aria-hidden="true" className="tw:absolute tw:inset-y-0 tw:left-0 tw:w-1/3 tw:bg-white/20 tw:anim:animate-sheen" />
                 <span aria-hidden="true">▶</span> {parsed.watchedThrough > 0 ? 'Resume at ' + timestamp(parsed.watchedThrough) : 'Open video'}
                 <span aria-hidden="true" className="tw:inline-flex tw:transition-transform tw:duration-200 tw:group-hover:translate-x-0.5 tw:group-hover:-translate-y-0.5"><StudioIcon name="arrow" size={16} /></span>
               </a>}
@@ -1126,7 +1138,7 @@ function StudyApp() {
               </span>
               <span>{tab.label}</span>
               {badge && <span className={'study-tab-badge tw:m-0 tw:rounded-full tw:px-2 tw:py-0.5 tw:text-xs tw:font-extrabold tw:tabular-nums '
-                + (active ? 'tw:bg-white/25 tw:text-on-accent' : 'tw:bg-accent tw:text-on-accent tw:shadow-sm tw:anim:animate-bob')}>{badge}</span>}
+                + (active ? 'tw:bg-white/25 tw:text-on-accent' : 'tw:bg-accent tw:text-on-accent tw:shadow-sm')}>{badge}</span>}
             </button>;
           })}
         </nav>
@@ -1182,30 +1194,33 @@ function StudyApp() {
           {(activeTab === 'interview' || activeTab === 'quiz') && <div className="study-practice-panel tw:anim:animate-rise-in" key={activeTab}>
             <div className="study-practice-head tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-4 tw:border-0 tw:border-b tw:border-line tw:pb-5">
               <div className="studio-practice-title tw:flex tw:min-w-0 tw:items-center tw:gap-4">
-                <span aria-hidden="true" className="tw:grid tw:size-14 tw:flex-none tw:place-items-center tw:rounded-2xl tw:bg-linear-to-br tw:from-accent tw:to-accent-hover tw:text-2xl tw:shadow-lg tw:anim:animate-bob">
+                <span aria-hidden="true" className="tw:grid tw:size-14 tw:flex-none tw:place-items-center tw:rounded-2xl tw:bg-linear-to-br tw:from-accent tw:to-accent-hover tw:text-2xl tw:shadow-lg">
                   {activeTab === 'quiz' ? '🎯' : '🎤'}
                 </span>
                 <div className="tw:grid tw:min-w-0 tw:gap-1">
                   <h2 className="tw:m-0 tw:text-2xl tw:font-black tw:tracking-tight tw:text-ink">{activeTab === 'quiz' ? 'Quiz challenge' : 'Interview practice'}</h2>
-                  <p id="practice-status" role="status" className={'tw:m-0 tw:text-sm ' + (practiceError ? 'tw:font-semibold tw:text-bad-ink' : 'tw:text-muted')}>
-                    {practiceBusy ? `Preparing your ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}…` :
-                      practiceError ? practiceError :
+                  <p id="practice-status" role="status" className={'tw:m-0 tw:text-sm ' + (practiceErrorHere ? 'tw:font-semibold tw:text-bad-ink' : 'tw:text-muted')}>
+                    {practiceBusyHere ? `Preparing your ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}…` :
+                      practiceErrorHere ? practiceErrorHere :
+                      practiceBusy ? `${practiceBusy === 'quiz' ? 'Your quiz is' : 'Your interview questions are'} still being generated. You can generate here once that finishes.` :
                         activePracticeResult ? `Based on ${sectionsText(activePracticeResult.sectionCount ?? readySections)}.` :
+                          readySections && needsAi ? `Connect Gemini or Chrome built-in AI to generate from ${sectionsText(readySections)}.` :
                           readySections ? `Ready to generate from ${sectionsText(readySections)}.` :
                             'Generate lecture notes in the side panel first.'}
                   </p>
                 </div>
               </div>
-              <button type="button" disabled={practiceBusy || !readySections}
+              <button type="button" disabled={practiceBusy !== null || !readySections}
                 className={(activePracticeResult ? 'pl-button tw:bg-surface tw:text-accent tw:border-2 tw:border-line tw:hover:border-accent tw:hover:bg-lavender' : 'primary tw:border-0 tw:bg-linear-to-br tw:from-accent tw:to-accent-hover tw:text-on-accent tw:shadow-lg tw:hover:shadow-xl')
                   + ' tw:group tw:inline-flex tw:min-h-11 tw:cursor-pointer tw:items-center tw:gap-2 tw:rounded-2xl tw:px-5 tw:text-[15px] tw:font-extrabold tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:active:scale-95 tw:disabled:translate-y-0 tw:disabled:cursor-not-allowed tw:disabled:opacity-50'}
                 onClick={() => void handleGeneratePractice(activeTab)}>
-                <span aria-hidden="true" className={'tw:inline-block tw:transition-transform tw:duration-500 ' + (practiceBusy ? 'tw:animate-spin' : 'tw:group-hover:rotate-180')}>{activePracticeResult ? '🔄' : '✨'}</span>
-                {activePracticeResult ? 'Generate new set' :
+                <span aria-hidden="true" className={'tw:inline-block tw:transition-transform tw:duration-500 ' + (practiceBusyHere ? 'tw:animate-spin' : 'tw:group-hover:rotate-180')}>{needsAi ? '🔌' : activePracticeResult ? '🔄' : '✨'}</span>
+                {needsAi ? `Connect AI to generate ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}` :
+                  activePracticeResult ? 'Generate new set' :
                   `Generate ${activeTab === 'quiz' ? 'quiz' : 'interview questions'}`}
               </button>
             </div>
-            {practiceBusy && !activePracticeResult && <div className="tw:grid tw:gap-3" aria-hidden="true">
+            {practiceBusyHere && !activePracticeResult && <div className="tw:grid tw:gap-3" aria-hidden="true">
               {[0, 1, 2].map(i => <div key={i} style={{animationDelay: i * 120 + 'ms'}}
                 className="tw:h-24 tw:animate-pulse tw:rounded-3xl tw:border-2 tw:border-line tw:bg-linear-to-r tw:from-surface-subtle tw:via-lavender tw:to-surface-subtle" />)}
             </div>}

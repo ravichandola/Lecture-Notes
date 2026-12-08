@@ -103,7 +103,7 @@ function QuizQuestion({item, index, answer, graded, onSelect, videoId, onJump}: 
 
 function verdict(percent: number) {
   if (percent === 100) return {title: 'Perfect score!', emoji: '🏆', note: 'Every single one. You nailed this lecture.'};
-  if (percent >= 75) return {title: 'Great job!', emoji: '🌟', note: 'Almost there. Review the one you missed and retake it.'};
+  if (percent >= 75) return {title: 'Great job!', emoji: '🌟', note: 'Almost there. Review what you missed and retake it.'};
   if (percent >= 50) return {title: 'Good effort!', emoji: '💪', note: 'You know the basics. Check the explanations below.'};
   return {title: 'Keep going!', emoji: '🌱', note: 'Every miss is a new card to learn. Read the explanations and try again.'};
 }
@@ -130,8 +130,7 @@ function QuizScore({score, total, percent}: {score: number; total: number; perce
           className="tw:transition-[stroke-dashoffset] tw:duration-[1400ms] tw:ease-out" />
       </svg>
       <span className="tw:text-center">
-        <span className="tw:block tw:text-2xl tw:font-black tw:tabular-nums tw:text-ink">{score}/{total}</span>
-        <span className="tw:block tw:text-[11px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-muted">{percent}%</span>
+        <span className="tw:block tw:text-2xl tw:font-black tw:tabular-nums tw:text-ink">{percent}%</span>
       </span>
     </div>
     <div className="tw:relative tw:grid tw:min-w-0 tw:flex-1 tw:gap-1.5">
@@ -139,8 +138,8 @@ function QuizScore({score, total, percent}: {score: number; total: number; perce
         {[0, 1, 2].map(i => <span key={i} style={{animationDelay: 300 + i * 180 + 'ms'}}
           className={'tw:inline-block tw:anim:animate-pop-in ' + (i < stars ? '' : 'tw:opacity-25 tw:grayscale')}>⭐</span>)}
       </span>
-      <strong className="tw:text-2xl tw:font-black tw:text-ink">{title} {emoji}</strong>
-      <span className="tw:w-fit tw:rounded-full tw:bg-surface tw:px-3 tw:py-1 tw:text-sm tw:font-extrabold tw:tabular-nums tw:text-accent tw:shadow-sm">Score {score}/{total} ({percent}%)</span>
+      <strong className="tw:text-2xl tw:font-black tw:text-ink">{title}</strong>
+      <span className="tw:w-fit tw:rounded-full tw:bg-surface tw:px-3 tw:py-1 tw:text-sm tw:font-extrabold tw:tabular-nums tw:text-accent tw:shadow-sm">Score {score}/{total}</span>
       <span className="tw:text-sm tw:text-muted">{note}</span>
     </div>
   </div>;

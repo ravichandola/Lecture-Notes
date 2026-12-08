@@ -162,7 +162,8 @@
 .study-page .study-practice-panel > .study-practice-head { margin-bottom: 6px; }
 .study-page .study-practice-panel > .studio-connection-footer { margin-top: 6px; }
 
-/* Notes */
+/* Notes: a comfortable reading measure (~75 characters a line), centred in the wide panel. */
+.studio-notes { max-width: 76ch; margin-inline: auto; }
 .studio-notes-export { position: relative; flex: none; font-size: var(--text-sm); }
 .studio-notes-export summary { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--purple); font-weight: 650; cursor: pointer; list-style: none; }
 .studio-notes-export summary::-webkit-details-marker { display: none; }
