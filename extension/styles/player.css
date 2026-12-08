@@ -104,6 +104,8 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
+  /* Fill the window so the drop target isn't a small card above an empty page. */
+  min-height: calc(100dvh - 150px);
   animation: player-fade-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -117,6 +119,7 @@
   justify-content: center;
   text-align: center;
   gap: 14px;
+  flex: 1 0 auto;
   padding: 46px 28px 36px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -130,7 +133,7 @@
   position: absolute;
   inset: 10px;
   border-radius: var(--radius-md);
-  border: 1.5px dashed transparent;
+  border: 1.5px dashed var(--line);
   pointer-events: none;
   transition: border-color 180ms ease;
 }
@@ -148,10 +151,11 @@
 
 .player-hero-glow {
   position: absolute;
-  top: -80px;
+  top: 50%;
   left: 50%;
   width: 420px;
   height: 220px;
+  margin-top: -110px;
   transform: translateX(-50%);
   background: radial-gradient(ellipse at center, rgba(139, 92, 246, 0.24), transparent 72%);
   pointer-events: none;
@@ -262,10 +266,7 @@
 }
 
 .player-hero-headline {
-  background: linear-gradient(120deg, var(--ink) 25%, #7c3aed 65%, #14b8a6 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--ink);
   animation: player-headline-swap 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -288,34 +289,17 @@
   margin-top: 2px;
 }
 
+/* Features read as a quiet list, not as pills that look clickable. */
 .player-hero-chips span {
-  padding: 4px 11px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--line);
-  background: var(--surface-subtle);
   color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 600;
-  animation: player-chip-wave 3.4s ease-in-out infinite;
-  transition: transform 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
-.player-hero-chips span:nth-child(2) {
-  animation-delay: 0.35s;
-}
-
-.player-hero-chips span:nth-child(3) {
-  animation-delay: 0.7s;
-}
-
-.player-hero-chips span:nth-child(4) {
-  animation-delay: 1.05s;
-}
-
-.player-hero-chips span:hover {
-  transform: translateY(-3px) scale(1.04);
-  border-color: var(--purple);
-  color: var(--ink);
+.player-hero-chips span + span::before {
+  content: "·";
+  margin-right: 8px;
+  color: var(--line-strong);
 }
 
 .player-dropzone-actions {
@@ -486,18 +470,6 @@
     opacity: 1;
     transform: translateY(0) scale(1);
     filter: blur(0);
-  }
-}
-
-@keyframes player-chip-wave {
-
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-3px);
   }
 }
 
@@ -1459,7 +1431,6 @@
   .player-hero-badge,
   .player-hero-eq span,
   .player-hero-headline,
-  .player-hero-chips span,
   .player-cta-btn::before,
   .player-recent-card,
   .player-end-screen {

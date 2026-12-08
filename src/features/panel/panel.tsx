@@ -984,7 +984,9 @@ function Panel() {
       </div>
     </header>
     <main className="workspace">
-      <LectureHeader view={view} openGemini={openGemini} onOpenSample={() => setSampleOpen(true)} onOpenSelfCheck={openSelfCheckPanel} />
+      {/* While previewing the sample with no lecture open, the sample banner is the hero; showing both doubled every action. */}
+      {!(sampleOpen && !view.sessionId) &&
+        <LectureHeader view={view} openGemini={openGemini} onOpenSample={() => setSampleOpen(true)} onOpenSelfCheck={openSelfCheckPanel} />}
       <SelfCheckDialog
         open={selfCheckOpen}
         report={view.selfCheck}
