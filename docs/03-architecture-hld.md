@@ -43,7 +43,7 @@ An MV3 extension is made of several separate JavaScript contexts. Each NoteStrea
 ```mermaid
 flowchart LR
     subgraph Worker["Service worker"]
-        BG["extension/background.js<br/>setPanelBehavior(openPanelOnActionClick)"]
+        BG["extension/background.js<br/>side panel on icon click,<br/>review badge, daily reminder"]
     end
 
     subgraph Pages["Extension pages (chrome-extension://id/...)"]
@@ -78,7 +78,7 @@ flowchart LR
 
 | Surface | Entry source | Responsibility |
 | --- | --- | --- |
-| **Service worker** | [src/extension/background.ts](../src/extension/background.ts) | Only one job: make the toolbar icon open the side panel. |
+| **Service worker** | [src/extension/background.ts](../src/extension/background.ts) | Makes the toolbar icon open the side panel. Keeps the review badge current ([review-badge.ts](../src/extension/review-badge.ts)) and runs the opt-in daily reminder ([reminders.ts](../src/extension/reminders.ts)). See [8.8](08-lld-study-studio.md#88-review-badge-and-reminders). |
 | **Side panel** | [panel.tsx](../src/features/panel/panel.tsx) + [panel-store.ts](../src/features/panel/panel-store.ts) | The live engine: polls the active tab every second, merges captions, queues AI jobs, captures frames, saves history. |
 | **Study Studio** | [study.tsx](../src/features/study/study.tsx) | Library sidebar, Notes reader, Ask, Interview, Quiz, Flashcards for any saved lecture. Also backfills notes in another language. |
 | **Local player** | [player.tsx](../src/features/player/player.tsx) | Plays local files, loads/creates subtitles, transcribes, answers the panel's `local-read/seek/frame` messages. |

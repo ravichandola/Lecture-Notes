@@ -14,6 +14,10 @@
 | chrome.storage.local | `lectureNotesComfort` | settings | Reading prefs (theme, skin, font, effects, motivation…). `sound` holds the theme sound settings `{enabled, volume, pack, events}`, owned by the audio layer ([13.8](13-lld-audio.md#138-settings-and-storage)); flat `sounds`/`soundVolume` from older versions are migrated on read | Permanent |
 | chrome.storage.local | `notestreamProgress2` | XP store | Progress v2: XP, mastery, streak and freezes, counters, today's log and quests, last 60 days, achievements, dedupe keys ([10.5](10-lld-themes-fx-xp.md#105-gamification-xp-mastery-streaks-quests-achievements)) | Permanent |
 | chrome.storage.local | `notestreamProgress` | XP store | Progress v1, read once to migrate to v2; never written | Permanent (legacy) |
+| chrome.storage.local | `notestreamReview` | studio settings | Review all size `{dailyCap: 30\|60\|100\|null, newPerDay: 0\|5\|10\|20, interleave}` | Permanent |
+| chrome.storage.local | `notestreamReviewDay` | studio, global review | `{day, newIntroduced}`: new cards introduced today, for the new-card quota only (never XP) | Replaced the next day |
+| chrome.storage.local | `notestreamReminders` | studio settings | `{enabled, time: 'HH:MM', days: [0–6], streakSaver, badge, showTitles}` | Permanent |
+| chrome.storage.local | `notestreamReminderLog` | service worker | `{lastShownDay, streakShownDay, lastClickedDay, ignoredInRow, settledDay, snoozeUntil, lastSkip}` | Permanent |
 | localStorage | `lecture-notes-comfort` | theme | Mirror of reading prefs for the synchronous `theme-init.js` | Permanent |
 | localStorage | `notestream-player-prefs` | player | Player-only UI prefs | Permanent |
 | In memory only | flashcard drafts, regenerate Undo, active Gemini key fallback | — | — | Page lifetime |
@@ -135,6 +139,8 @@ sequenceDiagram
 | `study-updated` | practice / chat changed | Panel `syncStudyData` |
 | `frames-cleared` | Library "Clear screenshots" | Panel drops frames |
 | `deleted` | Library "Delete lecture" | Panel drops sessions; Studio removes card |
+
+A BroadcastChannel message does not wake a sleeping service worker. So `notifyHistoryChange` also sends the runtime message `{type: 'review-changed'}` for every type except `frames-cleared`, and the worker refreshes the toolbar badge ([8.8](08-lld-study-studio.md#88-review-badge-and-reminders)).
 
 ## 6.4 Lecture identity — [lecture-source.ts](../src/domain/lecture-source.ts)
 

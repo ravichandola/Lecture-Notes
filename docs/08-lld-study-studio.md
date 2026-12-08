@@ -183,3 +183,60 @@ All writes go through `changeRevision()` (one IndexedDB transaction) so the pane
 | Resume | `videoLink(id, watchedThrough)`; local lectures use `openLocalPlayerTab` |
 | Clear screenshots / Delete lecture | `deleteLectureFrames` / `deleteLecture` (+ local file handle) then broadcast |
 | Export library | See [Exports](09-lld-exports.md#96-library-zip) |
+
+## 8.7 Review all (global queue)
+
+`study.html?mode=review` opens one flashcard session across every lecture and language ([global-review.tsx](../src/features/study/global-review.tsx)). The full design and its reasons are in [plans/global-review-and-reminders.md](plans/global-review-and-reminders.md).
+
+```mermaid
+flowchart TD
+    A["scanReviewSources()<br/>keys + revision:*, miss:*, view values"] --> B["planDeckLoads()<br/>due lectures, then new-card candidates"]
+    B --> C["readLectureParts()<br/>no rows, no frames"]
+    C --> D["deckFromRecords() → buildFlashcards()<br/>same cards as the per-lecture tab"]
+    D --> E["composeGlobalDeck()<br/>per-lecture DAILY_LIMIT, daily cap, new quota,<br/>4 reviews : 1 new, interleave"]
+    E --> F["ReviewSession<br/>review-session.ts"]
+    F -- rate --> G["changeRevision(videoId, lang, rateRevision)"]
+```
+
+- `loadTodaysDeck()` in [global-deck.ts](../src/features/study/global-deck.ts) is the single source of today's count. The header button, the sidebar row and the toolbar badge all call it.
+- Ratings go through the same `changeRevision` + `rateRevision` as the per-lecture deck, so the 20-per-lecture limit, weak topics, XP and quests behave the same. After each rating the session takes the stored revision back, so a retry is not refused as stale.
+- New cards are counted in `notestreamReviewDay` by `noteReviewed()` from both decks.
+
+## 8.8 Review badge and reminders
+
+Both run in the service worker. The decisions are pure functions in [domain/reminders.ts](../src/domain/reminders.ts); [extension/review-badge.ts](../src/extension/review-badge.ts) and [extension/reminders.ts](../src/extension/reminders.ts) gather input and call Chrome.
+
+| Alarm | Set | Does |
+| --- | --- | --- |
+| `review-refresh` | On install/startup, then after each run: in an hour, or 5 s after local midnight if sooner | Refreshes the badge |
+| `review-reminder` | From `notestreamReminders` on install/startup (kept if already pending) and whenever the settings change | Runs `decideReminder` (`daily`), then schedules the next day |
+| `review-streak-saver` | After a daily reminder is shown: 2½ h later, same day only | `decideReminder` (`streak`) |
+| `review-snooze` | **Snooze 1 hr** | `decideReminder` (`snooze`) |
+
+All alarms are one-shot (`when`), so the local time stays right across DST and time-zone changes.
+
+**Badge:** `refreshBadge()` sets `badgeText(loadTodaysDeck().cards.length)` (`99+` above 99, empty at 0) in brand purple. Besides the alarm, it runs 1.5 s after a `review-changed` message and after changes to `notestreamReview` or `notestreamReminders`. `createBadgeRefresher` runs one refresh at a time and coalesces bursts.
+
+**Reminder:** `readReminderSnapshot()` reads settings, the log, progress (`notestreamProgress2` with `normalizeProgress` + `todayStatus`; `ui/fx/xp-store.ts` is not imported because it pulls in React), the motivation switch from `lectureNotesComfort`, and today's deck. `decideReminder()` skips, in order:
+
+| Reason | When |
+| --- | --- |
+| `disabled` | Reminder off |
+| `late` | Fired more than 3 h after its time (Chrome closed or asleep) |
+| `day-off`, `snoozed` | Not a chosen weekday; snoozed (daily and streak runs) |
+| `clicked` | Snooze run after the learner already clicked today |
+| `already-shown` | Daily, or streak saver, already shown today |
+| `streak-saver-off`, `daily-not-ignored`, `streak-safe` | Streak saver: setting off; no unanswered reminder today; streak under 3, goal met or motivation off |
+| `goal-met` | Today's goal is met |
+| `studying` | A card was rated in the last 2 h |
+| `fatigue` | `ignoredInRow ≥ 3`: at most every other day. `≥ 7`: weekly |
+| `nothing-due` | No due cards, no open weak topics and no streak at risk |
+| `no-permission` | The optional `notifications` permission is not granted (checked by the worker) |
+
+Otherwise it shows one kind: `due` (cards waiting), else `weak` (open weak topics), else `streak`. The reason for a skip is stored in `notestreamReminderLog.lastSkip`, e.g. `daily:goal-met`.
+
+A shown day counts as ignored once it is over without a click or a review (`settleReminderLog`). A click resets the run to 0, and so does **Remind me daily again** in settings.
+
+**Copy** is in Hinglish, English and Hindi, chosen from the lecture rated most recently (`reminderLanguage`; Hinglish when nothing has been rated). Lecture titles appear only with `showTitles`. A click on the notification or **Review now** focuses an open `study.html?mode=review` tab or opens one with `&src=reminder`.
+
+**Permission:** `notifications` is in `optional_permissions`. [reminder-settings.tsx](../src/features/study/reminder-settings.tsx) calls `chrome.permissions.request` inside the click, before any `await`, and saves `enabled: true` only if it is granted. The `chrome.notifications` namespace exists only after the grant, so the worker registers its click listeners at the top level when it can, and otherwise on `permissions.onAdded`.

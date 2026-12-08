@@ -1,6 +1,6 @@
 # Plan: Global review queue + review reminders
 
-Status: **Phases A–D done** (Review all, the toolbar badge and the daily reminder built; docs and store text in Phase E remain) · Date: 2026-12-08 · Defaults in §8.1 confirmed by the owner
+Status: **Phases A–E done** (Review all, the toolbar badge, the daily reminder, docs and store text). Open: owner decisions 2–5 in §8 (built with the badge on and the streak saver kept, both switchable). · Date: 2026-12-08 · Defaults in §8.1 confirmed by the owner
 
 Goal: turn flashcard review from "open each lecture and review it" into **one daily session across every lecture**, and bring the learner back to it every day.
 

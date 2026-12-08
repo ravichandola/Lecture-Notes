@@ -8,6 +8,7 @@ NoteStream ("we", "our", or "the extension") is committed to protecting your pri
 
 - **Lecture Captions & User Queries:** When you actively use Study Studio features (such as asking questions, generating quizzes, or creating flashcards), relevant video transcript excerpts and your prompts are sent to the Google Gemini API solely to generate responses.
 - **Screenshots & Notes:** All captured video screenshots, generated notes, quizzes, and preferences are stored locally in your browser's local storage. Screenshots are never uploaded to our servers.
+- **Review Badge & Reminders:** The due-card count on the toolbar icon and the optional daily review notification are computed on your device from your locally saved review history. No reminder data is sent to us or to any third party. The notifications permission is optional: it is requested only when you turn on the daily reminder, and you can turn it off or revoke it in Chrome at any time.
 - **Website Access (YouTube & Udemy):** The extension reads closed captions and video timestamps on YouTube and Udemy pages strictly to generate synchronized study notes when you activate the tool.
 
 ## 2. Data Sharing and Selling
