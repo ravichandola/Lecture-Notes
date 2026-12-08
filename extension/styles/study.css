@@ -149,7 +149,8 @@
   .study-page .header-actions .export-button { width: auto; padding: 8px 10px; font-size: var(--text-sm); }
   .study-page .header-actions .export-button svg { display: none; }
   .studio-review-label { display: none; }
-  .study-page .header-actions #studio-review-button svg { display: block; }
+  .study-page .header-actions #studio-review-button svg,
+  .study-page .header-actions #studio-exam-button svg { display: block; }
   .study-page .studio-main { padding: 20px 18px; }
   .studio-lecture-meta { font-size: var(--text-2xs); gap: 5px; }
   .study-page .study-select-group label { font-size: var(--text-2xs); letter-spacing: 1px; }
@@ -181,10 +182,13 @@
   .study-page .app-header { margin-inline: 12px; }
   .study-page .brand h1 { font-size: var(--text-lg); }
   .study-page .brand-mark { width: 30px; height: 30px; }
-  .study-page .header-actions { gap: 4px; }
+  /* Theme, XP, Review all, Exam, Library and settings no longer fit one row at 320px: wrap, right-aligned. */
+  .study-page .header-actions { gap: 6px 4px; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
   .study-page .header-actions button { min-width: 30px; width: 30px; }
-  .study-page .header-actions #studio-review-button { padding: 6px; }
-  .study-page .header-actions #studio-review-button .study-tab-badge { position: absolute; top: -6px; right: -6px; margin: 0; }
+  .study-page .header-actions #studio-review-button,
+  .study-page .header-actions #studio-exam-button { padding: 6px; }
+  .study-page .header-actions #studio-review-button .study-tab-badge,
+  .study-page .header-actions #studio-exam-button .study-tab-badge { position: absolute; top: -6px; right: -6px; margin: 0; }
   .study-page .studio-main { padding-inline: 12px; }
   .study-page .study-stage { padding-inline: 16px; }
   .studio-ask-heading h2 { font-size: var(--text-3xl); }
@@ -225,8 +229,8 @@
 .studio-review-row[aria-current="true"] .studio-library-item-icon, .studio-review-row[aria-current="true"] strong { color: var(--purple); }
 .studio-review-row strong { font-size: var(--text-sm); line-height: 1.5; font-weight: 650; }
 .studio-review-row small { font-size: var(--text-2xs); color: var(--muted); line-height: 1.5; }
-#studio-review-button { position: relative; }
-#studio-review-button .study-tab-badge { margin-left: 2px; }
+#studio-review-button, #studio-exam-button { position: relative; }
+#studio-review-button .study-tab-badge, #studio-exam-button .study-tab-badge { margin-left: 2px; }
 .studio-library-footer { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 25px; display: grid; gap: 11px; }
 .studio-library-footer button { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--purple); font-size: var(--text-sm); min-height: 39px; background: var(--surface); }
 .studio-library-footer > span { color: var(--muted); font-size: var(--text-2xs); text-align: center; }

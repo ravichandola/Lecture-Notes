@@ -38,6 +38,8 @@ import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {isNewCard} from '../../domain/global-review.ts';
 import {GlobalReview, ReviewSettingsFields, useGlobalReviewSummary} from './global-review.tsx';
 import {ReminderSettingsFields} from './reminder-settings.tsx';
+import {ExamMode, pickExam, useExams} from './exam-mode.tsx';
+import {daysBetween, dayKey} from '../../domain/gamification/days.ts';
 import {noteReviewed} from '../../platform/storage/review-day.ts';
 import {quizKey} from '../../domain/gamification/index.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
@@ -161,6 +163,12 @@ function LanguageNotesStatus({ state, language, showing, builtInAi, onConnect, o
   </div>;
 }
 
+/** "12 days to go", or "12d" for the header badge. */
+function formatExamDays(days: number, short = false) {
+  if (short) return days <= 0 ? 'today' : days + 'd';
+  return days <= 0 ? 'exam today' : days === 1 ? 'exam tomorrow' : days + ' days to go';
+}
+
 function StudyApp() {
   const comfort = useReadingComfort();
   const {resolvedTheme: theme, cycleQuickTheme: toggleTheme} = comfort;
@@ -202,6 +210,11 @@ function StudyApp() {
   const [reviewMode, setReviewMode] = useState(() => initialParams.get('mode') === 'review');
   const [reviewVersion, setReviewVersion] = useState(0);
   const reviewSummary = useGlobalReviewSummary(reviewVersion);
+  /** null: not in exam mode; '' the nearest exam; 'new' the create form; else an exam id. */
+  const [examMode, setExamMode] = useState<string | null>(() => initialParams.get('mode') === 'exam' ? initialParams.get('exam') ?? '' : null);
+  const [examPreset, setExamPreset] = useState('');
+  const exams = useExams();
+  const nextExam = exams ? pickExam(exams.filter(exam => exam.examDay >= dayKey(new Date())), '') : undefined;
 
   const askAbortRef = useRef<AbortController | null>(null);
   const practiceAbortRef = useRef<AbortController | null>(null);
@@ -225,12 +238,15 @@ function StudyApp() {
     if (activePlaylistId) url.searchParams.set('playlist', activePlaylistId);
     else url.searchParams.delete('playlist');
     if (reviewMode) url.searchParams.set('mode', 'review');
+    else if (examMode !== null) url.searchParams.set('mode', 'exam');
     else url.searchParams.delete('mode');
+    if (examMode && examMode !== 'new') url.searchParams.set('exam', examMode);
+    else url.searchParams.delete('exam');
     history.replaceState(null, '', url);
     if (videoId) lecturePreferences.current[videoId] = { language, tab: activeTab };
     try { localStorage.setItem('notestream-study-workspace', JSON.stringify({ videoId, language, tab: activeTab, libraryOpen, sidebarView, playlistId: activePlaylistId, lectures: lecturePreferences.current })); }
     catch { /* Storage may be unavailable. The URL still preserves this workspace. */ }
-  }, [loading, loadError, videoId, language, activeTab, libraryOpen, sidebarView, activePlaylistId, reviewMode]);
+  }, [loading, loadError, videoId, language, activeTab, libraryOpen, sidebarView, activePlaylistId, reviewMode, examMode]);
 
   const loadKey = useCallback(async () => {
     try {
@@ -421,6 +437,7 @@ function StudyApp() {
   async function selectLecture(nextId: string, tab?: StudyTab, lang?: string) {
     if (window.innerWidth <= 760) setLibraryOpen(false);
     setReviewMode(false);
+    setExamMode(null);
     const saved = asRecord(lecturePreferences.current[nextId]);
     const nextTab = tab || TABS.find(item => item.id === saved?.tab)?.id;
     if (nextTab) setActiveTab(nextTab);
@@ -526,7 +543,16 @@ function StudyApp() {
 
   function openReview() {
     if (window.innerWidth <= 760) setLibraryOpen(false);
+    setExamMode(null);
     setReviewMode(true);
+  }
+
+  /** Exam mode: '' the nearest exam, 'new' the create form (optionally from a playlist), else an exam id. */
+  function openExam(id = '', playlistId = '') {
+    if (window.innerWidth <= 760) setLibraryOpen(false);
+    setReviewMode(false);
+    setExamPreset(playlistId);
+    setExamMode(id);
   }
 
   function jumpToVideo(start: number) {
@@ -855,6 +881,11 @@ function StudyApp() {
           title={reviewSummary?.count ? `${reviewSummary.count} cards due across your lectures` : 'Review all lectures'}>
           <StudioIcon name="cards" size={18} /> <span className="studio-review-label">Review all</span>{!!reviewSummary?.count && <span className="study-tab-badge" data-review-count="">{reviewSummary.count}</span>}
         </button>
+        <button type="button" id="studio-exam-button" className="export-button" aria-pressed={examMode !== null}
+          onClick={() => examMode !== null ? setExamMode(null) : openExam(nextExam ? nextExam.id : exams?.length ? '' : 'new')}
+          title={nextExam ? `${nextExam.title} · ${formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay))}` : 'Plan an exam'}>
+          <StudioIcon name="calendar" size={18} /> <span className="studio-review-label">Exam</span>{nextExam && <span className="study-tab-badge" data-exam-days="">{formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay), true)}</span>}
+        </button>
         <button type="button" className="export-button" aria-expanded={libraryOpen} aria-controls="studio-library" onClick={() => setLibraryOpen(value => !value)}><StudioIcon name="library" size={18} /> Library</button>
         <button type="button" className="icon-button" aria-label="Study Studio settings" title="Study Studio settings" onClick={() => settingsRef.current?.showModal()}><StudioIcon name="settings" /></button>
       </div>
@@ -922,9 +953,9 @@ function StudyApp() {
     </dialog>
 
     <div className={libraryOpen ? 'studio-shell' : 'studio-shell is-library-collapsed'}>
-      {libraryOpen && <LectureSidebar lectures={lectures} videoId={reviewMode ? '' : videoId} onSelect={id => void selectLecture(id)} onManage={() => setManagerOpen(true)} onClose={() => setLibraryOpen(false)}
+      {libraryOpen && <LectureSidebar lectures={lectures} videoId={reviewMode || examMode !== null ? '' : videoId} onSelect={id => void selectLecture(id)} onManage={() => setManagerOpen(true)} onClose={() => setLibraryOpen(false)}
         view={sidebarView} onChangeView={setSidebarView} playlists={playlists} activePlaylist={activePlaylist} watched={watched}
-        onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)}
+        onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlanExam={playlist => openExam('new', playlist.id)} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)}
         review={lectures.length ? { count: reviewSummary?.count ?? 0, lectures: reviewSummary?.lectures ?? 0, minutes: reviewSummary?.minutes ?? 0, active: reviewMode, onOpen: openReview } : undefined} />}
       <main className="library-main studio-main">
       {loadError && <div className="studio-load-error" role="alert"><p>{loadError}</p><button type="button" onClick={() => void loadLecturesAndActive(videoId, language)}>Try again</button></div>}
@@ -932,7 +963,11 @@ function StudyApp() {
         <span className="empty-mark" aria-hidden="true"><i /><i /></span>
         <h3>No saved lectures yet</h3>
         <p>Open a YouTube or Udemy lecture and launch NoteStream in the side panel first. You can already import a YouTube playlist from <strong>Library → Playlists</strong>.</p>
-      </div> : reviewMode ? <GlobalReview version={reviewVersion} onExit={() => setReviewMode(false)}
+      </div> : examMode !== null ? <ExamMode examId={examMode} lectures={lectures} playlists={playlists.playlists} presetPlaylistId={examPreset}
+        reviewLeft={reviewSummary ? reviewSummary.count : null}
+        onSelectExam={id => setExamMode(id)} onExit={() => setExamMode(null)} onOpenReview={openReview}
+        onOpenLecture={(id, tab) => void selectLecture(id, tab)}
+        onJump={(id, start) => jumpToLecture(id, start)} /> : reviewMode ? <GlobalReview version={reviewVersion} onExit={() => setReviewMode(false)}
         onJump={(id, start) => jumpToLecture(id, start)}
         onOpenLecture={(id, lang) => void selectLecture(id, 'flashcards', lang)} /> : <>
         <section className="study-context-bar" aria-label="Lecture and language selector">
