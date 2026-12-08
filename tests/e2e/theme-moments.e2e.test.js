@@ -135,6 +135,10 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
     assert.equal(stored.quests.items[0].kind, 'watch', 'no cards yet: the recall slot asks to watch');
     assert.ok(stored.quests.items[0].doneAt, 'watching completed it');
     assert.equal(stored.backfilled, true);
+    await player.locator('#xp-show').click();
+    await player.locator('#xp-badge').waitFor({ timeout: 5000 });
+    assert.equal(await player.locator('#xp-show').count(), 0, 'Show XP brings the badge back in place of the chip');
+    assert.equal(await player.locator('#theme-motivation').isChecked(), true, 'the Themes switch follows');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
