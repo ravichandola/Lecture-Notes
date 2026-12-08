@@ -100,6 +100,17 @@ test('quiz quest needs a pass; watch and notes quests count their events', () =>
   assert.equal(s.quests.chestClaimed, true);
 });
 
+test('with no weak topic left open, a passed quiz completes the fix quest', () => {
+  const start = planDay(emptyProgress(), load({openWeakTopics: 1}), day(1));
+  assert.equal(start.quests.items[1].kind, 'resolve-weak');
+  const fix = (event) => award(start, event, day(1)).state.quests.items[1];
+  assert.equal(fix(quiz('a', 5, 5)).progress, 0, 'unknown open count: weak topics still need fixing');
+  assert.equal(fix({...quiz('a', 5, 5), openWeakTopics: 1}).progress, 0, 'a topic is still open');
+  assert.equal(fix({...quiz('a', 2, 5), openWeakTopics: 0}).progress, 0, 'a failed quiz does not count');
+  assert.ok(fix({...quiz('a', 3, 5), openWeakTopics: 0}).doneAt);
+  assert.ok(fix(weak('t')).doneAt);
+});
+
 test('quests from yesterday never move today', () => {
   let s = planDay(emptyProgress(), load({reviewedCards: 5}), day(1));
   s = award(s, card('a'), day(2)).state;

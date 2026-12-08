@@ -56,13 +56,19 @@ export function needsPlanning(state: ProgressState, now = new Date()) {
   return state.quests.day !== dayKey(now) || canReplan(state) || !state.backfilled;
 }
 
+const quizPassed = (event: Exclude<StudyEvent, {type: 'flashcard'}>) =>
+  event.type === 'quiz' && event.total > 0 && event.correct / event.total >= QUEST.quizPassRatio;
+
 function advances(kind: QuestKind, event: Exclude<StudyEvent, {type: 'flashcard'}>) {
   switch (kind) {
     case 'review-due':
     case 'review-any': return event.type === 'card';
     case 'new-cards': return event.type === 'card' && isNewCard(event.previous);
-    case 'resolve-weak': return event.type === 'weak-resolved';
-    case 'quiz': return event.type === 'quiz' && event.total > 0 && event.correct / event.total >= QUEST.quizPassRatio;
+    // Once no weak topic is left open (for example after the manual "Mastered" button), a passed quiz
+    // completes the fix quest instead, so the day's chest never becomes unreachable.
+    case 'resolve-weak': return event.type === 'weak-resolved'
+      || (event.type === 'quiz' && event.openWeakTopics === 0 && quizPassed(event));
+    case 'quiz': return quizPassed(event);
     case 'watch': return event.type === 'milestone';
     case 'notes': return event.type === 'notes';
   }

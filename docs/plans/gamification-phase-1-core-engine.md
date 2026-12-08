@@ -322,7 +322,7 @@ Callers: Study Studio on mount, the side panel on open, and `recordStudy()` itse
 | --- | --- |
 | `review-due`, `review-any` | Every accepted `card` event |
 | `new-cards` | `card` with `previous === null` or `previous.lastReviewedAt === 0` |
-| `resolve-weak` | `weak-resolved` |
+| `resolve-weak` | `weak-resolved`; or a passed `quiz` when `openWeakTopics === 0` (see Step 5 notes) |
 | `quiz` | `quiz` with `correct / total ≥ 0.6` |
 | `watch` | `milestone` |
 | `notes` | `notes` |
@@ -463,8 +463,8 @@ E2E (Playwright), extending the existing XP badge coverage:
 | 2 | ✅ Done: types, rules, `boxes.ts`, new `award()` with XP + mastery + dedupe; migration to `notestreamProgress2` (see notes below) | M |
 | 3 | ✅ Done: daily goal and streak v2 (freeze, repair), see notes below | M |
 | 4 | ✅ Done: `reviewLoad()` + `planQuests` + `progressQuests` + `ensureToday()` + backfill, see notes below | M |
-| 5 | Call-site fixes in `study.tsx` (`card` event after accepted rating, `weak-resolved`) | S |
-| 6 | Outcomes → moments (`presentOutcomes`, `outcome-copy.ts`) | S |
+| 5 | ✅ Done: call-site fixes in `study.tsx` (`card` event after accepted rating, `weak-resolved`), see notes below | S |
+| 6 | ✅ Done: outcomes → moments (`presentOutcomes`, `outcome-copy.ts`), see notes below | S |
 | 7 | Badge + popover + Studio Today strip | M |
 | 8 | Tests (§12), docs update in [10-lld-themes-fx-xp.md](../10-lld-themes-fx-xp.md) §10.5 | M |
 
@@ -499,8 +499,25 @@ Each step is shippable on its own after step 2.
 - `ensureToday()` is called from `XpBadge` on mount, because every page (panel, player, Studio) renders the badge.
 - Quest and chest XP is part of the event's `xp` outcome; `quest-complete` and `chest` outcomes follow it. New achievement: `perfect-day`.
 - A day opened without study is still archived into `days` (all zeros): "opened but did not study" is retention data.
-- **Not yet reachable:** the `resolve-weak` quest needs the `weak-resolved` event, which `study.tsx` starts sending in step 5.
+- The `resolve-weak` quest became reachable in step 5.
 - E2E: `tests/e2e/gamification.e2e.test.js` seeds two lectures in IndexedDB and checks quests, due count and backfill; `theme-moments` now expects 50 XP (the `watch` quest adds 15). Steps 3 and 4 can be built in parallel.
+
+**Step 5 notes:**
+
+- `handleReviewCard` sends `card` only when `updateRevision` reports the revision changed, so a rating `rateRevision` refused (`canRateCard`, stale card) earns nothing.
+- `previous` now comes from the stored `revision.cards[card.id]` read inside the update, not from the card on screen. A card with no stored state sends `previous: null` (a new card).
+- Topics that went `resolved: false → true` in that same update are found by `newlyResolvedTopics()` in `features/study/revision.ts`, and each sends `weak-resolved` with the topic's `lastMissedAt` as `missedAt`.
+- `handleResolveWeak` (the manual "Mastered" button) and `handleSaveQuiz` are unchanged: no event, and the same quiz event.
+- E2E: a seeded lapsed card rated Good resolves its topic, earns card XP once and completes the `resolve-weak` quest.
+- **Fallback for "Mastered":** closing the last weak topic by hand used to leave the fix quest (and so the chest) unreachable for the day. Now a passed quiz completes `resolve-weak` once no weak topic is open. The quiz event carries an optional `openWeakTopics`, which `xp-store` fills from `reviewLoad()` only while that quest is open. `handleSaveQuiz` records the quiz **after** writing its misses, so a quiz that creates new weak topics does not count as the fallback. The button itself still earns nothing.
+
+**Step 6 notes:**
+
+- `ui/fx/outcome-copy.ts` holds the words: `DEFAULT_COPY` (rank labels, achievement titles and details, quest slot names) and the pure `toastsFor(outcomes, copy)`. Phase 3 themes pass their own `OutcomeCopy`.
+- Achievement titles and details moved out of `domain/gamification/achievements.ts`, which now only says when each is earned. The badge popover reads `DEFAULT_COPY`.
+- Toast priority, at most two per action: rank-up, level-up, chest, streak repaired, streak saved, **daily goal met** (with the streak count), achievements, quests. The daily goal was added to the §8 list because it is the core daily loop; a freeze save replaces it, since it already tells the streak story.
+- No toast for `xp`, `mastery`, `streak-broken` or `freeze-earned`. The badge animation for `xp` / `mastery` and the popover text for a broken streak are step 7.
+- Unit tests: `tests/outcome-copy.test.js` (copy coverage for every id, priority, cap, freeze-save wording, theme override).
 
 ---
 
@@ -523,5 +540,5 @@ No telemetry is added. If the managed-sync plan ([managed-ai-and-sync.md](manage
 
 1. **Goal size**: is 10 reviews right for a first-year student with one lecture a day, or should it scale with `dueAtStart`?
 2. **Repair cost**: 20 reviews may be impossible for a learner with only 8 cards. Fallback: "clear all due + one quiz"?
-3. **Manual "Mastered"**: should it earn a small XP (not mastery), so the button does not feel ignored?
+3. ~~**Manual "Mastered"**: should it earn a small XP?~~ Decided: no XP; a passed quiz completes the fix quest when no weak topic is left (Step 5 notes). Step 7 adds a hint near the button.
 4. **Quest count**: three fixed slots, or let the learner reroll one quest a day (Phase 2 candidate)?

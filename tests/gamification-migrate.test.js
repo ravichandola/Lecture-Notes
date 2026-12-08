@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ACHIEVEMENT_IDS, ACHIEVEMENTS, award, emptyProgress, migrateV1, normalizeProgress, storedVersion} from '../src/domain/gamification/index.ts';
+import {award, emptyProgress, migrateV1, normalizeProgress, storedVersion} from '../src/domain/gamification/index.ts';
 
 const v1 = {version: 1, xp: 430, lastDay: '2026-12-07', streak: 6, best: 9,
   counters: {lectures: 3, notes: 120, quizzes: 4, cards: 88}, cardsToday: {day: '2026-12-07', xp: 24},
@@ -62,9 +62,8 @@ test('a v2 state round-trips through storage decoding', () => {
   assert.deepEqual(normalizeProgress(JSON.parse(JSON.stringify(s))), s);
 });
 
-test('storedVersion protects newer data and every achievement has copy', () => {
+test('storedVersion protects newer data', () => {
   assert.equal(storedVersion({version: 3}), 3);
   assert.equal(storedVersion(undefined), 0);
   assert.equal(storedVersion({version: 'x'}), 0);
-  for (const id of ACHIEVEMENT_IDS) assert.ok(ACHIEVEMENTS[id].title && ACHIEVEMENTS[id].detail, id);
 });

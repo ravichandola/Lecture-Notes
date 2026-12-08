@@ -95,6 +95,13 @@ export function rateRevision(revision: Revision, card: Flashcard, rating: Rating
   return {cards, weakTopics};
 }
 
+/** Weak topics that went from open to resolved between two revisions, with the miss they closed. */
+export function newlyResolvedTopics(before: Revision['weakTopics'] | undefined, after: Revision['weakTopics'] | undefined) {
+  return Object.entries(after ?? {})
+    .filter(([key, topic]) => topic?.resolved && before?.[key] && !before[key].resolved)
+    .map(([key, topic]) => ({topicKey: key, missedAt: topic.lastMissedAt ?? 0}));
+}
+
 export function resolveTopic(revision: Revision, key: string) {
   const topic = revision.weakTopics[key];
   if (!topic) return revision;

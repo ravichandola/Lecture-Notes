@@ -1,7 +1,8 @@
 import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useReadingComfort} from './theme.ts';
-import {ACHIEVEMENT_IDS, ACHIEVEMENTS, currentStreak, levelProgress} from '../domain/gamification/index.ts';
+import {ACHIEVEMENT_IDS, currentStreak, levelProgress} from '../domain/gamification/index.ts';
+import {DEFAULT_COPY} from './fx/outcome-copy.ts';
 import {ensureToday, resetProgress, useProgress} from './fx/xp-store.ts';
 
 /**
@@ -75,8 +76,8 @@ export function XpBadge({comfort}: {comfort: ReturnType<typeof useReadingComfort
           const done = Boolean(xp.achievements[id]);
           return <li key={id} data-achievement={id} data-unlocked={done}
             className={'tw:flex tw:flex-col tw:rounded-lg tw:border tw:border-solid tw:px-2.5 tw:py-1.5 ' + (done ? 'tw:border-accent' : 'tw:border-line tw:border-dashed')}>
-            <span className={'tw:text-xs tw:font-bold ' + (done ? 'tw:text-ink' : 'tw:text-muted')}>{done ? '★ ' : ''}{ACHIEVEMENTS[id].title}</span>
-            <span className="tw:text-xs tw:text-muted">{ACHIEVEMENTS[id].detail}</span>
+            <span className={'tw:text-xs tw:font-bold ' + (done ? 'tw:text-ink' : 'tw:text-muted')}>{done ? '★ ' : ''}{DEFAULT_COPY.achievements[id].title}</span>
+            <span className="tw:text-xs tw:text-muted">{DEFAULT_COPY.achievements[id].detail}</span>
           </li>;
         })}
       </ul>

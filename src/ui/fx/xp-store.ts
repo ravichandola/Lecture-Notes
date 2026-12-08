@@ -1,10 +1,11 @@
 import {useEffect, useState} from 'react';
 import {extensionApi} from '../../platform/extension-api.ts';
 import {normalizePrefs} from '../reading-prefs.ts';
-import {ACHIEVEMENTS, PROGRESS_VERSION, award, emptyProgress, migrateV1, needsPlanning, normalizeProgress, planDay, storedVersion} from '../../domain/gamification/index.ts';
+import {PROGRESS_VERSION, award, emptyProgress, migrateV1, needsPlanning, normalizeProgress, planDay, storedVersion} from '../../domain/gamification/index.ts';
 import {reviewLoad} from '../../platform/storage/history.ts';
 import type {AwardResult, Outcome, ProgressState, StudyEvent} from '../../domain/gamification/index.ts';
 import {announceMoment} from './moments.ts';
+import {toastsFor} from './outcome-copy.ts';
 
 /** v2 progress. A new key, so a page still running v1 code cannot overwrite it (v1 resets unknown versions). */
 export const XP_STORAGE_KEY = 'notestreamProgress2';
@@ -37,17 +38,25 @@ async function planned(state: ProgressState): Promise<ProgressState> {
   return planDay(state, load);
 }
 
+/**
+ * Adds what the engine cannot read itself: for a quiz while today's fix quest is still open, how many weak
+ * topics are left, so a passed quiz can stand in for a topic closed with "Mastered".
+ */
+async function withContext(state: ProgressState, event: StudyEvent): Promise<StudyEvent> {
+  if (event.type !== 'quiz' || event.openWeakTopics !== undefined) return event;
+  if (!state.quests.items.some(q => q.kind === 'resolve-weak' && q.doneAt === null)) return event;
+  const load = await reviewLoad().catch(() => null);
+  return load ? {...event, openWeakTopics: load.openWeakTopics} : event;
+}
+
 function lock<T>(run: () => Promise<T>): Promise<T> {
   const locks = (globalThis.navigator as Navigator | undefined)?.locks;
   return locks ? locks.request(LOCK, run) as Promise<T> : run();
 }
 
-/** Phase 1 presentation: level-ups and achievements as toasts. Step 6 maps every outcome kind. */
+/** Turns an action's outcomes into at most two themed toasts, most important first (see `toastsFor`). */
 function presentOutcomes(outcomes: readonly Outcome[]) {
-  for (const outcome of outcomes) {
-    if (outcome.kind === 'level-up') announceMoment('Level up', 'You reached level ' + outcome.level);
-    if (outcome.kind === 'achievement') announceMoment('Achievement unlocked', ACHIEVEMENTS[outcome.id].title);
-  }
+  for (const toast of toastsFor(outcomes)) announceMoment(toast.eyebrow, toast.title);
 }
 
 /**
@@ -65,7 +74,7 @@ export async function recordStudy(event: StudyEvent): Promise<AwardResult | null
       const read = readProgress(stored);
       if (!read.writable) return null;
       const state = await planned(read.state);
-      const result = award(state, event);
+      const result = award(state, await withContext(state, event));
       if (result.state !== read.state || read.migrated) await area.set({[XP_STORAGE_KEY]: result.state});
       return result;
     });

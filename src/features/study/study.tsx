@@ -26,7 +26,7 @@ import { StudyNotes } from './study-notes.tsx';
 import { InterviewQuestions, Quiz } from './practice.tsx';
 import {
   buildFlashcards, exportAnkiTsv, dailyDeck, reviewedToday, listWeakTopics, quizMissParts, recordQuizWeakTopics, rateRevision, sortReviewDeck,
-  resolveTopic,
+  resolveTopic, newlyResolvedTopics,
 } from './revision.ts';
 import { useReadingComfort } from '../../ui/theme.ts';
 import {useThemeFx} from '../../ui/fx/use-theme-fx.ts';
@@ -687,11 +687,12 @@ function StudyApp() {
     const updates: StudyPart[] = [...misses, ['practice:' + parsed.language + ':quiz', nextResult]];
     if (graded) {
       const correct = questions.filter((question, i) => answers[i] === question.correctIndex).length;
-      void recordStudy({ type: 'quiz', videoId, language: parsed.language, key: quizKey(questions), correct, total: questions.length });
       const revision = await changeRevision(videoId, parsed.language, current => ({
         ...current,
         weakTopics: recordQuizWeakTopics(current.weakTopics, parsed.entries, nextResult)
       }), updates);
+      // After the write, so this quiz's own misses count as open weak topics for the fix quest.
+      void recordStudy({ type: 'quiz', videoId, language: parsed.language, key: quizKey(questions), correct, total: questions.length });
       updates.push(['revision:' + parsed.language, revision]);
       setRecords(prev => {
         if (currentVideo.current !== videoId) return prev;
@@ -723,11 +724,23 @@ function StudyApp() {
     return changed;
   }
 
-  function handleReviewCard(card: Flashcard, rating: Rating) {
-    const { intervalDays, reps, lastReviewedAt } = card.state;
+  async function handleReviewCard(card: Flashcard, rating: Rating) {
+    const language = parsed?.language;
+    let prior: Revision['cards'][string] | undefined;
+    let resolved: ReturnType<typeof newlyResolvedTopics> = [];
+    const changed = await updateRevision(current => {
+      const next = rateRevision(current, card, rating);
+      prior = current.cards[card.id];
+      resolved = next === current ? [] : newlyResolvedTopics(current.weakTopics, next.weakTopics);
+      return next;
+    });
+    // Only a rating the revision accepted earns XP, so a refused rating cannot feed quests.
+    if (!changed || !language) return changed;
     void recordStudy({ type: 'card', cardId: (card.videoId ?? videoId) + ':' + card.id, rating,
-      previous: { intervalDays, reps, lastReviewedAt } });
-    return updateRevision(current => rateRevision(current, card, rating));
+      previous: prior ? { intervalDays: prior.intervalDays, reps: prior.reps, lastReviewedAt: prior.lastReviewedAt } : null });
+    for (const { topicKey, missedAt } of resolved)
+      void recordStudy({ type: 'weak-resolved', videoId, language, topicKey, missedAt });
+    return changed;
   }
 
   function handleResolveWeak(key: string) {

@@ -8,7 +8,9 @@ export type PreviousCard = Pick<CardSchedule, 'intervalDays' | 'reps' | 'lastRev
 export type StudyEvent =
   | {type: 'milestone'; videoId: string; milestone: number}
   | {type: 'notes'; videoId: string; language: string; sectionId: number}
-  | {type: 'quiz'; videoId: string; language: string; key: string; correct: number; total: number}
+  | {type: 'quiz'; videoId: string; language: string; key: string; correct: number; total: number;
+      /** Open weak topics across all lectures after this quiz was saved; the store fills it when it matters. */
+      openWeakTopics?: number}
   | {type: 'card'; cardId: string; rating: Rating; previous: PreviousCard | null}
   /** A weak topic resolved by recall (never by the manual "Mastered" button). */
   | {type: 'weak-resolved'; videoId: string; language: string; topicKey: string; missedAt: number}
