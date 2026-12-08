@@ -24,6 +24,7 @@ The end-user guide is the root [README.md](../README.md). The older developer ha
 | 12 | [Contributing guide](12-contributing.md) | Invariants you must not break, recipes, gotchas, known drift | Must read before a PR |
 | 13 | [Audio layer](13-lld-audio.md) | Theme sounds: cues, packs, mixer, per-event volumes, settings | **LLD** |
 | — | [Store listing](store-listing.md) | Chrome Web Store single purpose, permission justifications, data-use disclosures | Release |
+| — | [Showcase website](../site/README.md) | The public walkthrough site in `site/`: structure, screenshots, Vercel deploy. Separate from the extension. | Marketing |
 
 ## One-picture summary
 

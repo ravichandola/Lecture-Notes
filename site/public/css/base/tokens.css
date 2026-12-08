@@ -1,0 +1,20 @@
+:root {
+  --ink: #120d24;
+  --ink-2: #3d3557;
+  --muted: #6b6485;
+  --line: #e6e1f5;
+  --paper: #faf9ff;
+  --card: #ffffff;
+  --brand-1: #4338ca;
+  --brand-2: #6d28d9;
+  --brand-3: #8b5cf6;
+  --brand-soft: #efeaff;
+  --mint: #10b981;
+  --amber: #f59e0b;
+  --night: #0b0718;
+  --night-2: #151029;
+  --grad: linear-gradient(135deg, var(--brand-1), var(--brand-2) 52%, var(--brand-3));
+  --radius: 22px;
+  --shadow: 0 30px 80px -30px rgba(67, 56, 202, .45), 0 12px 30px -12px rgba(18, 13, 36, .25);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}

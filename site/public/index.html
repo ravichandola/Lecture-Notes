@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NoteStream: lecture notes that write themselves</title>
+  <meta name="description" content="NoteStream is a Chrome extension that turns YouTube, Udemy and local video lectures into timestamped study notes while you watch, then helps you revise them with quizzes, flashcards and exam plans.">
+  <meta property="og:title" content="NoteStream: lecture notes that write themselves">
+  <meta property="og:description" content="Press play. NoteStream writes timestamped notes in English, Hinglish or Hindi, then turns them into quizzes, flashcards and an exam plan.">
+  <meta property="og:image" content="/shots/studio-notes.png">
+  <meta name="theme-color" content="#0b0718">
+  <link rel="icon" href="/img/notestream.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top"><img src="/img/notestream.svg" alt=""><span>Note<b>Stream</b></span></a>
+    <nav class="nav-links">
+      <a href="#journey">Walkthrough</a>
+      <a href="#features">Features</a>
+      <a href="#studio">Study Studio</a>
+      <a href="#themes">Themes</a>
+      <a href="#how">How it works</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn btn-primary" href="#install">Get NoteStream</a>
+  </div>
+  <div class="scroll-progress" id="progress"></div>
+</header>
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="top">
+  <div class="hero-grid-bg"></div>
+  <div class="wrap">
+    <div class="hero-copy">
+      <span class="pill reveal"><span class="dot">LIVE</span> Notes that follow the lecture as you watch</span>
+      <h1 class="reveal" style="--d:.08s">Press play.<br><span class="grad-text">Your notes write themselves.</span></h1>
+      <p class="hero-sub reveal" style="--d:.16s">NoteStream is a Chrome extension that turns YouTube, Udemy and local video lectures into clean, timestamped notes, then helps you remember them with quizzes, flashcards and an exam plan.</p>
+      <div class="hero-ctas reveal" style="--d:.24s">
+        <a class="btn btn-primary" href="#install">Add to Chrome <span aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="#journey">▶&nbsp; See the walkthrough</a>
+      </div>
+      <p class="hero-meta reveal" style="--d:.3s">Free · Works with your own Gemini key or Chrome's on-device AI · Your notes stay on your device</p>
+    </div>
+
+    <div class="stage reveal" style="--d:.35s">
+      <div class="stage-inner">
+        <div class="float-chip c1">🎯 <span>Cited at <b>00:28</b></span></div>
+        <div class="float-chip c2">🌐 <span><b>English</b> · Hinglish · हिंदी</span></div>
+        <div class="float-chip c3">✦ <b>+15 XP</b></div>
+        <div class="window" id="hero-window">
+          <div class="chrome-bar"><div class="lights"><i></i><i></i><i></i></div><div class="url">youtube.com/watch?v=binary-search-lecture</div></div>
+          <div class="tab-body">
+            <div class="lecture">
+              <div class="video">
+                <div class="slide">
+                  <h4>Binary Search: O(log n)</h4>
+                  <div class="bars" data-search-bars></div>
+                </div>
+                <div class="caption" id="hero-caption"></div>
+                <div class="v-controls"><span>▶</span><div class="v-track"><i></i></div><span>CC</span></div>
+              </div>
+              <div class="lec-title">Binary Search &amp; Time Complexity</div>
+              <div class="lec-meta"><i></i> CS Fundamentals · Lecture 4</div>
+            </div>
+            <div class="panel-shot"><img src="/shots/panel-notes.png" alt="NoteStream side panel showing generated notes"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track" id="marquee"></div>
+</div>
+
+<!-- ============ JOURNEY ============ -->
+<section class="section" id="journey">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow">The journey</span>
+      <h2>From “press play” to <span class="grad-text">exam-ready</span>, in nine steps.</h2>
+      <p>Scroll through a real study session. Every screen below is the actual extension, captured straight from the build.</p>
+    </div>
+
+    <div class="journey">
+      <div class="steps" id="steps">
+        <article class="step" data-step="0">
+          <div class="step-num"><i>1</i> Open a lecture</div>
+          <h3>Click the icon on any lecture</h3>
+          <p>Open a YouTube or Udemy lecture, or a video file from your computer, and click the NoteStream icon. The side panel opens next to the video.</p>
+          <ul>
+            <li>Works on YouTube, Udemy and local MP4, WebM, MKV and MPEG files</li>
+            <li>Try the built-in sample lecture first. It needs no API key.</li>
+            <li>Connect your own Gemini key, or use Chrome's built-in AI on your device</li>
+          </ul>
+          <div class="where"><span class="tag">Side panel</span><span class="tag">YouTube · Udemy · Local</span></div>
+          <img class="mobile-shot narrow" src="/shots/panel-welcome.png" alt="Side panel welcome screen" loading="lazy">
+        </article>
+
+        <article class="step" data-step="1">
+          <div class="step-num"><i>2</i> Watch</div>
+          <h3>Notes appear as the lecture plays</h3>
+          <p>NoteStream reads the captions and writes one set of notes for every 30–60 seconds of video. The panel keeps up with the video and highlights the note you're on.</p>
+          <ul>
+            <li>Choose English, Hinglish or Hindi and switch whenever you like</li>
+            <li>Every point has a timestamp. Click it to jump to that moment in the video.</li>
+            <li>Notes follow YouTube chapters when the video has them</li>
+          </ul>
+          <div class="where"><span class="tag">Live notes</span><span class="tag">Auto-follow</span></div>
+          <img class="mobile-shot narrow" src="/shots/panel-notes.png" alt="Live notes in the side panel" loading="lazy">
+        </article>
+
+        <article class="step" data-step="2">
+          <div class="step-num"><i>3</i> Understand</div>
+          <h3>Diagrams, code and key terms, all checked against the captions</h3>
+          <p>A note can include a key takeaway, defined terms, a step-by-step diagram, a code snippet or a worked example. “View source” shows the exact captions each point came from.</p>
+          <ul>
+            <li>Mark a note helpful or not, regenerate it, rewrite it or translate it</li>
+            <li>Add your own notes in between. Sections you've marked or written in are never overwritten.</li>
+            <li>Saves slides and diagrams from the video automatically, or with one key</li>
+          </ul>
+          <div class="where"><span class="tag">Diagrams</span><span class="tag">Code</span><span class="tag">Verified sources</span></div>
+          <img class="mobile-shot narrow" src="/shots/panel-notes-2.png" alt="Diagram and verified sources in a note" loading="lazy">
+        </article>
+
+        <article class="step" data-step="3">
+          <div class="step-num"><i>4</i> Organise</div>
+          <h3>Everything lands in Study Studio</h3>
+          <p>Every lecture you watch is saved to your library. Study Studio shows the notes, how far you've watched, and a <b>Resume</b> button that takes you back to the exact second you stopped.</p>
+          <ul>
+            <li>Search across every lecture's titles, notes and terms</li>
+            <li>Daily goals: watch a lecture, pass a quiz, make notes</li>
+            <li>Export the notes in one click</li>
+          </ul>
+          <div class="where"><span class="tag">Study Studio</span><span class="tag">Library</span></div>
+          <img class="mobile-shot" src="/shots/studio-notes.png" alt="Study Studio notes view" loading="lazy">
+        </article>
+
+        <article class="step" data-step="4">
+          <div class="step-num"><i>5</i> Ask</div>
+          <h3>Ask the lecture, not the internet</h3>
+          <p>Ask a question in your own words. The answer comes only from what the lecture said, and every sentence has a timestamp you can click to check it.</p>
+          <ul>
+            <li>One-tap shortcuts: “Summarize so far”, “Explain in Hinglish”</li>
+            <li>Each lecture keeps its own saved chat</li>
+            <li>“Go to this note” takes you from an answer to the note it came from</li>
+          </ul>
+          <div class="where"><span class="tag">Ask this lecture</span><span class="tag">Grounded answers</span></div>
+          <img class="mobile-shot" src="/shots/studio-ask.png" alt="Ask this lecture chat" loading="lazy">
+        </article>
+
+        <article class="step" data-step="5">
+          <div class="step-num"><i>6</i> Practise</div>
+          <h3>Quizzes and interview questions, made from your notes</h3>
+          <p>Make a multiple-choice quiz or a set of interview questions from the lecture. Every answer is explained and linked to the moment in the video it came from.</p>
+          <ul>
+            <li>Scores, stars and celebrations when you get them all right</li>
+            <li>Quiz results are saved, so you can come back later</li>
+            <li>Make a new set whenever you want fresh questions</li>
+          </ul>
+          <div class="where"><span class="tag">Quiz</span><span class="tag">Interview prep</span></div>
+          <img class="mobile-shot" src="/shots/studio-quiz.png" alt="Quiz results" loading="lazy">
+        </article>
+
+        <article class="step" data-step="6">
+          <div class="step-num"><i>7</i> Remember</div>
+          <h3>Flashcards that come back at the right time</h3>
+          <p>Key terms and ideas become flashcards. Type what you remember, check it, and rate how well you knew it. NoteStream decides when to show each card again (spaced repetition).</p>
+          <ul>
+            <li>Weak topics come back sooner</li>
+            <li>Keyboard first: <code>Ctrl + Enter</code> to check, <code>1–4</code> to rate</li>
+            <li>Export the cards to Anki (.tsv)</li>
+          </ul>
+          <div class="where"><span class="tag">Flashcards</span><span class="tag">Spaced repetition</span></div>
+          <img class="mobile-shot" src="/shots/studio-flashcards.png" alt="Flashcard session" loading="lazy">
+        </article>
+
+        <article class="step" data-step="7">
+          <div class="step-num"><i>8</i> Review daily</div>
+          <h3>One review session for every lecture</h3>
+          <p><b>Review all</b> brings together the cards due today from every lecture into one short session. The toolbar icon shows how many are waiting.</p>
+          <ul>
+            <li>Set your own daily card limits</li>
+            <li>Optional daily reminder at a time you choose, which also protects your streak</li>
+            <li>Stays quiet once today's goal is done</li>
+          </ul>
+          <div class="where"><span class="tag">Review all</span><span class="tag">Toolbar badge</span><span class="tag">Reminder</span></div>
+          <img class="mobile-shot" src="/shots/studio-review.png" alt="Review all session" loading="lazy">
+        </article>
+
+        <article class="step" data-step="8">
+          <div class="step-num"><i>9</i> Ace the exam</div>
+          <h3>Exam mode plans every day until the exam</h3>
+          <p>Pick a date and a syllabus, either a playlist or the lectures you choose. NoteStream builds a day-by-day plan with a countdown, a readiness score and today's checklist.</p>
+          <ul>
+            <li>The plan adjusts when you study ahead or miss a day</li>
+            <li>Import a ready-made syllabus from an exam pack file</li>
+            <li>Before the exam, syllabus cards come up first in your reviews</li>
+          </ul>
+          <div class="where"><span class="tag">Exam mode</span><span class="tag">Playlists</span></div>
+          <img class="mobile-shot" src="/shots/studio-exam.png" alt="Exam plan" loading="lazy">
+        </article>
+      </div>
+
+      <div class="sticky">
+        <div class="screen" id="screen">
+          <div class="chrome-bar"><div class="lights"><i></i><i></i><i></i></div><div class="url" id="screen-url">youtube.com/watch?v=binary-search-lecture</div></div>
+          <div class="layers">
+            <div class="layer split on" data-layer="0" data-url="youtube.com/watch?v=binary-search-lecture">
+              <div class="mini-lecture"><div class="video"><div class="slide"><h4>Binary Search: O(log n)</h4><div class="bars" data-search-bars></div></div><div class="v-controls"><span>▶</span><div class="v-track"><i></i></div></div></div><div class="lec-title">Binary Search &amp; Time Complexity</div><div class="lec-meta"><i></i> CS Fundamentals · Lecture 4</div></div>
+              <div class="side"><img src="/shots/panel-welcome.png" alt=""></div>
+              <span class="pin" style="right:33%;top:8%">Side panel opens here →</span>
+            </div>
+            <div class="layer split" data-layer="1" data-url="youtube.com/watch?v=binary-search-lecture">
+              <div class="mini-lecture"><div class="video"><div class="slide"><h4>Binary Search: O(log n)</h4><div class="bars" data-search-bars></div></div><div class="v-controls"><span>▶</span><div class="v-track"><i></i></div></div></div><div class="lec-title">Binary Search &amp; Time Complexity</div><div class="lec-meta"><i></i> CS Fundamentals · Lecture 4</div></div>
+              <div class="side"><img src="/shots/panel-notes.png" alt=""></div>
+              <span class="pin" style="right:33%;top:46%">Notes follow the video</span>
+            </div>
+            <div class="layer split" data-layer="2" data-url="youtube.com/watch?v=binary-search-lecture">
+              <div class="mini-lecture"><div class="video"><div class="slide"><h4>Binary Search: O(log n)</h4><div class="bars" data-search-bars></div></div><div class="v-controls"><span>▶</span><div class="v-track"><i></i></div></div></div><div class="lec-title">Binary Search &amp; Time Complexity</div><div class="lec-meta"><i></i> CS Fundamentals · Lecture 4</div></div>
+              <div class="side"><img src="/shots/panel-notes-2.png" alt=""></div>
+              <span class="pin" style="right:33%;top:56%">Diagram + verified sources</span>
+            </div>
+            <div class="layer" data-layer="3" data-url="notestream / study-studio / notes"><img src="/shots/studio-notes.png" alt=""><span class="pin" style="left:58%;top:13%">Resume where you left off</span></div>
+            <div class="layer" data-layer="4" data-url="notestream / study-studio / ask"><img src="/shots/studio-ask.png" alt=""><span class="pin" style="left:30%;top:71%">Every answer is timestamped</span></div>
+            <div class="layer" data-layer="5" data-url="notestream / study-studio / quiz"><img src="/shots/studio-quiz.png" alt=""><span class="pin" style="left:50%;top:60%">Perfect score 🎉</span></div>
+            <div class="layer" data-layer="6" data-url="notestream / study-studio / flashcards"><img src="/shots/studio-flashcards.png" alt=""><span class="pin" style="left:62%;top:57%">Type it, check it, rate it</span></div>
+            <div class="layer" data-layer="7" data-url="notestream / study-studio / review-all"><img src="/shots/studio-review.png" alt=""><span class="pin" style="left:70%;top:24%">Cards from every lecture</span></div>
+            <div class="layer" data-layer="8" data-url="notestream / study-studio / exam"><img src="/shots/studio-exam.png" alt=""><span class="pin" style="left:62%;top:25%">Readiness + today's plan</span></div>
+          </div>
+        </div>
+        <div class="journey-dots" id="dots"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FEATURES BENTO ============ -->
+<section class="section dark" id="features">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow">Everything inside</span>
+      <h2>One extension. Your whole study workflow.</h2>
+      <p>Every feature NoteStream has, from the first caption it reads to the day of your exam.</p>
+    </div>
+    <div class="bento">
+      <div class="tile xl reveal">
+        <div class="ico">🌐</div>
+        <h3>Notes in the language you think in</h3>
+        <p>Write notes in English, Hinglish or Hindi, and switch any time. You can also translate a single note.</p>
+        <div class="lang-swap" id="lang-swap">
+          <div class="on"><small>English</small>Binary search throws away half the sorted array on every comparison, so it takes O(log n) steps.</div>
+          <div><small>Hinglish</small>Binary search har step me sorted array ka aadha hissa hata deta hai, isliye sirf O(log n) steps lagte hain.</div>
+          <div><small>हिंदी</small>बाइनरी सर्च हर तुलना में सॉर्टेड ऐरे का आधा हिस्सा हटा देता है, इसलिए केवल O(log n) चरण लगते हैं।</div>
+        </div>
+      </div>
+      <div class="tile reveal" style="--d:.08s">
+        <div class="ico">🧠</div>
+        <h3>Two AI engines</h3>
+        <p>NoteStream uses whichever one you have set up.</p>
+        <div class="engines"><div><b>Gemini API</b>Your own key. Fastest, best quality.</div><div><b>Gemini Nano</b>Runs on your device in Chrome. No key needed.</div></div>
+      </div>
+      <div class="tile reveal">
+        <div class="ico">📸</div>
+        <h3>Slide capture</h3>
+        <p>Saves slides and diagrams from the video into your notes, automatically or with one key.</p>
+      </div>
+      <div class="tile reveal" style="--d:.06s">
+        <div class="ico">✅</div>
+        <h3>Checked against the lecture</h3>
+        <p>The AI must say which caption each point came from. NoteStream checks it and turns it into a real timestamp.</p>
+      </div>
+      <div class="tile reveal" style="--d:.12s">
+        <div class="ico">✍️</div>
+        <h3>Notes you can change</h3>
+        <p>Edit, rate, regenerate, rewrite or translate any note, and add your own notes in between.</p>
+      </div>
+      <div class="tile wide reveal">
+        <div class="ico">🎬</div>
+        <h3>NoteStream Player for your video files</h3>
+        <p>Drag in a lecture from your computer. No captions? Whisper writes a transcript on your device, or add a .srt / .vtt file.</p>
+        <div class="chips"><span>MP4</span><span>WebM</span><span>MKV</span><span>MPEG</span><span>Whisper on-device</span><span>Folder = playlist</span></div>
+      </div>
+      <div class="tile wide reveal" style="--d:.08s">
+        <div class="ico">🔥</div>
+        <h3>XP, streaks and celebrations</h3>
+        <p>Earn XP for watching and reviewing, keep a daily streak, and get a small celebration at milestones. Every theme has its own sounds, and you can turn them off.</p>
+        <div class="chips"><span>Levels</span><span>Daily streak</span><span>Daily goals</span><span>Sound packs</span></div>
+      </div>
+      <div class="tile reveal">
+        <div class="ico">🔔</div>
+        <h3>Toolbar badge</h3>
+        <p>The icon shows how many cards are due today, updated every hour.</p>
+      </div>
+      <div class="tile reveal" style="--d:.06s">
+        <div class="ico">⏰</div>
+        <h3>Daily reminder</h3>
+        <p>Optional. One notification a day at your time, with your exam countdown when you have one.</p>
+      </div>
+      <div class="tile reveal" style="--d:.12s">
+        <div class="ico">📦</div>
+        <h3>Export anywhere</h3>
+        <p>PDF, HTML, Markdown, Notion ZIP and Anki TSV, for one lecture or your whole library.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STUDIO SHOWCASE ============ -->
+<section class="section" id="studio">
+  <div class="wrap">
+    <div class="showcase">
+      <div class="show-copy reveal">
+        <span class="eyebrow">Lecture library</span>
+        <h3>Every lecture you've watched, in one place.</h3>
+        <p>Search across all your titles, notes and terms. Sort by recent, progress or how many notes you have. Export everything as one ZIP, or clean up what you don't need.</p>
+        <div class="feature-list">
+          <div><b>Search everything</b><span>Find a term even if you don't remember which lecture it was in.</span></div>
+          <div><b>Playlists</b><span>Group lectures into courses and play “next in playlist”.</span></div>
+          <div><b>Storage you can see</b><span>See how much space your notes and screenshots use on your device.</span></div>
+          <div><b>Bulk export</b><span>Download your whole library as one ZIP.</span></div>
+        </div>
+      </div>
+      <div class="shot-stack reveal" style="--d:.1s">
+        <div class="shot"><img src="/shots/studio-library.png" alt="Manage library dialog" loading="lazy"></div>
+      </div>
+    </div>
+
+    <div class="showcase flip">
+      <div class="show-copy reveal">
+        <span class="eyebrow">Playlists → Exam</span>
+        <h3>Turn a playlist into a study plan.</h3>
+        <p>Click “Plan an exam from this playlist” and pick a date. NoteStream works out how many minutes a day you need and plans what to watch, what to revise and what to review each day.</p>
+        <div class="feature-list">
+          <div><b>Countdown</b><span>Days left are shown in the Studio and on your reminder.</span></div>
+          <div><b>Readiness score</b><span>Based on what you've watched and revised, how well you remember it and your weak topics.</span></div>
+          <div><b>Adjusts itself</b><span>Study ahead or miss a day and the plan changes to match.</span></div>
+          <div><b>Exam packs</b><span>Import a syllabus file and get a playlist and an exam plan in one step.</span></div>
+        </div>
+      </div>
+      <div class="shot-stack reveal" style="--d:.1s">
+        <div class="shot"><img src="/shots/studio-playlist.png" alt="Playlist in Study Studio" loading="lazy"></div>
+      </div>
+    </div>
+
+    <div class="showcase">
+      <div class="show-copy reveal">
+        <span class="eyebrow">NoteStream Player</span>
+        <h3>Downloaded lectures get notes too.</h3>
+        <p>Open a video file, or a whole folder of them, in the NoteStream Player. If there are no captions, Whisper makes a transcript on your device. Then you get the same live notes, chapters and slide capture as on YouTube.</p>
+        <div class="feature-list">
+          <div><b>Auto transcript</b><span>Whisper runs on your device (WebGPU or WASM), or Gemini in the cloud.</span></div>
+          <div><b>Smart chapters</b><span>The lecture is split into topics you can jump between.</span></div>
+          <div><b>Slide capture</b><span>Press one key to save the slide on screen.</span></div>
+          <div><b>Watch a whole course</b><span>Drop in a folder. It plays in order and remembers where you stopped.</span></div>
+        </div>
+      </div>
+      <div class="shot-stack reveal" style="--d:.1s">
+        <div class="shot"><img src="/shots/player.png" alt="NoteStream Player" loading="lazy"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ THEMES ============ -->
+<section class="section" id="themes" style="padding-top:0">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow">Make it yours</span>
+      <h2>19 themes. <span class="grad-text">Drag to compare.</span></h2>
+      <p>Light, Sepia, Dark and Ember, plus 19 themed skins with their own colours, background animations and sounds. Your theme is the same everywhere in NoteStream.</p>
+    </div>
+    <div class="compare reveal" id="compare">
+      <img src="/shots/studio-notes.png" alt="Light theme">
+      <img class="top" src="/shots/studio-dark.png" alt="Dark theme">
+      <div class="handle"></div>
+      <div class="compare-labels"><span>☀️ Light</span><span>🌙 Dark</span></div>
+    </div>
+    <div class="skins" aria-hidden="true"><div class="skins-track" id="skins"></div></div>
+    <div class="shot reveal" style="margin-top:48px"><img src="/shots/themes-gallery.png" alt="Theme Studio gallery" loading="lazy"></div>
+  </div>
+</section>
+
+<!-- ============ HOW IT WORKS ============ -->
+<section class="section dark" id="how">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow">Under the hood</span>
+      <h2>How a caption becomes a note</h2>
+      <p>NoteStream has no server of its own. Everything below happens inside your browser.</p>
+    </div>
+    <div class="pipeline" id="pipeline">
+      <div class="pipe-line"><i></i></div>
+      <div class="node"><div class="bubble">💬</div><div><h4>Read captions</h4><p>Reads the YouTube transcript and on-screen captions, Udemy captions, or a Whisper transcript for local files.</p></div></div>
+      <div class="node"><div class="bubble">⏱️</div><div><h4>Split into sections</h4><p>30-second chunks, or chapter-aware 60-second chunks when the video has chapters.</p></div></div>
+      <div class="node"><div class="bubble">✨</div><div><h4>Write the notes</h4><p>Gemini or Gemini Nano writes notes in your language and marks which caption each point came from.</p></div></div>
+      <div class="node"><div class="bubble">🛡️</div><div><h4>Check the sources</h4><p>Each point is matched back to a real caption and its timestamp. Anything that doesn't match is dropped.</p></div></div>
+      <div class="node"><div class="bubble">💾</div><div><h4>Save on your device</h4><p>Saved in IndexedDB in your Chrome profile, ready for Study Studio, flashcards and exports.</p></div></div>
+    </div>
+    <div class="trust">
+      <div class="reveal"><b>🔒 No account, no server</b><span>NoteStream only contacts Gemini, if you connect a key, and the lecture sites themselves.</span></div>
+      <div class="reveal" style="--d:.08s"><b>🔑 Your key, your data</b><span>Caption excerpts go to Gemini only when you run an AI action with your own key.</span></div>
+      <div class="reveal" style="--d:.16s"><b>📴 Works offline</b><span>Use Gemini Nano and on-device Whisper, and nothing leaves your computer.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ EXPORTS ============ -->
+<section class="section" id="exports">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow">Take it with you</span>
+      <h2>Your notes, in any format.</h2>
+      <p>Export from the side panel or Study Studio, one lecture at a time or your whole library at once.</p>
+    </div>
+    <div class="exports">
+      <div class="export reveal"><div class="file" style="background:#ef4444">PDF</div><b>PDF</b><span>Print preview, ready to print</span></div>
+      <div class="export reveal" style="--d:.06s"><div class="file" style="background:#f59e0b">HTML</div><b>HTML</b><span>Opens in any browser</span></div>
+      <div class="export reveal" style="--d:.12s"><div class="file" style="background:#334155">MD</div><b>Markdown</b><span>For Obsidian or GitHub</span></div>
+      <div class="export reveal" style="--d:.18s"><div class="file" style="background:#111827">ZIP</div><b>Notion</b><span>Import as Notion pages</span></div>
+      <div class="export reveal" style="--d:.24s"><div class="file" style="background:#2563eb">TSV</div><b>Anki</b><span>Your flashcards, ready to import</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ INSTALL ============ -->
+<section class="section" id="install" style="padding-top:0">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow">Get started</span>
+      <h2>Up and running in two minutes.</h2>
+    </div>
+    <div class="install">
+      <div class="reveal"><b>Download</b><span>Get the code from <a href="https://github.com/ravichandola/Lecture-Notes">GitHub</a> (Code → Download ZIP) and unzip it.</span></div>
+      <div class="reveal" style="--d:.06s"><b>Load it in Chrome</b><span>Open <code>chrome://extensions</code>, turn on Developer mode and click <b>Load unpacked</b>.</span></div>
+      <div class="reveal" style="--d:.12s"><b>Pin the icon</b><span>Pin NoteStream to the toolbar, open a lecture and turn on <b>CC</b>.</span></div>
+      <div class="reveal" style="--d:.18s"><b>Connect AI</b><span>Paste a free Gemini key from AI Studio, or turn on Chrome's built-in AI.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="section" id="faq" style="padding-top:0">
+  <div class="wrap">
+    <div class="section-head center reveal"><span class="eyebrow">FAQ</span><h2>Questions, answered.</h2></div>
+    <div class="faq">
+      <details class="reveal"><summary>Do I need to pay for anything?</summary><p>No. NoteStream is free. Gemini has a free tier in Google AI Studio, and Chrome's built-in AI (Gemini Nano) needs no key at all.</p></details>
+      <details class="reveal"><summary>Which sites does it work on?</summary><p>YouTube and Udemy lecture pages, plus any MP4, WebM, MKV or MPEG file you open in the NoteStream Player.</p></details>
+      <details class="reveal"><summary>What if the video has no captions?</summary><p>On YouTube, turn on CC. For files on your computer, NoteStream can make a transcript with Whisper on your device, or you can add a .srt or .vtt file.</p></details>
+      <details class="reveal"><summary>Where are my notes stored?</summary><p>On your device, in your Chrome profile. There's no NoteStream account or server. Export to PDF, Markdown, Notion or Anki whenever you want a copy.</p></details>
+      <details class="reveal"><summary>Can I edit what the AI wrote?</summary><p>Yes. Edit, rate, regenerate, rewrite or translate any note, and add your own. Sections you've marked helpful or written in are never overwritten.</p></details>
+      <details class="reveal"><summary>Does it work in Hindi?</summary><p>Yes. Notes, answers and quizzes can be in English, Hinglish or Hindi. Chrome's built-in AI works best in English, so use a Gemini key for Hinglish and Hindi.</p></details>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="cta reveal">
+    <h2>Stop pausing to take notes.</h2>
+    <p>Watch the lecture. NoteStream takes the notes and helps you remember them.</p>
+    <a class="btn btn-light" href="https://github.com/ravichandola/Lecture-Notes">Get NoteStream, free →</a>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="/img/notestream.svg" alt="" width="28" height="28"><span>Note<b>Stream</b></span></a>
+    <nav>
+      <a href="#journey">Walkthrough</a>
+      <a href="#features">Features</a>
+      <a href="https://github.com/ravichandola/Lecture-Notes">GitHub</a>
+      <a href="https://github.com/ravichandola/Lecture-Notes/blob/main/PRIVACY.md">Privacy</a>
+    </nav>
+    <span>© 2026 NoteStream</span>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox"><img alt=""></div>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>
