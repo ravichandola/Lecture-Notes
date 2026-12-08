@@ -240,3 +240,24 @@ A shown day counts as ignored once it is over without a click or a review (`sett
 **Copy** is in Hinglish, English and Hindi, chosen from the lecture rated most recently (`reminderLanguage`; Hinglish when nothing has been rated). Lecture titles appear only with `showTitles`. A click on the notification or **Review now** focuses an open `study.html?mode=review` tab or opens one with `&src=reminder`.
 
 **Permission:** `notifications` is in `optional_permissions`. [reminder-settings.tsx](../src/features/study/reminder-settings.tsx) calls `chrome.permissions.request` inside the click, before any `await`, and saves `enabled: true` only if it is granted. The `chrome.notifications` namespace exists only after the grant, so the worker registers its click listeners at the top level when it can, and otherwise on `permissions.onAdded`.
+
+## 8.9 Exam mode and exam packs
+
+`study.html?mode=exam&id=…` opens the exam screen ([exam-mode.tsx](../src/features/study/exam-mode.tsx)). The design, planner rules and rollout are in [plans/exam-mode-and-revision-planner.md](plans/exam-mode-and-revision-planner.md).
+
+```mermaid
+flowchart TD
+    A["Exam form<br/>playlist, picked lectures, or exam pack"] --> B["saveExam()<br/>notestreamExams (chrome.storage.local)"]
+    P["parseExamPack()<br/>domain/exam-pack.ts"] --> Q["findPackPlaylist() or playlists.create()"] --> A
+    B --> C["loadSyllabus()<br/>exam-data.ts: summaries, playlist entries, card counts"]
+    C --> D["planExam()<br/>domain/exam-plan.ts"]
+    D --> E["todaysTasks()<br/>frozen in notestreamExamDay"]
+    E --> F["checkToday()<br/>ticks from real progress"]
+```
+
+- **Pure logic** is in [domain/exam-plan.ts](../src/domain/exam-plan.ts) (settings, calendar, `planExam`, readiness, today's list, `capDueForExam`, `examFocusLectures`) and [domain/exam-pack.ts](../src/domain/exam-pack.ts). Storage is [platform/storage/exams.ts](../src/platform/storage/exams.ts), under the `notestream-exams` Web Lock.
+- **Only settings and revision-round ticks are stored.** The plan is rebuilt from `listLectures()`, the exam's playlist entries (durations of unopened lectures) and each lecture's deck on every view, and when another page writes lecture data (`lecture-notes-library` channel, debounced 800 ms).
+- **Review all:** `rateRevision` calls `capDueForExam` with the nearest exam that has the lecture, in both decks. `composeGlobalDeck` takes `examFocusLectures` as its focus in an exam's last 7 days and the exam filter's lecture ids.
+- **Reminders:** the service worker calls `loadExamReminder()` ([exam-data.ts](../src/features/study/exam-data.ts)), which runs the same plan, frozen list and checks as the screen; see §8.8 for how `decideReminder` uses it.
+- **Exam packs:** `parseExamPack()` takes the file text (≤ 1 MB), checks `format` and `version`, keeps YouTube ids (or ids from YouTube URLs) in order without repeats, and returns a sentence for every refusal. The form holds the parsed pack in memory and saves nothing until **Create plan**: then `findPackPlaylist()` reuses a playlist with the same title and lectures, else `playlists.create(title, packEntries(pack))` saves one, and the exam is saved with its `playlistId`. The pack's `weight` and `notes` are not read yet.
+- The empty-library screen gives way to the exam screen, so a learner with no saved lectures can start from a pack.

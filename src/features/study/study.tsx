@@ -38,6 +38,10 @@ import {recordStudy} from '../../ui/fx/xp-store.ts';
 import {isNewCard} from '../../domain/global-review.ts';
 import {GlobalReview, ReviewSettingsFields, useGlobalReviewSummary} from './global-review.tsx';
 import {ReminderSettingsFields} from './reminder-settings.tsx';
+import {ExamMode, pickExam, useExams} from './exam-mode.tsx';
+import type {ExamRevisionTarget} from './exam-mode.tsx';
+import {examDayFor, markExamRevised} from '../../platform/storage/exams.ts';
+import {daysBetween, dayKey} from '../../domain/gamification/days.ts';
 import {noteReviewed} from '../../platform/storage/review-day.ts';
 import {quizKey} from '../../domain/gamification/index.ts';
 import { BrandMark } from '../../ui/brand-icon.tsx';
@@ -161,6 +165,12 @@ function LanguageNotesStatus({ state, language, showing, builtInAi, onConnect, o
   </div>;
 }
 
+/** "12 days to go", or "12d" for the header badge. */
+function formatExamDays(days: number, short = false) {
+  if (short) return days <= 0 ? 'today' : days + 'd';
+  return days <= 0 ? 'exam today' : days === 1 ? 'exam tomorrow' : days + ' days to go';
+}
+
 function StudyApp() {
   const comfort = useReadingComfort();
   const {resolvedTheme: theme, cycleQuickTheme: toggleTheme} = comfort;
@@ -202,6 +212,16 @@ function StudyApp() {
   const [reviewMode, setReviewMode] = useState(() => initialParams.get('mode') === 'review');
   const [reviewVersion, setReviewVersion] = useState(0);
   const reviewSummary = useGlobalReviewSummary(reviewVersion);
+  /** null: not in exam mode; '' the nearest exam; 'new' the create form; else an exam id. */
+  const [examMode, setExamMode] = useState<string | null>(() => initialParams.get('mode') === 'exam' ? initialParams.get('exam') ?? '' : null);
+  const [examPreset, setExamPreset] = useState('');
+  /**
+   * A revision round opened from the exam screen. Rating this lecture's cards until none are left for today marks
+   * the round done (docs/plans/exam-mode-and-revision-planner.md §4, Known limitations).
+   */
+  const [examRevision, setExamRevision] = useState<(ExamRevisionTarget & {videoId: string; rated: boolean; status: 'active' | 'done' | 'failed'}) | null>(null);
+  const exams = useExams();
+  const nextExam = exams ? pickExam(exams.filter(exam => exam.examDay >= dayKey(new Date())), '') : undefined;
 
   const askAbortRef = useRef<AbortController | null>(null);
   const practiceAbortRef = useRef<AbortController | null>(null);
@@ -225,12 +245,15 @@ function StudyApp() {
     if (activePlaylistId) url.searchParams.set('playlist', activePlaylistId);
     else url.searchParams.delete('playlist');
     if (reviewMode) url.searchParams.set('mode', 'review');
+    else if (examMode !== null) url.searchParams.set('mode', 'exam');
     else url.searchParams.delete('mode');
+    if (examMode && examMode !== 'new') url.searchParams.set('exam', examMode);
+    else url.searchParams.delete('exam');
     history.replaceState(null, '', url);
     if (videoId) lecturePreferences.current[videoId] = { language, tab: activeTab };
     try { localStorage.setItem('notestream-study-workspace', JSON.stringify({ videoId, language, tab: activeTab, libraryOpen, sidebarView, playlistId: activePlaylistId, lectures: lecturePreferences.current })); }
     catch { /* Storage may be unavailable. The URL still preserves this workspace. */ }
-  }, [loading, loadError, videoId, language, activeTab, libraryOpen, sidebarView, activePlaylistId, reviewMode]);
+  }, [loading, loadError, videoId, language, activeTab, libraryOpen, sidebarView, activePlaylistId, reviewMode, examMode]);
 
   const loadKey = useCallback(async () => {
     try {
@@ -411,6 +434,16 @@ function StudyApp() {
 
   const now = useReviewClock();
   const dueCount = dailyDeck(flashcards, reviewedToday(parsed?.revision.cards, now), now).length;
+
+  // Opening another lecture ends a revision round started from the exam screen.
+  useEffect(() => { setExamRevision(current => current && current.videoId !== videoId ? null : current); }, [videoId]);
+  useEffect(() => {
+    if (!examRevision || examRevision.status !== 'active' || !examRevision.rated || examRevision.videoId !== videoId || dueCount > 0) return;
+    const {examId, round} = examRevision;
+    setExamRevision(current => current && {...current, status: 'done'});
+    void markExamRevised(examId, videoId, round)
+      .catch(() => setExamRevision(current => current && {...current, status: 'failed'}));
+  }, [examRevision, dueCount, videoId]);
   const weakTopics = useMemo(() => (parsed ? listWeakTopics(parsed.revision) : []), [parsed]);
   const suggestions = useMemo(() => (parsed ? buildSuggestedQuestions({
     chapter: parsed.chapters[0],
@@ -421,6 +454,7 @@ function StudyApp() {
   async function selectLecture(nextId: string, tab?: StudyTab, lang?: string) {
     if (window.innerWidth <= 760) setLibraryOpen(false);
     setReviewMode(false);
+    setExamMode(null);
     const saved = asRecord(lecturePreferences.current[nextId]);
     const nextTab = tab || TABS.find(item => item.id === saved?.tab)?.id;
     if (nextTab) setActiveTab(nextTab);
@@ -526,7 +560,17 @@ function StudyApp() {
 
   function openReview() {
     if (window.innerWidth <= 760) setLibraryOpen(false);
+    setExamMode(null);
     setReviewMode(true);
+  }
+
+  /** Exam mode: '' the nearest exam, 'new' the create form (optionally from a playlist), else an exam id. */
+  function openExam(id = '', playlistId = '') {
+    if (window.innerWidth <= 760) setLibraryOpen(false);
+    setReviewMode(false);
+    setExamRevision(null);
+    setExamPreset(playlistId);
+    setExamMode(id);
   }
 
   function jumpToVideo(start: number) {
@@ -765,14 +809,16 @@ function StudyApp() {
     const language = parsed?.language;
     let prior: Revision['cards'][string] | undefined;
     let resolved: ReturnType<typeof newlyResolvedTopics> = [];
+    const examDay = await examDayFor(videoId).catch(() => undefined);
     const changed = await updateRevision(current => {
-      const next = rateRevision(current, card, rating);
+      const next = rateRevision(current, card, rating, Date.now(), examDay);
       prior = current.cards[card.id];
       resolved = next === current ? [] : newlyResolvedTopics(current.weakTopics, next.weakTopics);
       return next;
     });
     // Only a rating the revision accepted earns XP, so a refused rating cannot feed quests.
     if (!changed || !language) return changed;
+    setExamRevision(current => current?.videoId === videoId && !current.rated ? {...current, rated: true} : current);
     void noteReviewed(isNewCard({ sourceType: card.sourceType, state: prior }));
     void recordStudy({ type: 'card', cardId: (card.videoId ?? videoId) + ':' + card.id, rating,
       previous: prior ? { intervalDays: prior.intervalDays, reps: prior.reps, lastReviewedAt: prior.lastReviewedAt } : null });
@@ -855,6 +901,11 @@ function StudyApp() {
           title={reviewSummary?.count ? `${reviewSummary.count} cards due across your lectures` : 'Review all lectures'}>
           <StudioIcon name="cards" size={18} /> <span className="studio-review-label">Review all</span>{!!reviewSummary?.count && <span className="study-tab-badge" data-review-count="">{reviewSummary.count}</span>}
         </button>
+        <button type="button" id="studio-exam-button" className="export-button" aria-pressed={examMode !== null}
+          onClick={() => examMode !== null ? setExamMode(null) : openExam(nextExam ? nextExam.id : exams?.length ? '' : 'new')}
+          title={nextExam ? `${nextExam.title} · ${formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay))}` : 'Plan an exam'}>
+          <StudioIcon name="calendar" size={18} /> <span className="studio-review-label">Exam</span>{nextExam && <span className="study-tab-badge" data-exam-days="">{formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay), true)}</span>}
+        </button>
         <button type="button" className="export-button" aria-expanded={libraryOpen} aria-controls="studio-library" onClick={() => setLibraryOpen(value => !value)}><StudioIcon name="library" size={18} /> Library</button>
         <button type="button" className="icon-button" aria-label="Study Studio settings" title="Study Studio settings" onClick={() => settingsRef.current?.showModal()}><StudioIcon name="settings" /></button>
       </div>
@@ -922,17 +973,26 @@ function StudyApp() {
     </dialog>
 
     <div className={libraryOpen ? 'studio-shell' : 'studio-shell is-library-collapsed'}>
-      {libraryOpen && <LectureSidebar lectures={lectures} videoId={reviewMode ? '' : videoId} onSelect={id => void selectLecture(id)} onManage={() => setManagerOpen(true)} onClose={() => setLibraryOpen(false)}
+      {libraryOpen && <LectureSidebar lectures={lectures} videoId={reviewMode || examMode !== null ? '' : videoId} onSelect={id => void selectLecture(id)} onManage={() => setManagerOpen(true)} onClose={() => setLibraryOpen(false)}
         view={sidebarView} onChangeView={setSidebarView} playlists={playlists} activePlaylist={activePlaylist} watched={watched}
-        onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)}
+        onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlanExam={playlist => openExam('new', playlist.id)} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)}
         review={lectures.length ? { count: reviewSummary?.count ?? 0, lectures: reviewSummary?.lectures ?? 0, minutes: reviewSummary?.minutes ?? 0, active: reviewMode, onOpen: openReview } : undefined} />}
       <main className="library-main studio-main">
       {loadError && <div className="studio-load-error" role="alert"><p>{loadError}</p><button type="button" onClick={() => void loadLecturesAndActive(videoId, language)}>Try again</button></div>}
-      {loading ? <div className="empty"><h3>Loading study workspace…</h3></div> : !lectures.length ? <div className="empty">
+      {loading ? <div className="empty"><h3>Loading study workspace…</h3></div> : !lectures.length && examMode === null ? <div className="empty">
         <span className="empty-mark" aria-hidden="true"><i /><i /></span>
         <h3>No saved lectures yet</h3>
         <p>Open a YouTube or Udemy lecture and launch NoteStream in the side panel first. You can already import a YouTube playlist from <strong>Library → Playlists</strong>.</p>
-      </div> : reviewMode ? <GlobalReview version={reviewVersion} onExit={() => setReviewMode(false)}
+        <p>Preparing for an exam? <button type="button" id="studio-empty-exam" className="pl-link-button" onClick={() => openExam('new')}>Plan an exam or import an exam pack</button>.</p>
+      </div> : examMode !== null ? <ExamMode examId={examMode} lectures={lectures} playlists={playlists.playlists} presetPlaylistId={examPreset}
+        onCreatePlaylist={playlists.create}
+        reviewLeft={reviewSummary ? reviewSummary.count : null}
+        onSelectExam={id => setExamMode(id)} onExit={() => setExamMode(null)} onOpenReview={openReview}
+        onOpenLecture={(id, tab, revise) => {
+          setExamRevision(revise ? {...revise, videoId: id, rated: false, status: 'active'} : null);
+          void selectLecture(id, tab);
+        }}
+        onJump={(id, start) => jumpToLecture(id, start)} /> : reviewMode ? <GlobalReview version={reviewVersion} onExit={() => setReviewMode(false)}
         onJump={(id, start) => jumpToLecture(id, start)}
         onOpenLecture={(id, lang) => void selectLecture(id, 'flashcards', lang)} /> : <>
         <section className="study-context-bar" aria-label="Lecture and language selector">
@@ -1013,6 +1073,17 @@ function StudyApp() {
             onJumpNote={sectionId => { selectTab('notes'); setFocusSection(sectionId); }}
           />}
 
+          {activeTab === 'flashcards' && examRevision?.videoId === videoId && <div role="status" data-exam-revision={examRevision.status}
+            className="tw:mb-3 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-lg tw:border tw:border-solid tw:border-accent tw:p-3 tw:text-sm">
+            <span>
+              <StudioIcon name="calendar" size={14} />{' '}
+              {examRevision.status === 'done' ? <><strong>Round {examRevision.round} done</strong> for {examRevision.title}.</>
+                : examRevision.status === 'failed' ? <>Could not save round {examRevision.round}. Mark it from the exam plan.</>
+                : !examRevision.rated && dueCount === 0 ? <>No cards are due here today. Read the notes, then mark round {examRevision.round} from the exam plan.</>
+                : <>Revising for <strong>{examRevision.title}</strong>, round {examRevision.round}: finish today’s cards to tick it off.</>}
+            </span>
+            <button type="button" className="pl-button" onClick={() => openExam(examRevision.examId)}>Back to exam plan</button>
+          </div>}
           {activeTab === 'flashcards' && <FlashcardsDeck
             key={videoId + language} states={parsed?.revision.cards} cards={flashcards}
             weakTopics={weakTopics}

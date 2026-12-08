@@ -11,12 +11,13 @@ import type {ProgressState} from '../domain/gamification/index.ts';
 import {
   REMINDER_ALARM, REMINDER_LOG_KEY, REMINDER_NOTIFICATION, SNOOZE_ALARM, SNOOZE_MS, STREAK_SAVER_ALARM,
   decideReminder, nextReminderAt, noteReminderClicked, noteReminderShown, normalizeReminderLog, reminderButtons,
-  reminderLanguage, settleReminderLog, streakSaverAt,
+  reminderLanguage, reminderTarget, settleReminderLog, streakSaverAt,
 } from '../domain/reminders.ts';
-import type {ReminderDecision, ReminderInput, ReminderLog, ReminderSettings, ReminderTrigger} from '../domain/reminders.ts';
+import type {ReminderDecision, ReminderInput, ReminderKind, ReminderLog, ReminderSettings, ReminderTrigger} from '../domain/reminders.ts';
 import {dayKey} from '../domain/gamification/days.ts';
 import type {Language} from '../domain/languages.ts';
 import {loadGlobalDeck} from '../features/study/global-deck.ts';
+import {loadExamReminder} from '../features/study/exam-data.ts';
 import {readLectureParts, scanReviewSources} from '../platform/storage/history.ts';
 import {loadReminderSettings, loadReviewDay, loadReviewSettings} from '../platform/storage/review-day.ts';
 
@@ -25,6 +26,7 @@ const LEGACY_PROGRESS_KEY = 'notestreamProgress';
 const COMFORT_KEY = 'lectureNotesComfort';
 
 export const REVIEW_PATH = 'study.html?mode=review';
+export const EXAM_PATH = 'study.html?mode=exam';
 
 // ---------------------------------------------------------------------------------------------------------
 // Gathering the decision's input
@@ -56,6 +58,8 @@ export async function readReminderSnapshot(now: number): Promise<ReminderSnapsho
     scanReviewSources(now),
   ]);
   const deck = await loadGlobalDeck(reviewSettings, day.newIntroduced, now, {scan: async () => sources, readParts: readLectureParts});
+  // Only worth building today's exam plan when a reminder may be shown.
+  const exam = settings.enabled ? await loadExamReminder(deck.cards.length, now) : null;
   const progress = readProgress(stored);
   const status = todayStatus(progress, new Date(now));
   const comfort = stored[COMFORT_KEY] as {motivation?: unknown} | undefined;
@@ -74,6 +78,7 @@ export async function readReminderSnapshot(now: number): Promise<ReminderSnapsho
       lastStudiedAt: sources.reduce((latest, source) => Math.max(latest, source.lastStudiedAt), 0),
       motivation: comfort?.motivation !== false,
       language: reminderLanguage(sources),
+      exam,
     },
   };
 }
@@ -85,7 +90,7 @@ export interface ReminderEnv {
   now: () => number;
   snapshot: (now: number) => Promise<ReminderSnapshot>;
   canNotify: () => Promise<boolean>;
-  notify: (title: string, body: string, language: Language) => Promise<void>;
+  notify: (title: string, body: string, language: Language, kind: ReminderKind) => Promise<void>;
   saveLog: (log: ReminderLog) => Promise<void>;
   /** Sets (`when` a number) or clears (`null`) a one-shot alarm. */
   alarm: (name: string, when: number | null) => Promise<void>;
@@ -101,8 +106,9 @@ export async function runReminder(trigger: ReminderTrigger, scheduledFor: number
   let decision = decideReminder({...input, trigger, now, scheduledFor, settings, log});
   if (decision.show && !await env.canNotify()) decision = {show: false, reason: 'no-permission'};
   if (decision.show) {
-    await env.notify(decision.title, decision.body, input.language);
-    await env.saveLog(noteReminderShown(log, trigger === 'streak' ? 'streak' : 'daily', now));
+    await env.notify(decision.title, decision.body, input.language, decision.kind);
+    const examId = decision.kind === 'exam' || decision.kind === 'exam-day' ? input.exam?.id ?? null : null;
+    await env.saveLog(noteReminderShown(log, trigger === 'streak' ? 'streak' : 'daily', now, examId));
   } else {
     await env.saveLog({...log, lastSkip: trigger + ':' + decision.reason});
   }
@@ -132,14 +138,14 @@ async function setAlarm(name: string, when: number | null) {
 
 const canNotify = () => chrome.permissions.contains({permissions: ['notifications']}).catch(() => false);
 
-async function notify(title: string, message: string, language: Language) {
+async function notify(title: string, message: string, language: Language, kind: ReminderKind) {
   await chrome.notifications.create(REMINDER_NOTIFICATION, {
     type: 'basic',
     iconUrl: chrome.runtime.getURL('icons/notestream-128.png'),
     title,
     message,
     // macOS can hide these, so a click on the notification itself also opens the review.
-    buttons: reminderButtons(language).map(text => ({title: text})),
+    buttons: reminderButtons(language, kind).map(text => ({title: text})),
     priority: 0,
   });
 }
@@ -167,28 +173,34 @@ export async function scheduleReminders(keepPending = false, now = Date.now()) {
   await setAlarm(REMINDER_ALARM, nextReminderAt(settings, now));
 }
 
-/** Focuses an open Review all tab, or opens one. */
-export async function openReview(source: string) {
+/** Focuses an open Review all tab (or, with `examId`, that exam's plan), or opens one. */
+export async function openReview(source: string, examId?: string) {
   const base = chrome.runtime.getURL('study.html');
   const tabs = await chrome.tabs.query({url: base + '*'}).catch(() => []);
   const open = tabs.find(tab => {
-    try { return !!tab.url && new URL(tab.url).searchParams.get('mode') === 'review'; } catch { return false; }
+    try {
+      const params = tab.url ? new URL(tab.url).searchParams : null;
+      return !!params && (examId ? params.get('mode') === 'exam' && params.get('exam') === examId : params.get('mode') === 'review');
+    } catch { return false; }
   });
   if (open?.id !== undefined) {
     await chrome.tabs.update(open.id, {active: true});
     if (open.windowId !== undefined) await chrome.windows.update(open.windowId, {focused: true}).catch(() => {});
     return;
   }
-  await chrome.tabs.create({url: chrome.runtime.getURL(REVIEW_PATH + '&src=' + encodeURIComponent(source))});
+  const path = examId ? EXAM_PATH + '&exam=' + encodeURIComponent(examId) : REVIEW_PATH;
+  await chrome.tabs.create({url: chrome.runtime.getURL(path + '&src=' + encodeURIComponent(source))});
 }
 
 const clearNotification = () => new Promise<void>(resolve => chrome.notifications.clear(REMINDER_NOTIFICATION, () => resolve()));
 
 export async function onReminderClicked(now = Date.now()) {
   await clearNotification();
-  await saveLog(noteReminderClicked(await loadLog(), now));
+  const log = await loadLog();
+  const target = reminderTarget(log, now);
+  await saveLog(noteReminderClicked(log, now));
   await chrome.alarms.clear(STREAK_SAVER_ALARM);
-  await openReview('reminder');
+  await openReview('reminder', target.mode === 'exam' ? target.examId : undefined);
 }
 
 export async function onReminderSnoozed(now = Date.now()) {

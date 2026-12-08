@@ -10,7 +10,7 @@ import type { WatchedMap } from '../playlists/playlist-ui.tsx';
 
 export type SidebarView = 'lectures' | 'playlists';
 
-export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose, view, onChangeView, playlists, activePlaylist, watched, onOpenPlaylist, onClosePlaylist, onPlayEntry, review }: {
+export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose, view, onChangeView, playlists, activePlaylist, watched, onOpenPlaylist, onClosePlaylist, onPlayEntry, onPlanExam, review }: {
   lectures: LectureSummary[];
   videoId: string;
   onSelect: (id: string) => void;
@@ -24,6 +24,8 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose,
   onOpenPlaylist: (playlist: Playlist) => void;
   onClosePlaylist: () => void;
   onPlayEntry: (entry: PlaylistEntry) => void;
+  /** Starts an exam plan with this playlist as the syllabus. */
+  onPlanExam?: (playlist: Playlist) => void;
   /** Today's global review, listed above the lectures. */
   review?: { count: number; lectures: number; minutes: number; active: boolean; onOpen: () => void };
 }) {
@@ -42,6 +44,8 @@ export function LectureSidebar({ lectures, videoId, onSelect, onManage, onClose,
       {activePlaylist ? <>
         <button type="button" className="pl-link-button pl-back" onClick={onClosePlaylist}>← All playlists</button>
         <PlaylistPanel playlist={activePlaylist} currentId={videoId} watched={watched} api={playlists} onPlay={onPlayEntry} />
+        {onPlanExam && activePlaylist.items.length > 0 && <button type="button" id="studio-plan-exam" className="pl-button" onClick={() => onPlanExam(activePlaylist)}>
+          <StudioIcon name="calendar" size={14} /> Plan an exam from this playlist</button>}
       </> : <PlaylistShelf api={playlists} watched={watched} onOpen={onOpenPlaylist} compact />}
     </div> : <>
     <label className="sr-only" htmlFor="studio-library-search">Search lectures, notes and terms</label>

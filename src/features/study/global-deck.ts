@@ -7,6 +7,8 @@ import type {GlobalCard, LectureDeck, ReviewSettings, ReviewSource} from '../../
 import type {Language} from '../../domain/languages.ts';
 import {readLectureParts, scanReviewSources} from '../../platform/storage/history.ts';
 import {loadReviewDay, loadReviewSettings} from '../../platform/storage/review-day.ts';
+import {loadExams} from '../../platform/storage/exams.ts';
+import {examFocusLectures, upcomingSyllabus} from '../../domain/exam-plan.ts';
 import type {HistoryRecord} from '../../platform/storage/history.ts';
 import {buildLectureNotes} from '../library/library-data.ts';
 import {buildFlashcards, reviewedToday} from './revision.ts';
@@ -64,8 +66,19 @@ export interface GlobalDeck {
 
 export const SECONDS_PER_CARD = 25;
 
-export async function loadGlobalDeck(settings: ReviewSettings, newIntroduced: number, now = Date.now(), deps: GlobalDeckDeps = defaultDeps): Promise<GlobalDeck> {
-  const sources = await deps.scan(now);
+export interface ExamScope {
+  /** Lectures of an exam in its last days: their cards come first. */
+  focus?: ReadonlySet<string>;
+  /** "Exam only": just these lectures (every upcoming exam's syllabus). */
+  only?: ReadonlySet<string>;
+}
+
+export async function loadGlobalDeck(settings: ReviewSettings, newIntroduced: number, now = Date.now(), deps: GlobalDeckDeps = defaultDeps,
+  scope: ExamScope = {}): Promise<GlobalDeck> {
+  const scanned = await deps.scan(now);
+  // Cards rated today count against the daily cap whatever the filter, so the cap means the same in both views.
+  const reviewed = scanned.reduce((sum, item) => sum + item.reviewedToday, 0);
+  const sources = scope.only ? scanned.filter(item => scope.only!.has(item.videoId)) : scanned;
   const plan = planDeckLoads(sources);
   const decks = await loadDecks(plan.due, deps, now);
 
@@ -80,8 +93,7 @@ export async function loadGlobalDeck(settings: ReviewSettings, newIntroduced: nu
   const key = (deck: LectureDeck<Flashcard>) => deck.videoId + ':' + deck.language;
   decks.sort((a, b) => (recent.get(key(b)) ?? 0) - (recent.get(key(a)) ?? 0) || (order.get(key(a)) ?? 0) - (order.get(key(b)) ?? 0));
 
-  const reviewed = sources.reduce((sum, item) => sum + item.reviewedToday, 0);
-  const cards = composeGlobalDeck(decks, settings, {reviewed, newIntroduced}, now);
+  const cards = composeGlobalDeck(decks, settings, {reviewed, newIntroduced}, now, scope.focus);
   return {
     cards,
     lectures: new Set(cards.map(card => card.videoId)).size,
@@ -89,8 +101,12 @@ export async function loadGlobalDeck(settings: ReviewSettings, newIntroduced: nu
   };
 }
 
-/** Today's session with the stored settings and day log: what Review all, its header count and the badge show. */
-export async function loadTodaysDeck(now = Date.now()): Promise<GlobalDeck> {
-  const [settings, day] = await Promise.all([loadReviewSettings(), loadReviewDay(new Date(now))]);
-  return loadGlobalDeck(settings, day.newIntroduced, now);
+/**
+ * Today's session with the stored settings, day log and exams: what Review all, its header count and the badge
+ * show. `examOnly` keeps just the cards of upcoming exams' syllabus lectures.
+ */
+export async function loadTodaysDeck(now = Date.now(), {examOnly = false} = {}): Promise<GlobalDeck> {
+  const [settings, day, exams] = await Promise.all([loadReviewSettings(), loadReviewDay(new Date(now)), loadExams()]);
+  return loadGlobalDeck(settings, day.newIntroduced, now, defaultDeps,
+    {focus: examFocusLectures(exams, now), only: examOnly ? upcomingSyllabus(exams, now) : undefined});
 }

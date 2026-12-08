@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type StudioIconName = 'sparkles' | 'chat' | 'quiz' | 'cards' | 'library' | 'settings' | 'arrow' | 'send' | 'check' | 'close' | 'moon' | 'sun';
+export type StudioIconName = 'sparkles' | 'chat' | 'quiz' | 'cards' | 'library' | 'settings' | 'arrow' | 'send' | 'check' | 'close' | 'moon' | 'sun' | 'calendar';
 
 export function StudioIcon({ name, size = 20 }: { name: StudioIconName; size?: number }) {
   const paths: Record<StudioIconName, ReactNode> = {
@@ -15,6 +15,7 @@ export function StudioIcon({ name, size = 20 }: { name: StudioIconName; size?: n
     check: <path d="m5 12 4 4L19 6" />,
     close: <path d="m6 6 12 12M6 18 18 6" />,
     moon: <path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" />,
+    calendar: <><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M8 3v4M16 3v4M4 10h16M8 14h3M8 17h6" /></>,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;

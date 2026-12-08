@@ -22,6 +22,9 @@ import type {ReviewSession} from './review-session.ts';
 import {isRetryDue, listWeakTopics, localMidnight, newlyResolvedTopics, rateRevision} from './revision.ts';
 import type {Flashcard} from './revision.ts';
 import {StudioIcon} from './studio-art.tsx';
+import {useExams} from './exam-mode.tsx';
+import {examDayFor} from '../../platform/storage/exams.ts';
+import {dayKey} from '../../domain/gamification/days.ts';
 
 type Summary = Pick<GlobalDeck, 'lectures' | 'minutes'> & {count: number};
 
@@ -99,8 +102,10 @@ interface FinishedSummary {
   tomorrow: number | null;
 }
 
-export function GlobalReview({version, onExit, onJump, onOpenLecture}: {
+export function GlobalReview({version, examOnly: initialExamOnly = false, onExit, onJump, onOpenLecture}: {
   version: number;
+  /** Start with only upcoming exams' syllabus cards. */
+  examOnly?: boolean;
   onExit: () => void;
   onJump: (videoId: string, start: number) => void | Promise<void>;
   onOpenLecture: (videoId: string, language: string) => void;
@@ -113,6 +118,10 @@ export function GlobalReview({version, onExit, onJump, onOpenLecture}: {
   const [notice, setNotice] = useState('');
   const [finished, setFinished] = useState<FinishedSummary | null>(null);
   const [reload, setReload] = useState(0);
+  const [examOnly, setExamOnly] = useState(initialExamOnly);
+  const exams = useExams();
+  const today = dayKey(new Date());
+  const examsAhead = exams?.filter(exam => exam.examDay > today) ?? [];
   const saving = useRef(false);
   const workspace = useRef<HTMLDivElement>(null);
   const sessionRef = useRef(session);
@@ -125,7 +134,7 @@ export function GlobalReview({version, onExit, onJump, onOpenLecture}: {
     setStatus('loading');
     setFinished(null);
     setNotice('');
-    void loadToday().then(deck => {
+    void loadTodaysDeck(Date.now(), {examOnly}).then(deck => {
       if (!live) return;
       for (const card of deck.cards) titles.current.set(card.videoId, card.lectureTitle);
       revisions.current.clear();
@@ -134,7 +143,7 @@ export function GlobalReview({version, onExit, onJump, onOpenLecture}: {
       setStatus('ready');
     }).catch(() => { if (live) setStatus('error'); });
     return () => { live = false; };
-  }, [version, reload]);
+  }, [version, reload, examOnly]);
 
   // Ratings saved in another tab: drop or refresh the affected cards.
   useEffect(() => {
@@ -181,8 +190,9 @@ export function GlobalReview({version, onExit, onJump, onOpenLecture}: {
       let prior: CardSchedule | undefined;
       let accepted = false;
       let resolved: ReturnType<typeof newlyResolvedTopics> = [];
+      const examDay = await examDayFor(rated.videoId).catch(() => undefined);
       const revision = await changeRevision(rated.videoId, rated.language, current => {
-        const next = rateRevision(current, rated, rating);
+        const next = rateRevision(current, rated, rating, Date.now(), examDay);
         prior = current.cards[rated.id];
         accepted = next !== current;
         resolved = accepted ? newlyResolvedTopics(current.weakTopics, next.weakTopics) : [];
@@ -221,10 +231,16 @@ export function GlobalReview({version, onExit, onJump, onOpenLecture}: {
         <p className="tw:m-0 tw:text-sm tw:text-muted" data-review-plan="">
           {status === 'ready' && planned.count
             ? `${plural(planned.count, 'card')} from ${plural(planned.lectures, 'lecture')} · about ${planned.minutes} min`
-            : 'Every lecture’s due cards in one session.'}
+            : examOnly ? 'Due cards from your exam syllabus.' : 'Every lecture’s due cards in one session.'}
         </p>
       </div>
-      <button type="button" onClick={onExit}>Back to lecture</button>
+      <div className="tw:flex tw:flex-wrap tw:gap-2">
+        {(examsAhead.length > 0 || examOnly) && <button type="button" id="review-exam-only" className="pl-button tw:aria-pressed:border-accent tw:aria-pressed:text-accent tw:aria-pressed:outline-1 tw:aria-pressed:outline-accent" aria-pressed={examOnly}
+          title={examsAhead.length === 1 ? `Only cards from ${examsAhead[0].title}` : 'Only cards from your upcoming exams’ lectures'}
+          onClick={() => setExamOnly(value => !value)}>
+          <StudioIcon name="calendar" size={14} /> {examsAhead.length === 1 ? 'Only ' + examsAhead[0].title : 'Exam only'}</button>}
+        <button type="button" onClick={onExit}>Back to lecture</button>
+      </div>
     </div>
 
     {status === 'ready' && total > 0 && <div className="tw:mb-3 tw:h-1.5 tw:overflow-hidden tw:rounded-full tw:bg-line" role="progressbar"
@@ -264,7 +280,8 @@ export function GlobalReview({version, onExit, onJump, onOpenLecture}: {
                 </div>
               </li>)}</ul>
             </section>}
-          </> : <p>All caught up! No cards are due across your lectures right now.</p>}
+          </> : <p>{examOnly ? 'All caught up on your exam syllabus. Turn off the exam filter to review other lectures.'
+            : 'All caught up! No cards are due across your lectures right now.'}</p>}
           <button type="button" onClick={onExit}><StudioIcon name="library" size={15} /> Back to lecture</button>
         </div>}
       </div>}

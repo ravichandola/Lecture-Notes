@@ -257,3 +257,34 @@ test('the loader reads new-card lectures only until the quota is met and skips u
   const quotaMet = await loadGlobalDeck(settings({newPerDay: 5}), 5, NOW, {...deps, readParts: async id => { throw new Error('should not read ' + id); }});
   assert.equal(quotaMet.cards.length, 0);
 });
+
+test('with an exam close, its syllabus cards fill the cap first, after retries', () => {
+  const retry = card('retry', {seen: true, state: {intervalDays: 1, reps: 0, lapses: 1, lastRating: 'again', lastReviewedAt: NOW - 20 * 60_000, dueAt: NOW - 1}});
+  const other = deck('other', range(5, i => card('o' + i, {seen: true, overdue: 5, weak: true})).concat(retry));
+  const syllabus = deck('exam', range(5, i => card('e' + i, {seen: true, overdue: 1})));
+  const cap = settings({dailyCap: 6, newPerDay: 0, interleave: false});
+  const plain = composeGlobalDeck([other, syllabus], cap, none, NOW);
+  assert.equal(plain.filter(item => item.videoId === 'exam').length, 1, 'without focus the overdue weak cards win');
+  const focused = composeGlobalDeck([other, syllabus], cap, none, NOW, new Set(['exam']));
+  assert.equal(focused[0].id, 'retry', 'a retry stays first');
+  assert.deepEqual(ids(focused.slice(1)).filter(id => id.startsWith('e')).length, 5, 'every syllabus card made the cap');
+
+  const fresh = [deck('a', range(3, i => card('a' + i))), deck('exam', range(3, i => card('x' + i)))];
+  const out = composeGlobalDeck(fresh, settings({newPerDay: 3, interleave: false}), none, NOW, new Set(['exam']));
+  assert.deepEqual(ids(out), ['x0', 'x1', 'x2'], 'new cards come from the syllabus first');
+});
+
+test('"Exam only" reads and shows just the syllabus lectures', async () => {
+  const reads = [];
+  const source = (id, reviewedToday) => ({videoId: id, language: 'hinglish', reviewedDue: 0, reviewedToday, openWeak: 0, latestMissAt: 0, lastStudiedAt: 0, noteSections: 2, preferred: true});
+  const deps = {
+    scan: async () => [source('f1', 0), source('f2', 0), source('busy', 4)],
+    readParts: async videoId => {
+      reads.push(videoId);
+      return history.readLectureParts('lec1', 'hinglish').then(parts => parts.map(item => ({...item, videoId})));
+    },
+  };
+  const session = await loadGlobalDeck(settings({newPerDay: 10}), 0, NOW, deps, {only: new Set(['f2'])});
+  assert.deepEqual(reads, ['f2']);
+  assert.ok(session.cards.length > 0 && session.cards.every(item => item.videoId === 'f2'));
+});
