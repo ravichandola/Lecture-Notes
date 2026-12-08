@@ -13,7 +13,8 @@ NoteStream turns a lecture video into study material **while you watch it**.
 | Edit, rate, regenerate, rewrite, translate notes; add personal notes | Side panel | Partly |
 | Ask questions grounded in the lecture | Study Studio | Yes |
 | Generate quizzes and interview questions | Study Studio | Yes |
-| Spaced-repetition flashcards + weak topics | Study Studio | No |
+| Spaced-repetition flashcards + weak topics, and **Review all** across lectures | Study Studio | No |
+| Due-count badge on the toolbar icon and an opt-in daily review reminder | Service worker | No |
 | Lecture Library (search, sort, bulk export, delete) | Study Studio | No |
 | Export to PDF, HTML, Markdown, Notion ZIP, Anki TSV | Panel + Studio | No |
 | Local video player with subtitles upload or in-browser transcription | `player.html` | Optional |
@@ -52,7 +53,7 @@ LectureNotes/
 ├── pdf-preview.html         # PDF print preview → build/print.js
 ├── library.html             # Legacy URL: redirects to study.html
 ├── extension/
-│   ├── background.js        # (built) service worker: opens side panel on toolbar click
+│   ├── background.js        # (built) service worker: side panel on toolbar click, review badge, daily reminder
 │   ├── theme-init.js        # (built) runs before paint to avoid theme flash
 │   └── styles/              # panel.css, study.css, player.css, theme-fx.css, select.css (themed dropdowns), tailwind.css (built)
 ├── build/                   # (built, committed) page bundles, shared chunks, whisper worker, ORT wasm
@@ -97,7 +98,11 @@ flowchart TD
     ui --> platform
     ui --> domain
     ext["src/extension/*<br/>(worker, theme-init)"] --> ui
+    ext --> platform
+    ext --> domain
 ```
+
+The worker also imports `features/study/global-deck.ts` so the badge counts exactly what Review all shows. That module and what it imports must stay free of React and the DOM. Never import `ui/fx/xp-store.ts` into the worker.
 
 `domain` must never import from `platform`, `features` or `ui`. That keeps it runnable in Node tests without a browser.
 

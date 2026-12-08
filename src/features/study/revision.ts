@@ -95,6 +95,21 @@ export function rateRevision(revision: Revision, card: Flashcard, rating: Rating
   return {cards, weakTopics};
 }
 
+/**
+ * The card with its review state, weak flag and topic miss time re-read from a newer revision, the same way
+ * `buildFlashcards` derives them, so a later rating of it in the same session is accepted and can resolve its topic.
+ */
+export function refreshCard<C extends Flashcard>(card: C, revision: Revision): C {
+  const stored = revision.cards[card.id];
+  const topic = revision.weakTopics[card.topicKey];
+  return {
+    ...card,
+    state: {...defaultCardState(), ...stored},
+    topicLastMissedAt: topic?.lastMissedAt,
+    weak: topic ? !topic.resolved : card.sourceType === 'quiz-miss' && !wasRecalled(stored, card.missedAt ?? 0),
+  };
+}
+
 /** Weak topics that went from open to resolved between two revisions, with the miss they closed. */
 export function newlyResolvedTopics(before: Revision['weakTopics'] | undefined, after: Revision['weakTopics'] | undefined) {
   return Object.entries(after ?? {})

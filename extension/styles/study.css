@@ -104,6 +104,15 @@
 .studio-appearance { display: flex; gap: 16px; align-items: center; border-top: 1px solid var(--line); padding-top: 20px; }
 .studio-appearance strong { font-size: var(--text-md); }
 .studio-appearance p { color: var(--muted); font-size: var(--text-xs); margin-top: 4px; }
+.studio-reminders { align-items: flex-start; }
+.studio-reminders [data-reminders-paused], .studio-reminders [role="status"] { color: var(--ink); }
+.studio-reminder-days { display: flex; gap: 4px; border: 0; padding: 0; margin: 0; }
+.studio-reminder-days label { position: relative; }
+.studio-reminder-days input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.studio-reminder-days span { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--line); font-size: var(--text-xs); color: var(--muted); }
+.studio-reminder-days input:checked + span { background: var(--purple); border-color: var(--purple); color: #fff; }
+.studio-reminder-days input:focus-visible + span { outline: 2px solid var(--purple); outline-offset: 2px; }
+.studio-reminder-days:disabled span { opacity: .5; }
 .studio-appearance button { display: inline-flex; align-items: center; gap: 10px; font-size: var(--text-sm); }
 .studio-practice-title { margin-bottom: 15px; }
 .studio-tool-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--radius-md); background: var(--lavender); color: var(--purple); margin-bottom: 16px; }
@@ -139,6 +148,8 @@
   .study-page .header-actions button { width: 34px; min-width: 34px; height: 36px; padding: 7px; border-radius: var(--radius-sm); }
   .study-page .header-actions .export-button { width: auto; padding: 8px 10px; font-size: var(--text-sm); }
   .study-page .header-actions .export-button svg { display: none; }
+  .studio-review-label { display: none; }
+  .study-page .header-actions #studio-review-button svg { display: block; }
   .study-page .studio-main { padding: 20px 18px; }
   .studio-lecture-meta { font-size: var(--text-2xs); gap: 5px; }
   .study-page .study-select-group label { font-size: var(--text-2xs); letter-spacing: 1px; }
@@ -172,6 +183,8 @@
   .study-page .brand-mark { width: 30px; height: 30px; }
   .study-page .header-actions { gap: 4px; }
   .study-page .header-actions button { min-width: 30px; width: 30px; }
+  .study-page .header-actions #studio-review-button { padding: 6px; }
+  .study-page .header-actions #studio-review-button .study-tab-badge { position: absolute; top: -6px; right: -6px; margin: 0; }
   .study-page .studio-main { padding-inline: 12px; }
   .study-page .study-stage { padding-inline: 16px; }
   .studio-ask-heading h2 { font-size: var(--text-3xl); }
@@ -205,6 +218,15 @@
 .study-page .studio-change-lecture:hover { text-decoration: underline; }
 .studio-library-item small { font-size: var(--text-2xs); color: var(--muted); line-height: 1.5; }
 .studio-library-item .studio-search-match { color: var(--purple); }
+/* Today's review: the global session, listed above the lectures. */
+.study-page .studio-review-row { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 12px 10px; margin-bottom: 6px; border: 1px solid var(--line); background: transparent; border-radius: var(--radius-md); }
+.study-page .studio-review-row:hover { background: var(--surface-subtle); }
+.study-page .studio-review-row[aria-current="true"] { background: var(--lavender); border-color: color-mix(in srgb, var(--purple) 15%, transparent); }
+.studio-review-row[aria-current="true"] .studio-library-item-icon, .studio-review-row[aria-current="true"] strong { color: var(--purple); }
+.studio-review-row strong { font-size: var(--text-sm); line-height: 1.5; font-weight: 650; }
+.studio-review-row small { font-size: var(--text-2xs); color: var(--muted); line-height: 1.5; }
+#studio-review-button { position: relative; }
+#studio-review-button .study-tab-badge { margin-left: 2px; }
 .studio-library-footer { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 25px; display: grid; gap: 11px; }
 .studio-library-footer button { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--purple); font-size: var(--text-sm); min-height: 39px; background: var(--surface); }
 .studio-library-footer > span { color: var(--muted); font-size: var(--text-2xs); text-align: center; }

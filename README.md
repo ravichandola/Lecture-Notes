@@ -182,6 +182,27 @@ The daily limit is **20 distinct rated cards per lecture and language**. It rese
 
 **Weak topics** accumulate quiz misses and **Again** ratings. Choose the timestamp to revisit the explanation. A topic can resolve after its known missed cards are recalled with **Good** or **Easy**. **Mastered** resolves it manually. Later misses can reopen it. Quiz misses are archived by lecture and language, so replacing a quiz keeps those cards available.
 
+### Review all lectures
+
+**Review all** in the Study Studio header, or **Today’s review** at the top of the Library sidebar, opens one session with the due cards from every saved lecture and language. The count on the button is the number of cards waiting today.
+
+- Retries and quiz misses come first, then weak topics, then the cards that have waited longest. New cards are mixed in, one after every four reviews, in the order they were taught.
+- Cards from different lectures alternate when possible. Each card shows its lecture and language.
+- **Again** brings the card back after two others. **Review tomorrow** on a retry moves it out of today’s session.
+- Each rating is saved to that lecture, so its own Flashcards tab, weak topics, XP and quests stay in step. A card rated in another tab leaves the session.
+- **Studio settings → Daily review** sets the most reviews per day (30, 60, 100 or no limit; default 60), new cards per day (0, 5, 10 or 20; default 10) and **Mix lectures**. The per-lecture limit of 20 still applies.
+
+The Today strip’s review and new-card quests open this session.
+
+### Review reminders
+
+- **Toolbar badge:** the NoteStream icon shows how many cards Review all has for you today. It is the same number as the button, and it clears when you are done. Turn it off in **Studio settings → Reminders → Show due count on the toolbar icon**.
+- **Daily reminder (optional):** turn on **Daily review reminder** in the same place. Chrome asks once for permission to show notifications. Pick a time (default 19:00) and the days. Clicking the notification or **Review now** opens Review all; **Snooze 1 hr** brings it back an hour later.
+- The reminder stays quiet when today’s goal is already met, when you reviewed in the last two hours, when nothing is due, or when Chrome was closed at the reminder time for more than three hours.
+- If reminders are ignored three days in a row, they come every other day, and after a week of being ignored, once a week. **Remind me daily again** in settings restores them.
+- **Streak saver:** if your streak is three days or more and the evening reminder went unanswered, one more reminder comes 2½ hours later. It is off when **Celebrations & XP** is off.
+- Notifications use the language of the lecture you reviewed most recently. Lecture names appear only if you tick **Name lectures in the notification**, because others may see your screen.
+
 | Shortcut | Action |
 | --- | --- |
 | **Ctrl+Enter** or **Cmd+Enter** in the answer field | Check a typed answer. |
@@ -297,6 +318,7 @@ On YouTube, open **Note settings → Self-check** to run nine read-only checks c
 | **This export has expired** | Update the complete unpacked extension folder, reload it, close the older preview, then start a fresh export. Current PDF exports open `pdf-preview.html`. |
 | No sounds play | Open **Themes** and tick **🔊 Theme sounds**; check the master slider and that moment's switch. Watch milestones and rewards also need **Celebrations & XP** on. Right after a page opens, click anything once: Chrome blocks sound until you interact. |
 | The **Lv** chip is gone | XP is hidden: click **✦ Show XP** in the header. A brand-new profile shows the chip after its first XP. |
+| No review reminder appeared | Check **Studio settings → Reminders**: the reminder is on, today is a chosen day, and Chrome may show notifications (chrome://settings/content/notifications and your system notification settings). It also stays quiet when the goal is met, you reviewed in the last two hours, or nothing is due. |
 | Flashcards are empty or there are no cards due | Generate notes or grade a quiz to build the deck. If Due is empty, check **All**, the daily count, or the next review day. |
 
 ## Privacy and local storage
@@ -307,6 +329,7 @@ On YouTube, open **Note settings → Self-check** to run nine read-only checks c
 | New quiz or interview set | Sends the relevant completed note content to Gemini. |
 | Ask | Sends the question, selected lecture excerpts and recent chat context to Gemini. |
 | Screenshots, saved history, grades and flashcard review | Stored and processed in the extension’s local Chrome profile. Screenshot pixels and flashcard drafts are kept out of Gemini requests. |
+| Toolbar badge and review reminders | Counted and shown on this device from your saved review state. Nothing is sent anywhere. The notifications permission is optional and only requested when you turn the reminder on. |
 | Export | Builds the file locally. Exported files can include personal notes, screenshots, and video links, depending on format and options. |
 
 The Gemini API key is session-scoped when Chrome supports session storage. Lecture data is stored in IndexedDB and tied to the extension installation and Chrome profile.

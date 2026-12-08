@@ -23,6 +23,7 @@ The end-user guide is the root [README.md](../README.md). The older developer ha
 | 11 | [Testing & CI](11-testing.md) | Node tests, Playwright e2e, fixtures, mocks, CI | Quality |
 | 12 | [Contributing guide](12-contributing.md) | Invariants you must not break, recipes, gotchas, known drift | Must read before a PR |
 | 13 | [Audio layer](13-lld-audio.md) | Theme sounds: cues, packs, mixer, per-event volumes, settings | **LLD** |
+| — | [Store listing](store-listing.md) | Chrome Web Store single purpose, permission justifications, data-use disclosures | Release |
 
 ## One-picture summary
 

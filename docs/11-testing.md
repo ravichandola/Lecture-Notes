@@ -43,6 +43,8 @@ Node ≥ 22.18 runs the `.ts` sources directly via type stripping — this is wh
 | `stress-20-lectures.test.js` | Cross-lecture export at scale |
 | `theme-*.test.js`, `seasonal-calendar.test.js` | Skins, scenes schema, FX engine budget, moments, seasonal rotation |
 | `audio.test.js` | Audio layer ([13](13-lld-audio.md#1310-testing)): cue limits and distinct shapes in every pack, mixer gain and switches, pack override, settings normalization and legacy keys, import boundaries of `src/audio/` |
+| `global-review.test.js`, `review-session.test.js` | Review all: scan, load plan, per-lecture limit inside the global deck, daily cap and new-card quota, 4:1 mix, interleaving, day log; session retries, stale-state refresh, cards rated in another tab |
+| `reminders.test.js` | Badge text and refresher coalescing; reminder settings and log normalization; next reminder across both DST changes (runs with `TZ=Europe/London`); every `decideReminder` skip rule, fatigue, streak saver, snooze; copy in three languages; `runReminder` with a fake environment |
 | `gamification-*.test.js`, `outcome-copy.test.js` | Gamification engine: XP and mastery, dedupe, daily goal, streak freezes and repair, quests and chest, v1 → v2 migration, ranks, `todayStatus`, toast choice and copy |
 
 Helper: [tests/helpers/mock-env.js](../tests/helpers/mock-env.js) `installMockEnv({...})` installs fake `chrome.*`, an in-memory IndexedDB, `BroadcastChannel`, and a programmable Gemini handler, then returns handles to inspect what was written/posted.
@@ -56,6 +58,7 @@ Helper: [tests/helpers/mock-env.js](../tests/helpers/mock-env.js) `installMockEn
 | `local-player.e2e.test.js` | Local video player |
 | `chrome-ai.e2e.test.js` | Built-in AI path with stubbed globals |
 | `themes`, `theme-fx`, `theme-moments`, `theme-contrast` | Skins, ambient FX, celebrations, WCAG AA contrast over live scenes (writes images/reports into `output/`, git-ignored). `theme-moments` also covers the XP progress card (`output/theme-xp-card.png`), the sound settings panel and its stored `prefs.sound` (`output/theme-sound-settings.png`), and **Show XP** bringing the badge back after XP is hidden |
+| `global-review.e2e.test.js` | Review all across lectures, retries and stored ratings; new-card setting; a card rated in another tab; the toolbar badge (`chrome.action.getBadgeText`) after seeding, a rating and the setting; reminder settings scheduling the `review-reminder` alarm and a run logged as `daily:no-permission` (the permission prompt cannot be automated) |
 | `gamification.e2e.test.js` | Quests planned from seeded revisions and mastery backfill; badge, Today strip and its shortcut; recall fixing a weak topic; chest toast on the third quest; a refused rating earns nothing; motivation off writes nothing |
 
 [tests/e2e/fixtures.js](../tests/e2e/fixtures.js) builds a fake YouTube watch page (`watchHtml`) with player, transcript and chapter markers, launches Chromium with the extension loaded from the repo root, and routes `youtube.com` + Gemini requests to fixtures.
@@ -77,3 +80,4 @@ Automated tests use fixtures; before a release also check against live sites (se
 7. Library search, sort, bulk export, deletes; keyboard review; reduced motion; narrow panel.
 8. Signed-in Udemy lecture with CC.
 9. Local video: subtitles upload, Whisper transcription (no key), Gemini transcription (with key), reopen from Library.
+10. Review reminders: grant the notification permission from **Studio settings → Reminders**, set the time a few minutes ahead, and check the notification on macOS and Windows: copy, a click on the body, **Review now**, **Snooze 1 hr**. Check the badge drops after a rating and clears at 0.
