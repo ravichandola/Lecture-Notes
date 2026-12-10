@@ -36,6 +36,7 @@ export interface HindiDubState {
   /** The voice speaking now ('' when off). */
   activeVoice: string;
   toggle: () => void;
+  stop: () => void;
 }
 
 type VideoWithFrameCallback = HTMLVideoElement & {
@@ -392,5 +393,6 @@ export function useHindiDub({
     voices,
     activeVoice: phase === 'on' ? speech?.voiceName ?? '' : '',
     toggle,
+    stop,
   };
 }

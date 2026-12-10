@@ -1,3 +1,6 @@
+import { accountOrigin, hasProductAccess } from '../../platform/cloud/workspace.ts';
+import { WorkspaceAccount, WorkspaceGate, useWorkspaceAccess } from '../../ui/workspace-access.tsx';
+import type { ProductFeature } from '../../platform/cloud/workspace.ts';
 import {ThemeGallery} from '../../ui/theme-gallery.tsx';
 import {ThemeCycleButton} from '../../ui/theme-cycle-button.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -100,6 +103,7 @@ function readTurn(value: unknown): StudyTurn | undefined {
 
 
 const MAX_CHAT_TURNS = 50;
+const TAB_FEATURES: Record<StudyTab, ProductFeature> = { notes: 'studio', ask: 'ask', interview: 'practice', quiz: 'practice', flashcards: 'flashcards' };
 const TABS: { id: StudyTab; label: string; icon: StudioIconName }[] = [
   { id: 'notes', label: 'Notes', icon: 'library' },
   { id: 'ask', label: 'Ask this lecture', icon: 'chat' },
@@ -179,6 +183,11 @@ function formatExamDays(days: number, short = false) {
 }
 
 function StudyApp() {
+  useWorkspaceAccess();
+  const allowedTabs = TABS.filter(tab => hasProductAccess(TAB_FEATURES[tab.id]));
+  const canReview = hasProductAccess('flashcards');
+  const canUseExams = hasProductAccess('exams');
+  const canExport = hasProductAccess('exports');
   const comfort = useReadingComfort();
   useThemeFx('study', {onDegrade: () => comfort.updatePrefs({effects: 'low'}, {message: 'Theme effects lowered to keep things smooth'})});
   useThemeMoments(comfort.prefs);
@@ -192,7 +201,8 @@ function StudyApp() {
   const [lectures, setLectures] = useState<LectureSummary[]>([]);
   const [videoId, setVideoId] = useState(initialVideo);
   const [language, setLanguage] = useState(initialLang || DEFAULT_LANGUAGE);
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const [selectedTab, setActiveTab] = useState(initialTab);
+  const activeTab = allowedTabs.some(tab => tab.id === selectedTab) ? selectedTab : 'notes';
   const [records, setRecords] = useState<HistoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [geminiKey, setGeminiKey] = useState('');
@@ -217,11 +227,13 @@ function StudyApp() {
   const [sidebarView, setSidebarView] = useState<SidebarView>(() => initialParams.get('playlist') || savedWorkspace.sidebarView === 'playlists' ? 'playlists' : 'lectures');
   const [activePlaylistId, setActivePlaylistId] = useState(() => initialParams.get('playlist') || (typeof savedWorkspace.playlistId === 'string' ? savedWorkspace.playlistId : ''));
   const playlists = usePlaylists({ autoSync: true });
-  const [reviewMode, setReviewMode] = useState(() => initialParams.get('mode') === 'review');
+  const [reviewRequested, setReviewMode] = useState(() => initialParams.get('mode') === 'review');
+  const reviewMode = canReview && reviewRequested;
   const [reviewVersion, setReviewVersion] = useState(0);
   const reviewSummary = useGlobalReviewSummary(reviewVersion);
   /** null: not in exam mode; '' the nearest exam; 'new' the create form; else an exam id. */
-  const [examMode, setExamMode] = useState<string | null>(() => initialParams.get('mode') === 'exam' ? initialParams.get('exam') ?? '' : null);
+  const [examRequested, setExamMode] = useState<string | null>(() => initialParams.get('mode') === 'exam' ? initialParams.get('exam') ?? '' : null);
+  const examMode = canUseExams ? examRequested : null;
   const [examPreset, setExamPreset] = useState('');
   /**
    * A revision round opened from the exam screen. Rating this lecture's cards until none are left for today marks
@@ -544,6 +556,7 @@ function StudyApp() {
   }
 
   function selectTab(nextTab: StudyTab) {
+    if (!hasProductAccess(TAB_FEATURES[nextTab])) return;
     setActiveTab(nextTab);
     if (nextTab !== 'ask') setNoteQuestion('');
     if (nextTab !== 'notes') setFocusSection(null);
@@ -615,6 +628,7 @@ function StudyApp() {
   }
 
   function openReview() {
+    if (!hasProductAccess('flashcards')) return;
     if (isDrawerViewport()) setLibraryOpen(false);
     setExamMode(null);
     setReviewMode(true);
@@ -622,6 +636,7 @@ function StudyApp() {
 
   /** Exam mode: '' the nearest exam, 'new' the create form (optionally from a playlist), else an exam id. */
   function openExam(id = '', playlistId = '') {
+    if (!hasProductAccess('exams')) return;
     if (isDrawerViewport()) setLibraryOpen(false);
     setReviewMode(false);
     setExamRevision(null);
@@ -655,6 +670,7 @@ function StudyApp() {
   }
 
   async function handleAsk(question: string) {
+    if (!hasProductAccess('ask')) return;
     if (!parsed || askPending) return;
     setAskError('');
     const retrieved = retrieveLectureContext({
@@ -758,6 +774,7 @@ function StudyApp() {
   }
 
   async function handleGeneratePractice(kind: PracticeTab) {
+    if (!hasProductAccess('practice')) return;
     if (!parsed || practiceBusy) return;
     const runtime = await getAiRuntimeState(geminiKey);
     setAiState(runtime);
@@ -893,6 +910,7 @@ function StudyApp() {
   }
 
   function handleExportAnki() {
+    if (!hasProductAccess('exports')) return;
     if (!parsed || !flashcards.length) return;
     const filename = 'lecture-notes-' + parsed.lecture.id.replace(/[^\w-]/g, '') + '-' + parsed.language + '-anki';
     downloadFile(exportAnkiTsv(flashcards, parsed.lecture.title), 'text/tab-separated-values;charset=utf-8', 'tsv', filename);
@@ -942,16 +960,16 @@ function StudyApp() {
   </div>;
 
   function handleTabKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
-    const index = TABS.findIndex(tab => tab.id === activeTab);
+    const index = allowedTabs.findIndex(tab => tab.id === activeTab);
     if (index === -1) return;
     let nextIndex = -1;
-    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
-    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % allowedTabs.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + allowedTabs.length) % allowedTabs.length;
     else if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = TABS.length - 1;
+    else if (event.key === 'End') nextIndex = allowedTabs.length - 1;
     if (nextIndex === -1) return;
     event.preventDefault();
-    const nextTab = TABS[nextIndex].id;
+    const nextTab = allowedTabs[nextIndex].id;
     selectTab(nextTab);
     event.currentTarget.querySelector<HTMLButtonElement>(`#study-tab-${nextTab}`)?.focus();
   }
@@ -964,15 +982,15 @@ function StudyApp() {
       </div>
       <div className="header-actions">
         <XpBadge comfort={comfort} />
-        <button type="button" id="studio-review-button" className="export-button tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95" aria-pressed={reviewMode} onClick={() => reviewMode ? setReviewMode(false) : openReview()}
+        {canReview && <button type="button" id="studio-review-button" className="export-button tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95" aria-pressed={reviewMode} onClick={() => reviewMode ? setReviewMode(false) : openReview()}
           title={reviewSummary?.count ? `${reviewSummary.count} cards due across your lectures` : 'Review all lectures'}>
           <StudioIcon name="cards" size={18} /> <span className="studio-review-label">Review all</span>{!!reviewSummary?.count && <span className="study-tab-badge tw:rounded-full tw:bg-accent tw:px-2 tw:text-xs tw:font-extrabold tw:text-on-accent" data-review-count="">{reviewSummary.count}</span>}
-        </button>
-        <button type="button" id="studio-exam-button" className="export-button tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95" aria-pressed={examMode !== null}
+        </button>}
+        {canUseExams && <button type="button" id="studio-exam-button" className="export-button tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-md tw:active:scale-95" aria-pressed={examMode !== null}
           onClick={() => examMode !== null ? setExamMode(null) : openExam(nextExam ? nextExam.id : exams?.length ? '' : 'new')}
           title={nextExam ? `${nextExam.title} · ${formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay))}` : 'Plan an exam'}>
           <StudioIcon name="calendar" size={18} /> <span className="studio-review-label">Exam</span>{nextExam && <span className="study-tab-badge" data-exam-days="">{formatExamDays(daysBetween(dayKey(new Date()), nextExam.examDay), true)}</span>}
-        </button>
+        </button>}
         {/* Secondary tools sit together as one quiet icon group, so the two study actions stand out. */}
         <div className="header-tools" role="group" aria-label="Studio tools">
           <ThemeGallery comfort={comfort} />
@@ -984,6 +1002,7 @@ function StudyApp() {
     </header>
 
     <dialog className="studio-settings" ref={settingsRef} aria-labelledby="studio-settings-title" onClose={() => { setApiInput(''); setConnectError(''); }}>
+      {accountOrigin && <details><summary>NoteStream account</summary><WorkspaceAccount /></details>}
       <div className="studio-settings-heading"><div><h2 id="studio-settings-title">Studio settings</h2></div>
         <button type="button" className="icon-button" aria-label="Close settings" onClick={() => settingsRef.current?.close()}><StudioIcon name="close" /></button>
       </div>
@@ -1047,15 +1066,15 @@ function StudyApp() {
       {libraryOpen && <div className="studio-library-backdrop tw:hidden tw:max-[980px]:fixed tw:max-[980px]:inset-0 tw:max-[980px]:z-40 tw:max-[980px]:block tw:max-[980px]:bg-black/40 tw:max-[980px]:backdrop-blur-sm tw:anim:animate-fade-in" aria-hidden="true" onClick={() => setLibraryOpen(false)} />}
       {libraryOpen && <LectureSidebar lectures={lectures} openedAt={openedAt} videoId={reviewMode || examMode !== null ? '' : videoId} onSelect={id => void selectLecture(id)} onManage={() => { setManagerOpen(true); if (isDrawerViewport()) setLibraryOpen(false); }} onClose={() => setLibraryOpen(false)}
         view={sidebarView} onChangeView={setSidebarView} playlists={playlists} activePlaylist={activePlaylist} watched={watched}
-        onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlanExam={playlist => openExam('new', playlist.id)} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)}
-        review={lectures.length ? { count: reviewSummary?.count ?? 0, lectures: reviewSummary?.lectures ?? 0, minutes: reviewSummary?.minutes ?? 0, active: reviewMode, onOpen: openReview } : undefined} />}
+        onOpenPlaylist={openPlaylist} onClosePlaylist={() => setActivePlaylistId('')} onPlanExam={canUseExams ? playlist => openExam('new', playlist.id) : undefined} onPlayEntry={entry => void playPlaylistEntry(entry, activePlaylist)}
+        review={canReview && lectures.length ? { count: reviewSummary?.count ?? 0, lectures: reviewSummary?.lectures ?? 0, minutes: reviewSummary?.minutes ?? 0, active: reviewMode, onOpen: openReview } : undefined} />}
       <main className="library-main studio-main">
       {loadError && <div className="studio-load-error" role="alert"><p>{loadError}</p><button type="button" onClick={() => void loadLecturesAndActive(videoId, language)}>Try again</button></div>}
       {loading ? <div className="empty"><h3>Loading study workspace…</h3></div> : !lectures.length && examMode === null ? <div className="empty">
         <span className="empty-mark" aria-hidden="true"><i /><i /></span>
         <h3>No saved lectures yet</h3>
         <p>Open a YouTube or Udemy lecture and launch NoteStream in the side panel first. You can already import a YouTube playlist from <strong>Library → Playlists</strong>.</p>
-        <p>Preparing for an exam? <button type="button" id="studio-empty-exam" className="pl-link-button" onClick={() => openExam('new')}>Plan an exam or import an exam pack</button>.</p>
+        {canUseExams && <p>Preparing for an exam? <button type="button" id="studio-empty-exam" className="pl-link-button" onClick={() => openExam('new')}>Plan an exam or import an exam pack</button>.</p>}
       </div> : examMode !== null ? <ExamMode examId={examMode} lectures={lectures} playlists={playlists.playlists} presetPlaylistId={examPreset}
         onCreatePlaylist={playlists.create}
         reviewLeft={reviewSummary ? reviewSummary.count : null}
@@ -1125,7 +1144,7 @@ function StudyApp() {
         <TodayStrip enabled={comfort.prefs.motivation} onOpen={openQuest} />
         <nav role="tablist" aria-label="Study tools" onKeyDown={handleTabKeyDown}
           className="study-tabs tw:sticky tw:top-3 tw:z-20 tw:mb-5 tw:flex tw:w-full tw:gap-1.5 tw:overflow-x-auto tw:rounded-2xl tw:border tw:border-line tw:bg-surface/85 tw:p-1.5 tw:shadow-lg tw:backdrop-blur-xl tw:[scrollbar-width:none]">
-          {TABS.map(tab => {
+          {allowedTabs.map(tab => {
             const active = activeTab === tab.id;
             const badge = tab.id === 'ask' && parsed?.chat.length ? String(parsed.chat.length)
               : tab.id === 'flashcards' && (dueCount > 0 || flashcards.length > 0) ? (dueCount > 0 ? dueCount + ' due' : String(flashcards.length)) : '';
@@ -1155,7 +1174,7 @@ function StudyApp() {
             onConnect={() => settingsRef.current?.showModal()} onRetry={() => setLanguageNotesRun(n => n + 1)} />}
           {activeTab === 'notes' && parsed && <StudyNotes key={videoId + language} notes={parsed} focusSection={focusSection}
             onExplain={question => { selectTab('ask'); setNoteQuestion(question); }}
-            onPractice={selectTab} onRefresh={refreshSavedData} onExportAnki={handleExportAnki} />}
+            onPractice={selectTab} onRefresh={refreshSavedData} onExportAnki={canExport ? handleExportAnki : undefined} />}
           {activeTab === 'ask' && <AskLecture
             key={videoId + language}
             languageLabel={getLanguage(parsed?.language ?? language).label}
@@ -1192,7 +1211,7 @@ function StudyApp() {
             onReview={handleReviewCard}
             onResolveWeak={handleResolveWeak}
             recallHint={comfort.prefs.motivation}
-            onExportAnki={handleExportAnki}
+            onExportAnki={canExport ? handleExportAnki : undefined}
             onJump={jumpToVideo}
           />}
 
@@ -1250,7 +1269,7 @@ function mount() {
     root.id = 'root';
     document.body.replaceChildren(root);
   }
-  createRoot(root).render(<StudyApp />);
+  createRoot(root).render(<WorkspaceGate feature="studio" title="Study Studio"><StudyApp /></WorkspaceGate>);
 }
 
 if (document.readyState === 'loading') {

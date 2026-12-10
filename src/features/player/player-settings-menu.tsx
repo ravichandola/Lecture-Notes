@@ -21,7 +21,7 @@ export interface PlayerSettingsMenuProps {
   autoPlayNext: boolean;
   onToggleAutoPlayNext: (next: boolean) => void;
   hindiAudio: HindiAudioMenuState;
-  onToggleHindiAudio: () => void;
+  onToggleHindiAudio?: () => void;
   onSelectHindiVoice: (name: string) => void;
   onSelectDubDuck: (level: number) => void;
   onClose: () => void;
@@ -275,7 +275,7 @@ export function PlayerSettingsMenu({
             onToggle={() => onToggleAutoPlayNext(!autoPlayNext)}
           />
 
-          <div className="player-gear-divider" role="separator" />
+          {onToggleHindiAudio && <><div className="player-gear-divider" role="separator" />
           <SwitchRow
             kind="dub"
             label="Hindi audio (Beta)"
@@ -313,11 +313,11 @@ export function PlayerSettingsMenu({
                 </span>
               </button>
             </>
-          )}
+          )}</>}
         </div>
       )}
 
-      {view === 'dub-voice' && (
+      {onToggleHindiAudio && view === 'dub-voice' && (
         <div className="player-gear-sub">
           <button type="button" className="player-gear-subhead" onClick={() => setView('main')}>
             <ChevronLeftIcon />
@@ -347,7 +347,7 @@ export function PlayerSettingsMenu({
         </div>
       )}
 
-      {view === 'dub-duck' && (
+      {onToggleHindiAudio && view === 'dub-duck' && (
         <div className="player-gear-sub">
           <button type="button" className="player-gear-subhead" onClick={() => setView('main')}>
             <ChevronLeftIcon />

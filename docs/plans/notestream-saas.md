@@ -1,0 +1,32 @@
+# NoteStream SaaS and Admin Console
+
+**Product structure.** NoteStream will sell Capture, Study Studio, Local Player and Exports under one account. Each module can have separate entitlements for its capabilities. The public offer starts with Free and Pro. Companies purchase a negotiated agreement with their own price, currency, billing interval, seat limit, dates and feature bundle. Record the price and the feature bundle separately so a discount or custom deal never silently changes access. Managed AI and cloud sync enter the catalog when their independent service and data work ships. [Litera Platform](https://www.litera.com/litera-one)
+
+## Buying and managing access
+
+| Journey | Flow |
+| --- | --- |
+| Company deal | An operator creates the organization, records the signed commercial terms, chooses capabilities and issues the first administrator invite. The first admin accepts using their verified email. They can invite and remove staff within the purchased seat count. The operator can amend the agreement, handles renewal, and can suspend and reactivate the workspace. |
+| Individual self-service | Marketing links lead into the NoteStream account portal. Email verification creates a personal Free workspace on demand. Pro offers monthly and annual checkout. A verified provider event activates the subscription. A hosted customer portal handles payment details and cancellations. A canceled subscription keeps paid access through its paid period and then returns to Free. |
+| Multiple memberships | A person may belong to several workspaces with one identity. The active workspace is explicit. Membership in one workspace grants access only to that workspace. Personal checkout always targets the purchaser’s personal workspace. |
+
+## Architecture
+
+- Run the NoteStream web console and API in one stateless Docker container. Use managed Supabase Auth and Postgres in production and a local Supabase stack for development. Keep a single database schema with workspace IDs on commercial and membership data. Use RLS and narrowly scoped database functions for authorization and atomic mutations. Use separate Supabase projects and payment credentials by environment. [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) · [Supabase local development](https://supabase.com/docs/guides/local-development/cli/getting-started)
+- Provide a platform operator console with Supabase MFA. Operators provision tenants, amend contracts, set tenant and member feature overrides, control global feature availability and inspect audit history. Tenant administrators handle invitations and seats within their own workspace. Named user IDs identify platform operators. Enrollment is an explicit administrative database operation.
+- Calculate effective access in Postgres. Global feature availability and workspace suspension are hard limits. An active contract or paid subscription supplies the base grants. A workspace override can amend its contract grants. A per-user override can restrict or restore a workspace-granted feature. Expired company agreements stop granting access. An expired individual subscription falls back to Free. Show the effective feature set alongside these controls.
+- Keep checkout provider details outside the entitlement model. Implement Stripe Checkout and the Stripe customer portal as the initial adapter, with configurable monthly and yearly price IDs. Confirm gateway eligibility in the launch market before enabling live payments. Use a signed webhook, a durable checkout attempt, idempotent event processing, provider-side state synchronization and conservative handling of payment failures. Company terms are recorded in the console and invoicing is handled through the sales process. [Stripe Checkout](https://docs.stripe.com/payments/checkout/how-checkout-works) · [Stripe customer portal](https://docs.stripe.com/customer-management)
+- Wire the extension to the account API at a configurable deployment origin. Use the same entitlement keys at the feature entry points. Existing anonymous installs keep their local workflow. The active workspace governs signed-in product use. Browser-local controls govern the supported client UI. Cloud features must enforce entitlements in the API, and centrally enforced organization-only desktop/browser use needs an enterprise-managed extension deployment. Existing local lecture storage is outside the SaaS database rollout.
+
+## Implementation order and acceptance
+
+1. **Data and security**. Add migrations for tenants, memberships, invitations, contracts, catalog, entitlements, billing references and audit history. Test two isolated organizations, role boundaries, seat limits, expired access and feature precedence.
+2. **Admin and account consoles**. Build a responsive workspace directory, contract and feature editors, membership management, invite acceptance, workspace switching and effective access views. Verify that an operator can provision an organization from the console and that its admin can onboard staff.
+3. **Self-service billing**. Add month/year Checkout and customer portal endpoints. Verify checkout authorization, signature checks, duplicate and out-of-order delivery behavior, cancellation and fallback. Wire the marketing and account entry points.
+4. **Extension and deployment**. Connect account sign-in and workspace access to the extension's product entry points, publish Docker configuration, document Supabase bootstrap and verify the existing extension suite. Run the live billing smoke test with staging credentials before launch.
+5. **Follow-on platform services**. Build managed AI with per-workspace quotas and cloud sync with separate personal and enterprise data boundaries. Begin with opt-in sync, verify exports and offboarding, and add domain-based onboarding, SSO and advanced reporting when commercial demand warrants them. The prior managed AI and sync plan contains the application-level design. [Managed AI and cloud sync design](managed-ai-and-sync.md)
+
+## Launch checks
+
+- Use separate staging and production projects, configured email delivery, an HTTPS deployment, database backups and verified webhook delivery. Rehearse company renewal, access revocation and operator recovery in staging.
+- Decide final packaging, customer pricing, taxes and merchant coverage before publishing sales claims. Compare conversion, renewal and support burden for self-serve and enterprise customers. Measure managed AI usage, cost and gross margin before selling managed allowances.

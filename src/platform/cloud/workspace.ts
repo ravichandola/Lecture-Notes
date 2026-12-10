@@ -1,0 +1,164 @@
+declare const __NOTESTREAM_ACCOUNT_ORIGIN__: string;
+
+export const accountOrigin = typeof __NOTESTREAM_ACCOUNT_ORIGIN__ === 'string' ? __NOTESTREAM_ACCOUNT_ORIGIN__ : '';
+export type ProductFeature = 'capture' | 'screenshots' | 'studio' | 'ask' | 'practice' | 'flashcards' | 'exams' | 'player' | 'hindi-audio' | 'exports' | 'export-packages';
+
+type Workspace = { id: string; name: string; plan: string; kind: 'company' | 'personal'; features: ProductFeature[] };
+type Account = { email: string; workspaces: Workspace[] };
+type Tokens = { accessToken: string; refreshToken: string };
+type LocalSession = { tokens: Tokens; workspaceId?: string };
+type Snapshot = { status: 'loading' | 'local' | 'signed-in' | 'unavailable'; account?: Account; workspace?: Workspace; managed?: boolean };
+
+const key = 'notestreamWorkspaceSession';
+let snapshot: Snapshot = { status: accountOrigin ? 'loading' : 'local' };
+const listeners = new Set<() => void>();
+let latestRefresh = 0;
+let refreshJob: Promise<void> | undefined;
+let repeatRefresh = false;
+
+export function getWorkspaceSnapshot() { return snapshot; }
+export function hasProductAccess(feature: ProductFeature) {
+  return (snapshot.status === 'local' && !snapshot.managed) || Boolean(snapshot.workspace?.features.includes(feature));
+}
+
+function publish(value: Snapshot) {
+  snapshot = value;
+  for (const listener of listeners) listener();
+}
+
+async function readSession(): Promise<LocalSession | undefined> {
+  return (await chrome.storage.local.get(key))[key];
+}
+
+async function request<T>(path: string, data: object = {}, tokens?: Tokens): Promise<T> {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (tokens) headers.authorization = `Bearer ${tokens.accessToken}`;
+  const response = await fetch(`${accountOrigin}/api/${path}`, {
+    method: 'POST', headers, body: JSON.stringify(data), signal: AbortSignal.timeout(10000),
+  });
+  const result = await response.json();
+  if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
+  return result;
+}
+
+async function signedRequest<T>(session: LocalSession, path: string): Promise<T> {
+  try { return await request<T>(path, {}, session.tokens); }
+  catch (error) { if ((error as { status?: number }).status !== 401) throw error; }
+  return navigator.locks.request(key, async () => {
+    const current = await readSession();
+    if (!current) throw new Error('Sign in again to refresh workspace access.');
+    if (current.tokens.accessToken === session.tokens.accessToken) {
+      const tokens = await request<Tokens>('auth/refresh', { refreshToken: current.tokens.refreshToken });
+      await chrome.storage.local.set({ [key]: { ...current, tokens } });
+      return request<T>(path, {}, tokens);
+    }
+    return request<T>(path, {}, current.tokens);
+  });
+}
+
+async function load() {
+  const policy = await chrome.storage.managed.get('companyWorkspaceId').catch(() => ({} as Record<string, unknown>));
+  const company = typeof policy.companyWorkspaceId === 'string' && policy.companyWorkspaceId.toLowerCase();
+  const session = await readSession();
+  if (!session) { publish({ status: 'local', managed: Boolean(company) }); return; }
+  const account = await signedRequest<Account>(session, 'account');
+  const current = await readSession();
+  if (!current || repeatRefresh) return;
+  const workspace = company ? account.workspaces.find(item => item.kind === 'company' && item.id === company)
+    : current.workspaceId
+    ? account.workspaces.find(item => item.id === current.workspaceId)
+    : account.workspaces[0];
+  publish({ status: 'signed-in', account, workspace, managed: Boolean(company) });
+}
+
+export function refreshWorkspace() {
+  if (!accountOrigin) return Promise.resolve();
+  if (refreshJob) { repeatRefresh = true; return refreshJob; }
+  refreshJob = (async () => {
+    do {
+      repeatRefresh = false;
+      try { await load(); }
+      catch { publish({ status: 'unavailable' }); }
+    } while (repeatRefresh);
+    latestRefresh = Date.now();
+  })().finally(() => { refreshJob = undefined; });
+  return refreshJob;
+}
+
+function onStorageChanged(changes: Record<string, chrome.storage.StorageChange>, area: string) {
+  if (area === 'managed' && Object.hasOwn(changes, 'companyWorkspaceId')) {
+    publish({ status: 'loading', managed: snapshot.managed });
+    void refreshWorkspace();
+    return;
+  }
+  if (area !== 'local' || !Object.hasOwn(changes, key)) return;
+  // Clear previously granted access immediately when the workspace or account changes.
+  const oldSession = changes[key].oldValue as LocalSession | undefined;
+  const nextSession = changes[key].newValue as LocalSession | undefined;
+  if (Boolean(oldSession) !== Boolean(nextSession) || oldSession?.workspaceId !== nextSession?.workspaceId) {
+    publish({ status: 'loading', managed: snapshot.managed });
+  }
+  void refreshWorkspace();
+}
+
+function onFocus() {
+  if (Date.now() - latestRefresh > 15000) void refreshWorkspace();
+}
+
+export function subscribeWorkspace(listener: () => void) {
+  if (!accountOrigin) return () => {};
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    chrome.storage.onChanged.addListener(onStorageChanged);
+    window.addEventListener('focus', onFocus);
+    void refreshWorkspace();
+  }
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) {
+      chrome.storage.onChanged.removeListener(onStorageChanged);
+      window.removeEventListener('focus', onFocus);
+    }
+  };
+}
+
+if (accountOrigin) setInterval(() => {
+  if (listeners.size && (snapshot.status !== 'local' || snapshot.managed)) void refreshWorkspace();
+}, 60000);
+
+export async function sendAccountCode(email: string) {
+  const origin = new URL(accountOrigin);
+  const granted = await chrome.permissions.request({ origins: [`${origin.protocol}//${origin.hostname}/*`] });
+  if (!granted) throw new Error('Allow NoteStream account access to continue.');
+  await request('auth/start', { email });
+}
+
+export async function signInToWorkspace(email: string, code: string) {
+  const tokens = await request<Tokens>('auth/verify', { email, code });
+  await chrome.storage.local.set({ [key]: { tokens } });
+  await refreshWorkspace();
+}
+
+export async function selectWorkspace(workspaceId: string) {
+  await navigator.locks.request(key, async () => {
+    const session = await readSession();
+    if (session) await chrome.storage.local.set({ [key]: { ...session, workspaceId } });
+  });
+  await refreshWorkspace();
+}
+
+export async function createPersonalWorkspace() {
+  const session = await readSession();
+  if (!session) return;
+  const { id } = await signedRequest<{ id: string }>(session, 'account/personal');
+  await selectWorkspace(id);
+}
+
+export async function signOutOfWorkspace() {
+  await navigator.locks.request(key, async () => {
+    const session = await readSession();
+    await chrome.storage.local.remove(key);
+    publish({ status: 'local', managed: snapshot.managed });
+    if (session) await request('auth/logout', {}, session.tokens).catch(() => undefined);
+  });
+}

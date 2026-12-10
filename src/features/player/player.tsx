@@ -1,3 +1,5 @@
+import { hasProductAccess } from '../../platform/cloud/workspace.ts';
+import { WorkspaceGate, useWorkspaceAccess } from '../../ui/workspace-access.tsx';
 import {ThemeGallery} from '../../ui/theme-gallery.tsx';
 import {ThemeCycleButton} from '../../ui/theme-cycle-button.tsx';
 import {XpBadge} from '../../ui/xp-badge.tsx';
@@ -158,6 +160,9 @@ async function persistTranscriptRows(
 }
 
 function LocalPlayerApp() {
+  useWorkspaceAccess();
+  const canDub = hasProductAccess('hindi-audio');
+  const canCapture = hasProductAccess('screenshots');
   const comfort = useReadingComfort();
   const initialParams = useRef(new URLSearchParams(location.search));
   const requestedVideoId = localLectureId(initialParams.current.get('video') ?? '') ?? '';
@@ -273,6 +278,7 @@ function LocalPlayerApp() {
   const hindiDub = useHindiDub({
     videoRef, videoUrl, rows, duration, volume, muted, voiceName: dubVoice, duckLevel: dubDuck,
   });
+  useEffect(() => { if (!canDub) hindiDub.stop(); }, [canDub, hindiDub.stop]);
   // While the Hindi dub speaks, the lecture's own audio is ducked under it.
   useEffect(() => {
     if (videoRef.current) videoRef.current.volume = volume * hindiDub.duckFactor;
@@ -933,6 +939,7 @@ function LocalPlayerApp() {
   }
 
   async function captureCurrentSlide() {
+    if (!hasProductAccess('screenshots')) return;
     const video = videoRef.current;
     if (!video || !videoId || !video.videoWidth || video.readyState < 2) return;
     try {
@@ -1705,10 +1712,10 @@ function LocalPlayerApp() {
             onToggleCaptions={() => setCaptionsEnabled(prev => !prev)}
             onToggleTheater={() => setTheaterMode(prev => !prev)}
             onSeek={seekTo}
-            onCaptureSlide={() => void captureCurrentSlide()}
+            onCaptureSlide={canCapture ? () => void captureCurrentSlide() : undefined}
             topRightSlot={
               <button
-                id="player-capture-btn"
+                id="player-capture-btn" hidden={!canCapture}
                 type="button"
                 className="player-chrome-btn"
                 title="Capture slide screenshot (s)"
@@ -1786,7 +1793,7 @@ function LocalPlayerApp() {
                       duckLevel: dubDuck,
                       duckLevels: DUB_DUCK_LEVELS,
                     }}
-                    onToggleHindiAudio={hindiDub.toggle}
+                    onToggleHindiAudio={canDub ? hindiDub.toggle : undefined}
                     onSelectHindiVoice={setDubVoice}
                     onSelectDubDuck={level => setDubDuck(normalizeDuckLevel(level))}
                     onClose={() => {
@@ -1926,4 +1933,4 @@ function LocalPlayerApp() {
 }
 
 const root = document.getElementById('root');
-if (root) createRoot(root).render(<LocalPlayerApp />);
+if (root) createRoot(root).render(<WorkspaceGate feature="player" title="Local Player"><LocalPlayerApp /></WorkspaceGate>);

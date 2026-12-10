@@ -2,7 +2,7 @@
 
 Welcome. This folder explains **how NoteStream works inside**, from the 10,000-ft view down to individual functions. It is written for a developer who has just cloned the repo and has never seen the code.
 
-> **NoteStream** (shown as *Lecture Notes* in older docs) is a Chrome Manifest V3 extension. While a YouTube, Udemy or local video plays, it reads the captions, asks an AI model (Google Gemini or Chrome's built-in Gemini Nano) to write timestamped study notes, grabs useful screenshots, and then lets you study with Ask, quizzes, interview questions and spaced-repetition flashcards. Everything is stored locally in the browser.
+> **NoteStream** (shown as *Lecture Notes* in older docs) is a Chrome Manifest V3 extension. While a YouTube, Udemy or local video plays, it reads the captions, asks an AI model (Google Gemini or Chrome's built-in Gemini Nano) to write timestamped study notes, grabs useful screenshots, and then lets you study with Ask, quizzes, interview questions and spaced-repetition flashcards. Lecture content is stored locally in the browser. Account-enabled builds also connect to the NoteStream Console for workspace access.
 
 The end-user guide is the root [README.md](../README.md). The older developer handoff is [project-handoff.md](project-handoff.md). Where these docs and the handoff disagree, these docs were written from the current code (see [Known drift](12-contributing.md#124-known-documentation-drift)).
 
@@ -24,6 +24,8 @@ The end-user guide is the root [README.md](../README.md). The older developer ha
 | 12 | [Contributing guide](12-contributing.md) | Invariants you must not break, recipes, gotchas, known drift | Must read before a PR |
 | 13 | [Audio layer](13-lld-audio.md) | Theme sounds: cues, packs, mixer, per-event volumes, settings | **LLD** |
 | 14 | [Hindi audio (beta)](14-lld-hindi-audio.md) | Local player dub: caption lines, Chrome Translator / Gemini, Web Speech voice, timing | **LLD** |
+| — | [NoteStream SaaS plan](plans/notestream-saas.md) | Company contracts, individual subscriptions, and workspace access | Architecture |
+| — | [Console setup](../saas/README.md) | Supabase, Docker, operator access and Stripe setup | Operations |
 | — | [Store listing](store-listing.md) | Chrome Web Store single purpose, permission justifications, data-use disclosures | Release |
 | — | [Showcase website](../site/README.md) | The public walkthrough site in `site/`: structure, screenshots, Vercel deploy. Separate from the extension. | Marketing |
 

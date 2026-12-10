@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "companyWorkspaceId": {
+      "title": "NoteStream company workspace ID",
+      "description": "Require sign-in to this company workspace on managed devices.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+    }
+  }
+}

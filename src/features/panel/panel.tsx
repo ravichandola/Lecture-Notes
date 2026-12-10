@@ -1,3 +1,5 @@
+import { accountOrigin, hasProductAccess } from '../../platform/cloud/workspace.ts';
+import { WorkspaceAccount, WorkspaceGate, useWorkspaceAccess } from '../../ui/workspace-access.tsx';
 import {ThemeGallery} from '../../ui/theme-gallery.tsx';
 import {HeroHeadline, HeroTicker} from './panel-hero.tsx';
 import {ThemeCycleButton} from '../../ui/theme-cycle-button.tsx';
@@ -57,6 +59,7 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
   return <details id="settings" className="popover" ref={details}>
     <summary className="icon-button" aria-label="Note settings" title="Note settings"><span className="more-icon" aria-hidden="true" /></summary>
     <div className="popover-body settings-body">
+      {accountOrigin && <details className="setup reading-settings"><summary>NoteStream account</summary><WorkspaceAccount /></details>}
       {/* Appearance lives here, not in the header, so the 420px side panel header stays uncluttered. */}
       <div className="settings-appearance" role="group" aria-label="Appearance">
         <ThemeGallery comfort={comfort} />
@@ -211,8 +214,8 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
         </select>
       </div>
       <div className="screenshot-settings" hidden={!view.sessionId}>
-        <label className="check"><input id="auto-frames" type="checkbox" checked={view.autoFrames}
-          onChange={event => setAutoFrames(event.currentTarget.checked)} /> Auto screenshots</label>
+        {hasProductAccess('screenshots') && <label className="check"><input id="auto-frames" type="checkbox" checked={view.autoFrames}
+          onChange={event => setAutoFrames(event.currentTarget.checked)} /> Auto screenshots</label>}
       </div>
       <div className="setting-row setting-actions">
         <button id="open-self-check" type="button" hidden={view.udemy || view.local} onClick={() => {
@@ -656,7 +659,7 @@ function ExportMenu({ details, canExport, onExport }: { details: DetailsRef; can
   return <details id="export-menu" className="popover export-menu" ref={details} hidden={!canExport}>
     <summary className="export-button"><span className="download-icon" aria-hidden="true" /> Export</summary>
     <div className="popover-body export-options">
-      {(Object.entries(formats) as [ExportFormat, string][]).map(([format, label]) => <button
+      {(Object.entries(formats) as [ExportFormat, string][]).filter(([format]) => format !== 'notion' || hasProductAccess('export-packages')).map(([format, label]) => <button
         id={format === 'html' ? 'export' : 'export-' + format} key={format} type="button" disabled={!canExport}
         onClick={() => { if (details.current) details.current.open = false; onExport(format); }}>{label}</button>)}
     </div>
@@ -755,6 +758,7 @@ function useMenus(settings: DetailsRef, exportMenu: DetailsRef, chapterMenu: Det
 }
 
 function Panel() {
+  useWorkspaceAccess();
   const view = useSyncExternalStore(subscribe, getSnapshot);
   const comfort = useReadingComfort();
   useThemeFx('panel', {onDegrade: () => comfort.updatePrefs({effects: 'low'}, {message: 'Theme effects lowered to keep things smooth'})});
@@ -965,7 +969,7 @@ function Panel() {
       <div className="brand"><BrandMark size={34} /><h1 className="ns-wordmark">Note<span className="ns-wordmark-accent">Stream</span></h1></div>
       <div className="header-actions">
         <XpBadge comfort={comfort} />
-        <button id="open-study" className="export-button study-nav-button" type="button"
+        {hasProductAccess('studio') && <button id="open-study" className="export-button study-nav-button" type="button"
           onClick={() => void openStudy('notes')}>
           Study Studio
           {(view.flashcards?.dueCount ?? 0) > 0 && (
@@ -973,10 +977,10 @@ function Panel() {
               {view.flashcards.dueCount}
             </span>
           )}
-        </button>
+        </button>}
         {/* The player is a place to go, like Study Studio, so it sits next to it rather than inside Settings.
             Hidden while the lecture already plays in the player. */}
-        {!view.local && <button id="open-player" className="icon-button" type="button"
+        {!view.local && hasProductAccess('player') && <button id="open-player" className="icon-button" type="button"
           aria-label="Open video player" title="Video player: play a lecture file from your computer"
           onClick={() => void openLocalVideo()}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -1035,11 +1039,11 @@ function Panel() {
           <div className="note-actions">
             {canFollow && <button id="pause-note-follow" className="export-button" type="button"
               onClick={() => setPausedSession(view.sessionId ?? null)} title="Pause automatic scrolling in notes">Pause follow</button>}
-            <button id="capture" className="export-button" type="button" aria-label="Take screenshot"
+            {hasProductAccess('screenshots') && <button id="capture" className="export-button" type="button" aria-label="Take screenshot"
               disabled={!view.lecture || view.lecture.ad || view.lecture.seeking || view.capturing}
               onClick={() => takeFrame(true)}>
               <span className="camera-icon" aria-hidden="true" /><span id="capture-label">{view.capturing ? 'Saving…' : 'Screenshot'}</span>
-            </button>
+            </button>}
             {view.canClearNotes && (confirmClear ? <span className="clear-confirm-group">
               <button id="clear-notes-confirm" className="danger" type="button"
                 onClick={() => { setConfirmClear(false); void clearAllNotes(); }}>
@@ -1052,7 +1056,7 @@ function Panel() {
               onClick={() => setConfirmClear(true)} title="Delete all saved notes for this lecture">
               Clear notes
             </button>)}
-            <ExportMenu details={exportMenu} canExport={view.canExport} onExport={chooseExport} />
+            <ExportMenu details={exportMenu} canExport={view.canExport && hasProductAccess('exports')} onExport={chooseExport} />
           </div>
         </div>
         {(view.chapters.length > 0 || Boolean(view.chapter)) && (
@@ -1133,9 +1137,9 @@ function Panel() {
         {playing && <span className="sync-fab-time">{timestamp(playing.time)}</span>}
       </button>
     )}
-    <ExportDialog request={request} onClose={closeExport} exportMenu={exportMenu} />
+    <ExportDialog request={hasProductAccess('exports') && (request?.format !== 'notion' || hasProductAccess('export-packages')) ? request : null} onClose={closeExport} exportMenu={exportMenu} />
   </>;
 }
 
 const root = document.getElementById('root');
-if (root) createRoot(root).render(<Panel />);
+if (root) createRoot(root).render(<WorkspaceGate feature="capture" title="Lecture capture"><Panel /></WorkspaceGate>);

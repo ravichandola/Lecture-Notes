@@ -3,13 +3,13 @@
 The public walkthrough of NoteStream: an animated page with screenshots of the real extension.
 Live at **<https://notestream-rho.vercel.app>**.
 
-This folder is independent of the extension. The extension's build, tests and release ZIP never read it, and it has no dependencies of its own: plain HTML, CSS and ES modules, with no build step.
+This folder is independent of the extension. The extension's build, tests and release ZIP never read it, and it has no dependencies of its own: plain HTML, CSS and ES modules. The deployment build copies the site and adds the subscription link when the account origin is configured.
 
 ## Layout
 
 ```text
 site/
-├── public/                    ← the only folder that is deployed
+├── public/                    ← source for the public site
 │   ├── index.html             all page markup, one <section> per part of the page
 │   ├── css/
 │   │   ├── main.css           entry: @imports the files below in cascade order
@@ -25,13 +25,14 @@ site/
 │   ├── img/                   logo
 │   └── shots/                 screenshots of the extension (made by scripts/capture.mjs)
 ├── scripts/                   not deployed
+│   ├── build.mjs              copies public/ into dist/ and adds the optional subscription link
 │   ├── capture.mjs            entry: makes every screenshot in public/shots/
 │   └── capture/
 │       ├── browser.mjs        starts Chromium with the unpacked extension; fakes Gemini
 │       ├── seed.mjs           demo lectures, notes, quiz, flashcards and playlist
 │       └── scenes.mjs         one scene per group of screenshots
 ├── package.json               dev / capture / deploy scripts
-└── vercel.json                serves public/ with no build
+└── vercel.json                builds and serves dist/
 ```
 
 The CSS and JS folders mirror each other: a page section `X` has `css/sections/X.css` and, if it animates, `js/sections/X.js`.
@@ -71,4 +72,4 @@ To deploy on every push instead:
 1. Connect GitHub to your Vercel account (Account Settings → Authentication).
 2. In the **notestream** project: Settings → Git → connect the repo, and set **Root Directory** to `site`.
 
-`vercel.json` already sets the output folder to `public/` with no install or build step.
+Vercel runs `npm run build` and serves `dist/`. Set `NOTESTREAM_ACCOUNT_ORIGIN` to the HTTPS account host to add the subscription link. [Console setup](../saas/README.md)

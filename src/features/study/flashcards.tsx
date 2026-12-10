@@ -22,7 +22,7 @@ interface DeckProps {
   onResolveWeak?: (key: string) => void | Promise<unknown>;
   /** Explain that only recall (not the Mastered button) fixes a topic for XP and quests. */
   recallHint?: boolean;
-  onExportAnki: () => void;
+  onExportAnki?: () => void;
   onJump?: TimeLinkProps['onJump'];
 }
 
@@ -484,7 +484,7 @@ export function FlashcardsDeck({
           All ({cards.length})
         </button>
       </div>
-      <button type="button" className="flashcards-anki-btn" onClick={onExportAnki} disabled={!cards.length}
+      <button type="button" className="flashcards-anki-btn" onClick={onExportAnki} hidden={!onExportAnki} disabled={!cards.length}
         title="Download tab-separated deck for Anki import">
         Export Anki (.tsv)
       </button>

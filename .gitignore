@@ -6,3 +6,7 @@ dist/
 
 # Screenshots and reports written by e2e tests
 output/
+
+.env.saas
+supabase/.branches/
+supabase/.temp/

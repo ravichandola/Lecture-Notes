@@ -1,3 +1,4 @@
+import { hasProductAccess } from '../../platform/cloud/workspace.ts';
 import { lectureId, lectureSource, localLectureId, udemyLecturePath } from '../../domain/lecture-source.ts';
 import { openLocalPlayerTab, readLocalLecture, seekLocalLecture } from '../../platform/local/player.ts';
 import { readUdemyLecture, seekUdemyLecture } from '../../platform/udemy/player.ts';
@@ -866,6 +867,7 @@ async function saveSessionKey(newKey: string) {
 }
 
 export async function takeFrame(manual = false) {
+  if (!hasProductAccess('screenshots')) return;
   const target = session;
   const lecture = target?.lecture;
   if (!target || !tab || !lecture || lecture.ad || lecture.seeking) return;
@@ -1064,6 +1066,7 @@ export async function jumpTo(start: number, followPlayback = false) {
 }
 
 export async function openLocalVideo() {
+  if (!hasProductAccess('player')) return;
   await openLocalPlayerTab();
 }
 
@@ -1150,6 +1153,7 @@ export async function translateSectionNotes(sectionId: number, targetLanguage: T
 }
 
 export async function explainFrame(start: number) {
+  if (!hasProductAccess('screenshots')) return;
   const target = session;
   if (!target || !hasReadyAi()) return '';
   const id = Math.floor(start);
@@ -1490,6 +1494,7 @@ export async function exportNotes(request: ExportRequest, chapterOnly: boolean, 
 }
 
 export async function openStudy(studyTab = 'notes') {
+  if (!hasProductAccess('studio')) return;
   const api = globalThis.chrome;
   if (!api?.runtime?.getURL || !api?.tabs?.create) return;
   const baseUrl = api.runtime.getURL('study.html');

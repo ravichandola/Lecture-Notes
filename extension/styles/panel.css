@@ -2,68 +2,7 @@
   color-scheme: light;
   --reader-font-size: var(--text-lg);
   --reader-line-height: 1.7;
-  font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
-  --canvas: #f4f2fb;
-  --surface: #fcfbfe;
-  --surface-raised: #fcfbfe;
-  --surface-subtle: #f7f4fd;
-  --header-bg: rgba(252, 251, 254, 0.88);
-  --line: #e2dcf2;
-  --line-strong: #cfc3eb;
-  --ink: #1a132b;
-  --body: #322a45;
-  --muted: #615776;
-  --purple: #5c32df;
-  --purple-hover: #4922bf;
-  --lavender: #efeaff;
-  --tab-track: #eae5f7;
-  --highlight-bg: #ede5ff;
-  --code-inline-bg: #f1ecff;
-  --code-inline-border: #dcd0fb;
-  --code-inline-ink: #4b23c4;
-  --code-bg: #151126;
-  --code-bar: #1f1938;
-  --code-ink: #ebe6ff;
-  --teal: #0e8a67;
-  --teal-bg: #ecfbf5;
-  --teal-border: #b6e5d2;
-  --teal-ink: #0a5842;
-  --amber: #c26705;
-  --amber-bg: #fff8eb;
-  --amber-border: #f2d7a6;
-  --amber-ink: #7d4103;
-  --term-bg: #f6f4fe;
-  --term-border: #8b5cf6;
-  --card-shadow: 0 2px 10px rgba(34, 18, 72, 0.045), 0 1px 2px rgba(34, 18, 72, 0.04);
-  --rose: #b4233f;
-  --rose-bg: #fbeaf0;
-  --rose-border: #ebb0bf;
-  --rose-ink: #8b293f;
-  --shadow-sm: 0 1px 3px rgba(26, 19, 43, 0.08);
-  --shadow-lg: 0 12px 30px rgba(41, 32, 57, 0.2);
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 150ms;
-  --dur-base: 220ms;
-  --primary-bg: linear-gradient(135deg, #6b42f6, #5528d9);
-  --primary-bg-hover: linear-gradient(135deg, #5c34e6, #4920c4);
-  --primary-shadow: 0 4px 12px rgba(93, 48, 229, 0.22);
-  --radius: var(--radius-lg);
-  /* Design scales — use these instead of raw values. */
-  --text-2xs: 10px;
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-md: 13px;
-  --text-base: 14px;
-  --text-lg: 16px;
-  --text-xl: 20px;
-  --text-2xl: 24px;
-  --text-3xl: 30px;
-  --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
-  --radius-full: 999px;
+  font: 15px/1.6 var(--font-ui);
   color: var(--ink);
   background: var(--canvas);
   accent-color: var(--purple);
@@ -300,12 +239,10 @@ html h1.ns-wordmark.ns-wordmark {
   background-clip: text;
   color: transparent;
 }
-* { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
 h1, h2, h3, p, figure { margin: 0; }
 a { color: var(--purple); text-underline-offset: 3px; }
-button, input, select { font: inherit; }
 button, select {
   min-height: 34px;
   padding: 5px 10px;
@@ -319,9 +256,6 @@ button { transition: transform 100ms ease, background-color var(--dur-fast) ease
 button:not(:disabled):active { transform: scale(0.98); }
 button:hover, select:hover { background: var(--lavender); border-color: var(--line-strong); }
 button:disabled { cursor: default; opacity: .5; }
-:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
-.primary { color: #fff; background: var(--primary-bg); border-color: #5d30e5; font-weight: 650; }
-.primary:hover { color: #fff; background: var(--primary-bg-hover); border-color: #4920c4; }
 
 .app-header {
   position: sticky;

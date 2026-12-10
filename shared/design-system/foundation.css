@@ -1,0 +1,115 @@
+/* Shared light-theme defaults. Extension theme and skin overrides use the same properties. */
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  --canvas: #f4f2fb;
+  --surface: #fcfbfe;
+  --surface-raised: #fcfbfe;
+  --surface-subtle: #f7f4fd;
+  --header-bg: rgba(252, 251, 254, 0.88);
+  --line: #e2dcf2;
+  --line-strong: #cfc3eb;
+  --ink: #1a132b;
+  --body: #322a45;
+  --muted: #615776;
+  --purple: #5c32df;
+  --purple-hover: #4922bf;
+  --lavender: #efeaff;
+  --tab-track: #eae5f7;
+  --highlight-bg: #ede5ff;
+  --code-inline-bg: #f1ecff;
+  --code-inline-border: #dcd0fb;
+  --code-inline-ink: #4b23c4;
+  --code-bg: #151126;
+  --code-bar: #1f1938;
+  --code-ink: #ebe6ff;
+  --teal: #0e8a67;
+  --teal-bg: #ecfbf5;
+  --teal-border: #b6e5d2;
+  --teal-ink: #0a5842;
+  --amber: #c26705;
+  --amber-bg: #fff8eb;
+  --amber-border: #f2d7a6;
+  --amber-ink: #7d4103;
+  --term-bg: #f6f4fe;
+  --term-border: #8b5cf6;
+  --card-shadow: 0 2px 10px rgba(34, 18, 72, 0.045), 0 1px 2px rgba(34, 18, 72, 0.04);
+  --rose: #b4233f;
+  --rose-bg: #fbeaf0;
+  --rose-border: #ebb0bf;
+  --rose-ink: #8b293f;
+  --shadow-sm: 0 1px 3px rgba(26, 19, 43, 0.08);
+  --shadow-lg: 0 12px 30px rgba(41, 32, 57, 0.2);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --primary-bg: linear-gradient(135deg, #6b42f6, #5528d9);
+  --primary-bg-hover: linear-gradient(135deg, #5c34e6, #4920c4);
+  --primary-shadow: 0 4px 12px rgba(93, 48, 229, 0.22);
+  --primary-border: #5d30e5;
+  --primary-border-hover: #4920c4;
+  --toast-shadow: 0 6px 24px rgba(33, 19, 56, 0.11);
+  /* Dark navigation chrome (console sidebar, sign-in brand panel). */
+  --nav-bg: var(--code-bg);
+  --nav-ink: var(--code-ink);
+  --nav-muted: #c4bbd9;
+  --nav-item-ink: #cec6de;
+  --nav-accent: #cab4fa;
+  --nav-accent-strong: #d6c4ff;
+  --nav-selected-bg: #352951;
+  --nav-selected-border: #574776;
+  --nav-divider: #49405b;
+  --radius: var(--radius-lg);
+  /* Design scales — use these instead of raw values. */
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-full: 999px;
+}
+
+* { box-sizing: border-box; }
+button, input, select { font: inherit; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+
+/* Shared form field, input and button. Console and extension use these classes. */
+.ns-field { display: grid; gap: 7px; min-width: 0; font-size: var(--text-md); font-weight: 670; color: var(--body); }
+.ns-input { min-height: 38px; min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.ns-input::placeholder { color: var(--muted); }
+.ns-button { display: inline-flex; align-items: center; justify-content: center; min-height: 37px; padding: 8px 13px; border: 1px solid transparent; border-radius: var(--radius-sm); background: var(--surface-subtle); color: var(--ink); font-size: var(--text-md); font-weight: 720; line-height: 1.25; white-space: nowrap; }
+.ns-button--secondary { background: var(--surface); border-color: var(--line-strong); }
+.ns-button--secondary:hover, .ns-button--quiet:hover { background: var(--lavender); }
+.ns-button--quiet { background: transparent; color: var(--purple); }
+.ns-button--danger { color: var(--rose-ink); }
+
+/* One primary action style for every NoteStream surface. Themes override the tokens or these rules. */
+.primary { color: #fff; background: var(--primary-bg); border-color: var(--primary-border); font-weight: 650; }
+.primary:hover { color: #fff; background: var(--primary-bg-hover); border-color: var(--primary-border-hover); }
+
+.ns-surface {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.ns-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-full);
+  background: var(--surface-subtle);
+  color: var(--muted);
+  padding: 4px 9px;
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  font-weight: 675;
+  white-space: nowrap;
+}

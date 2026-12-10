@@ -6,6 +6,9 @@ NoteStream ("we", "our", or "the extension") is committed to protecting your pri
 
 ## 1. Data We Collect and How We Use It
 
+- **NoteStream Accounts:** When you sign in to an account-enabled build or use the web console, NoteStream processes your email address, workspace memberships and authentication session through Supabase. For company workspaces, authorized administrators manage invitations and product permissions. NoteStream records access and billing changes for administrative history.
+- **Subscriptions:** Stripe processes payments and billing information for online subscriptions. NoteStream stores billing identifiers, subscription status and period dates to provide the purchased access.
+
 - **Lecture Captions & User Queries:** When you actively use Study Studio features (such as asking questions, generating quizzes, or creating flashcards), relevant video transcript excerpts and your prompts are sent to the Google Gemini API solely to generate responses.
 - **Screenshots & Notes:** All captured video screenshots, generated notes, quizzes, and preferences are stored locally in your browser's local storage. Screenshots are never uploaded to our servers.
 - **Exam Plans & Exam Packs:** Exam dates, syllabus lectures and revision progress are stored locally in your browser. An exam pack file you import is read on your device and is not uploaded; it only lists public YouTube videos by id.
@@ -16,7 +19,7 @@ NoteStream ("we", "our", or "the extension") is committed to protecting your pri
 ## 2. Data Sharing and Selling
 
 - We do **not** sell, rent, or trade your personal data or browsing history to third parties.
-- Data is only transmitted to the AI service provider (Google Gemini) when you explicitly trigger an AI-assisted study action.
+- We use Supabase for account services, Stripe for online payments, and Google Gemini for cloud AI features when enabled.
 
 ## 3. Data Storage and Security
 

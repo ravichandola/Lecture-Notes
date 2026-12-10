@@ -1,0 +1,10 @@
+FROM node:22-alpine
+WORKDIR /app
+COPY --chown=node:node shared/design-system/foundation.css ./shared/design-system/foundation.css
+COPY --chown=node:node saas/ ./saas/
+COPY --chown=node:node icons/notestream-128.png ./icons/notestream-128.png
+USER node
+ENV NODE_ENV=production PORT=8787
+EXPOSE 8787
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + '/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+CMD ["node", "saas/server.mjs"]

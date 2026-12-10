@@ -4,9 +4,13 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {VisualNotes} from '../notes/notes.tsx';
 
 export async function readExportStyles() {
-  const path = 'extension/styles/panel.css';
-  const url = extensionApi()?.runtime?.getURL?.(path) ?? path;
-  return (await fetch(url)).text();
+  const styles = await Promise.all(['shared/design-system/foundation.css', 'extension/styles/panel.css'].map(async path => {
+    const url = extensionApi()?.runtime?.getURL?.(path) ?? path;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Could not load the stylesheet for HTML export.');
+    return response.text();
+  }));
+  return styles.join('\n');
 }
 
 export function renderHtmlExport(lecture: Lecture, entries: readonly NoteSection[], css: string) {
