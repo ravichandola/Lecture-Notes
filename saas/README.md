@@ -21,7 +21,7 @@ on conflict do nothing;
 
 Use **Workspaces → New company**. Enter a unique agreement reference, total contracted amount in the currency’s minor units, currency, billing interval, seat cap and access dates. For example, enter `1250000` for ₹12,500. Select the products in the agreement and create the company. Copy the generated invitation link and send it to the owner. Its seven-day token can only be redeemed by the invited verified email. The owner can issue staff invites within the seat cap. Pending invites reserve seats, and revoking or expiring them releases those seats. To reissue an invitation, use the same email and role.
 
-Use **Feature access** to apply workspace overrides, **Members** for individual overrides, **Contract** to amend pricing and grants, and **Activity** to review changes. **Product catalog** controls each capability across all workspaces. An expired or suspended workspace grants no features. Company payments and invoices are handled through your sales process.
+Use **Feature access** to apply workspace overrides, **Members** for individual overrides, **Contract** to amend pricing and grants, and **Activity** to review changes. **Product catalog** controls each capability across all workspaces, and whether it is part of the Free plan. Signed-out extensions pick up the Free plan the next time a NoteStream page opens or regains focus. An expired or suspended workspace grants no features. Company payments and invoices are handled through your sales process.
 
 ## Enable self-service subscriptions
 

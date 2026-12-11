@@ -106,5 +106,21 @@ await step('managed policy: a non-member stays blocked', async () => {
   const v = await state(m.page); await m.ctx.close();
   expect(v.blocked, JSON.stringify(v));
 });
+await step('the operator’s Free plan reaches signed-out users', async () => {
+  const anonymous = await extension('anonymous');
+  try {
+    expect((await state(anonymous.page)).player, 'player missing at start');
+    await op.getByRole('button', { name: 'Product catalog' }).click();
+    await op.getByLabel('Local Player in Free plan').uncheck();
+    await op.getByText('Product catalog updated.').waitFor();
+    const off = await state(anonymous.page); expect(off.studio && !off.player, JSON.stringify(off));
+    await op.getByLabel('Local Player in Free plan').check();
+    await sleep(1000);
+    expect((await state(anonymous.page)).player, 'not restored');
+  } finally {
+    sql("update notestream.features set free = true where key = 'player'");
+    await anonymous.ctx.close();
+  }
+});
 await staffExt?.ctx.close();
 await finish();

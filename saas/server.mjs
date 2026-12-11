@@ -174,6 +174,7 @@ const consoleOperations = {
   '/api/workspace/action': ['workspace_action', data => ({ p_workspace: data.id, p_action: data.action, p_data: data.values })],
   '/api/admin/directory': ['directory', data => ({ p_search: data.search, p_kind: data.kind, p_offset: data.offset })],
   '/api/admin/catalog': ['catalog_toggle', data => ({ p_feature: data.feature, p_enabled: data.enabled })],
+  '/api/admin/plan': ['catalog_plan', data => ({ p_feature: data.feature, p_free: data.free })],
 };
 
 async function billingAction(path, data, token) {
@@ -307,6 +308,11 @@ const server = createServer(async (req, res) => {
   try {
     const path = new URL(req.url, PUBLIC_ORIGIN).pathname;
     if (path === '/healthz') return json(res, 200, { ok: true });
+    // Signed-out extensions read this before they have any host permission, so any origin may. It carries no user data.
+    if (path === '/api/plans/free' && req.method === 'GET') {
+      res.setHeader('access-control-allow-origin', '*');
+      return json(res, 200, { features: await rpc('free_features', {}) });
+    }
     if (path === '/api/billing/webhook' && req.method === 'POST') return json(res, 200, await webhook(req));
     if (path.startsWith('/api/')) {
       if (isExtension) {

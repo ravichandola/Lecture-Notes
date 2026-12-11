@@ -31,12 +31,17 @@ test('account builds give signed-out users the Free plan only', async () => {
   } };
   const realFetch = globalThis.fetch;
   let fault;
-  globalThis.fetch = async () => {
+  globalThis.fetch = async url => {
+    if (url.endsWith('/api/plans/free')) {
+      if (!free || fault) throw new TypeError('Failed to fetch');
+      return { ok: true, json: async () => ({ features: free }) };
+    }
     if (fault === 'network') throw new TypeError('Failed to fetch');
     if (fault) return { ok: false, status: fault, json: async () => ({ error: 'refused' }) };
     return { ok: true, json: async () => ({ email: 'a@example.com', workspaces: [{ id: 'w1', features }] }) };
   };
   const realNow = Date.now;
+  let free = null;
   // Interval refresh would keep the test process alive.
   const realInterval = globalThis.setInterval;
   globalThis.setInterval = () => 0;
@@ -46,6 +51,16 @@ test('account builds give signed-out users the Free plan only', async () => {
     await settle();
     assert.equal(access.hasProductAccess('studio'), true, 'signed out: free feature');
     assert.equal(access.hasProductAccess('hindi-audio'), false, 'signed out: paid feature');
+
+    free = ['capture', 'studio', 'hindi-audio'];
+    await access.refreshWorkspace();
+    assert.equal(access.hasProductAccess('hindi-audio'), true, 'the operator can add to the Free plan');
+    assert.equal(access.hasProductAccess('player'), false, 'and can take away from it');
+    free = null;
+    await access.refreshWorkspace();
+    assert.equal(access.hasProductAccess('hindi-audio'), true, 'the last answer is kept while offline');
+    free = ['capture', 'studio'];
+    await access.refreshWorkspace();
 
     await chrome.storage.local.set({ [KEY]: { tokens: { accessToken: 'a', refreshToken: 'r' } } });
     assert.equal(access.getWorkspaceSnapshot().status, 'loading');

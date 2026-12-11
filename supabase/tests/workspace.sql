@@ -105,6 +105,18 @@ select public.ns_sync_subscription('evt_cancel', :'attempt', 'price_month', 'sub
 select public.ns_sync_subscription('evt_stale_active', :'attempt', 'price_month', 'sub_first', 'cus_first', 'active', now() + interval '1 month', false, 6);
 reset role;
 select pg_temp.assert(notestream.plan(:'personal_id') = 'free', 'terminal cancellation cannot restore paid access');
+set local role anon;
+select pg_temp.assert(not (public.ns_free_features() ? 'exams') and public.ns_free_features() ? 'player', 'public Free list');
+do $$ begin
+  perform public.ns_catalog_plan('exams', true);
+  raise exception 'anonymous caller changed the plan';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+update notestream.features set free = true where key = 'exams';
+select pg_temp.assert(public.ns_free_features() ? 'exams', 'Free list follows the catalog');
+update notestream.features set free = false where key = 'studio';
+select pg_temp.assert(not (public.ns_free_features() ? 'exams') and not (public.ns_free_features() ? 'ask'), 'dependent features follow Study Studio');
 update notestream.contracts set starts_at = now() - interval '2 days', ends_at = now() - interval '1 day' where workspace_id = :'company_id';
 select pg_temp.assert(notestream.effective_features(:'company_id') = '{}'::text[], 'expired contract revokes access');
 rollback;

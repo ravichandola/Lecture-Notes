@@ -3,7 +3,8 @@ declare const __NOTESTREAM_ACCOUNT_ORIGIN__: string;
 export const accountOrigin = typeof __NOTESTREAM_ACCOUNT_ORIGIN__ === 'string' ? __NOTESTREAM_ACCOUNT_ORIGIN__ : '';
 export type ProductFeature = 'capture' | 'screenshots' | 'studio' | 'ask' | 'practice' | 'flashcards' | 'exams' | 'player' | 'hindi-audio' | 'exports' | 'export-packages';
 
-// Mirrors the `free` column of the account catalog; tests/feature-catalog.test.js keeps them equal.
+// The account catalog decides the Free plan. This copy of its seed applies until the first answer arrives;
+// tests/feature-catalog.test.js keeps the two equal.
 const FREE_FEATURES: ProductFeature[] = ['capture', 'screenshots', 'studio', 'ask', 'practice', 'flashcards', 'player', 'exports'];
 
 type Workspace = { id: string; name: string; plan: string; kind: 'company' | 'personal'; features: ProductFeature[] };
@@ -13,6 +14,8 @@ type LocalSession = { tokens: Tokens; workspaceId?: string };
 type Snapshot = { status: 'loading' | 'local' | 'signed-in' | 'unavailable'; account?: Account; workspace?: Workspace; managed?: boolean };
 
 const key = 'notestreamWorkspaceSession';
+const freeKey = 'notestreamFreePlan';
+let freeFeatures: ProductFeature[] = FREE_FEATURES;
 let snapshot: Snapshot = { status: accountOrigin ? 'loading' : 'local' };
 const listeners = new Set<() => void>();
 let latestRefresh = 0;
@@ -29,7 +32,7 @@ export function hasProductAccess(feature: ProductFeature) {
   if (snapshot.workspace) return snapshot.workspace.features.includes(feature);
   // Without a workspace (signed out, or still checking) unmanaged browsers keep the Free plan.
   // That also keeps the open page mounted while a sign-in or workspace switch is being verified.
-  return snapshot.status !== 'unavailable' && snapshot.managed === false && FREE_FEATURES.includes(feature);
+  return snapshot.status !== 'unavailable' && snapshot.managed === false && freeFeatures.includes(feature);
 }
 
 function publish(value: Snapshot) {
@@ -67,11 +70,32 @@ async function signedRequest<T>(session: LocalSession, path: string): Promise<T>
   });
 }
 
+// Reads the operator's current Free plan. The last answer is kept for offline starts.
+async function loadFreePlan() {
+  try {
+    const response = await fetch(`${accountOrigin}/api/plans/free`, { signal: AbortSignal.timeout(10000) });
+    const { features } = await response.json();
+    if (!response.ok || !Array.isArray(features)) return false;
+    const changed = String(features) !== String(freeFeatures);
+    freeFeatures = features;
+    await chrome.storage.local.set({ [freeKey]: features });
+    return changed;
+  } catch { return false; }
+}
+
 async function load() {
+  const cached = (await chrome.storage.local.get(freeKey))[freeKey];
+  if (Array.isArray(cached)) freeFeatures = cached;
   const policy = await chrome.storage.managed.get('companyWorkspaceId').catch(() => ({} as Record<string, unknown>));
   const company = typeof policy.companyWorkspaceId === 'string' && policy.companyWorkspaceId.toLowerCase();
   const session = await readSession();
-  if (!session) { publish({ status: 'local', managed: Boolean(company) }); return; }
+  if (!session) {
+    // Show the cached plan at once, so a slow server never delays opening.
+    publish({ status: 'local', managed: Boolean(company) });
+    if (await loadFreePlan()) publish({ status: 'local', managed: Boolean(company) });
+    return;
+  }
+  await loadFreePlan();
   const account = await signedRequest<Account>(session, 'account');
   const current = await readSession();
   if (!current || repeatRefresh) return;

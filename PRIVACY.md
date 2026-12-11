@@ -7,6 +7,7 @@ NoteStream ("we", "our", or "the extension") is committed to protecting your pri
 ## 1. Data We Collect and How We Use It
 
 - **NoteStream Accounts:** When you sign in to an account-enabled build or use the web console, NoteStream processes your email address, workspace memberships and authentication session through Supabase. For company workspaces, authorized administrators manage invitations and product permissions. NoteStream records access and billing changes for administrative history.
+- **Free plan list:** builds connected to an account service ask it which features are free, including when you are signed out. The request carries no account, lecture or device identifier.
 - **Subscriptions:** Razorpay processes payments and billing information for online subscriptions. NoteStream stores billing identifiers, subscription status and period dates to provide the purchased access.
 
 - **Lecture Captions & User Queries:** When you actively use Study Studio features (such as asking questions, generating quizzes, or creating flashcards), relevant video transcript excerpts and your prompts are sent to the Google Gemini API solely to generate responses.

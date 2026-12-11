@@ -175,7 +175,7 @@ function detailView() {
 
 function catalogView() {
   return `${heading('Product catalog', 'Control which NoteStream features can be granted across all workspaces.')}
-  <section class="card ns-surface"><h2>Platform availability</h2><div class="feature-list">${state.catalog.map(feature => `<div class="feature-row"><div><strong>${escapeHtml(feature.label)}</strong><small>${escapeHtml(feature.module)}</small></div>${pill(feature.free ? 'Free and Pro' : 'Pro', 'mint')}<label class="toggle"><input type="checkbox" aria-label="${escapeHtml(feature.label)} availability" data-change="catalog" data-feature="${feature.key}" ${feature.available ? 'checked' : ''}><span>${feature.available ? 'On' : 'Off'}</span></label></div>`).join('')}</div></section>`;
+  <section class="card ns-surface"><h2>Platform availability</h2><div class="feature-list">${state.catalog.map(feature => `<div class="feature-row"><div><strong>${escapeHtml(feature.label)}</strong><small>${escapeHtml(feature.module)}</small></div><label class="toggle"><input type="checkbox" aria-label="${escapeHtml(feature.label)} in Free plan" data-change="plan" data-feature="${feature.key}" ${feature.free ? 'checked' : ''}><span>${feature.free ? 'Free and Pro' : 'Pro only'}</span></label><label class="toggle"><input type="checkbox" aria-label="${escapeHtml(feature.label)} availability" data-change="catalog" data-feature="${feature.key}" ${feature.available ? 'checked' : ''}><span>${feature.available ? 'On' : 'Off'}</span></label></div>`).join('')}</div></section>`;
 }
 
 function mfaView() {
@@ -286,6 +286,12 @@ async function handleChange(target) {
       await updateWorkspace(user ? 'member-feature' : 'workspace-feature', {
         user, feature: target.dataset.feature, enabled: target.value === 'inherit' ? null : target.value === 'true',
       }); break;
+    }
+    case 'plan': {
+      const free = target.checked;
+      if (!free && !confirm('Move this feature to Pro only? Free and signed-out users lose it.')) break;
+      await api('admin/plan', { feature: target.dataset.feature, free });
+      state.catalog = await api('catalog'); showNotice('Product catalog updated.'); break;
     }
     case 'catalog': {
       const enabled = target.checked;
