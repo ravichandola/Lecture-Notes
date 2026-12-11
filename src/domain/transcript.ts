@@ -1,4 +1,4 @@
-import {localLectureId, udemyLecturePath} from './lecture-source.ts';
+import {localLectureId, udemyLecturePath, webLectureUrl} from './lecture-source.ts';
 import type {CaptionRow} from './timeline.ts';
 import {asList, asRecord} from './validation.ts';
 
@@ -128,6 +128,8 @@ export function rowsFromCaptionPayload(payload: unknown): CaptionRow[] {
 }
 
 export function videoLink(id: string, start: number) {
+  const web = webLectureUrl(id);
+  if (web) return web;
   const path = udemyLecturePath(id);
   if (path) return 'https://www.udemy.com' + path;
   const localId = localLectureId(id);

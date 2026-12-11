@@ -39,7 +39,12 @@ async function applyTheme(page, category, name) {
 
 async function loadAndPlay(page, videoPath) {
   await page.setInputFiles('#local-video-input', videoPath);
-  await page.waitForFunction(() => document.getElementById('local-video-element')?.readyState >= 2, undefined, { timeout: 10000 });
+  // A recorded WebM has no duration until the player's seek-to-the-end probe finishes. Playing before that
+  // leaves the length unknown, so only the 100% milestone could fire.
+  await page.waitForFunction(() => {
+    const video = document.getElementById('local-video-element');
+    return video?.readyState >= 2 && Number.isFinite(video.duration) && !video.seeking;
+  }, undefined, { timeout: 10000 });
   await page.evaluate(() => { const video = document.getElementById('local-video-element'); video.currentTime = 0; return video.play(); });
 }
 

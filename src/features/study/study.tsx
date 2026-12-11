@@ -69,7 +69,7 @@ type StudyTurn = AskTurn & { refusal?: string };
 type StudyPart = [part: string, value: unknown];
 /** Progress of creating notes in the selected language from saved captions. */
 interface LanguageNotesState {
-  status: 'idle' | 'generating' | 'needs-ai' | 'error' | 'done';
+  status: 'idle' | 'confirm' | 'generating' | 'needs-ai' | 'error' | 'done';
   done: number;
   total: number;
   source?: Language;
@@ -145,15 +145,19 @@ function parseStudyRecords(videoId: string, records: HistoryRecord[], preferredL
   return { ...built, scope, watchedThrough: built.lecture.watchedThrough, chapters, rows: cleanRows(rows), chat };
 }
 
-function LanguageNotesStatus({ state, language, showing, builtInAi, onConnect, onRetry }: {
+function LanguageNotesStatus({ state, language, showing, builtInAi, onConfirm, onConnect, onRetry }: {
   state: LanguageNotesState; language: Language; showing?: Language; builtInAi: boolean;
-  onConnect: () => void; onRetry: () => void;
+  onConfirm: () => void; onConnect: () => void; onRetry: () => void;
 }) {
   const label = getLanguage(language).label;
   const meanwhile = showing ? ` Showing your ${getLanguage(showing).label} notes until they're ready.` : '';
   let message = '';
   let action: { label: string; run: () => void } | undefined;
-  if (state.status === 'generating') {
+  if (state.status === 'confirm') {
+    message = `Create ${label} notes for ${state.total} section${state.total === 1 ? '' : 's'}? `
+      + (builtInAi ? 'Chrome built-in AI can take up to a minute per section.' : 'This uses your Gemini API key.') + meanwhile;
+    action = { label: 'Create notes', run: onConfirm };
+  } else if (state.status === 'generating') {
     message = `Creating ${label} notes… ${state.done} of ${state.total} sections ready.` + meanwhile;
     if (builtInAi) message += ' Chrome built-in AI runs on your device, so each section can take up to a minute.'
       + (language === 'hinglish' ? ' It cannot write Hinglish well; connect Gemini for natural Hinglish.' : '');
@@ -224,6 +228,11 @@ function StudyApp() {
   const [focusSection, setFocusSection] = useState<number | null>(null);
   const [languageNotes, setLanguageNotes] = useState<LanguageNotesState>(IDLE_LANGUAGE_NOTES);
   const [languageNotesRun, setLanguageNotesRun] = useState(0);
+  /**
+   * "videoId:language" pairs picked in the Language dropdown whose notes the learner has not yet agreed to create.
+   * Kept with the workspace, so reloading the page does not start the generation either.
+   */
+  const awaitingLanguage = useRef(new Set(asList(savedWorkspace.awaitingLanguage).filter(item => typeof item === 'string')));
   const [sidebarView, setSidebarView] = useState<SidebarView>(() => initialParams.get('playlist') || savedWorkspace.sidebarView === 'playlists' ? 'playlists' : 'lectures');
   const [activePlaylistId, setActivePlaylistId] = useState(() => initialParams.get('playlist') || (typeof savedWorkspace.playlistId === 'string' ? savedWorkspace.playlistId : ''));
   const playlists = usePlaylists({ autoSync: true });
@@ -267,6 +276,15 @@ function StudyApp() {
     if (!tab || !bar || bar.scrollWidth <= bar.clientWidth) return;
     bar.scrollTo({left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth'});
   }, [activeTab, loading]);
+  // Once the lecture header has scrolled out of view, a slim row under the tabs keeps the title and Resume in reach.
+  const [contextBar, setContextBar] = useState<HTMLElement | null>(null);
+  const [contextHidden, setContextHidden] = useState(false);
+  useEffect(() => {
+    if (!contextBar || typeof IntersectionObserver !== 'function') { setContextHidden(false); return; }
+    const observer = new IntersectionObserver(([entry]) => setContextHidden(!entry.isIntersecting && entry.boundingClientRect.top < 0));
+    observer.observe(contextBar);
+    return () => observer.disconnect();
+  }, [contextBar]);
   const loadVersion = useRef(0);
   const currentVideo = useRef(initialVideo);
   const lecturePreferences = useRef(asRecord(savedWorkspace.lectures) ?? {});
@@ -300,9 +318,9 @@ function StudyApp() {
       const previous = asRecord(lecturePreferences.current[videoId])?.openedAt;
       lecturePreferences.current[videoId] = { language, tab: activeTab, openedAt: studying ? Date.now() : previous };
     }
-    try { localStorage.setItem('notestream-study-workspace', JSON.stringify({ videoId, language, tab: activeTab, libraryOpen, sidebarView, playlistId: activePlaylistId, lectures: lecturePreferences.current })); }
+    try { localStorage.setItem('notestream-study-workspace', JSON.stringify({ videoId, language, tab: activeTab, libraryOpen, sidebarView, playlistId: activePlaylistId, awaitingLanguage: [...awaitingLanguage.current], lectures: lecturePreferences.current })); }
     catch { /* Storage may be unavailable. The URL still preserves this workspace. */ }
-  }, [loading, loadError, videoId, language, activeTab, libraryOpen, sidebarView, activePlaylistId, reviewMode, examMode]);
+  }, [loading, loadError, videoId, language, activeTab, libraryOpen, sidebarView, activePlaylistId, reviewMode, examMode, languageNotesRun]);
 
   const loadKey = useCallback(async () => {
     try {
@@ -405,12 +423,14 @@ function StudyApp() {
       const plan = planLanguageNotes(await readHistory(target), language);
       if (signal.aborted) return;
       const base = { done: 0, total: plan.missing.length, source: plan.sourceLanguage, withoutCaptions: plan.withoutCaptions };
-      if (!plan.missing.length) { setLanguageNotes({ ...base, status: 'idle' }); return; }
+      const choice = target + ':' + language;
+      if (!plan.missing.length) { awaitingLanguage.current.delete(choice); setLanguageNotes({ ...base, status: 'idle' }); return; }
       const runtime = await getAiRuntimeState(geminiKey);
       if (signal.aborted) return;
       setAiState(runtime);
       const hasAi = runtime.engine === 'gemini' ? Boolean(geminiKey) : runtime.engine === 'chrome' && runtime.chromeReady;
       if (!hasAi) { setLanguageNotes({ ...base, status: 'needs-ai' }); return; }
+      if (awaitingLanguage.current.has(choice)) { setLanguageNotes({ ...base, status: 'confirm' }); return; }
       try {
         await generateLanguageNotes({
           language, plan, signal,
@@ -547,6 +567,7 @@ function StudyApp() {
 
   function selectLang(nextLang: string) {
     if (!isSupportedLanguage(nextLang)) return;
+    if (nextLang !== language) awaitingLanguage.current.add(videoId + ':' + nextLang);
     setLanguage(nextLang);
     setNoteQuestion('');
     setFocusSection(null);
@@ -974,6 +995,13 @@ function StudyApp() {
     event.currentTarget.querySelector<HTMLButtonElement>(`#study-tab-${nextTab}`)?.focus();
   }
 
+  /** A local video has no web address to follow: open it in the player instead. */
+  function resume(event: { preventDefault: () => void }, at: number) {
+    if (!localLectureId(videoId)) return;
+    event.preventDefault();
+    void openLocalPlayerTab(videoId, at);
+  }
+
   return <>
     <header className="app-header" ref={headerRef}>
       <div className="brand">
@@ -1073,7 +1101,18 @@ function StudyApp() {
       {loading ? <div className="empty"><h3>Loading study workspace…</h3></div> : !lectures.length && examMode === null ? <div className="empty">
         <span className="empty-mark" aria-hidden="true"><i /><i /></span>
         <h3>No saved lectures yet</h3>
-        <p>Open a YouTube or Udemy lecture and launch NoteStream in the side panel first. You can already import a YouTube playlist from <strong>Library → Playlists</strong>.</p>
+        <ol className="tw:mx-auto tw:my-5 tw:grid tw:max-w-2xl tw:list-none tw:gap-3 tw:p-0 tw:text-left tw:sm:grid-cols-3">
+          {[
+            ['Open a lecture', 'On YouTube or Udemy, any page with a captioned video, or a video file on your computer.'],
+            ['Start NoteStream', 'Click the NoteStream icon to open the side panel and take notes as you watch.'],
+            ['Study it here', 'Your notes, quizzes and flashcards appear in this Studio.'],
+          ].map(([title, text], index) => <li key={title} className="tw:grid tw:content-start tw:gap-2 tw:rounded-2xl tw:border tw:border-line tw:bg-canvas tw:p-4">
+            <span aria-hidden="true" className="tw:grid tw:size-8 tw:place-items-center tw:rounded-full tw:bg-accent tw:text-sm tw:font-extrabold tw:text-on-accent">{index + 1}</span>
+            <strong className="tw:text-sm tw:text-ink">{title}</strong>
+            <span className="tw:text-sm tw:text-muted">{text}</span>
+          </li>)}
+        </ol>
+        <p>You can also import a YouTube playlist from <strong>Library → Playlists</strong>.</p>
         {canUseExams && <p>Preparing for an exam? <button type="button" id="studio-empty-exam" className="pl-link-button" onClick={() => openExam('new')}>Plan an exam or import an exam pack</button>.</p>}
       </div> : examMode !== null ? <ExamMode examId={examMode} lectures={lectures} playlists={playlists.playlists} presetPlaylistId={examPreset}
         onCreatePlaylist={playlists.create}
@@ -1086,7 +1125,7 @@ function StudyApp() {
         onJump={(id, start) => jumpToLecture(id, start)} /> : reviewMode ? <GlobalReview version={reviewVersion} onExit={() => setReviewMode(false)}
         onJump={(id, start) => jumpToLecture(id, start)}
         onOpenLecture={(id, lang) => void selectLecture(id, 'flashcards', lang)} /> : <>
-        <section className="study-context-bar tw:relative tw:overflow-hidden tw:rounded-3xl tw:shadow-sm tw:anim:animate-rise-in" aria-label="Lecture and language selector">
+        <section ref={setContextBar} className="study-context-bar tw:relative tw:overflow-hidden tw:rounded-3xl tw:shadow-sm tw:anim:animate-rise-in" aria-label="Lecture and language selector">
           <span aria-hidden="true" className="tw:absolute tw:inset-x-0 tw:top-0 tw:h-1 tw:bg-linear-to-r tw:from-accent tw:via-good tw:to-accent" />
           <div className="study-context-top">
             <div className="study-select-group study-select-lecture">
@@ -1125,11 +1164,7 @@ function StudyApp() {
               }} />
               {parsed && <a className="library-link-button tw:group tw:relative tw:overflow-hidden tw:rounded-xl tw:border-0 tw:bg-linear-to-br tw:from-accent tw:to-accent-hover tw:font-extrabold tw:text-on-accent tw:shadow-lg tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-xl tw:active:scale-95" href={resumeLink(parsed.watchedThrough)}
                 target="_blank" rel="noopener noreferrer"
-                onClick={event => {
-                  if (!localLectureId(videoId)) return;
-                  event.preventDefault();
-                  void openLocalPlayerTab(videoId, parsed.watchedThrough);
-                }}>
+                onClick={event => resume(event, parsed.watchedThrough)}>
                 <span aria-hidden="true">▶</span> {parsed.watchedThrough > 0 ? 'Resume at ' + timestamp(parsed.watchedThrough) : 'Open video'}
                 <span aria-hidden="true" className="tw:inline-flex tw:transition-transform tw:duration-200 tw:group-hover:translate-x-0.5 tw:group-hover:-translate-y-0.5"><StudioIcon name="arrow" size={16} /></span>
               </a>}
@@ -1142,8 +1177,9 @@ function StudyApp() {
         </section>
 
         <TodayStrip enabled={comfort.prefs.motivation} onOpen={openQuest} />
+        <div className="tw:sticky tw:top-3 tw:z-20 tw:mb-5">
         <nav role="tablist" aria-label="Study tools" onKeyDown={handleTabKeyDown}
-          className="study-tabs tw:sticky tw:top-3 tw:z-20 tw:mb-5 tw:flex tw:w-full tw:gap-1.5 tw:overflow-x-auto tw:rounded-2xl tw:border tw:border-line tw:bg-surface/85 tw:p-1.5 tw:shadow-lg tw:backdrop-blur-xl tw:[scrollbar-width:none]">
+          className="study-tabs tw:flex tw:w-full tw:gap-1.5 tw:overflow-x-auto tw:rounded-2xl tw:border tw:border-line tw:bg-surface/85 tw:p-1.5 tw:shadow-lg tw:backdrop-blur-xl tw:[scrollbar-width:none]">
           {allowedTabs.map(tab => {
             const active = activeTab === tab.id;
             const badge = tab.id === 'ask' && parsed?.chat.length ? String(parsed.chat.length)
@@ -1166,12 +1202,23 @@ function StudyApp() {
             </button>;
           })}
         </nav>
+        {/* Out of flow, so appearing never shifts the page under the reader. */}
+        {contextHidden && <div data-compact-context="" className="tw:absolute tw:inset-x-2 tw:top-full tw:mt-1 tw:flex tw:items-center tw:gap-3 tw:rounded-xl tw:border tw:border-line tw:bg-surface tw:px-3 tw:py-1.5 tw:shadow-md">
+          <span className="tw:min-w-0 tw:flex-1 tw:truncate tw:text-sm tw:font-bold tw:text-ink">{currentLecture?.title || videoId}</span>
+          {!!parsed?.watchedThrough && !!currentLecture?.duration && <span className="tw:flex-none tw:text-xs tw:font-bold tw:tabular-nums tw:text-muted">
+            {Math.min(100, Math.round(parsed.watchedThrough / currentLecture.duration * 100))}% watched</span>}
+          {parsed && <a className="tw:flex-none tw:rounded-lg tw:bg-accent tw:px-3 tw:py-1 tw:text-sm tw:font-bold tw:text-on-accent tw:no-underline"
+            href={resumeLink(parsed.watchedThrough)} target="_blank" rel="noopener noreferrer"
+            onClick={event => resume(event, parsed.watchedThrough)}>{parsed.watchedThrough > 0 ? 'Resume' : 'Open video'}</a>}
+        </div>}
+        </div>
 
         <section id="study-tool-panel" className="study-stage practice-pane" role="tabpanel" tabIndex={0} aria-labelledby={`study-tab-${activeTab}`} data-script={getLanguage(language).script}>
-          {activeTab === 'notes' && <LanguageNotesStatus state={languageNotes} language={language}
+          {(activeTab === 'notes' || languageNotes.status === 'confirm') && <LanguageNotesStatus state={languageNotes} language={language}
             showing={parsed && parsed.language !== language ? parsed.language : undefined}
             builtInAi={aiState?.engine === 'chrome'}
-            onConnect={() => settingsRef.current?.showModal()} onRetry={() => setLanguageNotesRun(n => n + 1)} />}
+            onConnect={() => settingsRef.current?.showModal()} onRetry={() => setLanguageNotesRun(n => n + 1)}
+            onConfirm={() => { awaitingLanguage.current.delete(videoId + ':' + language); setLanguageNotesRun(n => n + 1); }} />}
           {activeTab === 'notes' && parsed && <StudyNotes key={videoId + language} notes={parsed} focusSection={focusSection}
             onExplain={question => { selectTab('ask'); setNoteQuestion(question); }}
             onPractice={selectTab} onRefresh={refreshSavedData} onExportAnki={canExport ? handleExportAnki : undefined} />}

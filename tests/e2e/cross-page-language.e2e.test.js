@@ -49,6 +49,7 @@ test('notes created in one page appear live in the other page without a refresh'
 
     // Switch in Study Studio: Hindi notes render there without a refresh…
     await study.locator('#study-lang').selectOption('hindi');
+    await study.getByRole('button', { name: 'Create notes' }).click();
     await study.getByText('हैश मैप').first().waitFor({ timeout: 15000 });
     const hindiRequests = requests.filter(kind => kind === 'hindi').length;
     assert.equal(hindiRequests, 1);
