@@ -1,0 +1,354 @@
+const root = document.querySelector('#app');
+const notice = document.querySelector('#notice');
+const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access' };
+let authEmail = '';
+let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
+const subscribeEntry = location.hash === '#subscribe';
+if (invite) sessionStorage.setItem('ns-invite', invite);
+invite ||= sessionStorage.getItem('ns-invite');
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const dateLabel = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value)) : '—';
+const dateField = value => (value || '').slice(0, 10);
+const titleCase = value => String(value || '').replace(/^./, letter => letter.toUpperCase());
+const brand = `<div class="brand"><img src="/brand.png" width="34" height="34" alt=""><span>NoteStream</span></div>`;
+const action = (text, id, extra = '') => `<button type="button" class="ns-button ${extra && extra !== 'primary' ? `ns-button--${extra}` : extra}" data-action="${id}">${text}</button>`;
+const pill = (label, tone = '') => `<span class="pill ns-badge ${tone}">${escapeHtml(label)}</span>`;
+const field = (label, control) => `<label class="ns-field"><span>${label}</span>${control}</label>`;
+const textInput = (name, value = '', extra = '') => `<input class="ns-input" name="${name}" value="${escapeHtml(value)}" ${extra}>`;
+
+function showNotice(message, error = false) {
+  notice.textContent = message;
+  notice.className = error ? 'error' : 'success';
+  notice.hidden = false;
+  clearTimeout(showNotice.timer);
+  showNotice.timer = setTimeout(() => { notice.hidden = true; }, error ? 9500 : 4500);
+}
+
+let pendingRefresh;
+async function api(path, data = {}, retry = true) {
+  const response = await fetch(`/api/${path}`, {
+    method: path === 'config' ? 'GET' : 'POST',
+    ...(path === 'config' ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }),
+  });
+  if (response.status === 401 && retry && !path.startsWith('auth/')) {
+    pendingRefresh ||= api('auth/refresh', {}, false).finally(() => { pendingRefresh = null; });
+    await pendingRefresh;
+    return api(path, data, false);
+  }
+  const result = await response.json();
+  if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
+  return result;
+}
+
+async function loadAccount() {
+  try { state.account = await api('account'); }
+  catch (error) { if (error.status === 401 || error.status === 400) state.account = null; else throw error; }
+  if (state.account) {
+    if (subscribeEntry && !state.account.workspaces.some(item => item.kind === 'personal')) {
+      const { id } = await api('account/personal');
+      sessionStorage.setItem('ns-workspace', id);
+      state.account = await api('account');
+    }
+    state.catalog = await api('catalog');
+    const preferred = sessionStorage.getItem('ns-workspace');
+    state.active = state.account.workspaces.find(item => item.id === preferred) || state.account.workspaces[0];
+  }
+}
+
+async function directory() {
+  state.directory = await api('admin/directory', { search: state.search, kind: state.kind, offset: state.offset });
+  state.view = 'directory';
+}
+
+async function workspace(id) {
+  const detail = await api('workspace', { id });
+  if (!detail) throw new Error('This workspace is unavailable.');
+  if (state.detail?.id !== id) state.memberId = detail.members[0]?.id;
+  state.detail = detail;
+  state.view = 'detail';
+}
+
+function authScreen() {
+  const available = state.config.configured;
+  return `<main class="sign-in"><section class="sign-brand">${brand}<div class="sign-art" aria-hidden="true"><span></span><span></span><span></span></div><div class="sign-copy"><h1>Your NoteStream workspace</h1><p>Manage your products, members and subscription in one place.</p></div></section>
+    <section class="sign-form"><div><h2>${invite ? 'Accept your invitation' : subscribeEntry ? 'Get NoteStream Pro' : 'Sign in'}</h2>
+    <p class="muted">${available ? (authEmail ? `Enter the six-digit code sent to <strong>${escapeHtml(authEmail)}</strong>.` : 'We’ll send a code to your email address.') : 'Connect Supabase to enable account access.'}</p>
+    ${available ? authEmail ? `<form data-form="verify">${field('Verification code', textInput('code', '', 'required pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" maxlength="6"'))}<button class="ns-button primary">Verify and sign in</button></form>${action('Use another email', 'change-email', 'quiet')}`
+      : `<form data-form="email">${field('Email address', textInput('email', '', 'required type="email" autocomplete="email" placeholder="you@company.com" maxlength="254"'))}<button class="ns-button primary">Send code</button></form>` : ''}</div></section></main>`;
+}
+
+function heading(name, description = '', controls = '') {
+  return `<header class="page-heading"><div><h1>${name}</h1>${description ? `<p>${description}</p>` : ''}</div>${controls}</header>`;
+}
+
+function sidebar() {
+  const nav = (label, id, current, icon) => `<button class="nav-item ${current ? 'selected' : ''}" data-action="${id}" ${current ? 'aria-current="page"' : ''}><span aria-hidden="true">${icon}</span>${label}</button>`;
+  const { operator } = state.account;
+  return `<aside class="sidebar">${brand}<div class="side-nav"><div class="nav-label">Account</div>
+    ${nav('My workspace', 'account', state.view === 'account' || (state.view === 'detail' && !operator), '▦')}
+    ${operator ? `<div class="nav-label">Platform</div>${nav('Workspaces', 'directory', ['directory', 'detail'].includes(state.view), '▤')}${nav('Product catalog', 'catalog', state.view === 'catalog', '◈')}${nav('Platform activity', 'activity', state.view === 'activity', '◷')}` : ''}
+    </div><div class="side-footer"><div class="avatar">${escapeHtml(state.account.email.slice(0, 1).toUpperCase())}</div><div class="identity"><strong>${escapeHtml(state.account.email)}</strong><button type="button" data-action="logout">Sign out</button></div></div></aside>`;
+}
+
+function accountView() {
+  const active = state.active;
+  const personal = state.account.workspaces.find(item => item.kind === 'personal');
+  const access = active ? state.catalog.filter(feature => active.features.includes(feature.key)) : [];
+  return `${heading('My workspace', 'View product access and manage your account.')}
+    ${state.account.operatorMfaNeeded ? `<section class="callout ns-surface"><div><strong>Platform access</strong><p>Verify with your authenticator to open the operator console.</p></div>${action('Verify MFA', 'mfa', 'primary')}</section>` : ''}
+    ${invite ? `<section class="callout ns-surface"><div><strong>Workspace invitation</strong><p>Accept with the email address specified in your invitation.</p></div>${action('Accept invitation', 'accept', 'primary')}</section>` : ''}
+    ${active ? `<section class="card ns-surface"><div class="card-head"><div><h2>Active workspace</h2><p>Product access follows this workspace.</p></div>${pill(titleCase(active.plan), 'mint')}</div>
+    ${field('Workspace', `<select class="ns-input" data-change="switch">${state.account.workspaces.map(item => `<option value="${item.id}" ${item.id === active.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}</select>`)}
+    ${active.kind === 'company' && ['owner', 'admin'].includes(active.role) && active.status === 'active' ? action('Manage members', `workspace:${active.id}`, 'secondary') : ''}
+    <h3>Available features</h3><div class="chips">${access.length ? access.map(item => pill(item.label)).join('') : '<p class="muted">There are no active product entitlements in this workspace.</p>'}</div></section>`
+    : `<section class="card ns-surface empty"><h2>Get started with NoteStream</h2><p>Create a personal workspace or accept your company invitation.</p>${action('Create personal workspace', 'personal', 'primary')}</section>`}
+    ${active && !personal ? `<section class="card ns-surface"><h2>Personal access</h2><p>Use NoteStream independently of your company workspace.</p>${action('Create personal workspace', 'personal', 'secondary')}</section>` : ''}
+    ${personal ? `<section class="card ns-surface"><div class="card-head"><div><h2>Personal subscription</h2><p>${personal.plan === 'pro' ? `${personal.cancelAtPeriodEnd ? 'Access ends' : 'Current period ends'} ${dateLabel(personal.periodEnd)}.` : 'Pro includes Exam Planner, Hindi audio and advanced export packages.'}</p></div>${pill(titleCase(personal.plan), 'mint')}</div>
+    ${state.config.billingEnabled ? `<div class="button-row">${personal.plan === 'free' ? `${action('Choose monthly Pro', `checkout:monthly:${personal.id}`, 'primary')}${action('Choose annual Pro', `checkout:yearly:${personal.id}`, 'secondary')}` : ''}${personal.hasBilling && !personal.cancelAtPeriodEnd ? action('Cancel subscription', `cancel:${personal.id}`, 'quiet danger') : ''}</div>${state.checkoutUrl ? `<p><a href="${escapeHtml(state.checkoutUrl)}" target="_blank" rel="noopener">Complete your payment on Razorpay ↗</a> This page updates when the payment is confirmed.</p>` : ''}` : '<p class="muted">Online billing is unavailable.</p>'}</section>` : ''}`;
+}
+
+function directoryView() {
+  const { counts, workspaces } = state.directory;
+  const metrics = [['Company workspaces', counts.companies], ['Personal workspaces', counts.personal], ['Active Pro subscriptions', counts.pro], ['Suspended workspaces', counts.suspended]];
+  return `${heading('Workspaces', 'Manage company contracts, personal accounts and product access.', action('+ New company', 'create', 'primary'))}
+  <div class="metrics">${metrics.map(([label, value]) => `<div class="metric ns-surface"><span>${label}</span><strong>${new Intl.NumberFormat().format(value)}</strong></div>`).join('')}</div>
+  <section class="card ns-surface directory"><div class="card-head"><div><h2>Workspace directory</h2><p>Search by workspace, owner email or contract reference.</p></div></div>
+  <form class="filters" data-form="search"><input class="ns-input" aria-label="Search workspaces" name="search" placeholder="Search workspaces" maxlength="120" value="${escapeHtml(state.search)}"><select class="ns-input" name="kind" aria-label="Workspace type"><option value="">All types</option><option value="company" ${state.kind === 'company' ? 'selected' : ''}>Company</option><option value="personal" ${state.kind === 'personal' ? 'selected' : ''}>Personal</option></select><button class="ns-button ns-button--secondary">Search</button></form>
+  <div class="table-scroll"><table><thead><tr><th>Workspace</th><th>Plan</th><th>Seats</th><th>Created</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>
+  ${workspaces.slice(0, 25).map(item => `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.owner_email || titleCase(item.kind))}</small></td><td>${pill(titleCase(item.plan), ['pro', 'company'].includes(item.plan) ? 'mint' : item.plan === 'suspended' ? 'rose' : '')}</td><td>${item.members}${item.seats ? ` / ${item.seats}` : ''}</td><td>${dateLabel(item.created_at)}</td><td>${action('Open', `workspace:${item.id}`, 'quiet')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No workspaces match this search.</td></tr>'}</tbody></table></div>
+  ${state.offset || workspaces.length > 25 ? `<div class="pagination">${state.offset ? action('Previous', 'previous', 'secondary') : ''}${workspaces.length > 25 ? action('Next', 'next', 'secondary') : ''}</div>` : ''}</section>`;
+}
+
+function contractInputs(contract = { grants: [] }) {
+  return `<div class="form-grid">${field('Contract reference', textInput('reference', contract.reference, 'required maxlength="120"'))}
+    ${field('Seat limit', textInput('seats', contract.seats || 5, 'required type="number" min="1" max="100000"'))}
+    ${field('Amount in minor units', textInput('amount_minor', contract.amount_minor, 'required type="number" min="0" max="999999999999"'))}
+    ${field('Currency code', textInput('currency', contract.currency, 'required placeholder="INR" pattern="[A-Za-z]{3}" maxlength="3"'))}
+    ${field('Billing interval', `<select class="ns-input" name="cadence">${['year', 'month', 'custom'].map(value => `<option ${value === contract.cadence ? 'selected' : ''}>${value}</option>`).join('')}</select>`)}
+    ${field('Start date (UTC)', textInput('starts_at', dateField(contract.starts_at), 'required type="date"'))}
+    ${field('Access ends at start of (UTC)', textInput('ends_at', dateField(contract.ends_at), 'required type="date"'))}</div>
+    <fieldset><legend>Contract features</legend><div class="check-grid">${state.catalog.map(feature => `<label><input name="grants" type="checkbox" value="${feature.key}" ${contract.grants.includes(feature.key) ? 'checked' : ''}>${escapeHtml(feature.label)}</label>`).join('')}</div></fieldset>`;
+}
+
+function createView() {
+  return `${heading('New company', 'Set up a workspace, record the agreement and issue the owner invitation.', action('Back to workspaces', 'directory', 'secondary'))}
+    <section class="card ns-surface"><form data-form="company"><div class="form-grid">${field('Company name', textInput('name', '', 'required minlength="2" maxlength="100"'))}${field('Owner email', textInput('email', '', 'required type="email" maxlength="254"'))}</div>${contractInputs()}<button class="ns-button primary">Create company</button></form></section>`;
+}
+
+function featureRows(features, overrides, target = '') {
+  return `<div class="feature-list">${state.catalog.map(feature => {
+    const value = typeof overrides[feature.key] === 'boolean' ? String(overrides[feature.key]) : 'inherit';
+    const active = features.includes(feature.key);
+    return `<div class="feature-row"><div><strong>${escapeHtml(feature.label)}</strong><small>${escapeHtml(feature.module)}</small></div>${pill(active ? 'Available' : 'Off', active ? 'mint' : '')}
+      <select class="ns-input" aria-label="${escapeHtml(feature.label)} override" data-change="feature" data-feature="${feature.key}" data-target="${target}"><option value="inherit" ${value === 'inherit' ? 'selected' : ''}>Inherit</option><option value="true" ${value === 'true' ? 'selected' : ''}>${target ? 'Use workspace access' : 'Enable'}</option><option value="false" ${value === 'false' ? 'selected' : ''}>Disable</option></select></div>`;
+  }).join('')}</div>`;
+}
+
+function teamSection(detail) {
+  const person = detail.members.find(member => member.id === state.memberId);
+  const workspaceRole = state.active?.id === detail.id ? state.active.role : state.account.workspaces.find(item => item.id === detail.id)?.role;
+  return `<section class="card ns-surface"><div class="card-head"><div><h2>Members and invitations</h2><p>${detail.members.length} assigned · ${detail.invites.length} invitations${detail.contract ? ` · ${detail.contract.seats} contracted seats` : ''}</p></div></div>
+    ${detail.kind === 'company' && detail.status === 'active' ? `<form class="filters" data-form="invite"><input class="ns-input" name="email" type="email" required aria-label="Invite email address" placeholder="name@company.com" maxlength="254"><select class="ns-input" name="role" aria-label="Invite role"><option value="member">Member</option><option value="admin">Admin</option>${state.account.operator && !detail.members.some(member => member.role === 'owner') ? '<option value="owner">Owner</option>' : ''}</select><button class="ns-button primary">Create invitation</button></form>` : ''}
+    <div class="feature-list">${detail.members.map(member => `<div class="feature-row"><strong>${escapeHtml(member.email)}</strong>${pill(titleCase(member.role))}${member.role !== 'owner' && (member.role === 'member' || state.account.operator || workspaceRole === 'owner') ? action('Remove', `remove:${member.id}`, 'quiet danger') : ''}</div>`).join('')}
+    ${detail.invites.map(item => `<div class="feature-row"><div><strong>${escapeHtml(item.email)}</strong><small>Expires ${dateLabel(item.expires_at)}</small></div>${pill(`Invited · ${item.role}`)}${item.role !== 'owner' || state.account.operator ? action('Revoke', `revoke:${item.id}`, 'quiet danger') : ''}</div>`).join('') || (detail.members.length ? '' : '<p class="muted">No members or pending invites.</p>')}</div></section>
+    ${state.account.operator && detail.members.length ? `<section class="card ns-surface"><h2>Member feature access</h2><p>Member settings apply within the workspace’s available features.</p>
+    ${field('Member', `<select class="ns-input" data-change="member">${detail.members.map(item => `<option value="${item.id}" ${person?.id === item.id ? 'selected' : ''}>${escapeHtml(item.email)}</option>`).join('')}</select>`)}${person ? featureRows(person.features, person.overrides, person.id) : ''}</section>` : ''}`;
+}
+
+function auditList(entries) {
+  const labels = { 'contract.saved': 'Contract saved', 'workspace.created': 'Workspace created', 'catalog.changed': 'Catalog feature changed', 'invite.issued': 'Invitation created', 'invite.accepted': 'Invitation accepted', 'subscription.updated': 'Subscription updated', status: 'Workspace status changed', 'workspace-feature': 'Workspace feature updated', 'member-feature': 'Member feature updated', 'remove-member': 'Member removed', 'revoke-invite': 'Invitation revoked' };
+  return `<div class="audit-list">${entries.map(entry => { const info = entry.details?.feature || entry.details?.email || entry.details?.status || entry.details?.after?.reference; return `<div><div><strong>${escapeHtml(labels[entry.action] || entry.action)}</strong><small>${escapeHtml(entry.actor || 'System')}${info ? ` · ${escapeHtml(info)}` : ''}</small></div><time datetime="${escapeHtml(entry.occurred_at)}">${dateLabel(entry.occurred_at)}</time></div>`; }).join('') || '<p class="muted">There is no activity yet.</p>'}</div>`;
+}
+
+function detailView() {
+  const detail = state.detail;
+  const operator = state.account.operator;
+  const tabs = operator ? [['access', 'Feature access'], ['team', 'Members'], ['contract', detail.kind === 'company' ? 'Contract' : 'Subscription'], ['audit', 'Activity']] : [['team', 'Members']];
+  const current = tabs.some(([key]) => key === state.detailTab) ? state.detailTab : tabs[0][0];
+  return `${heading(escapeHtml(detail.name), `${titleCase(detail.kind)} workspace · ${titleCase(detail.plan)}`, action(operator ? 'Back to workspaces' : 'Back to account', operator ? 'directory' : 'account', 'secondary'))}
+    <div class="tabs" aria-label="Workspace sections">${tabs.map(([key, label]) => `<button type="button" class="${current === key ? 'selected' : ''}" ${current === key ? 'aria-current="page"' : ''} data-action="tab:${key}">${label}</button>`).join('')}</div>
+    ${current === 'access' ? `<section class="card ns-surface"><div class="card-head"><div><h2>Workspace features</h2><p>Overrides apply to the active plan. Global availability still applies.</p></div>${action(detail.status === 'suspended' ? 'Reactivate workspace' : 'Suspend workspace', `status:${detail.status}`, 'secondary')}</div>${detail.kind === 'company' ? `<div class="workspace-id"><div><small>Workspace ID</small><code>${detail.id}</code></div>${action('Copy ID', 'copy-workspace-id', 'quiet')}</div>` : ''}${featureRows(detail.features, detail.overrides)}</section>` : ''}
+    ${current === 'team' ? teamSection(detail) : ''}
+    ${current === 'contract' ? `<section class="card ns-surface">${detail.contract ? `<h2>Commercial agreement</h2><form data-form="contract">${contractInputs(detail.contract)}<button class="ns-button primary">Save agreement</button></form>` : `<h2>Subscription</h2><p>${detail.subscription ? `${escapeHtml(titleCase(detail.subscription.status))} · Current period ends ${dateLabel(detail.subscription.periodEnd)}` : 'No paid subscription.'}</p>`}</section>` : ''}
+    ${current === 'audit' ? `<section class="card ns-surface"><h2>Workspace activity</h2>${auditList(detail.audit)}</section>` : ''}`;
+}
+
+function catalogView() {
+  return `${heading('Product catalog', 'Control which NoteStream features can be granted across all workspaces.')}
+  <section class="card ns-surface"><h2>Platform availability</h2><div class="feature-list">${state.catalog.map(feature => `<div class="feature-row"><div><strong>${escapeHtml(feature.label)}</strong><small>${escapeHtml(feature.module)}</small></div><label class="toggle"><input type="checkbox" aria-label="${escapeHtml(feature.label)} in Free plan" data-change="plan" data-feature="${feature.key}" ${feature.free ? 'checked' : ''}><span>${feature.free ? 'Free and Pro' : 'Pro only'}</span></label><label class="toggle"><input type="checkbox" aria-label="${escapeHtml(feature.label)} availability" data-change="catalog" data-feature="${feature.key}" ${feature.available ? 'checked' : ''}><span>${feature.available ? 'On' : 'Off'}</span></label></div>`).join('')}</div></section>`;
+}
+
+function mfaView() {
+  const mfa = state.mfa;
+  return `${heading('Operator verification', 'Use your authenticator app to verify your platform access.')}
+    <section class="card ns-surface compact"><form data-form="mfa">
+    ${mfa.status === 'verified' ? '<p>Your NoteStream authenticator is already enrolled. Enter the current six-digit code.</p>' : mfa.totp ? `<p>Scan the QR code in your authenticator or enter the setup key.</p><img class="qr" alt="Authenticator enrollment QR code" src="${escapeHtml(mfa.totp.qr_code)}"><code>${escapeHtml(mfa.totp.secret)}</code>` : ''}
+    ${field('Authenticator code', textInput('code', '', 'required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"'))}<button class="ns-button primary">Verify authenticator</button></form></section>`;
+}
+
+function render() {
+  if (!state.account) { root.innerHTML = authScreen(); return; }
+  const views = { account: accountView, directory: directoryView, detail: detailView, create: createView, catalog: catalogView, mfa: mfaView,
+    activity: () => `${heading('Platform activity', 'Review global feature changes.')}<section class="card ns-surface">${auditList(state.directory.audit)}</section>` };
+  root.innerHTML = `<div class="shell">${sidebar()}<main class="workspace">${views[state.view]()}${state.inviteUrl ? `<section class="callout ns-surface invite-url"><div><strong>Invitation ready</strong><p>Share this link securely with the invited person.</p><input class="ns-input" readonly aria-label="Invitation link" value="${escapeHtml(state.inviteUrl)}"></div>${action('Copy link', 'copy-invite', 'primary')}${action('Dismiss', 'dismiss-invite', 'quiet')}</section>` : ''}</main></div>`;
+}
+
+function contractValues(data) {
+  const keys = ['reference', 'amount_minor', 'currency', 'cadence', 'seats', 'starts_at', 'ends_at'];
+  return { ...Object.fromEntries(keys.map(key => [key, data.get(key)])), grants: data.getAll('grants') };
+}
+
+async function updateWorkspace(action, values) {
+  await api('workspace/action', { id: state.detail.id, action, values });
+  await workspace(state.detail.id);
+  showNotice('Workspace updated.');
+}
+
+async function handleAction(input) {
+  const [id, arg, extra] = input.split(':');
+  if (id !== 'copy-invite') state.inviteUrl = undefined;
+  switch (id) {
+    case 'change-email': authEmail = ''; break;
+    case 'logout': await api('auth/logout'); state.account = null; state.view = 'account'; authEmail = ''; break;
+    case 'account': state.view = 'account'; await loadAccount(); break;
+    case 'directory': state.offset = 0; await directory(); break;
+    case 'catalog': state.catalog = await api('catalog'); state.view = 'catalog'; break;
+    case 'activity': await directory(); state.view = 'activity'; break;
+    case 'previous': state.offset = Math.max(0, state.offset - 25); await directory(); break;
+    case 'next': state.offset += 25; await directory(); break;
+    case 'create': state.view = 'create'; break;
+    case 'workspace': state.detailTab = state.account.operator ? 'access' : 'team'; await workspace(arg); break;
+    case 'tab': state.detailTab = arg; break;
+    case 'personal': {
+      const { id: workspaceId } = await api('account/personal');
+      sessionStorage.setItem('ns-workspace', workspaceId); await loadAccount(); break;
+    }
+    case 'accept': {
+      const result = await api('invite/accept', { token: invite });
+      invite = null; sessionStorage.removeItem('ns-invite'); history.replaceState(null, '', '/#account');
+      sessionStorage.setItem('ns-workspace', result.id); await loadAccount(); showNotice('Invitation accepted.'); break;
+    }
+    case 'checkout':
+      state.checkoutUrl = (await api('billing/checkout', { interval: arg, id: extra })).url;
+      sessionStorage.setItem('ns-checkout', '1'); void checkPayment(); break;
+    case 'cancel':
+      if (!confirm('Cancel your Pro subscription? A paid period stays active until it ends.')) break;
+      await api('billing/cancel', { id: arg }); state.checkoutUrl = undefined; await loadAccount(); showNotice('Subscription cancelled.'); break;
+    case 'status': {
+      const status = arg === 'suspended' ? 'active' : 'suspended';
+      if (confirm(status === 'suspended' ? 'Suspend product access for this workspace?' : 'Reactivate this workspace?')) await updateWorkspace('status', { status });
+      break;
+    }
+    case 'remove': if (confirm('Remove this member from the workspace?')) await updateWorkspace('remove-member', { user: arg }); break;
+    case 'revoke': if (confirm('Revoke this invitation?')) await updateWorkspace('revoke-invite', { id: arg }); break;
+    case 'mfa': {
+      state.mfa = await api('auth/mfa/factors');
+      state.view = 'mfa'; break;
+    }
+    case 'copy-workspace-id': await navigator.clipboard.writeText(state.detail.id); showNotice('Workspace ID copied.'); break;
+    case 'copy-invite': await navigator.clipboard.writeText(state.inviteUrl); showNotice('Invitation link copied.'); break;
+    case 'dismiss-invite': break;
+  }
+  render();
+}
+
+async function handleForm(form) {
+  const data = new FormData(form);
+  switch (form.dataset.form) {
+    case 'email': await api('auth/start', { email: data.get('email') }); authEmail = data.get('email'); break;
+    case 'verify':
+      await api('auth/verify', { email: authEmail, code: data.get('code') });
+      authEmail = ''; state.view = 'account'; await loadAccount();
+      if (state.account.operator && !invite && !subscribeEntry) await directory();
+      break;
+    case 'mfa': await api('auth/mfa/verify', { id: state.mfa.id, code: data.get('code') }); await loadAccount(); await directory(); break;
+    case 'search': state.search = data.get('search'); state.kind = data.get('kind'); state.offset = 0; await directory(); break;
+    case 'company': {
+      const result = await api('admin/company', { name: data.get('name'), email: data.get('email'), contract: contractValues(data) });
+      await workspace(result.id); state.detailTab = 'team'; state.inviteUrl = result.inviteUrl; showNotice('Company workspace created.'); break;
+    }
+    case 'contract': await updateWorkspace('contract', contractValues(data)); break;
+    case 'invite': {
+      const result = await api('invite', { id: state.detail.id, email: data.get('email'), role: data.get('role') });
+      await workspace(state.detail.id); state.inviteUrl = result.inviteUrl; showNotice('Invitation created.'); break;
+    }
+  }
+  render();
+  if (state.inviteUrl) root.querySelector('.invite-url input')?.focus();
+}
+
+async function handleChange(target) {
+  switch (target.dataset.change) {
+    case 'switch': sessionStorage.setItem('ns-workspace', target.value); await loadAccount(); break;
+    case 'member': state.memberId = target.value; break;
+    case 'feature': {
+      const user = target.dataset.target;
+      await updateWorkspace(user ? 'member-feature' : 'workspace-feature', {
+        user, feature: target.dataset.feature, enabled: target.value === 'inherit' ? null : target.value === 'true',
+      }); break;
+    }
+    case 'plan': {
+      const free = target.checked;
+      if (!free && !confirm('Move this feature to Pro only? Free and signed-out users lose it.')) break;
+      await api('admin/plan', { feature: target.dataset.feature, free });
+      state.catalog = await api('catalog'); showNotice('Product catalog updated.'); break;
+    }
+    case 'catalog': {
+      const enabled = target.checked;
+      if (!enabled && !confirm('Disable this feature across all workspaces?')) break;
+      await api('admin/catalog', { feature: target.dataset.feature, enabled });
+      state.catalog = await api('catalog'); showNotice('Product catalog updated.'); break;
+    }
+  }
+  render();
+}
+
+async function run(control, operation, restore) {
+  if (control) control.disabled = true;
+  try { await operation(); }
+  catch (error) { showNotice(error.message, true); if (restore) render(); }
+  finally { if (control?.isConnected) control.disabled = false; }
+}
+
+root.addEventListener('click', event => {
+  const control = event.target.closest('[data-action]');
+  if (control) run(control, () => handleAction(control.dataset.action));
+});
+root.addEventListener('submit', event => {
+  event.preventDefault();
+  run(event.submitter, () => handleForm(event.target));
+});
+root.addEventListener('change', event => {
+  if (event.target.dataset.change) run(event.target, () => handleChange(event.target), true);
+});
+
+// Razorpay's payment page opens in its own tab and does not send the buyer back, so the account is polled.
+let checkingPayment = false;
+async function checkPayment() {
+  if (checkingPayment) return;
+  checkingPayment = true;
+  for (let attempt = 0; attempt < 90 && state.account; attempt++) {
+    if (state.account.workspaces.some(item => item.kind === 'personal' && item.plan === 'pro')) {
+      sessionStorage.removeItem('ns-checkout');
+      state.checkoutUrl = undefined;
+      if (state.view === 'account') render();
+      showNotice('Your Pro subscription is active.');
+      break;
+    }
+    await new Promise(resolve => setTimeout(resolve, 4000));
+    try { await loadAccount(); }
+    catch { break; }
+  }
+  checkingPayment = false;
+}
+
+try {
+  state.config = await api('config');
+  if (state.config.configured) await loadAccount();
+  if (state.account?.operator && !invite && !location.hash) await directory();
+  render();
+  if (state.account && sessionStorage.getItem('ns-checkout')) void checkPayment();
+} catch (error) {
+  render();
+  showNotice(error.message, true);
+}

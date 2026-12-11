@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Showcase website for NoteStream. Static files in public/, deployed to Vercel.",
   "scripts": {
+    "build": "node scripts/build.mjs",
     "dev": "python3 -m http.server 4173 --directory public",
     "capture": "node scripts/capture.mjs",
     "deploy": "npx vercel@latest deploy --prod",

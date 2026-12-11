@@ -1,3 +1,4 @@
+import { hasProductAccess } from '../../platform/cloud/workspace.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   deleteLecture, listLectures, notifyHistoryChange, readHistory, storageEstimate,
@@ -229,6 +230,7 @@ export function LibraryManager({ onOpenLecture }: { onOpenLecture: (lecture: Lec
 
   async function runLibraryExport(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
+    if (!hasProductAccess('export-packages')) return;
     const targetLectures = exportScope === 'selected'
       ? lectures.filter(item => selectedIds.has(item.videoId))
       : lectures;
@@ -276,7 +278,7 @@ export function LibraryManager({ onOpenLecture }: { onOpenLecture: (lecture: Lec
           lectures: targetLectures,
           languages: langs,
           version,
-          options: { includeScreenshots, includeUserNotes, excludeBad, quizStyle, includeAnki: true },
+          options: { includeScreenshots: includeScreenshots && hasProductAccess('screenshots'), includeUserNotes, excludeBad, quizStyle, includeAnki: true },
           readLectureRecords: readHistory,
           onProgress: setExportProgress,
           signal: controller.signal,
@@ -323,7 +325,7 @@ export function LibraryManager({ onOpenLecture }: { onOpenLecture: (lecture: Lec
 
   return <>
     <div className="studio-manager-toolbar">
-      <button type="button" className={exportOpen ? 'primary' : undefined} disabled={!lectures.length}
+      <button type="button" hidden={!hasProductAccess('export-packages')} className={exportOpen ? 'primary' : undefined} disabled={!lectures.length}
         onClick={() => setExportOpen(value => !value)}>Export library</button>
       <button type="button" onClick={() => void refresh()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>
     </div>
@@ -378,7 +380,7 @@ export function LibraryManager({ onOpenLecture }: { onOpenLecture: (lecture: Lec
           </div>
         </section>
 
-        {exportOpen && <form className="library-export-panel" onSubmit={runLibraryExport}>
+        {exportOpen && hasProductAccess('export-packages') && <form className="library-export-panel" onSubmit={runLibraryExport}>
           <div className="library-export-grid">
             <fieldset className="export-scope">
               <legend>Scope</legend>

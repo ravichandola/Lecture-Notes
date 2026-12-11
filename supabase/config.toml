@@ -1,0 +1,55 @@
+project_id = "notestream"
+
+[api]
+enabled = true
+port = 55321
+schemas = ["public"]
+
+[db]
+port = 55322
+major_version = 17
+
+[studio]
+enabled = false
+port = 55323
+
+[local_smtp]
+enabled = true
+port = 55324
+
+[storage]
+enabled = false
+
+[realtime]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+[db.seed]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://localhost:8787"
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+otp_length = 6
+
+[auth.email.template.magic_link]
+subject = "Your NoteStream sign-in code"
+content_path = "./supabase/templates/otp.html"
+
+[auth.email.template.confirmation]
+subject = "Verify your NoteStream email"
+content_path = "./supabase/templates/otp.html"
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true

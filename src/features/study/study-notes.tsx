@@ -17,7 +17,7 @@ export function StudyNotes({ notes, focusSection, onExplain, onPractice, onRefre
   onExplain: (question: string) => void;
   onPractice: (tab: 'quiz' | 'flashcards') => void;
   onRefresh: () => Promise<void>;
-  onExportAnki: () => void;
+  onExportAnki?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -73,7 +73,7 @@ export function StudyNotes({ notes, focusSection, onExplain, onPractice, onRefre
         {(['pdf', 'html', 'md', 'notion'] as const).map(format => <button type="button" key={format} disabled={busy || !entries.length} onClick={() => void exportNotes(format)}>
           {{ pdf: 'PDF', html: 'HTML', md: 'Markdown', notion: 'Notion ZIP' }[format]}
         </button>)}
-        <button type="button" onClick={onExportAnki} disabled={busy || !entries.length}>Anki</button>
+        {onExportAnki && <button type="button" onClick={onExportAnki} disabled={busy || !entries.length}>Anki</button>}
       </div></details>
     </div>
     {error && <p role="status" className="ask-error">{error}</p>}

@@ -17,7 +17,7 @@ const entryPoints = {
   history: 'src/platform/storage/history.ts',
 };
 const runtimeAssets = [
-  'manifest.json', 'extension/styles', 'panel.html', 'player.html', 'pdf-preview.html',
+  'manifest.json', 'shared/design-system/foundation.css', 'extension/styles', 'panel.html', 'player.html', 'pdf-preview.html',
   'library.html', 'study.html', 'README.md', 'PRIVACY.md', 'icons',
 ];
 const ortAssets = [
@@ -43,9 +43,19 @@ execFileSync(process.execPath, [join(root, 'node_modules/@tailwindcss/cli/dist/i
   '-i', 'src/ui/tailwind.css', '-o', 'extension/styles/tailwind.css', '--minify'], {cwd: root, stdio: 'inherit'});
 
 const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
+const accountUrl = process.env.NOTESTREAM_ACCOUNT_ORIGIN ? new URL(process.env.NOTESTREAM_ACCOUNT_ORIGIN) : null;
+if (accountUrl && !(/^https:$/.test(accountUrl.protocol) ||
+    (accountUrl.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(accountUrl.hostname)))) {
+  throw new Error('NOTESTREAM_ACCOUNT_ORIGIN must use HTTPS, or HTTP on localhost.');
+}
+if (accountUrl) {
+  manifest.optional_host_permissions.push(`${accountUrl.protocol}//${accountUrl.hostname}/*`);
+  manifest.storage = { managed_schema: 'extension/workspace-policy.json' };
+}
 const result = await build({
   absWorkingDir: root,
   entryPoints,
+  define: { __NOTESTREAM_ACCOUNT_ORIGIN__: JSON.stringify(accountUrl?.origin || '') },
   outdir,
   chunkNames: 'shared/[name]-[hash]',
   bundle: true,
@@ -108,7 +118,7 @@ async function installBuild(files) {
   }
 }
 
-async function packageBuild(files) {
+async function packageBuild(files, archiveRequested) {
   const staging = await mkdtemp(join(tmpdir(), 'notestream-build-'));
   try {
     const release = join(staging, 'NoteStream');
@@ -123,10 +133,21 @@ async function packageBuild(files) {
     }
     const filename = 'NoteStream-Chrome-' + manifest.version + '.zip';
     const archive = join(staging, filename);
+    if (accountUrl) {
+      await writeFile(join(release, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+      const policy = manifest.storage.managed_schema;
+      await cp(join(root, policy), join(release, policy));
+    }
+    const dist = join(root, 'dist');
+    await mkdir(dist, { recursive: true });
+    if (!archiveRequested) {
+      await cp(release, join(dist, 'NoteStream'), { recursive: true });
+      console.log(join('dist', 'NoteStream'));
+      return;
+    }
     // Package from inside release/ so manifest.json sits at the ZIP root (required by Chrome Web Store).
     execFileSync('zip', ['-q', '-r', archive, '.', '-x', '*.DS_Store', 'icons/*.svg'], { cwd: release });
-    await mkdir(join(root, 'dist'), { recursive: true });
-    await cp(archive, join(root, 'dist', filename));
+    await cp(archive, join(dist, filename));
     console.log(join('dist', filename));
   } finally {
     await rm(staging, { recursive: true, force: true });
@@ -134,4 +155,5 @@ async function packageBuild(files) {
 }
 
 await installBuild(allFiles);
-if (process.argv.includes('--package')) await packageBuild(allFiles);
+const archiveRequested = process.argv.includes('--package');
+if (accountUrl || archiveRequested) await packageBuild(allFiles, archiveRequested);

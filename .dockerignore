@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!shared/
+!shared/design-system/
+!shared/design-system/foundation.css
+!saas/
+!saas/server.mjs
+!saas/public/
+!saas/public/**
+!icons/
+!icons/notestream-128.png

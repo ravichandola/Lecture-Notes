@@ -1,3 +1,4 @@
+import { hasProductAccess } from '../../platform/cloud/workspace.ts';
 import { preparePrint } from '../../platform/storage/history.ts';
 import { filterExportEntries, markdownNotes } from './notes-export.ts';
 import { buildNotionZipBlob } from './export-packages.ts';
@@ -25,6 +26,8 @@ export interface ExportOptions extends ExportFilters {
 
 
 export async function exportLectureNotes(request: ExportRequest, chapterOnly: boolean, options: ExportOptions = {}) {
+  if (!hasProductAccess('exports') || (request.format === 'notion' && !hasProductAccess('export-packages'))) return;
+  if (!hasProductAccess('screenshots')) options = { ...options, includeScreenshots: false };
   const { lecture, language, chapter, format, quizResult, interviewResult, revision } = request;
   if (chapterOnly && !chapter) return 'No chapter selected for export.';
   const rawEntries: NoteSection[] = (chapterOnly ? request.current : request.all).map(entry => ({
