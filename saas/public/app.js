@@ -11,7 +11,7 @@ const dateLabel = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'm
 const dateField = value => (value || '').slice(0, 10);
 const titleCase = value => String(value || '').replace(/^./, letter => letter.toUpperCase());
 const brand = `<div class="brand"><img src="/brand.png" width="34" height="34" alt=""><span>NoteStream</span></div>`;
-const action = (text, id, extra = '') => `<button type="button" class="ns-button ${extra && extra !== 'primary' ? `ns-button--${extra}` : extra}" data-action="${id}">${text}</button>`;
+const action = (text, id, extra = '') => `<button type="button" class="ns-button ${extra.split(' ').filter(Boolean).map(tone => tone === 'primary' ? tone : `ns-button--${tone}`).join(' ')}" data-action="${id}">${text}</button>`;
 const pill = (label, tone = '') => `<span class="pill ns-badge ${tone}">${escapeHtml(label)}</span>`;
 const field = (label, control) => `<label class="ns-field"><span>${label}</span>${control}</label>`;
 const textInput = (name, value = '', extra = '') => `<input class="ns-input" name="${name}" value="${escapeHtml(value)}" ${extra}>`;
@@ -78,16 +78,16 @@ function authScreen() {
 }
 
 function heading(name, description = '', controls = '') {
-  return `<header class="page-heading"><div><h1>${name}</h1>${description ? `<p>${description}</p>` : ''}</div>${controls}</header>`;
+  return `<header class="page-heading"><div><h1 tabindex="-1">${name}</h1>${description ? `<p>${description}</p>` : ''}</div>${controls}</header>`;
 }
 
 function sidebar() {
   const nav = (label, id, current, icon) => `<button class="nav-item ${current ? 'selected' : ''}" data-action="${id}" ${current ? 'aria-current="page"' : ''}><span aria-hidden="true">${icon}</span>${label}</button>`;
   const { operator } = state.account;
-  return `<aside class="sidebar">${brand}<div class="side-nav"><div class="nav-label">Account</div>
+  return `<aside class="sidebar">${brand}<div class="console-label">${operator ? 'Admin console' : 'Account portal'}</div><nav class="side-nav" aria-label="Main navigation"><div class="nav-label">Account</div>
     ${nav('My workspace', 'account', state.view === 'account' || (state.view === 'detail' && !operator), '▦')}
-    ${operator ? `<div class="nav-label">Platform</div>${nav('Workspaces', 'directory', ['directory', 'detail'].includes(state.view), '▤')}${nav('Product catalog', 'catalog', state.view === 'catalog', '◈')}${nav('Platform activity', 'activity', state.view === 'activity', '◷')}` : ''}
-    </div><div class="side-footer"><div class="avatar">${escapeHtml(state.account.email.slice(0, 1).toUpperCase())}</div><div class="identity"><strong>${escapeHtml(state.account.email)}</strong><button type="button" data-action="logout">Sign out</button></div></div></aside>`;
+    ${operator ? `<div class="nav-label">Platform</div>${nav('Workspaces', 'directory', ['directory', 'detail', 'create'].includes(state.view), '▤')}${nav('Product catalog', 'catalog', state.view === 'catalog', '◈')}${nav('Platform activity', 'activity', state.view === 'activity', '◷')}` : ''}
+    </nav><div class="side-footer"><div class="avatar">${escapeHtml(state.account.email.slice(0, 1).toUpperCase())}</div><div class="identity"><strong>${escapeHtml(state.account.email)}</strong><button type="button" data-action="logout">Sign out</button></div></div></aside>`;
 }
 
 function accountView() {
@@ -113,16 +113,16 @@ function directoryView() {
   return `${heading('Workspaces', 'Manage company contracts, personal accounts and product access.', action('+ New company', 'create', 'primary'))}
   <div class="metrics">${metrics.map(([label, value]) => `<div class="metric ns-surface"><span>${label}</span><strong>${new Intl.NumberFormat().format(value)}</strong></div>`).join('')}</div>
   <section class="card ns-surface directory"><div class="card-head"><div><h2>Workspace directory</h2><p>Search by workspace, owner email or contract reference.</p></div></div>
-  <form class="filters" data-form="search"><input class="ns-input" aria-label="Search workspaces" name="search" placeholder="Search workspaces" maxlength="120" value="${escapeHtml(state.search)}"><select class="ns-input" name="kind" aria-label="Workspace type"><option value="">All types</option><option value="company" ${state.kind === 'company' ? 'selected' : ''}>Company</option><option value="personal" ${state.kind === 'personal' ? 'selected' : ''}>Personal</option></select><button class="ns-button ns-button--secondary">Search</button></form>
-  <div class="table-scroll"><table><thead><tr><th>Workspace</th><th>Plan</th><th>Seats</th><th>Created</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>
-  ${workspaces.slice(0, 25).map(item => `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.owner_email || titleCase(item.kind))}</small></td><td>${pill(titleCase(item.plan), ['pro', 'company'].includes(item.plan) ? 'mint' : item.plan === 'suspended' ? 'rose' : '')}</td><td>${item.members}${item.seats ? ` / ${item.seats}` : ''}</td><td>${dateLabel(item.created_at)}</td><td>${action('Open', `workspace:${item.id}`, 'quiet')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No workspaces match this search.</td></tr>'}</tbody></table></div>
-  ${state.offset || workspaces.length > 25 ? `<div class="pagination">${state.offset ? action('Previous', 'previous', 'secondary') : ''}${workspaces.length > 25 ? action('Next', 'next', 'secondary') : ''}</div>` : ''}</section>`;
+  <form class="filters" data-form="search"><input class="ns-input" aria-label="Search workspaces" name="search" placeholder="Search workspaces" maxlength="120" value="${escapeHtml(state.search)}"><select class="ns-input" name="kind" aria-label="Workspace type"><option value="">All types</option><option value="company" ${state.kind === 'company' ? 'selected' : ''}>Company</option><option value="personal" ${state.kind === 'personal' ? 'selected' : ''}>Personal</option></select><button class="ns-button ns-button--secondary">Search</button>${state.search || state.kind ? action('Clear filters', 'clear-search', 'quiet') : ''}</form>
+  <div class="table-scroll"><table><caption class="sr-only">Workspace directory</caption><thead><tr><th>Workspace</th><th>Plan</th><th>Seats</th><th>Created</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>
+  ${workspaces.slice(0, 25).map(item => `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.owner_email || titleCase(item.kind))}</small></td><td>${pill(titleCase(item.plan), ['pro', 'company'].includes(item.plan) ? 'mint' : item.plan === 'suspended' ? 'rose' : '')}</td><td>${item.members}${item.seats ? ` / ${item.seats}` : ''}</td><td>${dateLabel(item.created_at)}</td><td>${action('Open', `workspace:${item.id}`, 'quiet')}</td></tr>`).join('') || `<tr><td colspan="5" class="empty"><h3>${state.search || state.kind ? 'No matching workspaces' : 'No workspaces yet'}</h3><p>${state.search || state.kind ? 'Try a different name, owner email or contract reference.' : 'Create your first company workspace to get started.'}</p>${state.search || state.kind ? action('Clear filters', 'clear-search', 'secondary') : action('Create a company', 'create', 'primary')}</td></tr>`}</tbody></table></div>
+  <div class="directory-footer"><small>${workspaces.length ? `Showing ${state.offset + 1}–${state.offset + Math.min(workspaces.length, 25)}` : '0 results'}</small>${state.offset || workspaces.length > 25 ? `<div class="pagination">${state.offset ? action('Previous', 'previous', 'secondary') : ''}${workspaces.length > 25 ? action('Next', 'next', 'secondary') : ''}</div>` : ''}</div></section>`;
 }
 
 function contractInputs(contract = { grants: [] }) {
   return `<div class="form-grid">${field('Contract reference', textInput('reference', contract.reference, 'required maxlength="120"'))}
     ${field('Seat limit', textInput('seats', contract.seats || 5, 'required type="number" min="1" max="100000"'))}
-    ${field('Amount in minor units', textInput('amount_minor', contract.amount_minor, 'required type="number" min="0" max="999999999999"'))}
+    ${field('Amount in minor units', textInput('amount_minor', contract.amount_minor, 'required type="number" min="0" max="999999999999" aria-describedby="amount-help"') + '<small id="amount-help">For INR, enter 1250000 for ₹12,500.</small>')}
     ${field('Currency code', textInput('currency', contract.currency, 'required placeholder="INR" pattern="[A-Za-z]{3}" maxlength="3"'))}
     ${field('Billing interval', `<select class="ns-input" name="cadence">${['year', 'month', 'custom'].map(value => `<option ${value === contract.cadence ? 'selected' : ''}>${value}</option>`).join('')}</select>`)}
     ${field('Start date (UTC)', textInput('starts_at', dateField(contract.starts_at), 'required type="date"'))}
@@ -132,7 +132,7 @@ function contractInputs(contract = { grants: [] }) {
 
 function createView() {
   return `${heading('New company', 'Set up a workspace, record the agreement and issue the owner invitation.', action('Back to workspaces', 'directory', 'secondary'))}
-    <section class="card ns-surface"><form data-form="company"><div class="form-grid">${field('Company name', textInput('name', '', 'required minlength="2" maxlength="100"'))}${field('Owner email', textInput('email', '', 'required type="email" maxlength="254"'))}</div>${contractInputs()}<button class="ns-button primary">Create company</button></form></section>`;
+    <section class="card ns-surface"><form data-form="company"><h2 class="form-section-title">Company details</h2><p class="form-hint">The owner will receive access through an invitation link you can copy after creation.</p><div class="form-grid">${field('Company name', textInput('name', '', 'required minlength="2" maxlength="100"'))}${field('Owner email', textInput('email', '', 'required type="email" maxlength="254"'))}</div><h2 class="form-section-title">Contract and access</h2><p class="form-hint">All fields are required. Pending invitations count towards the seat limit.</p>${contractInputs()}<button class="ns-button primary">Create company</button></form></section>`;
 }
 
 function featureRows(features, overrides, target = '') {
@@ -166,8 +166,8 @@ function detailView() {
   const tabs = operator ? [['access', 'Feature access'], ['team', 'Members'], ['contract', detail.kind === 'company' ? 'Contract' : 'Subscription'], ['audit', 'Activity']] : [['team', 'Members']];
   const current = tabs.some(([key]) => key === state.detailTab) ? state.detailTab : tabs[0][0];
   return `${heading(escapeHtml(detail.name), `${titleCase(detail.kind)} workspace · ${titleCase(detail.plan)}`, action(operator ? 'Back to workspaces' : 'Back to account', operator ? 'directory' : 'account', 'secondary'))}
-    <div class="tabs" aria-label="Workspace sections">${tabs.map(([key, label]) => `<button type="button" class="${current === key ? 'selected' : ''}" ${current === key ? 'aria-current="page"' : ''} data-action="tab:${key}">${label}</button>`).join('')}</div>
-    ${current === 'access' ? `<section class="card ns-surface"><div class="card-head"><div><h2>Workspace features</h2><p>Overrides apply to the active plan. Global availability still applies.</p></div>${action(detail.status === 'suspended' ? 'Reactivate workspace' : 'Suspend workspace', `status:${detail.status}`, 'secondary')}</div>${detail.kind === 'company' ? `<div class="workspace-id"><div><small>Workspace ID</small><code>${detail.id}</code></div>${action('Copy ID', 'copy-workspace-id', 'quiet')}</div>` : ''}${featureRows(detail.features, detail.overrides)}</section>` : ''}
+    <nav class="tabs" aria-label="Workspace sections">${tabs.map(([key, label]) => `<button type="button" class="${current === key ? 'selected' : ''}" ${current === key ? 'aria-current="page"' : ''} data-action="tab:${key}">${label}</button>`).join('')}</nav>
+    ${current === 'access' ? `<section class="card ns-surface"><div class="card-head"><div><h2>Workspace features</h2><p>Overrides apply to the active plan. Global availability still applies.</p></div>${action(detail.status === 'suspended' ? 'Reactivate workspace' : 'Suspend workspace', `status:${detail.status}`, detail.status === 'suspended' ? 'secondary' : 'secondary danger')}</div>${detail.kind === 'company' ? `<div class="workspace-id"><div><small>Workspace ID</small><code>${detail.id}</code></div>${action('Copy ID', 'copy-workspace-id', 'quiet')}</div>` : ''}${featureRows(detail.features, detail.overrides)}</section>` : ''}
     ${current === 'team' ? teamSection(detail) : ''}
     ${current === 'contract' ? `<section class="card ns-surface">${detail.contract ? `<h2>Commercial agreement</h2><form data-form="contract">${contractInputs(detail.contract)}<button class="ns-button primary">Save agreement</button></form>` : `<h2>Subscription</h2><p>${detail.subscription ? `${escapeHtml(titleCase(detail.subscription.status))} · Current period ends ${dateLabel(detail.subscription.periodEnd)}` : 'No paid subscription.'}</p>`}</section>` : ''}
     ${current === 'audit' ? `<section class="card ns-surface"><h2>Workspace activity</h2>${auditList(detail.audit)}</section>` : ''}`;
@@ -190,7 +190,10 @@ function render() {
   if (!state.account) { root.innerHTML = authScreen(); return; }
   const views = { account: accountView, directory: directoryView, detail: detailView, create: createView, catalog: catalogView, mfa: mfaView,
     activity: () => `${heading('Platform activity', 'Review global feature changes.')}<section class="card ns-surface">${auditList(state.directory.audit)}</section>` };
-  root.innerHTML = `<div class="shell">${sidebar()}<main class="workspace">${views[state.view]()}${state.inviteUrl ? `<section class="callout ns-surface invite-url"><div><strong>Invitation ready</strong><p>Share this link securely with the invited person.</p><input class="ns-input" readonly aria-label="Invitation link" value="${escapeHtml(state.inviteUrl)}"></div>${action('Copy link', 'copy-invite', 'primary')}${action('Dismiss', 'dismiss-invite', 'quiet')}</section>` : ''}</main></div>`;
+  root.innerHTML = `<a class="skip-link" href="#main-content">Skip to content</a><div class="shell">${sidebar()}<main class="workspace" id="main-content">${views[state.view]()}${state.inviteUrl ? `<section class="callout ns-surface invite-url"><div><strong>Invitation ready</strong><p>Share this link securely with the invited person.</p><input class="ns-input" readonly aria-label="Invitation link" value="${escapeHtml(state.inviteUrl)}"></div>${action('Copy link', 'copy-invite', 'primary')}${action('Dismiss', 'dismiss-invite', 'quiet')}</section>` : ''}</main></div>`;
+  const nav = root.querySelector('.side-nav');
+  const selected = nav?.querySelector('.selected');
+  if (selected && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, selected.offsetLeft - 12);
 }
 
 function contractValues(data) {
@@ -214,6 +217,7 @@ async function handleAction(input) {
     case 'directory': state.offset = 0; await directory(); break;
     case 'catalog': state.catalog = await api('catalog'); state.view = 'catalog'; break;
     case 'activity': await directory(); state.view = 'activity'; break;
+    case 'clear-search': state.search = ''; state.kind = ''; state.offset = 0; await directory(); break;
     case 'previous': state.offset = Math.max(0, state.offset - 25); await directory(); break;
     case 'next': state.offset += 25; await directory(); break;
     case 'create': state.view = 'create'; break;
@@ -303,11 +307,33 @@ async function handleChange(target) {
   render();
 }
 
+let busy = false;
 async function run(control, operation, restore) {
-  if (control) control.disabled = true;
+  if (busy) return;
+  busy = true;
+  const previousView = `${state.view}:${state.detailTab}`;
+  const focusKey = control && ['action', 'change', 'feature', 'target'].filter(key => control.dataset[key] !== undefined)
+    .map(key => `[data-${key}="${CSS.escape(control.dataset[key])}"]`).join('');
+  const previousText = control?.textContent;
+  root.setAttribute('aria-busy', 'true');
+  if (control) {
+    control.disabled = true;
+    if (control.tagName === 'BUTTON') control.textContent = 'Please wait…';
+  }
   try { await operation(); }
   catch (error) { showNotice(error.message, true); if (restore) render(); }
-  finally { if (control?.isConnected) control.disabled = false; }
+  finally {
+    busy = false;
+    root.removeAttribute('aria-busy');
+    if (control?.isConnected) {
+      control.disabled = false;
+      if (control.tagName === 'BUTTON') control.textContent = previousText;
+    } else if (!root.querySelector('.invite-url input:focus')) {
+      const changedView = previousView !== `${state.view}:${state.detailTab}`;
+      const target = changedView ? root.querySelector('h1') : focusKey ? root.querySelector(focusKey) : null;
+      (target || root.querySelector('form input, h1'))?.focus({ preventScroll: !changedView });
+    }
+  }
 }
 
 root.addEventListener('click', event => {
