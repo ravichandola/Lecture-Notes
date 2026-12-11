@@ -157,3 +157,27 @@ button, input, select { font: inherit; }
   .ns-dialog[open] { animation:ns-dialog-in .16s ease-out; }
   @keyframes ns-dialog-in { from { opacity:0; transform:translateY(8px) scale(.98); } }
 }
+
+/* Segmented filter: one choice out of a few, marked with aria-pressed. */
+.ns-segmented { display:inline-flex; flex-wrap:wrap; gap:4px; max-width:100%; padding:4px; border-radius:var(--radius-sm); background:var(--tab-track); }
+.ns-segmented button { min-height:34px; padding:6px 14px; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--muted); font-size:var(--text-md); font-weight:700; cursor:pointer; }
+.ns-segmented button[aria-pressed=true] { background:var(--surface); color:var(--ink); box-shadow:var(--shadow-sm); }
+.ns-segmented span { margin-left:4px; font-weight:600; opacity:.7; }
+.ns-segmented :focus-visible { outline:2px solid var(--purple); outline-offset:2px; }
+
+/* Timeline of events. data-tone colours the marker: mint gave something, rose took it away. */
+.ns-timeline { list-style:none; margin:0; padding:4px 20px; }
+.ns-timeline li { display:grid; grid-template-columns:10px minmax(0,1fr) auto 72px; align-items:center; gap:14px; padding:14px 0; }
+.ns-timeline li + li { border-top:1px solid var(--line); }
+.ns-timeline li::before { content:''; width:10px; height:10px; border-radius:50%; background:var(--line-strong); }
+.ns-timeline li[data-tone=mint]::before { background:var(--teal-ink); }
+.ns-timeline li[data-tone=rose]::before { background:var(--rose-ink); }
+.ns-timeline strong { display:block; font-size:var(--text-md); color:var(--ink); overflow-wrap:anywhere; }
+.ns-timeline small { display:block; margin-top:3px; font-size:var(--text-sm); color:var(--muted); overflow-wrap:anywhere; }
+.ns-timeline time { font-size:var(--text-sm); color:var(--muted); text-align:right; white-space:nowrap; }
+@media(max-width:560px) {
+  .ns-timeline { padding:4px 14px; }
+  .ns-timeline li { grid-template-columns:10px minmax(0,1fr) auto; row-gap:6px; }
+  .ns-timeline li > .ns-badge { grid-column:2; justify-self:start; }
+  .ns-timeline time { grid-column:3; grid-row:1; }
+}

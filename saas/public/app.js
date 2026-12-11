@@ -2,7 +2,7 @@ import { confirmDialog } from '/dialog.js';
 
 const root = document.querySelector('#app');
 const notice = document.querySelector('#notice');
-const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', workspaceMenu: false, kindMenu: false, featureMenu: '', openGroups: new Set() };
+const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', workspaceMenu: false, kindMenu: false, featureMenu: '', openGroups: new Set(), activityFilter: 'All' };
 let authEmail = '';
 let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 const subscribeEntry = location.hash === '#subscribe';
@@ -158,9 +158,61 @@ function teamSection(detail) {
     ${field('Member', `<select class="ns-input" data-change="member">${detail.members.map(item => `<option value="${item.id}" ${person?.id === item.id ? 'selected' : ''}>${escapeHtml(item.email)}</option>`).join('')}</select>`)}${person ? featureRows(person.features, person.overrides, person.id) : ''}</section>` : ''}`;
 }
 
+// One audit entry as a sentence: what changed, what kind of change it was, and whether it gave or took away.
+function describeActivity({ action, details = {} }) {
+  const feature = state.catalog.find(item => item.key === details.feature)?.label || details.feature;
+  const toggled = (value, on, off) => value === true ? [on, 'mint'] : value === false ? [off, 'rose'] : ['reset to inherit', ''];
+  const result = (kind, title, tone = '', note = '') => ({ kind, title, tone, note });
+  switch (action) {
+    case 'catalog.changed': {
+      const plan = 'free' in details;
+      const [text, tone] = plan ? toggled(details.free, 'added to the Free plan', 'moved to Pro only') : toggled(details.available, 'enabled', 'disabled');
+      return result(plan ? 'Free plan' : 'Availability', `${feature} ${text}`, tone);
+    }
+    case 'workspace-feature':
+    case 'member-feature': {
+      const [text, tone] = toggled(details.enabled, 'enabled', 'disabled');
+      return result('Access', `${feature} ${text}`, tone, action === 'member-feature' ? 'One member' : 'Whole workspace');
+    }
+    case 'status': return details.status === 'suspended' ? result('Workspace', 'Workspace suspended', 'rose') : result('Workspace', 'Workspace reactivated', 'mint');
+    case 'workspace.created': return result('Workspace', 'Workspace created', 'mint', details.name);
+    case 'contract.saved': return result('Contract', 'Contract saved', '', details.after?.reference);
+    case 'subscription.updated': return result('Billing', 'Subscription updated', '', details.status);
+    case 'invite.issued': return result('Members', 'Invitation created', '', details.email);
+    case 'invite.accepted': return result('Members', 'Invitation accepted', 'mint', details.role);
+    case 'revoke-invite': return result('Members', 'Invitation revoked', 'rose');
+    case 'remove-member': return result('Members', 'Member removed', 'rose');
+    default: return result('Other', action);
+  }
+}
+
 function auditList(entries) {
-  const labels = { 'contract.saved': 'Contract saved', 'workspace.created': 'Workspace created', 'catalog.changed': 'Catalog feature changed', 'invite.issued': 'Invitation created', 'invite.accepted': 'Invitation accepted', 'subscription.updated': 'Subscription updated', status: 'Workspace status changed', 'workspace-feature': 'Workspace feature updated', 'member-feature': 'Member feature updated', 'remove-member': 'Member removed', 'revoke-invite': 'Invitation revoked' };
-  return `<div class="audit-list">${entries.map(entry => { const info = entry.details?.feature || entry.details?.email || entry.details?.status || entry.details?.after?.reference; return `<div><div><strong>${escapeHtml(labels[entry.action] || entry.action)}</strong><small>${escapeHtml(entry.actor || 'System')}${info ? ` · ${escapeHtml(info)}` : ''}</small></div><time datetime="${escapeHtml(entry.occurred_at)}">${dateLabel(entry.occurred_at)}</time></div>`; }).join('') || '<p class="muted">There is no activity yet.</p>'}</div>`;
+  if (!entries.length) return '<div class="ns-surface card empty"><h2>No activity yet</h2><p>Changes will appear here as they happen.</p></div>';
+  const days = new Map();
+  const dayName = date => {
+    const age = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 864e5);
+    return age === 0 ? 'Today' : age === 1 ? 'Yesterday' : new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(date);
+  };
+  for (const entry of entries) {
+    const day = dayName(new Date(entry.occurred_at));
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(entry);
+  }
+  const time = new Intl.DateTimeFormat('en', { timeStyle: 'short' });
+  return [...days].map(([day, items]) => `<section class="activity-day" aria-label="${escapeHtml(day)}"><h2>${escapeHtml(day)}</h2><ol class="ns-surface ns-timeline">${items.map(entry => {
+    const { kind, title, tone, note } = describeActivity(entry);
+    return `<li data-tone="${tone}"><div><strong>${escapeHtml(title)}</strong><small>${escapeHtml(entry.actor || 'System')}${note ? ` · ${escapeHtml(note)}` : ''}</small></div>${pill(kind)}<time datetime="${escapeHtml(entry.occurred_at)}">${time.format(new Date(entry.occurred_at))}</time></li>`;
+  }).join('')}</ol></section>`).join('');
+}
+
+function activityView() {
+  const entries = state.directory.audit;
+  const filters = ['All', 'Availability', 'Free plan'];
+  const shown = state.activityFilter === 'All' ? entries : entries.filter(entry => describeActivity(entry).kind === state.activityFilter);
+  const count = name => name === 'All' ? entries.length : entries.filter(entry => describeActivity(entry).kind === name).length;
+  return `${heading('Platform activity', 'The latest 30 changes to the product catalog.')}
+    <div class="ns-segmented" role="group" aria-label="Filter activity">${filters.map(name => `<button type="button" aria-pressed="${state.activityFilter === name}" data-action="activity-filter:${name}">${name} <span>${count(name)}</span></button>`).join('')}</div>
+    ${auditList(shown)}`;
 }
 
 function detailView() {
@@ -173,7 +225,7 @@ function detailView() {
     ${current === 'access' ? `<section class="card ns-surface"><div class="card-head"><div><h2>Workspace features</h2><p>Overrides apply to the active plan. Global availability still applies.</p></div>${action(detail.status === 'suspended' ? 'Reactivate workspace' : 'Suspend workspace', `status:${detail.status}`, detail.status === 'suspended' ? 'secondary' : 'secondary danger')}</div>${detail.kind === 'company' ? `<div class="workspace-id"><div><small>Workspace ID</small><code>${detail.id}</code></div>${action('Copy ID', 'copy-workspace-id', 'quiet')}</div>` : ''}${featureRows(detail.features, detail.overrides)}</section>` : ''}
     ${current === 'team' ? teamSection(detail) : ''}
     ${current === 'contract' ? `<section class="card ns-surface">${detail.contract ? `<h2>Commercial agreement</h2><form data-form="contract">${contractInputs(detail.contract)}<button class="ns-button primary">Save agreement</button></form>` : `<h2>Subscription</h2><p>${detail.subscription ? `${escapeHtml(titleCase(detail.subscription.status))} · Current period ends ${dateLabel(detail.subscription.periodEnd)}` : 'No paid subscription.'}</p>`}</section>` : ''}
-    ${current === 'audit' ? `<section class="card ns-surface"><h2>Workspace activity</h2>${auditList(detail.audit)}</section>` : ''}`;
+    ${current === 'audit' ? auditList(detail.audit) : ''}`;
 }
 
 function catalogView() {
@@ -214,7 +266,7 @@ function mfaView() {
 function render() {
   if (!state.account) { root.innerHTML = authScreen(); return; }
   const views = { account: accountView, directory: directoryView, detail: detailView, create: createView, catalog: catalogView, mfa: mfaView,
-    activity: () => `${heading('Platform activity', 'Review global feature changes.')}<section class="card ns-surface">${auditList(state.directory.audit)}</section>` };
+    activity: activityView };
   root.innerHTML = `<a class="skip-link" href="#main-content">Skip to content</a><div class="shell">${sidebar()}<main class="workspace" id="main-content">${views[state.view]()}${state.inviteUrl ? `<section class="callout ns-surface invite-url"><div><strong>Invitation ready</strong><p>Share this link securely with the invited person.</p><input class="ns-input" readonly aria-label="Invitation link" value="${escapeHtml(state.inviteUrl)}"></div>${action('Copy link', 'copy-invite', 'primary')}${action('Dismiss', 'dismiss-invite', 'quiet')}</section>` : ''}</main></div>`;
   const nav = root.querySelector('.side-nav');
   const selected = nav?.querySelector('.selected');
@@ -255,6 +307,7 @@ async function handleAction(input) {
     case 'account': state.view = 'account'; await loadAccount(); break;
     case 'directory': state.offset = 0; await directory(); break;
     case 'catalog': state.catalog = await api('catalog'); state.view = 'catalog'; break;
+    case 'activity-filter': state.activityFilter = arg; break;
     case 'activity': await directory(); state.view = 'activity'; break;
     case 'clear-search': state.search = ''; state.kind = ''; state.offset = 0; await directory(); break;
     case 'previous': state.offset = Math.max(0, state.offset - 25); await directory(); break;

@@ -309,7 +309,7 @@ td:last-child {
   text-align:right;
 }
 
-td small,.feature-row small,.audit-list small {
+td small,.feature-row small {
   display:block;
   margin-top:4px;
 }
@@ -427,7 +427,7 @@ legend {
   color:var(--purple-hover);
 }
 
-.feature-list,.audit-list {
+.feature-list {
   display:grid;
   gap:0;
 }
@@ -442,7 +442,7 @@ legend {
   padding:7px 0;
 }
 
-.feature-row:last-child,.audit-list>div:last-child {
+.feature-row:last-child {
   border-bottom:0;
 }
 
@@ -454,19 +454,7 @@ legend {
   font-size:var(--text-sm);
 }
 
-.audit-list>div {
-  display:flex;
-  justify-content:space-between;
-  gap:12px;
-  padding:13px 0;
-  border-bottom:1px solid var(--line);
-}
 
-.audit-list time {
-  color:var(--muted);
-  font-size:var(--text-sm);
-  white-space:nowrap;
-}
 
 .callout {
   display:flex;
@@ -765,6 +753,8 @@ legend {
 }
 
 /* Console-specific density and hierarchy; shared product tokens stay intact. */
+.activity-day { margin-top:24px; }
+.activity-day h2 { margin:0 0 10px; font-size:var(--text-md); color:var(--muted); }
 .catalog-summary { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 24px; margin-bottom:28px; }
 .catalog-summary p { color:var(--muted); margin-top:5px; font-size:var(--text-md); }
 .catalog-groups { display:grid; gap:12px; }
@@ -835,7 +825,6 @@ input[type=checkbox] { width:18px; height:18px; }
 .form-section-title { margin:8px 0; }
 .form-hint { margin-bottom:20px; }
 .ns-field small { font-weight:400; line-height:1.5; }
-.audit-list>div>div { min-width:0; overflow-wrap:anywhere; }
 .skip-link { position:fixed; top:10px; left:10px; z-index:5; padding:12px 18px; border-radius:8px; background:var(--surface); color:var(--purple); transform:translateY(-160%); }
 .skip-link:focus { transform:translateY(0); }
 @media(max-width:620px) {
@@ -854,7 +843,6 @@ input[type=checkbox] { width:18px; height:18px; }
   .feature-row select { grid-column:1 / -1; width:100%; }
   .feature-row .toggle { grid-column:auto; }
   .feature-row:has(.toggle)>div { grid-column:1 / -1; }
-  .audit-list>div { flex-direction:column; gap:6px; }
   .workspace-id { align-items:flex-start; }
   .workspace-id>div { min-width:0; }
 }

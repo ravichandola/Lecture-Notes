@@ -68,7 +68,10 @@ try {
         "/api/admin/directory": {
           counts: { companies: 3, personal: 128, pro: 42, suspended: 2 },
           workspaces: body.search ? [] : rows,
-          audit: [],
+          audit: [
+            { action: "catalog.changed", details: { feature: "feature1", available: false }, occurred_at: new Date().toISOString(), actor: "admin@example.test" },
+            { action: "catalog.changed", details: { feature: "feature3", free: true }, occurred_at: "2026-11-01T10:00:00Z", actor: "admin@example.test" },
+          ],
         },
         "/api/workspace": {
           ...rows[0],
@@ -214,6 +217,14 @@ try {
   await page.getByText("Off because NoteStream Player is disabled.").waitFor();
   await page.getByLabel("NoteStream Player availability").check();
   await page.getByText("5 of 5 features enabled", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Platform activity", exact: true }).click();
+  await page.getByText("NoteStream Player disabled", { exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Today" }).waitFor();
+  await page.screenshot({ path: `${shots}/desktop-activity.png`, fullPage: true });
+  await page.getByRole("button", { name: /^Free plan/ }).click();
+  await page.getByText("Hindi audio added to the Free plan", { exact: true }).waitFor();
+  assert.equal(await page.getByText("NoteStream Player disabled", { exact: true }).count(), 0);
+  await page.getByRole("button", { name: /^All/ }).click();
   for (const width of [390, 320, 768]) {
     await page.setViewportSize({ width, height: 850 });
     for (const name of ["Workspaces", "Product catalog", "Platform activity"]) {

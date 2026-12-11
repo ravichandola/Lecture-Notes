@@ -7,6 +7,7 @@
     "build": "node scripts/build.mjs",
     "app": "node scripts/app.mjs",
     "console": "bash scripts/console.sh",
+    "console:dev": "node --watch scripts/console-dev.mjs",
     "test": "node --test tests/*.test.js",
     "test:saas": "node --test saas/tests/*.test.mjs",
     "test:saas:e2e": "node saas/e2e/run.mjs",
