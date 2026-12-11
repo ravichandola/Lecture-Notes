@@ -30,7 +30,13 @@ test('account builds give signed-out users the Free plan only', async () => {
     onChanged: { addListener: listener => listeners.push(listener), removeListener() {} },
   } };
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({ email: 'a@example.com', workspaces: [{ id: 'w1', features }] }) });
+  let fault;
+  globalThis.fetch = async () => {
+    if (fault === 'network') throw new TypeError('Failed to fetch');
+    if (fault) return { ok: false, status: fault, json: async () => ({ error: 'refused' }) };
+    return { ok: true, json: async () => ({ email: 'a@example.com', workspaces: [{ id: 'w1', features }] }) };
+  };
+  const realNow = Date.now;
   // Interval refresh would keep the test process alive.
   const realInterval = globalThis.setInterval;
   globalThis.setInterval = () => 0;
@@ -49,6 +55,22 @@ test('account builds give signed-out users the Free plan only', async () => {
     assert.equal(access.hasProductAccess('hindi-audio'), true, 'workspace grant applies');
     assert.equal(access.hasProductAccess('player'), false, 'workspace limits apply to free features too');
 
+    for (fault of ['network', 502]) {
+      await access.refreshWorkspace();
+      assert.equal(access.hasProductAccess('hindi-audio'), true, `outage keeps verified access: ${fault}`);
+    }
+    Date.now = () => realNow() + 16 * 60000;
+    await access.refreshWorkspace();
+    assert.equal(access.hasProductAccess('capture'), false, 'a long outage ends the grace period');
+    Date.now = realNow;
+    fault = undefined;
+    await access.refreshWorkspace();
+    assert.equal(access.hasProductAccess('capture'), true, 'access returns with the service');
+    fault = 403;
+    await access.refreshWorkspace();
+    assert.equal(access.hasProductAccess('capture'), false, 'a refusal revokes at once');
+    fault = undefined;
+
     features = [];
     await access.refreshWorkspace();
     assert.equal(access.hasProductAccess('capture'), false, 'suspended workspace');
@@ -59,6 +81,7 @@ test('account builds give signed-out users the Free plan only', async () => {
     assert.equal(access.hasProductAccess('capture'), false, 'managed device needs the company sign-in');
     unsubscribe();
   } finally {
+    Date.now = realNow;
     globalThis.fetch = realFetch;
     globalThis.setInterval = realInterval;
     delete globalThis.__NOTESTREAM_ACCOUNT_ORIGIN__;

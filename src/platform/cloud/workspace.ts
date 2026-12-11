@@ -16,6 +16,9 @@ const key = 'notestreamWorkspaceSession';
 let snapshot: Snapshot = { status: accountOrigin ? 'loading' : 'local' };
 const listeners = new Set<() => void>();
 let latestRefresh = 0;
+let latestVerified = 0;
+// How long an open page keeps its verified access while the account service cannot be reached.
+const OUTAGE_GRACE_MS = 15 * 60000;
 let refreshJob: Promise<void> | undefined;
 let repeatRefresh = false;
 
@@ -76,6 +79,7 @@ async function load() {
     : current.workspaceId
     ? account.workspaces.find(item => item.id === current.workspaceId)
     : account.workspaces[0];
+  latestVerified = Date.now();
   publish({ status: 'signed-in', account, workspace, managed: Boolean(company) });
 }
 
@@ -86,7 +90,14 @@ export function refreshWorkspace() {
     do {
       repeatRefresh = false;
       try { await load(); }
-      catch { publish({ status: 'unavailable' }); }
+      catch (error) {
+        // A network or server fault is not a refusal. A sign-in, sign-out or switch is already 'loading' here.
+        const status = (error as { status?: number }).status;
+        const outage = status === undefined || status >= 500;
+        if (!(outage && snapshot.status === 'signed-in' && Date.now() - latestVerified < OUTAGE_GRACE_MS)) {
+          publish({ status: 'unavailable' });
+        }
+      }
     } while (repeatRefresh);
     latestRefresh = Date.now();
   })().finally(() => { refreshJob = undefined; });
