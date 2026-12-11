@@ -1,6 +1,6 @@
 const root = document.querySelector('#app');
 const notice = document.querySelector('#notice');
-const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', workspaceMenu: false };
+const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', workspaceMenu: false, kindMenu: false };
 let authEmail = '';
 let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 const subscribeEntry = location.hash === '#subscribe';
@@ -113,7 +113,7 @@ function directoryView() {
   return `${heading('Workspaces', 'Manage company contracts, personal accounts and product access.', action('+ New company', 'create', 'primary'))}
   <div class="metrics">${metrics.map(([label, value]) => `<div class="metric ns-surface"><span>${label}</span><strong>${new Intl.NumberFormat().format(value)}</strong></div>`).join('')}</div>
   <section class="card ns-surface directory"><div class="card-head"><div><h2>Workspace directory</h2><p>Search by workspace, owner email or contract reference.</p></div></div>
-  <form class="filters" data-form="search"><input class="ns-input" aria-label="Search workspaces" name="search" placeholder="Search workspaces" maxlength="120" value="${escapeHtml(state.search)}"><select class="ns-input" name="kind" aria-label="Workspace type"><option value="">All types</option><option value="company" ${state.kind === 'company' ? 'selected' : ''}>Company</option><option value="personal" ${state.kind === 'personal' ? 'selected' : ''}>Personal</option></select><button class="ns-button ns-button--secondary">Search</button>${state.search || state.kind ? action('Clear filters', 'clear-search', 'quiet') : ''}</form>
+  <form class="filters" data-form="search"><input class="ns-input" aria-label="Search workspaces" name="search" placeholder="Search workspaces" maxlength="120" value="${escapeHtml(state.search)}"><div class="filter-picker"><input type="hidden" name="kind" value="${escapeHtml(state.kind)}"><button type="button" class="ns-input filter-picker-trigger" aria-haspopup="listbox" aria-expanded="${state.kindMenu}" data-action="toggle-kind">${state.kind === 'company' ? 'Company' : state.kind === 'personal' ? 'Personal' : 'All types'}<span aria-hidden="true">⌄</span></button>${state.kindMenu ? `<div class="filter-picker-menu" role="listbox" aria-label="Workspace type"><button type="button" role="option" aria-selected="${!state.kind}" class="${!state.kind ? 'selected' : ''}" data-action="kind-switch:">All types</button><button type="button" role="option" aria-selected="${state.kind === 'company'}" class="${state.kind === 'company' ? 'selected' : ''}" data-action="kind-switch:company">Company</button><button type="button" role="option" aria-selected="${state.kind === 'personal'}" class="${state.kind === 'personal' ? 'selected' : ''}" data-action="kind-switch:personal">Personal</button></div>` : ''}</div><button class="ns-button ns-button--secondary">Search</button>${state.search || state.kind ? action('Clear filters', 'clear-search', 'quiet') : ''}</form>
   <div class="table-scroll"><table><caption class="sr-only">Workspace directory</caption><thead><tr><th>Workspace</th><th>Plan</th><th>Seats</th><th>Created</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>
   ${workspaces.slice(0, 25).map(item => `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.owner_email || titleCase(item.kind))}</small></td><td>${pill(titleCase(item.plan), ['pro', 'company'].includes(item.plan) ? 'mint' : item.plan === 'suspended' ? 'rose' : '')}</td><td>${item.members}${item.seats ? ` / ${item.seats}` : ''}</td><td>${dateLabel(item.created_at)}</td><td>${action('Open', `workspace:${item.id}`, 'quiet')}</td></tr>`).join('') || `<tr><td colspan="5" class="empty"><h3>${state.search || state.kind ? 'No matching workspaces' : 'No workspaces yet'}</h3><p>${state.search || state.kind ? 'Try a different name, owner email or contract reference.' : 'Create your first company workspace to get started.'}</p>${state.search || state.kind ? action('Clear filters', 'clear-search', 'secondary') : action('Create a company', 'create', 'primary')}</td></tr>`}</tbody></table></div>
   <div class="directory-footer"><small>${workspaces.length ? `Showing ${state.offset + 1}–${state.offset + Math.min(workspaces.length, 25)}` : '0 results'}</small>${state.offset || workspaces.length > 25 ? `<div class="pagination">${state.offset ? action('Previous', 'previous', 'secondary') : ''}${workspaces.length > 25 ? action('Next', 'next', 'secondary') : ''}</div>` : ''}</div></section>`;
@@ -223,6 +223,8 @@ async function handleAction(input) {
     case 'create': state.view = 'create'; break;
     case 'workspace': state.detailTab = state.account.operator ? 'access' : 'team'; await workspace(arg); break;
     case 'toggle-workspace': state.workspaceMenu = !state.workspaceMenu; break;
+    case 'toggle-kind': state.kindMenu = !state.kindMenu; break;
+    case 'kind-switch': state.kind = arg || ''; state.kindMenu = false; break;
     case 'workspace-switch': state.workspaceMenu = false; sessionStorage.setItem('ns-workspace', arg); await loadAccount(); break;
     case 'tab': state.detailTab = arg; break;
     case 'personal': {
@@ -350,7 +352,7 @@ root.addEventListener('change', event => {
   if (event.target.dataset.change) run(event.target, () => handleChange(event.target), true);
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && state.workspaceMenu) { state.workspaceMenu = false; render(); }
+  if (event.key === 'Escape' && (state.workspaceMenu || state.kindMenu)) { state.workspaceMenu = false; state.kindMenu = false; render(); }
 });
 
 // Razorpay's payment page opens in its own tab and does not send the buyer back, so the account is polled.
