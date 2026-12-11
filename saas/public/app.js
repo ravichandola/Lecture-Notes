@@ -1,6 +1,6 @@
 const root = document.querySelector('#app');
 const notice = document.querySelector('#notice');
-const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access' };
+const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', workspaceMenu: false };
 let authEmail = '';
 let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 const subscribeEntry = location.hash === '#subscribe';
@@ -98,7 +98,7 @@ function accountView() {
     ${state.account.operatorMfaNeeded ? `<section class="callout ns-surface"><div><strong>Platform access</strong><p>Verify with your authenticator to open the operator console.</p></div>${action('Verify MFA', 'mfa', 'primary')}</section>` : ''}
     ${invite ? `<section class="callout ns-surface"><div><strong>Workspace invitation</strong><p>Accept with the email address specified in your invitation.</p></div>${action('Accept invitation', 'accept', 'primary')}</section>` : ''}
     ${active ? `<section class="card ns-surface"><div class="card-head"><div><h2>Active workspace</h2><p>Product access follows this workspace.</p></div>${pill(titleCase(active.plan), 'mint')}</div>
-    ${field('Workspace', `<select class="ns-input" data-change="switch">${state.account.workspaces.map(item => `<option value="${item.id}" ${item.id === active.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}</select>`)}
+    ${field('Workspace', `<div class="workspace-picker"><button type="button" class="ns-input workspace-picker-trigger" aria-haspopup="listbox" aria-expanded="${state.workspaceMenu}" data-action="toggle-workspace">${escapeHtml(active.name)}<span aria-hidden="true">⌄</span></button>${state.workspaceMenu ? `<div class="workspace-picker-menu" role="listbox" aria-label="Choose workspace">${state.account.workspaces.map(item => `<button type="button" role="option" aria-selected="${item.id === active.id}" class="${item.id === active.id ? 'selected' : ''}" data-action="workspace-switch:${item.id}">${item.id === active.id ? '<span aria-hidden="true">✓</span>' : '<span aria-hidden="true"></span>'}${escapeHtml(item.name)}</button>`).join('')}</div>` : ''}</div>`)}
     ${active.kind === 'company' && ['owner', 'admin'].includes(active.role) && active.status === 'active' ? action('Manage members', `workspace:${active.id}`, 'secondary') : ''}
     <h3>Available features</h3><div class="chips">${access.length ? access.map(item => pill(item.label)).join('') : '<p class="muted">There are no active product entitlements in this workspace.</p>'}</div></section>`
     : `<section class="card ns-surface empty"><h2>Get started with NoteStream</h2><p>Create a personal workspace or accept your company invitation.</p>${action('Create personal workspace', 'personal', 'primary')}</section>`}
@@ -222,6 +222,8 @@ async function handleAction(input) {
     case 'next': state.offset += 25; await directory(); break;
     case 'create': state.view = 'create'; break;
     case 'workspace': state.detailTab = state.account.operator ? 'access' : 'team'; await workspace(arg); break;
+    case 'toggle-workspace': state.workspaceMenu = !state.workspaceMenu; break;
+    case 'workspace-switch': state.workspaceMenu = false; sessionStorage.setItem('ns-workspace', arg); await loadAccount(); break;
     case 'tab': state.detailTab = arg; break;
     case 'personal': {
       const { id: workspaceId } = await api('account/personal');
@@ -346,6 +348,9 @@ root.addEventListener('submit', event => {
 });
 root.addEventListener('change', event => {
   if (event.target.dataset.change) run(event.target, () => handleChange(event.target), true);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && state.workspaceMenu) { state.workspaceMenu = false; render(); }
 });
 
 // Razorpay's payment page opens in its own tab and does not send the buyer back, so the account is polled.
