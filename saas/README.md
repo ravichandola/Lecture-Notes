@@ -4,6 +4,10 @@ The Docker service runs the account portal, platform console and billing endpoin
 
 ## Run locally
 
+To open the whole app (console, database and the extension in a test browser), run `npm run app -- you@example.com`.
+
+For the console alone, one command does all of the steps below: `npm run console -- you@example.com`. It starts Supabase and the console, writes the local keys into `.env.saas` and makes that account the platform operator. `npm run console -- stop` stops both.
+
 1. Install Docker, Node.js 22 or later and the Supabase CLI v3. From the repository root, run `supabase start`. The project uses API port `55321`, database port `55322` and Mailpit port `55324`.
 2. Copy `.env.saas.example` to `.env.saas`. Fill in the local publishable and service-role keys printed by Supabase. Keep `SUPABASE_URL=http://host.docker.internal:55321` when using Compose. Use `http://127.0.0.1:55321` if running `node --env-file=.env.saas saas/server.mjs` on the host.
 3. Run `docker compose --env-file .env.saas up --build -d`. Open `http://localhost:8787`. Sign in using an email code from `http://127.0.0.1:55324`.
