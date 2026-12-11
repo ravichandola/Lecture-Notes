@@ -1,5 +1,5 @@
 import { isTransientScriptError } from '../../domain/transcript.ts';
-import { localLectureId, udemyLecturePath } from '../../domain/lecture-source.ts';
+import { localLectureId, udemyLecturePath, webLectureUrl } from '../../domain/lecture-source.ts';
 import { captureLocalFrame } from '../local/player.ts';
 import type { Screenshot } from '../../domain/lecture.ts';
 
@@ -25,10 +25,10 @@ export interface CapturedFrame extends Screenshot {
 
 
 // Injected into the lecture tab: keep this function independent of module closures.
-function inspectPlayer(expectedId: string, readPixels: boolean, udemyPath: string | null): PlayerFrame | null {
+function inspectPlayer(expectedId: string, readPixels: boolean, udemyPath: string | null, webUrl: string | null): PlayerFrame | null {
   let video: HTMLVideoElement | null | undefined;
-  if (udemyPath) {
-    if (location.origin !== 'https://www.udemy.com' || location.pathname.replace(/\/$/, '') !== udemyPath) return null;
+  if (udemyPath || webUrl) {
+    if (webUrl ? location.href.split('#')[0] !== webUrl : location.origin !== 'https://www.udemy.com' || location.pathname.replace(/\/$/, '') !== udemyPath) return null;
     video = [...document.querySelectorAll('video')]
       .filter(item => item.getClientRects().length && item.videoWidth > 0 && item.readyState >= 2)
       .sort((a, b) => (b.videoWidth * b.videoHeight) - (a.videoWidth * a.videoHeight))[0];
@@ -66,7 +66,7 @@ function inspectPlayer(expectedId: string, readPixels: boolean, udemyPath: strin
 
 async function readPlayer(tabId: number, videoId: string, readPixels: boolean) {
   try {
-    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: inspectPlayer, args: [videoId, readPixels, udemyLecturePath(videoId)] });
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: inspectPlayer, args: [videoId, readPixels, udemyLecturePath(videoId), webLectureUrl(videoId)] });
     return result;
   } catch (error) {
     if (isTransientScriptError(error)) {

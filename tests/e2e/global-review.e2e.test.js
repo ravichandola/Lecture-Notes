@@ -144,7 +144,12 @@ test('The toolbar badge shows the Review all count and follows ratings and the s
         await new Promise(resolve => setTimeout(resolve, 100));
       }
     };
-    assert.ok(await worker.evaluate(async () => !!await chrome.alarms.get('review-refresh')), 'the refresh alarm is scheduled');
+    // The worker schedules it from onInstalled, which can still be running when the worker first appears.
+    const alarmDeadline = Date.now() + 10000;
+    while (!await worker.evaluate(async () => !!await chrome.alarms.get('review-refresh'))) {
+      if (Date.now() > alarmDeadline) assert.fail('the refresh alarm is scheduled');
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
 
     const page = await context.newPage();
     await page.goto(new URL('/study.html', worker.url()).href);

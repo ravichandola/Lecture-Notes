@@ -48,6 +48,9 @@ test('switching language in Study Studio generates notes in that language', { ti
     assert.equal(requests.length, 0, 'nothing to generate in the studied language');
 
     await page.locator('#study-lang').selectOption('hindi');
+    await page.locator('[data-language-notes="confirm"]').waitFor();
+    assert.equal(requests.length, 0, 'choosing a language does not generate on its own');
+    await page.getByRole('button', { name: 'Create notes' }).click();
     await page.getByText(HINDI).first().waitFor({ timeout: 15000 });
     await page.locator('[data-language-notes="generating"]').waitFor({ state: 'detached' });
     assert.equal(requests.filter(body => /Output language: Hindi/.test(body)).length, 2, 'one request per studied section');

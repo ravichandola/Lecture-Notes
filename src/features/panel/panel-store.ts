@@ -1,7 +1,8 @@
 import { hasProductAccess } from '../../platform/cloud/workspace.ts';
-import { lectureId, lectureSource, localLectureId, udemyLecturePath } from '../../domain/lecture-source.ts';
+import { lectureId, lectureSource, localLectureId, udemyLecturePath, webLectureId, webLectureUrl } from '../../domain/lecture-source.ts';
 import { openLocalPlayerTab, readLocalLecture, seekLocalLecture } from '../../platform/local/player.ts';
 import { readUdemyLecture, seekUdemyLecture } from '../../platform/udemy/player.ts';
+import { readWebLecture, seekWebLecture } from '../../platform/web/player.ts';
 import { chapterAt, cleanRows, isTransientScriptError, makeSections, sectionAt, timestamp, videoLink } from '../../domain/transcript.ts';
 import { readChapters } from '../../platform/youtube/chapters.ts';
 import { readLecture, seekLecture } from '../../platform/youtube/player.ts';
@@ -440,16 +441,23 @@ export async function update(retry = false) {
     if (revision !== tabRevision) return;
     playbackError = '';
     const url = active?.url ? new URL(active.url) : null;
-    let id = lectureId(url);
+    let id = lectureId(url) ?? webLectureId(url);
     if (!id && session && (!active || active.url?.startsWith('chrome-extension://'))) {
       const lectureTab = await chrome.tabs.get(session.tabId).catch(() => null);
       if (revision !== tabRevision) return;
       const lectureUrl = lectureTab?.url ? new URL(lectureTab.url) : null;
-      const previousId = lectureId(lectureUrl);
+      const previousId = lectureId(lectureUrl) ?? webLectureId(lectureUrl);
       if (lectureTab && previousId === session.videoId) {
         active = lectureTab;
         id = previousId;
       }
+    }
+    // Any web page could be a lecture, so one without a loaded video is not treated as one.
+    const web = id ? webLectureUrl(id) : null;
+    if (web && id && session?.videoId !== id) {
+      const found = active?.id === undefined ? null : await readWebLecture(active.id, id, web).catch(() => null);
+      if (revision !== tabRevision) return;
+      if (!found) id = null;
     }
     selectSession(active, id);
     if (!session) {
@@ -464,10 +472,12 @@ export async function update(retry = false) {
     if (first) target.captionAttemptAt = Date.now();
     const udemyPath = udemyLecturePath(target.videoId);
     const localId = localLectureId(target.videoId);
-    const checkChapters = !udemyPath && !localId && (manual || (target.chapterSource !== 'native' && Date.now() >= target.nextChapterCheck));
+    const webUrl = webLectureUrl(target.videoId);
+    const checkChapters = !udemyPath && !localId && !webUrl && (manual || (target.chapterSource !== 'native' && Date.now() >= target.nextChapterCheck));
     const [snapshot, metadata] = await Promise.all([
       udemyPath ? readUdemyLecture(target.tabId, target.videoId, udemyPath) :
         localId ? readLocalLecture(target.tabId, target.videoId) :
+        webUrl ? readWebLecture(target.tabId, target.videoId, webUrl) :
           readLecture(target.tabId, first || manual, manual || Date.now() - target.captionAttemptAt >= 3500),
       checkChapters ? readChapters(target.tabId, target.videoId).catch(() => null) : null,
     ]);
@@ -518,7 +528,7 @@ export async function update(retry = false) {
     console.warn(error);
     pollFailStreak += 1;
     const failedProvider = session
-      ? (udemyLecturePath(session.videoId) ? 'Udemy' : localLectureId(session.videoId) ? 'local video' : 'YouTube')
+      ? (udemyLecturePath(session.videoId) ? 'Udemy' : localLectureId(session.videoId) ? 'local video' : webLectureUrl(session.videoId) ? 'video' : 'YouTube')
       : 'YouTube';
     if (isTransientScriptError(error)) {
       if (pollFailStreak >= 5) {
@@ -673,6 +683,7 @@ function createView() {
     source: session ? lectureSource(session.videoId) : undefined,
     udemy: Boolean(session && udemyLecturePath(session.videoId)),
     local: Boolean(session && localLectureId(session.videoId)),
+    web: Boolean(session && webLectureUrl(session.videoId)),
     lecture, ready, resumeAt, language, languageCounts,
     languageNote: session && !hasSavedLanguageNotes ? 'Notes for ' + languageLabel(language) + ' generate separately for this language.' : '',
     entries, chapter, chapters: session?.chapters ?? [], selectedChapter: session?.selectedChapter,
@@ -1052,8 +1063,10 @@ export async function jumpTo(start: number, followPlayback = false) {
   if (!target?.lecture || !tab) return;
   const path = udemyLecturePath(target.videoId);
   const localId = localLectureId(target.videoId);
+  const webUrl = webLectureUrl(target.videoId);
   const moved = await (path ? seekUdemyLecture(target.tabId, path, start) :
     localId ? seekLocalLecture(target.tabId, localId, start) :
+    webUrl ? seekWebLecture(target.tabId, webUrl, start) :
       seekLecture(target.tabId, target.videoId, start)).catch(() => false);
   if (!moved) {
     if (localId) await openLocalPlayerTab(localId, start);

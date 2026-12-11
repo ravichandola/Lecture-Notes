@@ -218,7 +218,7 @@ function Settings({ view, details, onOpenSelfCheck, comfort }: {
           onChange={event => setAutoFrames(event.currentTarget.checked)} /> Auto screenshots</label>}
       </div>
       <div className="setting-row setting-actions">
-        <button id="open-self-check" type="button" hidden={view.udemy || view.local} onClick={() => {
+        <button id="open-self-check" type="button" hidden={view.udemy || view.local || view.web} onClick={() => {
           if (details.current) details.current.open = false;
           onOpenSelfCheck();
         }}>
@@ -477,6 +477,7 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
     playbackError || (!sessionId ? 'Press play on any lecture and clean, timestamped notes write themselves. Have a recording instead? Bring it in and we’ll transcribe it.' :
       lecture && !ready && !lecture.ad ? (view.udemy ? 'Turn on Udemy CC and play the lecture to collect captions.' :
         view.local ? 'Upload a .vtt / .srt transcript or click Transcribe in the local video player tab.' :
+          view.web ? 'Turn on this video’s captions. NoteStream can only take notes when the page provides them.' :
           'Turn on YouTube CC if captions are available.') :
         ready && !view.aiReady ? 'Live captions ready — connect a free Gemini key or enable Chrome Built-in AI for study notes.' : '');
   return <section className={compact ? 'lecture is-compact' : !sessionId ? 'lecture is-idle' : 'lecture'} aria-label="Lecture playback">
@@ -518,7 +519,7 @@ function LectureHeader({ view, openGemini, onOpenSample, onOpenSelfCheck }: {
     <div id="load" className="caption-actions" hidden={(!lecture && !playbackError) || ready || lecture?.ad || view.local}>
       <button id="read" type="button" onClick={() => update(true)}>Retry captions</button>
     </div>
-    {!view.udemy && !view.local && (view.showSelfCheckHint || playbackError) && (
+    {!view.udemy && !view.local && !view.web && (view.showSelfCheckHint || playbackError) && (
       <div className="caption-actions">
         <button id="self-check-auto-link" type="button" className="self-check-link-btn" onClick={onOpenSelfCheck}>
           Check what’s wrong

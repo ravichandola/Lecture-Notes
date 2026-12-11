@@ -36,7 +36,7 @@ export function PlaylistIcon({name, size = 16}: {name: IconName; size?: number})
 
 function sourceLabel(videoId: string) {
   const source = lectureSource(videoId);
-  return source === 'local' ? 'Local file' : source === 'udemy' ? 'Udemy' : 'YouTube';
+  return source === 'local' ? 'Local file' : source === 'udemy' ? 'Udemy' : source === 'web' ? 'Website' : 'YouTube';
 }
 
 function watchedRatio(entry: PlaylistEntry, watched: WatchedMap) {

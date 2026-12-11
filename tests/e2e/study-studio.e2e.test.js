@@ -80,6 +80,15 @@ test('Study Studio settings, question shortcuts, keyboard tabs and responsive th
     await page.getByRole('button', { name: 'Study Studio settings', exact: true }).click();
     await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('button', { name: 'Study Studio settings', exact: true }).evaluate(el => el === document.activeElement), true);
+    // Scrolling the lecture header away brings up the compact row; it goes again at the top.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: size.width, height: 360 });
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.locator('[data-compact-context]').waitFor();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator('[data-compact-context]').waitFor({ state: 'detached' });
+    await page.setViewportSize(size);
+
     // The Themes gallery is the one place to change the theme.
     const themes = page.locator('#theme-studio');
     await page.getByRole('button', { name: 'Themes', exact: true }).click();

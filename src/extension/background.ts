@@ -17,11 +17,18 @@ function start(keepPending: boolean) {
 }
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.sidePanel.setPanelBehavior({openPanelOnActionClick: true}).catch(console.error);
+  // Chrome's own open-on-click grants no page access, so the click is handled below. Before Chrome 116 it cannot be.
+  chrome.sidePanel.setPanelBehavior({openPanelOnActionClick: !chrome.sidePanel.open}).catch(console.error);
   start(false);
 });
 
 chrome.runtime.onStartup.addListener(() => start(true));
+
+// The click is the learner's request to read this page: it grants `activeTab`, which sites without their own
+// adapter rely on. `open` must be called straight from the gesture.
+chrome.action?.onClicked.addListener(tab => {
+  chrome.sidePanel.open?.({windowId: tab.windowId}).catch(console.error);
+});
 
 const TRIGGERS: Record<string, ReminderTrigger> = {[REMINDER_ALARM]: 'daily', [STREAK_SAVER_ALARM]: 'streak', [SNOOZE_ALARM]: 'snooze'};
 
