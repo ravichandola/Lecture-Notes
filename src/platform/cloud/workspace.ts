@@ -3,6 +3,9 @@ declare const __NOTESTREAM_ACCOUNT_ORIGIN__: string;
 export const accountOrigin = typeof __NOTESTREAM_ACCOUNT_ORIGIN__ === 'string' ? __NOTESTREAM_ACCOUNT_ORIGIN__ : '';
 export type ProductFeature = 'capture' | 'screenshots' | 'studio' | 'ask' | 'practice' | 'flashcards' | 'exams' | 'player' | 'hindi-audio' | 'exports' | 'export-packages';
 
+// Mirrors the `free` column of the account catalog; tests/feature-catalog.test.js keeps them equal.
+const FREE_FEATURES: ProductFeature[] = ['capture', 'screenshots', 'studio', 'ask', 'practice', 'flashcards', 'player', 'exports'];
+
 type Workspace = { id: string; name: string; plan: string; kind: 'company' | 'personal'; features: ProductFeature[] };
 type Account = { email: string; workspaces: Workspace[] };
 type Tokens = { accessToken: string; refreshToken: string };
@@ -18,7 +21,12 @@ let repeatRefresh = false;
 
 export function getWorkspaceSnapshot() { return snapshot; }
 export function hasProductAccess(feature: ProductFeature) {
-  return (snapshot.status === 'local' && !snapshot.managed) || Boolean(snapshot.workspace?.features.includes(feature));
+  // Builds without an account service have nothing to sell, so everything stays on.
+  if (!accountOrigin) return true;
+  if (snapshot.workspace) return snapshot.workspace.features.includes(feature);
+  // Without a workspace (signed out, or still checking) unmanaged browsers keep the Free plan.
+  // That also keeps the open page mounted while a sign-in or workspace switch is being verified.
+  return snapshot.status !== 'unavailable' && snapshot.managed === false && FREE_FEATURES.includes(feature);
 }
 
 function publish(value: Snapshot) {

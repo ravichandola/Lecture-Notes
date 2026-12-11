@@ -36,6 +36,15 @@ test('extension feature keys match the account catalog', async () => {
   assert.deepEqual([...await extensionKeys()].sort(), [...await catalogKeys()].sort());
 });
 
+test('the signed-out feature set matches the Free plan', async () => {
+  const sql = await read('supabase/migrations/202612100001_notestream.sql');
+  const free = [...sql.matchAll(/^\s*\('([a-z-]+)',.*, true\)[,;]$/gm)].map(match => match[1]);
+  const source = await read('src/platform/cloud/workspace.ts');
+  const list = source.match(/const FREE_FEATURES[^=]*= \[([^\]]+)\]/)?.[1];
+  assert.ok(list, 'FREE_FEATURES not found');
+  assert.deepEqual([...list.matchAll(/'([a-z-]+)'/g)].map(match => match[1]).sort(), free.sort());
+});
+
 test('every gated entry point uses a catalog feature', async () => {
   const known = new Set(await catalogKeys());
   const used = new Set();
