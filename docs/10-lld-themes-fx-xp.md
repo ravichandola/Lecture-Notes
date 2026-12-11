@@ -207,7 +207,7 @@ lives in its own layer: see [13 Audio](13-lld-audio.md).
 ## 10.7 Themed dropdowns
 
 Every `<select>` in the extension (notes language, scope, sort, sound style…) uses the theme instead of the
-OS menu. [select.css](../extension/styles/select.css) is loaded last on the panel, Study Studio and player
+OS menu. [select.css](../shared/design-system/select.css) is loaded last on the panel, Study Studio and player
 pages. It switches selects to Chrome's **customizable select** (`appearance: base-select`, Chrome 135+):
 
 | Part | Styled as |

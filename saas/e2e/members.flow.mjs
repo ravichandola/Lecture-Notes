@@ -58,8 +58,8 @@ await step('per-member override affects only that member', async () => {
   await setOverride(op, 'Study Studio', 'false');
   await op.getByText('Workspace updated.').waitFor();
   const v = await state(staffExt.page); expect(!v.studio && v.player, 'staff ' + JSON.stringify(v));
-  await owner.reload(); await owner.locator('.chips').waitFor();
-  expect((await owner.locator('.chips').innerText()).includes('Study Studio'), 'owner lost Study Studio too');
+  await owner.reload(); await owner.locator('.access-grid').waitFor();
+  expect((await owner.locator('.access-grid').innerText()).includes('Study Studio'), 'owner lost Study Studio too');
   await setOverride(op, 'Study Studio', 'inherit');
   await sleep(1000);
   expect((await state(staffExt.page)).studio, 'not restored');
@@ -89,8 +89,8 @@ await step('personal Free workspace excludes paid features', async () => {
   const solo = await consoleUser('solo');
   await login(solo, mail('solo'));
   await solo.getByRole('button', { name: 'Create personal workspace' }).first().click();
-  await solo.locator('.chips').waitFor();
-  const chips = await solo.locator('.chips').innerText();
+  await solo.locator('.access-grid').waitFor();
+  const chips = await solo.locator('.access-grid').innerText();
   expect(chips.includes('Study Studio'), chips);
   for (const paid of ['Exam Planner', 'Hindi audio', 'Advanced export']) expect(!chips.includes(paid), 'Free includes ' + paid);
 });

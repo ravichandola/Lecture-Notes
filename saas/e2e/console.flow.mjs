@@ -11,7 +11,7 @@ await step('owner accepts the invitation', async () => {
   await login(owner, mail('owner'));
   await owner.getByRole('button', { name: 'Accept invitation' }).click();
   await owner.getByText('Invitation accepted.').waitFor();
-  const chips = await owner.locator('.chips').innerText();
+  const chips = await owner.locator('.access-grid').innerText();
   expect(chips.includes('Exam Planner') && !chips.includes('Exam Packs'), 'unexpected chips: ' + chips);
   await owner.screenshot({ path: shots + '/03-owner-account.png', fullPage: true });
 });
@@ -51,7 +51,6 @@ await step('extension signs in and shows the company workspace', async () => {
 async function openAccess() {
   await op.getByRole('button', { name: 'Workspaces', exact: true }).click();
   await op.getByLabel('Search workspaces').fill(company);
-  await op.locator('[data-form=search] button:not([type=button])').click();
   await op.getByRole('row', { name: new RegExp(company) }).getByRole('button').click();
   await op.getByRole('button', { name: /^(Feature )?access$/i }).first().click();
 }

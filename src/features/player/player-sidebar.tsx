@@ -5,6 +5,7 @@ import type {CaptionRow} from '../../domain/timeline.ts';
 import {chapterAt, timestamp} from '../../domain/transcript.ts';
 import {activeCueIndex, filterCaptionRows} from './player-helpers.ts';
 import {PlayerIcon} from './player-icons.tsx';
+import { SEARCH_MAX, cleanQuery, resultLabel } from '../../../shared/design-system/search.js';
 
 export type SidebarTab = 'transcript' | 'chapters' | 'playlist';
 
@@ -37,7 +38,7 @@ export function PlayerSidebar({
   const [followScroll, setFollowScroll] = useState(true);
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  const filtered = useMemo(() => filterCaptionRows(rows, query), [rows, query]);
+  const filtered = useMemo(() => filterCaptionRows(rows, cleanQuery(query)), [rows, query]);
   const activeIndex = useMemo(() => activeCueIndex(rows, currentTime), [rows, currentTime]);
   const activeRow = activeIndex >= 0 ? rows[activeIndex] : undefined;
   const activeChapter = chapters.length ? chapterAt(chapters, currentTime) : undefined;
@@ -105,11 +106,13 @@ export function PlayerSidebar({
               id="player-transcript-search"
               type="search"
               value={query}
+              maxLength={SEARCH_MAX}
               onChange={event => setQuery(event.currentTarget.value)}
               placeholder="Search transcript…"
               aria-label="Search transcript"
             />
           </div>
+          {cleanQuery(query) && <span className="player-search-count" role="status">{resultLabel(filtered.length, 'line', true)}</span>}
           {!followScroll && (
             <button
               id="player-sync-transcript"

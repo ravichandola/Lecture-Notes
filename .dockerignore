@@ -4,6 +4,8 @@
 !shared/design-system/
 !shared/design-system/foundation.css
 !shared/design-system/dialog.js
+!shared/design-system/search.js
+!shared/design-system/select.css
 !saas/
 !saas/server.mjs
 !saas/public/

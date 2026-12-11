@@ -185,16 +185,19 @@ export async function createCompany(page, name, seats) {
 export async function openWorkspace(page, name, tab) {
   await page.getByRole('button', { name: 'Workspaces', exact: true }).click();
   await page.getByLabel('Search workspaces').fill(name);
-  await page.locator('[data-form=search] button:not([type=button])').click();
   await page.getByRole('row', { name: new RegExp(name) }).getByRole('button').click();
   if (tab) await page.getByRole('button', { name: tab, exact: true }).click();
 }
 
 export const acceptDialog = page => page.locator('dialog.ns-dialog button[value=ok]').click();
-const overrideNames = { inherit: 'Inherit', false: 'Disable' };
+export async function openAccessGroup(page, label) {
+  const group = page.locator('details.catalog-group', { has: page.locator(`select[aria-label="${label} override"]`) });
+  await group.waitFor();
+  if (!await group.evaluate(el => el.open)) await group.locator('summary').click();
+}
 export async function setOverride(page, label, value) {
-  await page.getByRole('button', { name: `${label} override` }).click();
-  await page.getByRole('option', { name: overrideNames[value], exact: true }).click();
+  await openAccessGroup(page, label);
+  await page.getByLabel(`${label} override`).selectOption(value);
 }
 export async function openCatalogGroup(page, label) {
   await page.getByRole('button', { name: 'Product catalog' }).click();

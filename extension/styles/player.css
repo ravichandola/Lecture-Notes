@@ -2457,3 +2457,5 @@
 }
 /* Empty name: still the accent colour, just quieter, so it reads as the same button. */
 .player-playlists-section .pl-inline-form .pl-button:disabled { opacity: .45; box-shadow: none; }
+
+.player-search-count { flex:none; font-size:var(--text-xs); font-weight:650; color:var(--muted); white-space:nowrap; }

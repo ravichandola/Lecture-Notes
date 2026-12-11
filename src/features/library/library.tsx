@@ -8,6 +8,7 @@ import { filterExportEntries } from '../exports/notes-export.ts';
 import { timestamp, videoLink } from '../../domain/transcript.ts';
 import { localLectureId } from '../../domain/lecture-source.ts';
 import { openLocalPlayerTab } from '../../platform/local/player.ts';
+import { SEARCH_MAX, cleanQuery, resultLabel } from '../../../shared/design-system/search.js';
 import { buildLibraryZipBlob } from '../exports/export-packages.ts';
 import { TimeLink } from '../notes/note-content.tsx';
 import { buildLectureNotes, filterAndSortLectures, formatBytes, totalTerms, totalTopics } from './library-data.ts';
@@ -192,7 +193,7 @@ export function LibraryManager({ onOpenLecture }: { onOpenLecture: (lecture: Lec
     return () => window.removeEventListener('focus', onFocus);
   }, [refresh]);
 
-  const filtered = useMemo(() => filterAndSortLectures(lectures, query, sortBy), [lectures, query, sortBy]);
+  const filtered = useMemo(() => filterAndSortLectures(lectures, cleanQuery(query), sortBy), [lectures, query, sortBy]);
 
   const stats = useMemo(() => {
     let bytes = 0;
@@ -363,6 +364,7 @@ export function LibraryManager({ onOpenLecture }: { onOpenLecture: (lecture: Lec
               id="library-search"
               type="search"
               value={query}
+              maxLength={SEARCH_MAX}
               onChange={event => setQuery(event.currentTarget.value)}
               placeholder="Search lecture titles, notes, and terms…"
             />
@@ -455,11 +457,11 @@ export function LibraryManager({ onOpenLecture }: { onOpenLecture: (lecture: Lec
         </div> : !filtered.length ? <div className="empty">
           <span className="empty-mark" aria-hidden="true"><i /><i /></span>
           <h3>No matching lectures or terms</h3>
-          <p>No saved notes matched “{query.trim()}”.</p>
+          <p>No saved notes matched “{cleanQuery(query)}”.</p>
           <button type="button" onClick={() => setQuery('')}>Show all lectures</button>
         </div> : <section className="library-list" aria-label="Saved lectures">
           <p className="library-count" role="status">
-            Showing {filtered.length} of {lectures.length} {lectures.length === 1 ? 'lecture' : 'lectures'}
+            {cleanQuery(query) ? resultLabel(filtered.length, 'lecture', true) : `Showing ${filtered.length} of ${resultLabel(lectures.length, 'lecture')}`}
           </p>
           {filtered.map(item => <LectureCard
             key={item.lecture.videoId}

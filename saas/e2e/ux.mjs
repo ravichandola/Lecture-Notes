@@ -67,7 +67,8 @@ try {
         "/api/catalog": catalog,
         "/api/admin/directory": {
           counts: { companies: 3, personal: 128, pro: 42, suspended: 2 },
-          workspaces: body.search ? [] : rows,
+          total: body.search || body.kind === "personal" ? 0 : rows.length,
+          workspaces: body.search || body.kind === "personal" ? [] : rows,
           audit: [
             { action: "catalog.changed", details: { feature: "feature1", available: false }, occurred_at: new Date().toISOString(), actor: "admin@example.test" },
             { action: "catalog.changed", details: { feature: "feature3", free: true }, occurred_at: "2026-11-01T10:00:00Z", actor: "admin@example.test" },
@@ -91,7 +92,7 @@ try {
         ? "icons/notestream-128.png"
         : path === "/"
           ? "saas/public/index.html"
-          : path === "/foundation.css" || path === "/dialog.js"
+          : ["/foundation.css", "/select.css", "/dialog.js", "/search.js"].includes(path)
             ? `shared/design-system${path}`
             : `saas/public${path}`;
     try {
@@ -118,17 +119,22 @@ try {
     fullPage: true,
   });
   await page.getByLabel("Search workspaces").fill("missing");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  // No Enter and no button: typing alone searches.
+  await page.getByText("No workspaces found", { exact: true }).waitFor();
   await page.getByRole("heading", { name: "No matching workspaces" }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("name")), "search");
   await page.getByRole("button", { name: "Clear filters" }).first().click();
   await page.getByText("Acme Learning", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Personal", exact: true }).click();
+  await page.getByRole("heading", { name: "No matching workspaces" }).waitFor();
+  await page.getByRole("button", { name: "Company", exact: true }).click();
+  await page.getByText("Acme Learning", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "All types", exact: true }).click();
+  await page.getByText("Acme Learning", { exact: true }).waitFor();
   failSearch = true;
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByLabel("Search workspaces").press("Enter");
   await page.locator("#notice.error").waitFor();
-  assert.equal(
-    await page.getByRole("button", { name: "Search", exact: true }).isEnabled(),
-    true,
-  );
+  assert.equal(await page.getByLabel("Search workspaces").isEnabled(), true);
   await page
     .getByRole("button", { name: "+ New company", exact: true })
     .click();
@@ -145,21 +151,15 @@ try {
       .evaluate((el) => el.classList.contains("ns-button--danger")),
     true,
   );
-  await page.getByRole("button", { name: "Study Studio override" }).click();
-  await page.getByRole("listbox").waitFor();
-  await page.screenshot({
-    path: `${shots}/feature-picker.png`,
-    fullPage: true,
-  });
-  await page.keyboard.press("ArrowDown");
-  assert.equal(
-    await page.evaluate(() => document.activeElement.getAttribute("role")),
-    "option",
-  );
+  await page.locator(".catalog-group > summary").filter({ hasText: "Learning tools" }).click();
+  await page.waitForTimeout(700); // let the entry animation finish
+  await page.screenshot({ path: `${shots}/desktop-workspace.png`, fullPage: true });
+  const override = page.getByRole("combobox", { name: "Study Studio override" });
+  assert.equal(await override.evaluate((el) => getComputedStyle(el).appearance), "base-select");
+  await override.click();
+  await page.screenshot({ path: `${shots}/feature-picker.png`, fullPage: true });
   await page.keyboard.press("Escape");
-  assert.equal(await page.getByRole("listbox").count(), 0);
-  await page.getByRole("button", { name: "Study Studio override" }).click();
-  await page.getByRole("option", { name: "Disable", exact: true }).click();
+  await override.selectOption("false");
   await page.getByText("Workspace updated.", { exact: true }).waitFor();
   assert.equal(
     await page.evaluate(() =>

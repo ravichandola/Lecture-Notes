@@ -56,7 +56,7 @@ LectureNotes/
 ├── extension/
 │   ├── background.js        # (built) service worker: side panel on toolbar click, review badge, daily reminder
 │   ├── theme-init.js        # (built) runs before paint to avoid theme flash
-│   └── styles/              # panel.css, study.css, player.css, theme-fx.css, select.css (themed dropdowns), tailwind.css (built)
+│   └── styles/              # panel.css, study.css, player.css, theme-fx.css, tailwind.css (built)
 ├── build/                   # (built, committed) page bundles, shared chunks, whisper worker, ORT wasm
 ├── src/
 │   ├── domain/              # Pure logic + types. No chrome.*, no DOM. Easy to unit-test.

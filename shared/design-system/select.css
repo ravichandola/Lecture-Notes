@@ -1,5 +1,5 @@
 /*
- * Themed dropdowns for every <select> in the extension.
+ * Themed dropdowns for every <select> in the extension and the admin console.
  *
  * Uses Chrome's customizable select (`appearance: base-select`, Chrome 135+): the element stays a real
  * <select>, so keyboard, screen readers, forms and tests behave exactly as before, but the closed button and

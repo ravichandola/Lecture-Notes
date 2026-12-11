@@ -1,8 +1,9 @@
 import { confirmDialog } from '/dialog.js';
+import { SEARCH_MAX, createSearch, resultLabel } from '/search.js';
 
 const root = document.querySelector('#app');
 const notice = document.querySelector('#notice');
-const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', workspaceMenu: false, kindMenu: false, featureMenu: '', openGroups: new Set(), activityFilter: 'All' };
+const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', openGroups: new Set(), activityFilter: 'All' };
 let authEmail = '';
 let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 const subscribeEntry = location.hash === '#subscribe';
@@ -100,25 +101,56 @@ function accountView() {
     ${state.account.operatorMfaNeeded ? `<section class="callout ns-surface"><div><strong>Platform access</strong><p>Verify with your authenticator to open the operator console.</p></div>${action('Verify MFA', 'mfa', 'primary')}</section>` : ''}
     ${invite ? `<section class="callout ns-surface"><div><strong>Workspace invitation</strong><p>Accept with the email address specified in your invitation.</p></div>${action('Accept invitation', 'accept', 'primary')}</section>` : ''}
     ${active ? `<section class="card ns-surface"><div class="card-head"><div><h2>Active workspace</h2><p>Product access follows this workspace.</p></div>${pill(titleCase(active.plan), 'mint')}</div>
-    ${field('Workspace', `<div class="ns-picker"><button type="button" class="ns-input ns-picker__trigger" aria-haspopup="listbox" aria-expanded="${state.workspaceMenu}" data-action="toggle-workspace">${escapeHtml(active.name)}<span aria-hidden="true">⌄</span></button>${state.workspaceMenu ? `<div class="ns-picker__menu" role="listbox" aria-label="Choose workspace">${state.account.workspaces.map(item => `<button type="button" role="option" aria-selected="${item.id === active.id}" class="${item.id === active.id ? 'selected' : ''}" data-action="workspace-switch:${item.id}">${item.id === active.id ? '<span aria-hidden="true">✓</span>' : '<span aria-hidden="true"></span>'}${escapeHtml(item.name)}</button>`).join('')}</div>` : ''}</div>`)}
+    ${field('Workspace', `<select class="ns-input" data-change="switch">${state.account.workspaces.map(item => `<option value="${item.id}" ${item.id === active.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}</select>`)}
     ${active.kind === 'company' && ['owner', 'admin'].includes(active.role) && active.status === 'active' ? action('Manage members', `workspace:${active.id}`, 'secondary') : ''}
-    <h3>Available features</h3><div class="chips">${access.length ? access.map(item => pill(item.label)).join('') : '<p class="muted">There are no active product entitlements in this workspace.</p>'}</div></section>`
+    <h3 class="section-label">Available features</h3>${access.length ? `<div class="access-grid ns-stagger">${[...new Set(access.map(item => item.module))].map(module => `<div class="access-card ns-lift"><h4>${escapeHtml(module)}</h4><ul>${access.filter(item => item.module === module).map(item => `<li>${escapeHtml(item.label)}</li>`).join('')}</ul></div>`).join('')}</div>` : '<p class="muted">There are no active product entitlements in this workspace.</p>'}</section>`
     : `<section class="card ns-surface empty"><h2>Get started with NoteStream</h2><p>Create a personal workspace or accept your company invitation.</p>${action('Create personal workspace', 'personal', 'primary')}</section>`}
     ${active && !personal ? `<section class="card ns-surface"><h2>Personal access</h2><p>Use NoteStream independently of your company workspace.</p>${action('Create personal workspace', 'personal', 'secondary')}</section>` : ''}
     ${personal ? `<section class="card ns-surface"><div class="card-head"><div><h2>Personal subscription</h2><p>${personal.plan === 'pro' ? `${personal.cancelAtPeriodEnd ? 'Access ends' : 'Current period ends'} ${dateLabel(personal.periodEnd)}.` : 'Pro includes Exam Planner, Hindi audio and advanced export packages.'}</p></div>${pill(titleCase(personal.plan), 'mint')}</div>
     ${state.config.billingEnabled ? `<div class="button-row">${personal.plan === 'free' ? `${action('Choose monthly Pro', `checkout:monthly:${personal.id}`, 'primary')}${action('Choose annual Pro', `checkout:yearly:${personal.id}`, 'secondary')}` : ''}${personal.hasBilling && !personal.cancelAtPeriodEnd ? action('Cancel subscription', `cancel:${personal.id}`, 'quiet danger') : ''}</div>${state.checkoutUrl ? `<p><a href="${escapeHtml(state.checkoutUrl)}" target="_blank" rel="noopener">Complete your payment on Razorpay ↗</a> This page updates when the payment is confirmed.</p>` : ''}` : '<p class="muted">Online billing is unavailable.</p>'}</section>` : ''}`;
 }
 
+const avatar = name => `<span class="ns-avatar" aria-hidden="true">${escapeHtml(String(name || '?').slice(0, 1).toUpperCase())}</span>`;
+const metricCards = (metrics, tone = '') => `<div class="metrics ns-stagger ${tone}">${metrics.map(([label, value]) => `<div class="metric ns-surface ns-lift"><span>${escapeHtml(label)}</span><strong>${escapeHtml(typeof value === 'number' ? new Intl.NumberFormat().format(value) : value)}</strong></div>`).join('')}</div>`;
+
+// Features grouped by product, as collapsible sections. The catalog and workspace access share it.
+function moduleGroups(scope, summary, body) {
+  const groups = new Map();
+  for (const feature of state.catalog) {
+    const module = feature.module || 'Other features';
+    if (!groups.has(module)) groups.set(module, []);
+    groups.get(module).push(feature);
+  }
+  return [...groups].map(([module, features]) => {
+    const key = `${scope}:${module}`;
+    return `<details class="ns-surface ns-accordion catalog-group" data-group="${escapeHtml(key)}" ${state.openGroups.has(key) ? 'open' : ''}><summary><h3>${escapeHtml(module)}</h3>${summary(features)}</summary>${body(features)}</details>`;
+  }).join('');
+}
+
+// Says at once whether the search matched anything, and how much.
+function resultCount() {
+  const { total = state.directory.workspaces.length } = state.directory;
+  return resultLabel(total, 'workspace', state.search || state.kind);
+}
+
 function directoryView() {
-  const { counts, workspaces } = state.directory;
+  const { counts } = state.directory;
   const metrics = [['Company workspaces', counts.companies], ['Personal workspaces', counts.personal], ['Active Pro subscriptions', counts.pro], ['Suspended workspaces', counts.suspended]];
   return `${heading('Workspaces', 'Manage company contracts, personal accounts and product access.', action('+ New company', 'create', 'primary'))}
-  <div class="metrics">${metrics.map(([label, value]) => `<div class="metric ns-surface"><span>${label}</span><strong>${new Intl.NumberFormat().format(value)}</strong></div>`).join('')}</div>
+  ${metricCards(metrics, 'directory-metrics')}
   <section class="card ns-surface directory"><div class="card-head"><div><h2>Workspace directory</h2><p>Search by workspace, owner email or contract reference.</p></div></div>
-  <form class="filters" data-form="search"><input class="ns-input" aria-label="Search workspaces" name="search" placeholder="Search workspaces" maxlength="120" value="${escapeHtml(state.search)}"><div class="ns-picker filter-picker"><input type="hidden" name="kind" value="${escapeHtml(state.kind)}"><button type="button" class="ns-input ns-picker__trigger" aria-haspopup="listbox" aria-expanded="${state.kindMenu}" data-action="toggle-kind">${state.kind === 'company' ? 'Company' : state.kind === 'personal' ? 'Personal' : 'All types'}<span aria-hidden="true">⌄</span></button>${state.kindMenu ? `<div class="ns-picker__menu" role="listbox" aria-label="Workspace type"><button type="button" role="option" aria-selected="${!state.kind}" class="${!state.kind ? 'selected' : ''}" data-action="kind-switch:">All types</button><button type="button" role="option" aria-selected="${state.kind === 'company'}" class="${state.kind === 'company' ? 'selected' : ''}" data-action="kind-switch:company">Company</button><button type="button" role="option" aria-selected="${state.kind === 'personal'}" class="${state.kind === 'personal' ? 'selected' : ''}" data-action="kind-switch:personal">Personal</button></div>` : ''}</div><button class="ns-button ns-button--secondary">Search</button>${state.search || state.kind ? action('Clear filters', 'clear-search', 'quiet') : ''}</form>
-  <div class="table-scroll"><table><caption class="sr-only">Workspace directory</caption><thead><tr><th>Workspace</th><th>Plan</th><th>Seats</th><th>Created</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>
-  ${workspaces.slice(0, 25).map(item => `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.owner_email || titleCase(item.kind))}</small></td><td>${pill(titleCase(item.plan), ['pro', 'company'].includes(item.plan) ? 'mint' : item.plan === 'suspended' ? 'rose' : '')}</td><td>${item.members}${item.seats ? ` / ${item.seats}` : ''}</td><td>${dateLabel(item.created_at)}</td><td>${action('Open', `workspace:${item.id}`, 'quiet')}</td></tr>`).join('') || `<tr><td colspan="5" class="empty"><h3>${state.search || state.kind ? 'No matching workspaces' : 'No workspaces yet'}</h3><p>${state.search || state.kind ? 'Try a different name, owner email or contract reference.' : 'Create your first company workspace to get started.'}</p>${state.search || state.kind ? action('Clear filters', 'clear-search', 'secondary') : action('Create a company', 'create', 'primary')}</td></tr>`}</tbody></table></div>
-  <div class="directory-footer"><small>${workspaces.length ? `Showing ${state.offset + 1}–${state.offset + Math.min(workspaces.length, 25)}` : '0 results'}</small>${state.offset || workspaces.length > 25 ? `<div class="pagination">${state.offset ? action('Previous', 'previous', 'secondary') : ''}${workspaces.length > 25 ? action('Next', 'next', 'secondary') : ''}</div>` : ''}</div></section>`;
+  <div class="ns-segmented kind-filter" role="group" aria-label="Workspace type">${[['', 'All types'], ['company', 'Company'], ['personal', 'Personal']].map(([kind, label]) => `<button type="button" aria-pressed="${state.kind === kind}" data-action="kind-switch:${kind}">${label}</button>`).join('')}</div>
+  <form class="filters" data-form="search"><input class="ns-input" aria-label="Search workspaces" name="search" placeholder="Search workspaces" autocomplete="off" maxlength="${SEARCH_MAX}" value="${escapeHtml(state.search)}"></form>
+  <p class="result-count" role="status">${resultCount()}</p>
+  <div id="directory-results">${directoryResults()}</div></section>`;
+}
+
+// Redrawn on its own while typing, so the search box keeps focus and the cursor stays put.
+function directoryResults() {
+  const { workspaces, total = workspaces.length } = state.directory;
+  return `<div class="table-scroll"><table><caption class="sr-only">Workspace directory</caption><thead><tr><th>Workspace</th><th>Plan</th><th>Seats</th><th>Created</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>
+  ${workspaces.slice(0, 25).map(item => `<tr><td><div class="ns-identity">${avatar(item.name)}<div><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.owner_email || titleCase(item.kind))}</small></div></div></td><td>${pill(titleCase(item.plan), ['pro', 'company'].includes(item.plan) ? 'mint' : item.plan === 'suspended' ? 'rose' : '')}</td><td>${item.members}${item.seats ? ` / ${item.seats}` : ''}</td><td>${dateLabel(item.created_at)}</td><td>${action('Open', `workspace:${item.id}`, 'quiet')}</td></tr>`).join('') || `<tr><td colspan="5" class="empty"><h3>${state.search || state.kind ? 'No matching workspaces' : 'No workspaces yet'}</h3><p>${state.search || state.kind ? 'Try a different name, owner email or contract reference.' : 'Create your first company workspace to get started.'}</p>${state.search || state.kind ? action('Clear filters', 'clear-search', 'secondary') : action('Create a company', 'create', 'primary')}</td></tr>`}</tbody></table></div>
+  <div class="directory-footer"><small>${workspaces.length ? `Showing ${state.offset + 1}–${state.offset + Math.min(workspaces.length, 25)} of ${total}` : '0 results'}</small>${state.search || state.kind ? action('Clear filters', 'clear-search', 'quiet') : ''}${state.offset || workspaces.length > 25 ? `<div class="pagination">${state.offset ? action('Previous', 'previous', 'secondary') : ''}${workspaces.length > 25 ? action('Next', 'next', 'secondary') : ''}</div>` : ''}</div>`;
 }
 
 function contractInputs(contract = { grants: [] }) {
@@ -138,13 +170,17 @@ function createView() {
 }
 
 function featureRows(features, overrides, target = '') {
-  return `<div class="feature-list">${state.catalog.map(feature => {
+  const rows = items => `<div class="feature-list">${items.map(feature => {
     const value = typeof overrides[feature.key] === 'boolean' ? String(overrides[feature.key]) : 'inherit';
     const active = features.includes(feature.key);
     const needs = !active && feature.requires && !features.includes(feature.requires) && state.catalog.find(item => item.key === feature.requires);
-    return `<div class="feature-row"><div><strong>${escapeHtml(feature.label)}</strong><small>${escapeHtml(needs ? `Needs ${needs.label}` : feature.module)}</small></div>${pill(active ? 'Available' : 'Off', active ? 'mint' : '')}
-      <div class="ns-picker feature-picker"><button type="button" class="ns-input ns-picker__trigger" aria-haspopup="listbox" aria-expanded="${state.featureMenu === `${target}:${feature.key}`}" data-action="toggle-feature:${target}:${feature.key}">${value === 'inherit' ? 'Inherit' : value === 'true' ? (target ? 'Use workspace access' : 'Enable') : 'Disable'}<span aria-hidden="true">⌄</span></button>${state.featureMenu === `${target}:${feature.key}` ? `<div class="ns-picker__menu" role="listbox" aria-label="${escapeHtml(feature.label)} override"><button type="button" role="option" class="${value === 'inherit' ? 'selected' : ''}" data-action="feature-choice:${target}:${feature.key}:inherit">Inherit</button><button type="button" role="option" class="${value === 'true' ? 'selected' : ''}" data-action="feature-choice:${target}:${feature.key}:true">${target ? 'Use workspace access' : 'Enable'}</button><button type="button" role="option" class="${value === 'false' ? 'selected' : ''}" data-action="feature-choice:${target}:${feature.key}:false">Disable</button></div>` : ''}</div></div>`;
+    return `<div class="feature-row"><div><strong>${escapeHtml(feature.label)}</strong>${needs ? `<small>${escapeHtml(`Needs ${needs.label}`)}</small>` : ''}</div>${pill(active ? 'Available' : 'Off', active ? 'mint' : '')}
+      <select class="ns-input" aria-label="${escapeHtml(feature.label)} override" data-change="feature" data-feature="${escapeHtml(feature.key)}" data-target="${escapeHtml(target)}">${[['inherit', 'Inherit'], ['true', target ? 'Use workspace access' : 'Enable'], ['false', 'Disable']].map(([option, label]) => `<option value="${option}" ${value === option ? 'selected' : ''}>${label}</option>`).join('')}</select></div>`;
   }).join('')}</div>`;
+  return `<div class="catalog-groups">${moduleGroups(`access:${target}`, items => {
+    const on = items.filter(feature => features.includes(feature.key)).length;
+    return pill(`${on} of ${items.length} available`, on ? 'mint' : '');
+  }, rows)}</div>`;
 }
 
 function teamSection(detail) {
@@ -152,8 +188,8 @@ function teamSection(detail) {
   const workspaceRole = state.active?.id === detail.id ? state.active.role : state.account.workspaces.find(item => item.id === detail.id)?.role;
   return `<section class="card ns-surface"><div class="card-head"><div><h2>Members and invitations</h2><p>${detail.members.length} assigned · ${detail.invites.length} invitations${detail.contract ? ` · ${detail.contract.seats} contracted seats` : ''}</p></div></div>
     ${detail.kind === 'company' && detail.status === 'active' ? `<form class="filters" data-form="invite"><input class="ns-input" name="email" type="email" required aria-label="Invite email address" placeholder="name@company.com" maxlength="254"><select class="ns-input" name="role" aria-label="Invite role"><option value="member">Member</option><option value="admin">Admin</option>${state.account.operator && !detail.members.some(member => member.role === 'owner') ? '<option value="owner">Owner</option>' : ''}</select><button class="ns-button primary">Create invitation</button></form>` : ''}
-    <div class="feature-list">${detail.members.map(member => `<div class="feature-row"><strong>${escapeHtml(member.email)}</strong>${pill(titleCase(member.role))}${member.role !== 'owner' && (member.role === 'member' || state.account.operator || workspaceRole === 'owner') ? action('Remove', `remove:${member.id}`, 'quiet danger') : ''}</div>`).join('')}
-    ${detail.invites.map(item => `<div class="feature-row"><div><strong>${escapeHtml(item.email)}</strong><small>Expires ${dateLabel(item.expires_at)}</small></div>${pill(`Invited · ${item.role}`)}${item.role !== 'owner' || state.account.operator ? action('Revoke', `revoke:${item.id}`, 'quiet danger') : ''}</div>`).join('') || (detail.members.length ? '' : '<p class="muted">No members or pending invites.</p>')}</div></section>
+    <div class="feature-list">${detail.members.map(member => `<div class="feature-row"><div class="ns-identity">${avatar(member.email)}<strong>${escapeHtml(member.email)}</strong></div>${pill(titleCase(member.role))}${member.role !== 'owner' && (member.role === 'member' || state.account.operator || workspaceRole === 'owner') ? action('Remove', `remove:${member.id}`, 'quiet danger') : ''}</div>`).join('')}
+    ${detail.invites.map(item => `<div class="feature-row"><div class="ns-identity">${avatar(item.email)}<div><strong>${escapeHtml(item.email)}</strong><small>Expires ${dateLabel(item.expires_at)}</small></div></div>${pill(`Invited · ${item.role}`)}${item.role !== 'owner' || state.account.operator ? action('Revoke', `revoke:${item.id}`, 'quiet danger') : ''}</div>`).join('') || (detail.members.length ? '' : '<p class="muted">No members or pending invites.</p>')}</div></section>
     ${state.account.operator && detail.members.length ? `<section class="card ns-surface"><h2>Member feature access</h2><p>Member settings apply within the workspace’s available features.</p>
     ${field('Member', `<select class="ns-input" data-change="member">${detail.members.map(item => `<option value="${item.id}" ${person?.id === item.id ? 'selected' : ''}>${escapeHtml(item.email)}</option>`).join('')}</select>`)}${person ? featureRows(person.features, person.overrides, person.id) : ''}</section>` : ''}`;
 }
@@ -221,7 +257,8 @@ function detailView() {
   const tabs = operator ? [['access', 'Feature access'], ['team', 'Members'], ['contract', detail.kind === 'company' ? 'Contract' : 'Subscription'], ['audit', 'Activity']] : [['team', 'Members']];
   const current = tabs.some(([key]) => key === state.detailTab) ? state.detailTab : tabs[0][0];
   return `${heading(escapeHtml(detail.name), `${titleCase(detail.kind)} workspace · ${titleCase(detail.plan)}`, action(operator ? 'Back to workspaces' : 'Back to account', operator ? 'directory' : 'account', 'secondary'))}
-    <nav class="tabs" aria-label="Workspace sections">${tabs.map(([key, label]) => `<button type="button" class="${current === key ? 'selected' : ''}" ${current === key ? 'aria-current="page"' : ''} data-action="tab:${key}">${label}</button>`).join('')}</nav>
+    ${metricCards([['Plan', titleCase(detail.plan)], ['Status', titleCase(detail.status)], [detail.contract ? 'Members / seats' : 'Members', detail.contract ? `${detail.members.length} / ${detail.contract.seats}` : detail.members.length], ['Features available', `${detail.features.length} of ${state.catalog.length}`]])}
+    <nav class="ns-segmented section-tabs" aria-label="Workspace sections">${tabs.map(([key, label]) => `<button type="button" aria-pressed="${current === key}" data-action="tab:${key}">${label}</button>`).join('')}</nav>
     ${current === 'access' ? `<section class="card ns-surface"><div class="card-head"><div><h2>Workspace features</h2><p>Overrides apply to the active plan. Global availability still applies.</p></div>${action(detail.status === 'suspended' ? 'Reactivate workspace' : 'Suspend workspace', `status:${detail.status}`, detail.status === 'suspended' ? 'secondary' : 'secondary danger')}</div>${detail.kind === 'company' ? `<div class="workspace-id"><div><small>Workspace ID</small><code>${detail.id}</code></div>${action('Copy ID', 'copy-workspace-id', 'quiet')}</div>` : ''}${featureRows(detail.features, detail.overrides)}</section>` : ''}
     ${current === 'team' ? teamSection(detail) : ''}
     ${current === 'contract' ? `<section class="card ns-surface">${detail.contract ? `<h2>Commercial agreement</h2><form data-form="contract">${contractInputs(detail.contract)}<button class="ns-button primary">Save agreement</button></form>` : `<h2>Subscription</h2><p>${detail.subscription ? `${escapeHtml(titleCase(detail.subscription.status))} · Current period ends ${dateLabel(detail.subscription.periodEnd)}` : 'No paid subscription.'}</p>`}</section>` : ''}
@@ -229,12 +266,6 @@ function detailView() {
 }
 
 function catalogView() {
-  const groups = new Map();
-  for (const feature of state.catalog) {
-    const module = feature.module || 'Other features';
-    if (!groups.has(module)) groups.set(module, []);
-    groups.get(module).push(feature);
-  }
   // A feature that needs another one is off whenever that one is off.
   const parent = feature => state.catalog.find(item => item.key === feature.requires);
   const live = feature => feature.available && (!parent(feature) || live(parent(feature)));
@@ -252,7 +283,10 @@ function catalogView() {
   };
   return `${heading('Product catalog', 'Manage feature availability and Free plan access across NoteStream.')}
     <div class="catalog-summary ns-surface"><div><strong>${enabled} of ${state.catalog.length} features enabled</strong><p>Changes save immediately and apply across all workspaces.</p></div>${pill(`${state.catalog.length - enabled} disabled`, state.catalog.length === enabled ? '' : 'rose')}</div>
-    <div class="catalog-groups">${[...groups].map(([module, features]) => `<details class="ns-surface catalog-group" data-group="${escapeHtml(module)}" ${state.openGroups.has(module) ? 'open' : ''}><summary><h2>${escapeHtml(module)}</h2><span class="ns-badge">${features.length} ${features.length === 1 ? 'feature' : 'features'}</span>${features.some(feature => !live(feature)) ? pill(`${features.filter(feature => !live(feature)).length} disabled`, 'rose') : ''}</summary><div class="catalog-grid">${features.map(card).join('')}</div></details>`).join('') || '<section class="card ns-surface empty"><h2>No features available</h2><p>The product catalog is currently empty.</p></section>'}</div>`;
+    <div class="catalog-groups">${moduleGroups('catalog', features => {
+      const off = features.filter(feature => !live(feature)).length;
+      return `<span class="ns-badge">${features.length} ${features.length === 1 ? 'feature' : 'features'}</span>${off ? pill(`${off} disabled`, 'rose') : ''}`;
+    }, features => `<div class="catalog-grid">${features.map(card).join('')}</div>`) || '<section class="card ns-surface empty"><h2>No features available</h2><p>The product catalog is currently empty.</p></section>'}</div>`;
 }
 
 function mfaView() {
@@ -263,28 +297,18 @@ function mfaView() {
     ${field('Authenticator code', textInput('code', '', 'required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"'))}<button class="ns-button primary">Verify authenticator</button></form></section>`;
 }
 
+let shownScreen = '';
 function render() {
   if (!state.account) { root.innerHTML = authScreen(); return; }
   const views = { account: accountView, directory: directoryView, detail: detailView, create: createView, catalog: catalogView, mfa: mfaView,
     activity: activityView };
-  root.innerHTML = `<a class="skip-link" href="#main-content">Skip to content</a><div class="shell">${sidebar()}<main class="workspace" id="main-content">${views[state.view]()}${state.inviteUrl ? `<section class="callout ns-surface invite-url"><div><strong>Invitation ready</strong><p>Share this link securely with the invited person.</p><input class="ns-input" readonly aria-label="Invitation link" value="${escapeHtml(state.inviteUrl)}"></div>${action('Copy link', 'copy-invite', 'primary')}${action('Dismiss', 'dismiss-invite', 'quiet')}</section>` : ''}</main></div>`;
+  const screen = `${state.view}:${state.detailTab}:${state.detail?.id || ''}`;
+  const entering = screen !== shownScreen;
+  shownScreen = screen;
+  root.innerHTML = `<a class="skip-link" href="#main-content">Skip to content</a><div class="shell">${sidebar()}<main class="workspace${entering ? ' ns-enter' : ''}" id="main-content">${views[state.view]()}${state.inviteUrl ? `<section class="callout ns-surface invite-url"><div><strong>Invitation ready</strong><p>Share this link securely with the invited person.</p><input class="ns-input" readonly aria-label="Invitation link" value="${escapeHtml(state.inviteUrl)}"></div>${action('Copy link', 'copy-invite', 'primary')}${action('Dismiss', 'dismiss-invite', 'quiet')}</section>` : ''}</main></div>`;
   const nav = root.querySelector('.side-nav');
   const selected = nav?.querySelector('.selected');
   if (selected && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, selected.offsetLeft - 12);
-  root.querySelectorAll('.ns-picker').forEach((picker, index) => {
-    const trigger = picker.querySelector('.ns-picker__trigger');
-    const menu = picker.querySelector('.ns-picker__menu');
-    const feature = picker.closest('.feature-row')?.querySelector('strong')?.textContent;
-    if (feature) trigger.setAttribute('aria-label', `${feature} override`);
-    if (!menu) return;
-    menu.id = `picker-menu-${index}`;
-    trigger.setAttribute('aria-controls', menu.id);
-    menu.querySelectorAll('[role=option]').forEach(option => {
-      option.setAttribute('aria-selected', String(option.classList.contains('selected')));
-      option.tabIndex = -1;
-    });
-    if (menu.getBoundingClientRect().bottom > innerHeight - 16 && trigger.getBoundingClientRect().top > menu.offsetHeight + 16) menu.classList.add('open-above');
-  });
 }
 
 function contractValues(data) {
@@ -314,17 +338,10 @@ async function handleAction(input) {
     case 'next': state.offset += 25; await directory(); break;
     case 'create': state.view = 'create'; break;
     case 'workspace': state.detailTab = state.account.operator ? 'access' : 'team'; await workspace(arg); break;
-    case 'toggle-workspace': state.workspaceMenu = !state.workspaceMenu; break;
-    case 'toggle-kind': state.kindMenu = !state.kindMenu; break;
-    case 'kind-switch': state.kind = arg || ''; state.kindMenu = false; break;
-    case 'toggle-feature': state.featureMenu = state.featureMenu === `${arg}:${extra}` ? '' : `${arg}:${extra}`; break;
-    case 'feature-choice': {
-      const [target, feature, enabled] = input.split(':').slice(1);
-      state.featureMenu = '';
-      await updateWorkspace(target ? 'member-feature' : 'workspace-feature', { user: target || undefined, feature, enabled: enabled === 'inherit' ? null : enabled === 'true' });
-      break;
-    }
-    case 'workspace-switch': state.workspaceMenu = false; sessionStorage.setItem('ns-workspace', arg); await loadAccount(); break;
+    case 'kind-switch':
+      // Filter at once, and keep whatever is already typed in the search box.
+      state.search = root.querySelector('[data-form=search] [name=search]').value;
+      state.kind = arg; state.offset = 0; await directory(); break;
     case 'tab': state.detailTab = arg; break;
     case 'personal': {
       const { id: workspaceId } = await api('account/personal');
@@ -371,7 +388,6 @@ async function handleForm(form) {
       if (state.account.operator && !invite && !subscribeEntry) await directory();
       break;
     case 'mfa': await api('auth/mfa/verify', { id: state.mfa.id, code: data.get('code') }); await loadAccount(); await directory(); break;
-    case 'search': state.search = data.get('search'); state.kind = data.get('kind'); state.offset = 0; await directory(); break;
     case 'company': {
       const result = await api('admin/company', { name: data.get('name'), email: data.get('email'), contract: contractValues(data) });
       await workspace(result.id); state.detailTab = 'team'; state.inviteUrl = result.inviteUrl; showNotice('Company workspace created.'); break;
@@ -397,7 +413,7 @@ async function handleChange(target) {
     case 'switch': sessionStorage.setItem('ns-workspace', target.value); await loadAccount(); break;
     case 'member': state.memberId = target.value; break;
     case 'feature': {
-      const user = target.dataset.target;
+      const user = target.dataset.target || undefined;
       await updateWorkspace(user ? 'member-feature' : 'workspace-feature', {
         user, feature: target.dataset.feature, enabled: target.value === 'inherit' ? null : target.value === 'true',
       }); break;
@@ -444,10 +460,7 @@ async function run(control, operation, restore) {
     } else if (!root.querySelector('.invite-url input:focus')) {
       const changedView = previousView !== `${state.view}:${state.detailTab}`;
       const target = changedView ? root.querySelector('h1') : focusKey ? root.querySelector(focusKey) : null;
-      const choice = control?.dataset.action;
-      const pickerAction = choice?.startsWith('feature-choice:') ? choice.replace('feature-choice:', 'toggle-feature:').split(':').slice(0, 3).join(':') : choice?.startsWith('kind-switch:') ? 'toggle-kind' : choice?.startsWith('workspace-switch:') ? 'toggle-workspace' : null;
-      const pickerTrigger = pickerAction && root.querySelector(`[data-action="${CSS.escape(pickerAction)}"]`);
-      (pickerTrigger || target || root.querySelector('form input, h1'))?.focus({ preventScroll: !changedView });
+      (target || root.querySelector('form input, h1'))?.focus({ preventScroll: !changedView });
     }
   }
 }
@@ -458,41 +471,31 @@ root.addEventListener('click', event => {
 });
 root.addEventListener('submit', event => {
   event.preventDefault();
+  // Enter searches at once, even while another request is still running.
+  if (event.target.dataset.form === 'search') return directorySearch.now(event.target.elements.search.value);
   run(event.submitter, () => handleForm(event.target));
 });
 // "toggle" does not bubble. Remembering open groups keeps them open across re-renders.
 root.addEventListener('toggle', ({ target }) => {
   if (target.dataset.group) state.openGroups[target.open ? 'add' : 'delete'](target.dataset.group);
 }, true);
+// Search while typing. Only the results are redrawn, so the box keeps focus.
+const directorySearch = createSearch(async (search, isLatest) => {
+  try {
+    const directory = await api('admin/directory', { search, kind: state.kind, offset: 0 });
+    const results = root.querySelector('#directory-results');
+    if (!isLatest() || !results) return;
+    Object.assign(state, { directory, search, offset: 0 });
+    results.innerHTML = directoryResults();
+    root.querySelector('.result-count').textContent = resultCount();
+  } catch (error) { showNotice(error.message, true); }
+});
+root.addEventListener('input', ({ target }) => {
+  if (target.closest('[data-form=search]')) directorySearch.type(target.value);
+});
 root.addEventListener('change', event => {
   if (event.target.dataset.change) run(event.target, () => handleChange(event.target), true);
 });
-function closePickers(restoreFocus = false) {
-  const picker = root.querySelector('.ns-picker:has(.ns-picker__menu)');
-  if (!picker) return;
-  const trigger = picker.querySelector('.ns-picker__trigger');
-  picker.querySelector('.ns-picker__menu').remove();
-  trigger.setAttribute('aria-expanded', 'false');
-  state.workspaceMenu = false; state.kindMenu = false; state.featureMenu = '';
-  if (restoreFocus) trigger.focus();
-}
-document.addEventListener('pointerdown', event => {
-  if (!event.target.closest('.ns-picker')) closePickers();
-});
-document.addEventListener('keydown', event => {
-  const picker = event.target.closest('.ns-picker');
-  if (!picker) return;
-  const options = [...picker.querySelectorAll('[role=option]')];
-  if (event.key === 'Escape') { event.preventDefault(); closePickers(true); }
-  if (event.key === 'Tab') closePickers(true);
-  if (options.length && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-    event.preventDefault();
-    const current = options.indexOf(document.activeElement);
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : (current + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
-    options[next].focus();
-  }
-});
-
 // Razorpay's payment page opens in its own tab and does not send the buyer back, so the account is polled.
 let checkingPayment = false;
 async function checkPayment() {
