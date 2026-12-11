@@ -1,6 +1,7 @@
 FROM node:22-alpine
 WORKDIR /app
 COPY --chown=node:node shared/design-system/foundation.css ./shared/design-system/foundation.css
+COPY --chown=node:node shared/design-system/dialog.js ./shared/design-system/dialog.js
 COPY --chown=node:node saas/ ./saas/
 COPY --chown=node:node icons/notestream-128.png ./icons/notestream-128.png
 USER node

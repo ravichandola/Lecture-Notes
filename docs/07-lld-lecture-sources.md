@@ -93,7 +93,7 @@ The panel re-checks every 2.5 s for the first 5 checks, then every 15 s, and **s
 
 ## 7.4 Local video — `player.html`
 
-The local player is a full React app: [player.tsx](../src/features/player/player.tsx) with [video-stage.tsx](../src/features/player/video-stage.tsx), [player-sidebar.tsx](../src/features/player/player-sidebar.tsx), [scrubber.tsx](../src/features/player/scrubber.tsx), [player-settings-menu.tsx](../src/features/player/player-settings-menu.tsx).
+The NoteStream Player is a full React app: [player.tsx](../src/features/player/player.tsx) with [video-stage.tsx](../src/features/player/video-stage.tsx), [player-sidebar.tsx](../src/features/player/player-sidebar.tsx), [scrubber.tsx](../src/features/player/scrubber.tsx), [player-settings-menu.tsx](../src/features/player/player-settings-menu.tsx).
 
 ### MPEG files — [mpeg-convert.ts](../src/platform/local/mpeg-convert.ts)
 

@@ -2,7 +2,7 @@
 
 > Sounds have their own document: [13 Audio layer](13-lld-audio.md).
 
-Everything here is optional polish shared by the panel, Study Studio and the local player. Code: [src/ui/](../src/ui/) and [extension/styles/](../extension/styles/).
+Everything here is optional polish shared by the panel, Study Studio and the NoteStream Player. Code: [src/ui/](../src/ui/) and [extension/styles/](../extension/styles/).
 
 ## 10.1 Reading comfort & theme resolution
 
@@ -150,7 +150,7 @@ Everything is local; nothing is sent anywhere.
 ## 10.6 XP badge, progress card and Show XP
 
 One component, [xp-badge.tsx](../src/ui/xp-badge.tsx) (`XpBadge`), renders in the header of the side panel,
-Study Studio and the local player. Its styles are in [theme-fx.css](../extension/styles/theme-fx.css): the
+Study Studio and the NoteStream Player. Its styles are in [theme-fx.css](../extension/styles/theme-fx.css): the
 `.xp-badge*` rules and the `.xpc-*` block "XP progress card". The card's colours come from theme tokens
 (`--purple` accent, `--surface`, `--ink`, `--muted`, `--line`), so it follows every skin and the light,
 sepia and dark modes.

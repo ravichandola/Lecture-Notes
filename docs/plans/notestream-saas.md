@@ -1,6 +1,6 @@
 # NoteStream SaaS and Admin Console
 
-**Product structure.** NoteStream will sell Capture, Study Studio, Local Player and Exports under one account. Each module can have separate entitlements for its capabilities. The public offer starts with Free and Pro. Companies purchase a negotiated agreement with their own price, currency, billing interval, seat limit, dates and feature bundle. Record the price and the feature bundle separately so a discount or custom deal never silently changes access. Managed AI and cloud sync enter the catalog when their independent service and data work ships. [Litera Platform](https://www.litera.com/litera-one)
+**Product structure.** NoteStream will sell Capture, Study Studio, NoteStream Player and Exports under one account. Each module can have separate entitlements for its capabilities. The public offer starts with Free and Pro. Companies purchase a negotiated agreement with their own price, currency, billing interval, seat limit, dates and feature bundle. Record the price and the feature bundle separately so a discount or custom deal never silently changes access. Managed AI and cloud sync enter the catalog when their independent service and data work ships. [Litera Platform](https://www.litera.com/litera-one)
 
 ## Buying and managing access
 

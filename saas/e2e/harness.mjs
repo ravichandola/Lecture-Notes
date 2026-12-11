@@ -106,7 +106,6 @@ export async function step(name, action) {
 export function watch(page, label) {
   page.setDefaultTimeout(10000);
   page.on('pageerror', error => problems.push(`${label}: ${error.message}`));
-  page.on('dialog', dialog => dialog.accept());
 }
 export async function finish() {
   await browser.close();
@@ -186,9 +185,21 @@ export async function createCompany(page, name, seats) {
 export async function openWorkspace(page, name, tab) {
   await page.getByRole('button', { name: 'Workspaces', exact: true }).click();
   await page.getByLabel('Search workspaces').fill(name);
-  await page.locator('[data-form=search] button').click();
+  await page.locator('[data-form=search] button:not([type=button])').click();
   await page.getByRole('row', { name: new RegExp(name) }).getByRole('button').click();
   if (tab) await page.getByRole('button', { name: tab, exact: true }).click();
+}
+
+export const acceptDialog = page => page.locator('dialog.ns-dialog button[value=ok]').click();
+const overrideNames = { inherit: 'Inherit', false: 'Disable' };
+export async function setOverride(page, label, value) {
+  await page.getByRole('button', { name: `${label} override` }).click();
+  await page.getByRole('option', { name: overrideNames[value], exact: true }).click();
+}
+export async function openCatalogGroup(page, label) {
+  await page.getByRole('button', { name: 'Product catalog' }).click();
+  const group = page.locator('details.catalog-group', { has: page.locator('h3', { hasText: label }) });
+  if (!await group.evaluate(el => el.open)) await group.locator('summary').click();
 }
 
 /** Open the side panel and sign in, from Settings or from the blocked-access screen. */

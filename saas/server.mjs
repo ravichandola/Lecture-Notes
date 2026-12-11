@@ -34,6 +34,7 @@ class RequestError extends Error {
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/foundation.css', ['../../shared/design-system/foundation.css', 'text/css; charset=utf-8']],
+  ['/dialog.js', ['../../shared/design-system/dialog.js', 'text/javascript; charset=utf-8']],
   ['/app.css', ['app.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/brand.png', ['../../icons/notestream-128.png', 'image/png']],

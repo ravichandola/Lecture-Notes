@@ -23,7 +23,7 @@ The end-user guide is the root [README.md](../README.md). The older developer ha
 | 11 | [Testing & CI](11-testing.md) | Node tests, Playwright e2e, fixtures, mocks, CI | Quality |
 | 12 | [Contributing guide](12-contributing.md) | Invariants you must not break, recipes, gotchas, known drift | Must read before a PR |
 | 13 | [Audio layer](13-lld-audio.md) | Theme sounds: cues, packs, mixer, per-event volumes, settings | **LLD** |
-| 14 | [Hindi audio (beta)](14-lld-hindi-audio.md) | Local player dub: caption lines, Chrome Translator / Gemini, Web Speech voice, timing | **LLD** |
+| 14 | [Hindi audio (beta)](14-lld-hindi-audio.md) | NoteStream Player dub: caption lines, Chrome Translator / Gemini, Web Speech voice, timing | **LLD** |
 | — | [NoteStream SaaS plan](plans/notestream-saas.md) | Company contracts, individual subscriptions, and workspace access | Architecture |
 | — | [Console setup](../saas/README.md) | Supabase, Docker, operator access and Razorpay setup | Operations |
 | — | [Store listing](store-listing.md) | Chrome Web Store single purpose, permission justifications, data-use disclosures | Release |

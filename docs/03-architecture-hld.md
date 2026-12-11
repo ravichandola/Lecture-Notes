@@ -81,7 +81,7 @@ flowchart LR
 | **Service worker** | [src/extension/background.ts](../src/extension/background.ts) | Makes the toolbar icon open the side panel. Keeps the review badge current ([review-badge.ts](../src/extension/review-badge.ts)) and runs the opt-in daily reminder ([reminders.ts](../src/extension/reminders.ts)). See [8.8](08-lld-study-studio.md#88-review-badge-and-reminders). |
 | **Side panel** | [panel.tsx](../src/features/panel/panel.tsx) + [panel-store.ts](../src/features/panel/panel-store.ts) | The live engine: polls the active tab every second, merges captions, queues AI jobs, captures frames, saves history. |
 | **Study Studio** | [study.tsx](../src/features/study/study.tsx) | Library sidebar, Notes reader, Ask, Interview, Quiz, Flashcards for any saved lecture. Also backfills notes in another language. |
-| **Local player** | [player.tsx](../src/features/player/player.tsx) | Plays local files, loads/creates subtitles, transcribes, answers the panel's `local-read/seek/frame` messages. |
+| **NoteStream Player** | [player.tsx](../src/features/player/player.tsx) | Plays local files, loads/creates subtitles, transcribes, answers the panel's `local-read/seek/frame` messages. |
 | **PDF preview** | [print.tsx](../src/features/exports/print.tsx) | Reads a print job from IndexedDB and opens the print dialog. |
 | **Whisper worker** | [whisper-worker.ts](../src/platform/local/whisper-worker.ts) | Speech-to-text off the main thread. |
 | **theme-init** | [theme-init.ts](../src/extension/theme-init.ts) | Synchronous script in every page `<head>`: applies theme from a `localStorage` mirror before first paint. |

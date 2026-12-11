@@ -26,7 +26,7 @@ function errorMessage(error: unknown) {
   return 'Could not sync from YouTube. Try again in a moment.';
 }
 
-/** Playlists shared by the local player and Study Studio, kept in step across open pages. */
+/** Playlists shared by the NoteStream Player and Study Studio, kept in step across open pages. */
 export function usePlaylists({autoSync = false}: {autoSync?: boolean} = {}) {
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [loaded, setLoaded] = useState(false);

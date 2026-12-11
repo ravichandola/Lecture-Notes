@@ -48,6 +48,7 @@ import {isYouTubeVideoId, resumeEntry, youtubeWatchUrl} from '../../domain/playl
 import type {Playlist, PlaylistEntry} from '../../domain/playlist.ts';
 import {videoLink} from '../../domain/transcript.ts';
 import type {LoopRange} from './player-helpers.ts';
+import { promptDialog } from '../../../shared/design-system/dialog.js';
 
 type FilePickerWindow = Window & {
   showOpenFilePicker?: (options?: {
@@ -1039,7 +1040,7 @@ function LocalPlayerApp() {
   }
 
   async function saveQueueAsPlaylist() {
-    const name = (prompt('Name this playlist', title ? `${title} & more` : 'My lectures') ?? '').trim();
+    const name = (await promptDialog({ title: 'Save as playlist', label: 'Playlist name', value: title ? `${title} & more` : 'My lectures' }) ?? '').trim();
     if (!name) return;
     const created = await playlists.create(name, playlist.map(item => ({
       videoId: item.id,
@@ -1933,4 +1934,4 @@ function LocalPlayerApp() {
 }
 
 const root = document.getElementById('root');
-if (root) createRoot(root).render(<WorkspaceGate feature="player" title="Local Player"><LocalPlayerApp /></WorkspaceGate>);
+if (root) createRoot(root).render(<WorkspaceGate feature="player" title="NoteStream Player"><LocalPlayerApp /></WorkspaceGate>);

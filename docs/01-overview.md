@@ -65,7 +65,7 @@ LectureNotes/
 │   │   ├── chrome-ai/       # Chrome built-in AI (Prompt, Summarizer, Writer, Rewriter, Translator…)
 │   │   ├── youtube/         # Injected readers: captions, chapters, frames
 │   │   ├── udemy/           # Injected reader for Udemy lectures
-│   │   ├── local/           # Local player bridge, audio decode, Whisper worker, file handles
+│   │   ├── local/           # NoteStream Player bridge, audio decode, Whisper worker, file handles
 │   │   ├── storage/         # IndexedDB access + record decoders
 │   │   └── gemini.ts        # Gemini REST client, schemas, validators
 │   ├── features/            # React screens and their stores

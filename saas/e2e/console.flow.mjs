@@ -1,5 +1,5 @@
 // Company sale to extension access: invite, seats, overrides, suspension and sign-out.
-import { BASE, EXT, consoleUser, createCompany, expect, finish, launchExtension, login, mail, operator, panelSignIn, run, shots, sleep, step, watch } from './harness.mjs';
+import { BASE, EXT, consoleUser, createCompany, expect, finish, launchExtension, login, mail, operator, panelSignIn, run, shots, sleep, step, watch, setOverride, acceptDialog } from './harness.mjs';
 
 const company = 'Flow Co ' + run;
 const op = await operator();
@@ -51,12 +51,12 @@ await step('extension signs in and shows the company workspace', async () => {
 async function openAccess() {
   await op.getByRole('button', { name: 'Workspaces', exact: true }).click();
   await op.getByLabel('Search workspaces').fill(company);
-  await op.locator('[data-form=search] button').click();
+  await op.locator('[data-form=search] button:not([type=button])').click();
   await op.getByRole('row', { name: new RegExp(company) }).getByRole('button').click();
   await op.getByRole('button', { name: /^(Feature )?access$/i }).first().click();
 }
 async function override(label, value) {
-  await op.getByLabel(label + ' override').selectOption(value);
+  await setOverride(op, label, value);
   await op.getByText('Workspace updated.').waitFor();
 }
 await step('operator turns Study Studio off → extension hides it', async () => {
@@ -67,29 +67,33 @@ await step('operator turns Study Studio off → extension hides it', async () =>
   await override('Study Studio', 'inherit');
   const back = await view(); expect(back.studio, 'not restored ' + JSON.stringify(back));
 });
-await step('operator turns Local Player off → button hidden, page blocked', async () => {
-  await override('Local Player', 'false');
+await step('operator turns NoteStream Player off → button hidden, page blocked', async () => {
+  await override('NoteStream Player', 'false');
   const v = await view(); await player.screenshot({ path: shots + '/08-player-blocked.png' });
   expect(!v.playerButton && v.playerBlocked, JSON.stringify(v));
-  await override('Local Player', 'inherit');
+  await override('NoteStream Player', 'inherit');
 });
 await step('suspend blocks the extension, reactivate restores it', async () => {
   await op.getByRole('button', { name: 'Suspend workspace' }).click();
+  await acceptDialog(op);
   await op.getByRole('button', { name: 'Reactivate workspace' }).waitFor();
   const v = await view(); await panel.screenshot({ path: shots + '/09-suspended.png' });
   expect(v.panelBlocked && v.playerBlocked, JSON.stringify(v));
   await op.getByRole('button', { name: 'Reactivate workspace' }).click();
+  await acceptDialog(op);
   await op.getByRole('button', { name: 'Suspend workspace' }).waitFor();
   const back = await view(); expect(!back.panelBlocked && back.studio, JSON.stringify(back));
 });
 await step('signing out returns to the Free plan', async () => {
   await op.getByRole('button', { name: 'Suspend workspace' }).click();
+  await acceptDialog(op);
   await op.getByRole('button', { name: 'Reactivate workspace' }).waitFor();
   await view();
   await panel.getByRole('button', { name: 'Sign out' }).click();
   await sleep(1500);
   const v = await view();
   await op.getByRole('button', { name: 'Reactivate workspace' }).click();
+  await acceptDialog(op);
   expect(v.studio && v.playerButton && !v.panelBlocked && !v.playerBlocked, JSON.stringify(v));
   return 'free features after sign-out';
 });

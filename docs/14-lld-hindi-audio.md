@@ -1,6 +1,6 @@
 # 14. LLD — Hindi audio (beta)
 
-The local player can **read a lecture aloud in Hindi** while the video plays. It translates the lecture's
+The NoteStream Player can **read a lecture aloud in Hindi** while the video plays. It translates the lecture's
 captions into Hindi a few lines ahead of the playhead, speaks each line at a calm, natural pace when its moment
 arrives, and ducks the original audio under the voice. Like a dubbed video, a Hindi line is never rushed or cut
 off: when it runs longer than its moment, the video waits for it. It is a beta: the voice is whatever Hindi voice the system has, and the dub

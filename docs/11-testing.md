@@ -39,7 +39,7 @@ Node ≥ 22.18 runs the `.ts` sources directly via type stripping — this is wh
 | `history-and-comfort.test.js` | Legacy record decoding, reading prefs |
 | `playback-notes.test.js` | Auto-follow selection |
 | `screenshots.test.js` | Frame usefulness / similarity policy |
-| `player-ui.test.js` | Local player helpers |
+| `player-ui.test.js` | NoteStream Player helpers |
 | `stress-20-lectures.test.js` | Cross-lecture export at scale |
 | `theme-*.test.js`, `seasonal-calendar.test.js` | Skins, scenes schema, FX engine budget, moments, seasonal rotation |
 | `dubbing.test.js` | Hindi audio ([14](14-lld-hindi-audio.md#148-testing)): caption-to-line merging, active line lookup, natural speech rate, speak/hold decisions, translation look-ahead, numbered batch packing, Hindi voice choice, translator passthrough and unavailable error |

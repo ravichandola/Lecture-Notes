@@ -1,80 +1,250 @@
 // Isolated browser UX regression checks; no database or customer data required.
-import { chromium } from 'playwright-core';
-import { readFile, mkdir } from 'node:fs/promises';
-import assert from 'node:assert/strict';
-const browser = await chromium.launch({ channel: 'chromium', headless: true });
-const shots = '/private/tmp/notestream-console-ux';
+import { chromium } from "playwright-core";
+import { readFile, mkdir } from "node:fs/promises";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({ channel: "chromium", headless: true });
+const shots = "/private/tmp/notestream-console-ux";
 await mkdir(shots, { recursive: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+  });
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  const catalog = ['Study Studio', 'Local Player', 'Exam Planner', 'Hindi audio', 'Exam Packs'].map((label, i) => ({ key: `feature${i}`, label, module: 'Learning tools', available: true, free: i < 2 }));
-  const rows = ['Acme Learning', 'Design Academy', 'Northstar Technologies'].map((name, i) => ({ id: `workspace${i}`, name, owner_email: `owner${i}@example.test`, kind: 'company', plan: 'company', members: 8, seats: 20, created_at: '2026-11-01' }));
+  page.on("pageerror", (error) => errors.push(error.message));
+  const catalog = [
+    "Study Studio",
+    "NoteStream Player",
+    "Exam Planner",
+    "Hindi audio",
+    "Exam Packs",
+  ].map((label, i) => ({
+    key: `feature${i}`,
+    label,
+    module: "Learning tools",
+    available: true,
+    free: i < 2,
+    requires: i === 3 ? "feature1" : null,
+  }));
+  const rows = [
+    "Acme Learning",
+    "Design Academy",
+    "Northstar Technologies",
+  ].map((name, i) => ({
+    id: `workspace${i}`,
+    name,
+    owner_email: `owner${i}@example.test`,
+    kind: "company",
+    plan: "company",
+    members: 8,
+    seats: 20,
+    created_at: "2026-11-01",
+  }));
   let failSearch = false;
-  await page.route('http://console.test/**', async route => {
+  await page.route("http://console.test/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path.startsWith('/api/')) {
+    if (path.startsWith("/api/")) {
       const body = route.request().postDataJSON() || {};
-      if (path === '/api/admin/directory' && failSearch) {
+      if (path === "/api/admin/catalog")
+        catalog.find((feature) => feature.key === body.feature).available =
+          body.enabled;
+      if (path === "/api/admin/plan")
+        catalog.find((feature) => feature.key === body.feature).free =
+          body.free;
+      if (path === "/api/admin/directory" && failSearch) {
         failSearch = false;
-        return route.fulfill({ status: 503, json: { error: 'Temporarily unavailable. Please try again.' } });
+        return route.fulfill({
+          status: 503,
+          json: { error: "Temporarily unavailable. Please try again." },
+        });
       }
       const payload = {
-        '/api/config': { configured: true },
-        '/api/account': { operator: true, email: 'admin@example.test', workspaces: [] },
-        '/api/catalog': catalog,
-        '/api/admin/directory': { counts: { companies: 3, personal: 128, pro: 42, suspended: 2 }, workspaces: body.search ? [] : rows, audit: [] },
-        '/api/workspace': { ...rows[0], status: 'active', features: ['feature0'], overrides: {}, members: [], invites: [], audit: [] },
-        '/api/workspace/action': {},
+        "/api/config": { configured: true },
+        "/api/account": {
+          operator: true,
+          email: "admin@example.test",
+          workspaces: [],
+        },
+        "/api/catalog": catalog,
+        "/api/admin/directory": {
+          counts: { companies: 3, personal: 128, pro: 42, suspended: 2 },
+          workspaces: body.search ? [] : rows,
+          audit: [],
+        },
+        "/api/workspace": {
+          ...rows[0],
+          status: "active",
+          features: ["feature0"],
+          overrides: {},
+          members: [],
+          invites: [],
+          audit: [],
+        },
+        "/api/workspace/action": {},
       }[path];
       return route.fulfill({ json: payload ?? {} });
     }
-    const file = path === '/brand.png' ? 'icons/notestream-128.png' : path === '/' ? 'saas/public/index.html' : path === '/foundation.css' ? 'shared/design-system/foundation.css' : `saas/public${path}`;
-    try { await route.fulfill({ body: await readFile(file), contentType: path.endsWith('.png') ? 'image/png' : path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'text/html' }); }
-    catch { await route.fulfill({ status: 404, body: '' }); }
+    const file =
+      path === "/brand.png"
+        ? "icons/notestream-128.png"
+        : path === "/"
+          ? "saas/public/index.html"
+          : path === "/foundation.css" || path === "/dialog.js"
+            ? `shared/design-system${path}`
+            : `saas/public${path}`;
+    try {
+      await route.fulfill({
+        body: await readFile(file),
+        contentType: path.endsWith(".png")
+          ? "image/png"
+          : path.endsWith(".js")
+            ? "text/javascript"
+            : path.endsWith(".css")
+              ? "text/css"
+              : "text/html",
+      });
+    } catch {
+      await route.fulfill({ status: 404, body: "" });
+    }
   });
-  await page.goto('http://console.test');
-  await page.getByRole('heading', { name: 'Workspaces', exact: true }).waitFor();
-  await page.screenshot({ path: `${shots}/desktop-directory.png`, fullPage: true });
-  await page.getByLabel('Search workspaces').fill('missing');
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.getByRole('heading', { name: 'No matching workspaces' }).waitFor();
-  await page.getByRole('button', { name: 'Clear filters' }).first().click();
-  await page.getByText('Acme Learning', { exact: true }).waitFor();
+  await page.goto("http://console.test");
+  await page
+    .getByRole("heading", { name: "Workspaces", exact: true })
+    .waitFor();
+  await page.screenshot({
+    path: `${shots}/desktop-directory.png`,
+    fullPage: true,
+  });
+  await page.getByLabel("Search workspaces").fill("missing");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("heading", { name: "No matching workspaces" }).waitFor();
+  await page.getByRole("button", { name: "Clear filters" }).first().click();
+  await page.getByText("Acme Learning", { exact: true }).waitFor();
   failSearch = true;
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.locator('#notice.error').waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Search', exact: true }).isEnabled(), true);
-  await page.getByRole('button', { name: '+ New company', exact: true }).click();
-  assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H1');
-  await page.screenshot({ path: `${shots}/desktop-company.png`, fullPage: true });
-  await page.getByRole('button', { name: 'Back to workspaces' }).click();
-  await page.getByRole('button', { name: 'Open', exact: true }).first().click();
-  assert.equal(await page.getByRole('button', { name: 'Suspend workspace' }).evaluate(el => el.classList.contains('ns-button--danger')), true);
-  await page.getByRole('button', { name: 'Study Studio override' }).click();
-  await page.getByRole('listbox').waitFor();
-  await page.screenshot({ path: `${shots}/feature-picker.png`, fullPage: true });
-  await page.keyboard.press('ArrowDown');
-  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('role')), 'option');
-  await page.keyboard.press('Escape');
-  assert.equal(await page.getByRole('listbox').count(), 0);
-  await page.getByRole('button', { name: 'Study Studio override' }).click();
-  await page.getByRole('option', { name: 'Disable', exact: true }).click();
-  await page.getByText('Workspace updated.', { exact: true }).waitFor();
-  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Study Studio override');
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator("#notice.error").waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Search", exact: true }).isEnabled(),
+    true,
+  );
+  await page
+    .getByRole("button", { name: "+ New company", exact: true })
+    .click();
+  assert.equal(await page.evaluate(() => document.activeElement.tagName), "H1");
+  await page.screenshot({
+    path: `${shots}/desktop-company.png`,
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Back to workspaces" }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).first().click();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Suspend workspace" })
+      .evaluate((el) => el.classList.contains("ns-button--danger")),
+    true,
+  );
+  await page.getByRole("button", { name: "Study Studio override" }).click();
+  await page.getByRole("listbox").waitFor();
+  await page.screenshot({
+    path: `${shots}/feature-picker.png`,
+    fullPage: true,
+  });
+  await page.keyboard.press("ArrowDown");
+  assert.equal(
+    await page.evaluate(() => document.activeElement.getAttribute("role")),
+    "option",
+  );
+  await page.keyboard.press("Escape");
+  assert.equal(await page.getByRole("listbox").count(), 0);
+  await page.getByRole("button", { name: "Study Studio override" }).click();
+  await page.getByRole("option", { name: "Disable", exact: true }).click();
+  await page.getByText("Workspace updated.", { exact: true }).waitFor();
+  assert.equal(
+    await page.evaluate(() =>
+      document.activeElement.getAttribute("aria-label"),
+    ),
+    "Study Studio override",
+  );
+  await page
+    .getByRole("button", { name: "Product catalog", exact: true })
+    .click();
+  await page
+    .getByRole("heading", { name: "Product catalog", exact: true })
+    .waitFor();
+  await page.screenshot({
+    path: `${shots}/desktop-catalog.png`,
+    fullPage: true,
+  });
+  assert.equal(
+    await page.getByLabel("Study Studio availability").isVisible(),
+    false,
+  );
+  await page
+    .locator(".catalog-group > summary")
+    .filter({ hasText: "Learning tools" })
+    .click();
+  // click(), not uncheck(): a dismissed confirm leaves the box checked.
+  await page.getByLabel("Study Studio availability").click();
+  const dialog = page.getByRole("dialog", { name: "Disable this feature?" });
+  await dialog.waitFor();
+  assert.equal(
+    await page.evaluate(() => document.activeElement.textContent),
+    "Cancel",
+  );
+  await page.screenshot({ path: `${shots}/confirm-dialog.png` });
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  // The page redraws just after the dialog closes, so wait for the box to be checked again.
+  await page
+    .locator('input[aria-label="Study Studio availability"]:checked')
+    .waitFor();
+  await page.getByLabel("Study Studio availability").click();
+  await dialog.getByRole("button", { name: "Disable" }).click();
+  await page.getByText("4 of 5 features enabled", { exact: true }).waitFor();
+  assert.equal(
+    await page.getByLabel("Study Studio availability").isChecked(),
+    false,
+  );
+  await page.getByLabel("Study Studio availability").check();
+  await page.getByText("5 of 5 features enabled", { exact: true }).waitFor();
+  await page.getByLabel("NoteStream Player availability").click();
+  assert.match(await dialog.innerText(), /Hindi audio will turn off too/);
+  await dialog.getByRole("button", { name: "Disable" }).click();
+  await page.getByText("3 of 5 features enabled", { exact: true }).waitFor();
+  assert.equal(await page.getByLabel("Hindi audio availability").isDisabled(), true);
+  await page.getByText("Off because NoteStream Player is disabled.").waitFor();
+  await page.getByLabel("NoteStream Player availability").check();
+  await page.getByText("5 of 5 features enabled", { exact: true }).waitFor();
   for (const width of [390, 320, 768]) {
     await page.setViewportSize({ width, height: 850 });
-    for (const name of ['Workspaces', 'Product catalog', 'Platform activity']) {
-      await page.getByRole('button', { name, exact: true }).click();
-      await page.getByRole('heading', { name, exact: true }).waitFor();
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} overflow at ${width}: ${JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > innerWidth).map(el => [el.className, el.getBoundingClientRect().right])))}`);
-      await page.screenshot({ path: `${shots}/${width}-${name.replaceAll(' ', '-')}.png`, fullPage: true });
+    for (const name of ["Workspaces", "Product catalog", "Platform activity"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await page.getByRole("heading", { name, exact: true }).waitFor();
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        `${name} overflow at ${width}: ${JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("body *")].filter((el) => el.getBoundingClientRect().right > innerWidth).map((el) => [el.className, el.getBoundingClientRect().right])))}`,
+      );
+      await page.screenshot({
+        path: `${shots}/${width}-${name.replaceAll(" ", "-")}.png`,
+        fullPage: true,
+      });
     }
-    await page.getByRole('button', { name: 'Workspaces', exact: true }).click();
-    await page.getByRole('button', { name: '+ New company', exact: true }).click();
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Company form overflow at ${width}`);
+    await page.getByRole("button", { name: "Workspaces", exact: true }).click();
+    await page
+      .getByRole("button", { name: "+ New company", exact: true })
+      .click();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      `Company form overflow at ${width}`,
+    );
   }
   assert.deepEqual(errors, []);
-  console.log(`PASS: directory, empty state, filter reset, error recovery, focus, danger styling and responsive screens. Screenshots: ${shots}`);
-} finally { await browser.close(); }
+  console.log(
+    `PASS: directory, empty state, filter reset, error recovery, focus, danger styling and responsive screens. Screenshots: ${shots}`,
+  );
+} finally {
+  await browser.close();
+}

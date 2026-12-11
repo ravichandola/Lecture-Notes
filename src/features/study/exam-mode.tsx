@@ -21,6 +21,7 @@ import type {LectureSummary} from '../../platform/storage/history.ts';
 import {deleteExam, loadExamDay, loadExams, saveExam, saveExamDay} from '../../platform/storage/exams.ts';
 import {loadSyllabus} from './exam-data.ts';
 import {StudioIcon} from './studio-art.tsx';
+import { confirmDialog } from '../../../shared/design-system/dialog.js';
 
 export type ExamTab = 'flashcards' | 'quiz';
 
@@ -396,7 +397,7 @@ export function ExamMode({examId, lectures, playlists, presetPlaylistId, onCreat
   }
 
   async function remove() {
-    if (!confirm(`Delete the exam “${exam!.title}”? Your notes and reviews stay.`)) return;
+    if (!await confirmDialog({ title: `Delete the exam “${exam!.title}”?`, message: 'Your notes and reviews stay.', confirmLabel: 'Delete exam', danger: true })) return;
     await deleteExam(exam!.id);
     onSelectExam('');
   }

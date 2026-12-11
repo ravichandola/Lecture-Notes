@@ -85,6 +85,19 @@ button, input, select { font: inherit; }
 .ns-field { display: grid; gap: 7px; min-width: 0; font-size: var(--text-md); font-weight: 670; color: var(--body); }
 .ns-input { min-height: 38px; min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
 .ns-input::placeholder { color: var(--muted); }
+/* Shared switch visuals for native checkbox and button-based controls. */
+.ns-switch { position:relative; display:inline-flex; flex:none; }
+.ns-switch input[type=checkbox] { position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer; z-index:1; }
+.ns-switch-track { display:inline-flex; align-items:center; width:40px; height:24px; padding:3px; border:1px solid var(--line-strong); border-radius:var(--radius-full); background:var(--tab-track); flex:none; box-sizing:border-box; }
+.ns-switch-thumb { display:block; width:16px; height:16px; border-radius:50%; background:var(--surface); box-shadow:var(--shadow-sm); }
+.ns-switch input:checked + .ns-switch-track,[aria-checked=true] > .ns-switch-track { background:var(--purple); border-color:var(--purple); }
+.ns-switch input:checked + .ns-switch-track .ns-switch-thumb,[aria-checked=true] > .ns-switch-track .ns-switch-thumb { transform:translateX(16px); background:#fff; }
+.ns-switch input:focus-visible + .ns-switch-track { outline:2px solid var(--purple); outline-offset:3px; }
+.ns-switch input:disabled + .ns-switch-track { opacity:.55; }
+.ns-setting-row { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:64px; padding:12px 0; cursor:pointer; }
+.ns-setting-row + .ns-setting-row { border-top:1px solid var(--line); }
+.ns-setting-row strong { display:block; font-size:var(--text-md); color:var(--ink); }
+.ns-setting-row small { display:block; margin-top:4px; font-size:var(--text-sm); color:var(--muted); line-height:1.5; }
 .ns-picker { position:relative; }
 .ns-picker__trigger { width:100%; display:flex; align-items:center; justify-content:space-between; text-align:left; cursor:pointer; background:var(--surface); }
 .ns-picker__trigger:hover { border-color:var(--purple); }
@@ -127,4 +140,20 @@ button, input, select { font: inherit; }
   line-height: 1.35;
   font-weight: 675;
   white-space: nowrap;
+}
+
+/* Confirm and prompt dialog, built by dialog.js. */
+.ns-dialog { width:min(420px, calc(100vw - 32px)); margin:auto; padding:24px; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); box-shadow:0 24px 60px rgba(26,19,43,.28); box-sizing:border-box; }
+.ns-dialog::backdrop { background:rgba(26,19,43,.45); backdrop-filter:blur(3px); }
+.ns-dialog h2 { margin:0; font-size:1.15rem; line-height:1.4; overflow-wrap:anywhere; }
+.ns-dialog p { margin:8px 0 0; font-size:var(--text-md); line-height:1.6; color:var(--muted); overflow-wrap:anywhere; }
+.ns-dialog .ns-field { margin-top:16px; }
+.ns-dialog__actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:24px; }
+.ns-dialog .ns-button { cursor:pointer; }
+.ns-dialog .ns-button.primary { background:var(--purple); color:#fff; }
+.ns-dialog .ns-dialog__danger { background:var(--rose-ink); color:var(--surface); }
+.ns-dialog :focus-visible { outline:2px solid var(--purple); outline-offset:2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ns-dialog[open] { animation:ns-dialog-in .16s ease-out; }
+  @keyframes ns-dialog-in { from { opacity:0; transform:translateY(8px) scale(.98); } }
 }

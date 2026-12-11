@@ -164,8 +164,8 @@ function SwitchRow({
         <MenuGlyph kind={kind} />
         <span>{label}</span>
       </span>
-      <span className={checked ? 'player-switch is-on' : 'player-switch'} aria-hidden="true">
-        <span className="player-switch-thumb" />
+      <span className="ns-switch-track" aria-hidden="true">
+        <span className="ns-switch-thumb" />
       </span>
     </button>
   );

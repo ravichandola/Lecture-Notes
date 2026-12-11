@@ -49,7 +49,7 @@ async function createSampleMpeg(page, outputPath) {
   writeFileSync(outputPath, Buffer.from(base64, 'base64'));
 }
 
-test('Local player converts an .mpeg lecture to MP4, plays it, and reuses the cached conversion', { timeout: 120000 }, async () => {
+test('NoteStream Player converts an .mpeg lecture to MP4, plays it, and reuses the cached conversion', { timeout: 120000 }, async () => {
   const userDataDir = mkdtempSync(join(tmpdir(), 'ln-mpeg-e2e-'));
   const workDir = mkdtempSync(join(tmpdir(), 'ln-mpeg-files-'));
   const videoPath = join(workDir, 'mpeg-lecture.mpeg');

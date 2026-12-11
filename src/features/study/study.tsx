@@ -622,7 +622,7 @@ function StudyApp() {
     else window.open(url, '_blank', 'noopener');
   }
 
-  /** Plays a playlist entry where it lives: studied lectures open here; new ones open on YouTube (inside the playlist) or in the local player. */
+  /** Plays a playlist entry where it lives: studied lectures open here; new ones open on YouTube (inside the playlist) or in the NoteStream Player. */
   async function playPlaylistEntry(entry: PlaylistEntry, playlist: Playlist | null = activePlaylist ?? stepperPlaylist) {
     if (playlist && playlist.id !== activePlaylistId) setActivePlaylistId(playlist.id);
     if (savedIds.has(entry.videoId)) {

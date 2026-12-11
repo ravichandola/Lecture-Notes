@@ -8,6 +8,7 @@ import type {Playlist, PlaylistEntry, VideoMeta} from '../../domain/playlist.ts'
 import {lectureSource} from '../../domain/lecture-source.ts';
 import {timestamp} from '../../domain/transcript.ts';
 import type {NewEntry, PlaylistsApi, SyncState} from './use-playlists.ts';
+import { confirmDialog } from '../../../shared/design-system/dialog.js';
 
 export type WatchedMap = ReadonlyMap<string, {watchedThrough: number; duration: number}>;
 
@@ -287,7 +288,7 @@ export function PlaylistShelf({api, watched, onOpen, compact = false, youtube = 
   watched: WatchedMap;
   onOpen: (playlist: Playlist) => void;
   compact?: boolean;
-  /** Offer the YouTube import. Off where YouTube videos cannot play (the local player). */
+  /** Offer the YouTube import. Off where YouTube videos cannot play (the NoteStream Player). */
   youtube?: boolean;
   /** Only the playlists this surface can use; all of them when left out. */
   show?: (playlist: Playlist) => boolean;
@@ -340,7 +341,7 @@ export function PlaylistShelf({api, watched, onOpen, compact = false, youtube = 
             <button type="button" className="pl-icon-button" aria-label={`Rename ${playlist.title}`}
               onClick={() => { setRenaming(playlist.id); setRenameValue(playlist.title); }}><PlaylistIcon name="edit" size={14} /></button>
             <button type="button" className="pl-icon-button" aria-label={`Delete ${playlist.title}`}
-              onClick={() => { if (confirm(`Delete the playlist “${playlist.title}”? Your lecture notes stay saved.`)) void api.remove(playlist.id); }}>
+              onClick={async () => { if (await confirmDialog({ title: `Delete the playlist “${playlist.title}”?`, message: 'Your lecture notes stay saved.', confirmLabel: 'Delete playlist', danger: true })) void api.remove(playlist.id); }}>
               <PlaylistIcon name="trash" size={14} /></button>
           </span>
         </li>;

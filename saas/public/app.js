@@ -1,6 +1,8 @@
+import { confirmDialog } from '/dialog.js';
+
 const root = document.querySelector('#app');
 const notice = document.querySelector('#notice');
-const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', workspaceMenu: false, kindMenu: false, featureMenu: '' };
+const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', workspaceMenu: false, kindMenu: false, featureMenu: '', openGroups: new Set() };
 let authEmail = '';
 let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 const subscribeEntry = location.hash === '#subscribe';
@@ -139,7 +141,8 @@ function featureRows(features, overrides, target = '') {
   return `<div class="feature-list">${state.catalog.map(feature => {
     const value = typeof overrides[feature.key] === 'boolean' ? String(overrides[feature.key]) : 'inherit';
     const active = features.includes(feature.key);
-    return `<div class="feature-row"><div><strong>${escapeHtml(feature.label)}</strong><small>${escapeHtml(feature.module)}</small></div>${pill(active ? 'Available' : 'Off', active ? 'mint' : '')}
+    const needs = !active && feature.requires && !features.includes(feature.requires) && state.catalog.find(item => item.key === feature.requires);
+    return `<div class="feature-row"><div><strong>${escapeHtml(feature.label)}</strong><small>${escapeHtml(needs ? `Needs ${needs.label}` : feature.module)}</small></div>${pill(active ? 'Available' : 'Off', active ? 'mint' : '')}
       <div class="ns-picker feature-picker"><button type="button" class="ns-input ns-picker__trigger" aria-haspopup="listbox" aria-expanded="${state.featureMenu === `${target}:${feature.key}`}" data-action="toggle-feature:${target}:${feature.key}">${value === 'inherit' ? 'Inherit' : value === 'true' ? (target ? 'Use workspace access' : 'Enable') : 'Disable'}<span aria-hidden="true">⌄</span></button>${state.featureMenu === `${target}:${feature.key}` ? `<div class="ns-picker__menu" role="listbox" aria-label="${escapeHtml(feature.label)} override"><button type="button" role="option" class="${value === 'inherit' ? 'selected' : ''}" data-action="feature-choice:${target}:${feature.key}:inherit">Inherit</button><button type="button" role="option" class="${value === 'true' ? 'selected' : ''}" data-action="feature-choice:${target}:${feature.key}:true">${target ? 'Use workspace access' : 'Enable'}</button><button type="button" role="option" class="${value === 'false' ? 'selected' : ''}" data-action="feature-choice:${target}:${feature.key}:false">Disable</button></div>` : ''}</div></div>`;
   }).join('')}</div>`;
 }
@@ -174,8 +177,30 @@ function detailView() {
 }
 
 function catalogView() {
-  return `${heading('Product catalog', 'Control which NoteStream features can be granted across all workspaces.')}
-  <section class="card ns-surface"><h2>Platform availability</h2><div class="feature-list">${state.catalog.map(feature => `<div class="feature-row"><div><strong>${escapeHtml(feature.label)}</strong><small>${escapeHtml(feature.module)}</small></div><label class="toggle"><input type="checkbox" aria-label="${escapeHtml(feature.label)} in Free plan" data-change="plan" data-feature="${feature.key}" ${feature.free ? 'checked' : ''}><span>${feature.free ? 'Free and Pro' : 'Pro only'}</span></label><label class="toggle"><input type="checkbox" aria-label="${escapeHtml(feature.label)} availability" data-change="catalog" data-feature="${feature.key}" ${feature.available ? 'checked' : ''}><span>${feature.available ? 'On' : 'Off'}</span></label></div>`).join('')}</div></section>`;
+  const groups = new Map();
+  for (const feature of state.catalog) {
+    const module = feature.module || 'Other features';
+    if (!groups.has(module)) groups.set(module, []);
+    groups.get(module).push(feature);
+  }
+  // A feature that needs another one is off whenever that one is off.
+  const parent = feature => state.catalog.find(item => item.key === feature.requires);
+  const live = feature => feature.available && (!parent(feature) || live(parent(feature)));
+  const inFree = feature => live(feature) && feature.free && (!parent(feature) || inFree(parent(feature)));
+  const enabled = state.catalog.filter(live).length;
+  const toggle = (feature, kind, label, checked, description, blocked) => `<label class="ns-setting-row"><span><strong>${label}</strong><small>${escapeHtml(description)}</small></span><span class="ns-switch"><input type="checkbox" aria-label="${escapeHtml(feature.label)} ${kind === 'plan' ? 'in Free plan' : 'availability'}" data-change="${kind}" data-feature="${escapeHtml(feature.key)}" ${checked && !blocked ? 'checked' : ''} ${blocked ? 'disabled' : ''}><span class="ns-switch-track" aria-hidden="true"><span class="ns-switch-thumb"></span></span></span></label>`;
+  const card = feature => {
+    const needs = parent(feature);
+    const off = needs && !live(needs);
+    const proOnlyParent = needs && !off && !inFree(needs);
+    const access = off ? `Off because ${needs.label} is disabled.`
+      : !feature.available ? 'Unavailable in every workspace until enabled.'
+      : inFree(feature) ? 'Included in Free and Pro plans.' : 'Available through Pro or company access.';
+    return `<article class="ns-surface catalog-card"><header><h3>${escapeHtml(feature.label)}</h3>${pill(live(feature) ? 'Enabled' : 'Disabled', live(feature) ? 'mint' : 'rose')}</header>${needs ? `<p class="catalog-needs">Needs ${escapeHtml(needs.label)}</p>` : ''}<p class="catalog-access">${escapeHtml(access)}</p><div class="catalog-settings">${toggle(feature, 'catalog', 'Feature availability', feature.available, off ? `Turn on ${needs.label} first` : 'Allow this feature across NoteStream', off)}${toggle(feature, 'plan', 'Include in Free', feature.free, off ? `Turn on ${needs.label} first` : proOnlyParent ? `${needs.label} is not in Free` : feature.available ? 'Also available to signed-out users' : 'Saved preference; applies when enabled', off || proOnlyParent)}</div></article>`;
+  };
+  return `${heading('Product catalog', 'Manage feature availability and Free plan access across NoteStream.')}
+    <div class="catalog-summary ns-surface"><div><strong>${enabled} of ${state.catalog.length} features enabled</strong><p>Changes save immediately and apply across all workspaces.</p></div>${pill(`${state.catalog.length - enabled} disabled`, state.catalog.length === enabled ? '' : 'rose')}</div>
+    <div class="catalog-groups">${[...groups].map(([module, features]) => `<details class="ns-surface catalog-group" data-group="${escapeHtml(module)}" ${state.openGroups.has(module) ? 'open' : ''}><summary><h2>${escapeHtml(module)}</h2><span class="ns-badge">${features.length} ${features.length === 1 ? 'feature' : 'features'}</span>${features.some(feature => !live(feature)) ? pill(`${features.filter(feature => !live(feature)).length} disabled`, 'rose') : ''}</summary><div class="catalog-grid">${features.map(card).join('')}</div></details>`).join('') || '<section class="card ns-surface empty"><h2>No features available</h2><p>The product catalog is currently empty.</p></section>'}</div>`;
 }
 
 function mfaView() {
@@ -261,15 +286,17 @@ async function handleAction(input) {
       state.checkoutUrl = (await api('billing/checkout', { interval: arg, id: extra })).url;
       sessionStorage.setItem('ns-checkout', '1'); void checkPayment(); break;
     case 'cancel':
-      if (!confirm('Cancel your Pro subscription? A paid period stays active until it ends.')) break;
+      if (!await confirmDialog({ title: 'Cancel your Pro subscription?', message: 'A paid period stays active until it ends.', confirmLabel: 'Cancel subscription', cancelLabel: 'Keep Pro', danger: true })) break;
       await api('billing/cancel', { id: arg }); state.checkoutUrl = undefined; await loadAccount(); showNotice('Subscription cancelled.'); break;
     case 'status': {
       const status = arg === 'suspended' ? 'active' : 'suspended';
-      if (confirm(status === 'suspended' ? 'Suspend product access for this workspace?' : 'Reactivate this workspace?')) await updateWorkspace('status', { status });
+      if (await confirmDialog(status === 'suspended'
+        ? { title: 'Suspend this workspace?', message: 'Its members lose product access until you reactivate it.', confirmLabel: 'Suspend', danger: true }
+        : { title: 'Reactivate this workspace?', message: 'Its members get product access again.', confirmLabel: 'Reactivate' })) await updateWorkspace('status', { status });
       break;
     }
-    case 'remove': if (confirm('Remove this member from the workspace?')) await updateWorkspace('remove-member', { user: arg }); break;
-    case 'revoke': if (confirm('Revoke this invitation?')) await updateWorkspace('revoke-invite', { id: arg }); break;
+    case 'remove': if (await confirmDialog({ title: 'Remove this member?', message: 'They lose access through this workspace.', confirmLabel: 'Remove', danger: true })) await updateWorkspace('remove-member', { user: arg }); break;
+    case 'revoke': if (await confirmDialog({ title: 'Revoke this invitation?', message: 'The invitation link stops working.', confirmLabel: 'Revoke', danger: true })) await updateWorkspace('revoke-invite', { id: arg }); break;
     case 'mfa': {
       state.mfa = await api('auth/mfa/factors');
       state.view = 'mfa'; break;
@@ -306,6 +333,12 @@ async function handleForm(form) {
   if (state.inviteUrl) root.querySelector('.invite-url input')?.focus();
 }
 
+// Features that stop working together with this one.
+function alsoOff(key) {
+  const names = state.catalog.filter(item => item.requires === key).map(item => item.label);
+  return names.length ? ` ${names.join(', ')} will turn off too.` : '';
+}
+
 async function handleChange(target) {
   switch (target.dataset.change) {
     case 'switch': sessionStorage.setItem('ns-workspace', target.value); await loadAccount(); break;
@@ -318,13 +351,13 @@ async function handleChange(target) {
     }
     case 'plan': {
       const free = target.checked;
-      if (!free && !confirm('Move this feature to Pro only? Free and signed-out users lose it.')) break;
+      if (!free && !await confirmDialog({ title: 'Move this feature to Pro only?', message: `Free and signed-out users lose it.${alsoOff(target.dataset.feature)}`, confirmLabel: 'Make Pro only', danger: true })) break;
       await api('admin/plan', { feature: target.dataset.feature, free });
       state.catalog = await api('catalog'); showNotice('Product catalog updated.'); break;
     }
     case 'catalog': {
       const enabled = target.checked;
-      if (!enabled && !confirm('Disable this feature across all workspaces?')) break;
+      if (!enabled && !await confirmDialog({ title: 'Disable this feature?', message: `It becomes unavailable in every workspace until you enable it again.${alsoOff(target.dataset.feature)}`, confirmLabel: 'Disable', danger: true })) break;
       await api('admin/catalog', { feature: target.dataset.feature, enabled });
       state.catalog = await api('catalog'); showNotice('Product catalog updated.'); break;
     }
@@ -353,6 +386,8 @@ async function run(control, operation, restore) {
     if (control?.isConnected) {
       control.disabled = false;
       if (control.tagName === 'BUTTON') control.textContent = previousText;
+      // A dialog cannot hand focus back to a control that was disabled while it was open.
+      if (document.activeElement === document.body) control.focus({ preventScroll: true });
     } else if (!root.querySelector('.invite-url input:focus')) {
       const changedView = previousView !== `${state.view}:${state.detailTab}`;
       const target = changedView ? root.querySelector('h1') : focusKey ? root.querySelector(focusKey) : null;
@@ -372,6 +407,10 @@ root.addEventListener('submit', event => {
   event.preventDefault();
   run(event.submitter, () => handleForm(event.target));
 });
+// "toggle" does not bubble. Remembering open groups keeps them open across re-renders.
+root.addEventListener('toggle', ({ target }) => {
+  if (target.dataset.group) state.openGroups[target.open ? 'add' : 'delete'](target.dataset.group);
+}, true);
 root.addEventListener('change', event => {
   if (event.target.dataset.change) run(event.target, () => handleChange(event.target), true);
 });
