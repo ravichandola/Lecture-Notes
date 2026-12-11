@@ -1,6 +1,6 @@
 const root = document.querySelector('#app');
 const notice = document.querySelector('#notice');
-const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', workspaceMenu: false, kindMenu: false };
+const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', workspaceMenu: false, kindMenu: false, featureMenu: '' };
 let authEmail = '';
 let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 const subscribeEntry = location.hash === '#subscribe';
@@ -140,7 +140,7 @@ function featureRows(features, overrides, target = '') {
     const value = typeof overrides[feature.key] === 'boolean' ? String(overrides[feature.key]) : 'inherit';
     const active = features.includes(feature.key);
     return `<div class="feature-row"><div><strong>${escapeHtml(feature.label)}</strong><small>${escapeHtml(feature.module)}</small></div>${pill(active ? 'Available' : 'Off', active ? 'mint' : '')}
-      <select class="ns-input" aria-label="${escapeHtml(feature.label)} override" data-change="feature" data-feature="${feature.key}" data-target="${target}"><option value="inherit" ${value === 'inherit' ? 'selected' : ''}>Inherit</option><option value="true" ${value === 'true' ? 'selected' : ''}>${target ? 'Use workspace access' : 'Enable'}</option><option value="false" ${value === 'false' ? 'selected' : ''}>Disable</option></select></div>`;
+      <div class="ns-picker feature-picker"><button type="button" class="ns-input ns-picker__trigger" aria-haspopup="listbox" aria-expanded="${state.featureMenu === `${target}:${feature.key}`}" data-action="toggle-feature:${target}:${feature.key}">${value === 'inherit' ? 'Inherit' : value === 'true' ? (target ? 'Use workspace access' : 'Enable') : 'Disable'}<span aria-hidden="true">⌄</span></button>${state.featureMenu === `${target}:${feature.key}` ? `<div class="ns-picker__menu" role="listbox" aria-label="${escapeHtml(feature.label)} override"><button type="button" role="option" class="${value === 'inherit' ? 'selected' : ''}" data-action="feature-choice:${target}:${feature.key}:inherit">Inherit</button><button type="button" role="option" class="${value === 'true' ? 'selected' : ''}" data-action="feature-choice:${target}:${feature.key}:true">${target ? 'Use workspace access' : 'Enable'}</button><button type="button" role="option" class="${value === 'false' ? 'selected' : ''}" data-action="feature-choice:${target}:${feature.key}:false">Disable</button></div>` : ''}</div></div>`;
   }).join('')}</div>`;
 }
 
@@ -225,6 +225,13 @@ async function handleAction(input) {
     case 'toggle-workspace': state.workspaceMenu = !state.workspaceMenu; break;
     case 'toggle-kind': state.kindMenu = !state.kindMenu; break;
     case 'kind-switch': state.kind = arg || ''; state.kindMenu = false; break;
+    case 'toggle-feature': state.featureMenu = state.featureMenu === `${arg}:${extra}` ? '' : `${arg}:${extra}`; break;
+    case 'feature-choice': {
+      const [target, feature, enabled] = input.split(':').slice(1);
+      state.featureMenu = '';
+      await updateWorkspace(target ? 'member-feature' : 'workspace-feature', { user: target || undefined, feature, enabled: enabled === 'inherit' ? null : enabled === 'true' });
+      break;
+    }
     case 'workspace-switch': state.workspaceMenu = false; sessionStorage.setItem('ns-workspace', arg); await loadAccount(); break;
     case 'tab': state.detailTab = arg; break;
     case 'personal': {
@@ -352,7 +359,7 @@ root.addEventListener('change', event => {
   if (event.target.dataset.change) run(event.target, () => handleChange(event.target), true);
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && (state.workspaceMenu || state.kindMenu)) { state.workspaceMenu = false; state.kindMenu = false; render(); }
+  if (event.key === 'Escape' && (state.workspaceMenu || state.kindMenu || state.featureMenu)) { state.workspaceMenu = false; state.kindMenu = false; state.featureMenu = ''; render(); }
 });
 
 // Razorpay's payment page opens in its own tab and does not send the buyer back, so the account is polled.
