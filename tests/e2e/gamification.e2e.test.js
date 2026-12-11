@@ -253,6 +253,9 @@ test('with the motivational extras off, studying writes no progress and shows no
     const page = await openDeck(context, 'quiet', async () => {
       const prefs = (await chrome.storage.local.get('lectureNotesComfort')).lectureNotesComfort ?? {};
       await chrome.storage.local.set({ lectureNotesComfort: { ...prefs, motivation: false } });
+      // The first page load may still be planning today. Clear what it writes under the app's own lock,
+      // after the switch is off, so nothing can write again.
+      await navigator.locks.request('notestream-xp', () => chrome.storage.local.remove('notestreamProgress2'));
     });
     await rateGood(page);
     await page.getByText('1 / 20 reviewed today', { exact: false }).waitFor();
