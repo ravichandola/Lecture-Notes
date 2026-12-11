@@ -19,4 +19,8 @@ create function auth.jwt() returns jsonb language sql stable as $$ select coales
 create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt() ->> 'sub')::uuid; $$;
 grant usage on schema auth to anon, authenticated, service_role;
 SQL
-psql -X -v ON_ERROR_STOP=1 -U postgres -f /workspace/supabase/migrations/202612100001_notestream.sql -f /workspace/supabase/tests/workspace.sql
+# Apply every migration in filename order, exactly as a fresh project receives them.
+for migration in /workspace/supabase/migrations/*.sql; do
+  psql -X -v ON_ERROR_STOP=1 -U postgres -f "$migration"
+done
+psql -X -v ON_ERROR_STOP=1 -U postgres -f /workspace/supabase/tests/workspace.sql
