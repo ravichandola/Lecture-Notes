@@ -3,7 +3,6 @@ const notice = document.querySelector('#notice');
 const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access' };
 let authEmail = '';
 let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
-const billingReturn = location.hash === '#billing-return';
 const subscribeEntry = location.hash === '#subscribe';
 if (invite) sessionStorage.setItem('ns-invite', invite);
 invite ||= sessionStorage.getItem('ns-invite');
@@ -105,7 +104,7 @@ function accountView() {
     : `<section class="card ns-surface empty"><h2>Get started with NoteStream</h2><p>Create a personal workspace or accept your company invitation.</p>${action('Create personal workspace', 'personal', 'primary')}</section>`}
     ${active && !personal ? `<section class="card ns-surface"><h2>Personal access</h2><p>Use NoteStream independently of your company workspace.</p>${action('Create personal workspace', 'personal', 'secondary')}</section>` : ''}
     ${personal ? `<section class="card ns-surface"><div class="card-head"><div><h2>Personal subscription</h2><p>${personal.plan === 'pro' ? `${personal.cancelAtPeriodEnd ? 'Access ends' : 'Current period ends'} ${dateLabel(personal.periodEnd)}.` : 'Pro includes Exam Planner, Hindi audio and advanced export packages.'}</p></div>${pill(titleCase(personal.plan), 'mint')}</div>
-    ${state.config.billingEnabled ? `<div class="button-row">${personal.plan === 'free' ? `${action('Choose monthly Pro', `checkout:monthly:${personal.id}`, 'primary')}${action('Choose annual Pro', `checkout:yearly:${personal.id}`, 'secondary')}` : ''}${personal.hasBilling ? action('Manage billing', `portal:${personal.id}`, 'secondary') : ''}</div>` : '<p class="muted">Online billing is unavailable.</p>'}</section>` : ''}`;
+    ${state.config.billingEnabled ? `<div class="button-row">${personal.plan === 'free' ? `${action('Choose monthly Pro', `checkout:monthly:${personal.id}`, 'primary')}${action('Choose annual Pro', `checkout:yearly:${personal.id}`, 'secondary')}` : ''}${personal.hasBilling && !personal.cancelAtPeriodEnd ? action('Cancel subscription', `cancel:${personal.id}`, 'quiet danger') : ''}</div>${state.checkoutUrl ? `<p><a href="${escapeHtml(state.checkoutUrl)}" target="_blank" rel="noopener">Complete your payment on Razorpay ↗</a> This page updates when the payment is confirmed.</p>` : ''}` : '<p class="muted">Online billing is unavailable.</p>'}</section>` : ''}`;
 }
 
 function directoryView() {
@@ -229,8 +228,12 @@ async function handleAction(input) {
       invite = null; sessionStorage.removeItem('ns-invite'); history.replaceState(null, '', '/#account');
       sessionStorage.setItem('ns-workspace', result.id); await loadAccount(); showNotice('Invitation accepted.'); break;
     }
-    case 'checkout': location.assign((await api('billing/checkout', { interval: arg, id: extra })).url); return;
-    case 'portal': location.assign((await api('billing/portal', { id: arg })).url); return;
+    case 'checkout':
+      state.checkoutUrl = (await api('billing/checkout', { interval: arg, id: extra })).url;
+      sessionStorage.setItem('ns-checkout', '1'); void checkPayment(); break;
+    case 'cancel':
+      if (!confirm('Cancel your Pro subscription? A paid period stays active until it ends.')) break;
+      await api('billing/cancel', { id: arg }); state.checkoutUrl = undefined; await loadAccount(); showNotice('Subscription cancelled.'); break;
     case 'status': {
       const status = arg === 'suspended' ? 'active' : 'suspended';
       if (confirm(status === 'suspended' ? 'Suspend product access for this workspace?' : 'Reactivate this workspace?')) await updateWorkspace('status', { status });
@@ -313,18 +316,24 @@ root.addEventListener('change', event => {
   if (event.target.dataset.change) run(event.target, () => handleChange(event.target), true);
 });
 
-async function checkBillingReturn() {
-  showNotice('Checking your subscription with Stripe.');
-  for (let attempt = 0; attempt < 6 && state.account; attempt++) {
+// Razorpay's payment page opens in its own tab and does not send the buyer back, so the account is polled.
+let checkingPayment = false;
+async function checkPayment() {
+  if (checkingPayment) return;
+  checkingPayment = true;
+  for (let attempt = 0; attempt < 90 && state.account; attempt++) {
     if (state.account.workspaces.some(item => item.kind === 'personal' && item.plan === 'pro')) {
+      sessionStorage.removeItem('ns-checkout');
+      state.checkoutUrl = undefined;
+      if (state.view === 'account') render();
       showNotice('Your Pro subscription is active.');
-      return;
+      break;
     }
-    await new Promise(resolve => setTimeout(resolve, 2500));
-    try { await loadAccount(); if (state.view === 'account') render(); }
+    await new Promise(resolve => setTimeout(resolve, 4000));
+    try { await loadAccount(); }
     catch { break; }
   }
-  if (state.account) showNotice('Subscription confirmation is still pending. Check your account again shortly.');
+  checkingPayment = false;
 }
 
 try {
@@ -332,7 +341,7 @@ try {
   if (state.config.configured) await loadAccount();
   if (state.account?.operator && !invite && !location.hash) await directory();
   render();
-  if (billingReturn && state.account) void checkBillingReturn();
+  if (state.account && sessionStorage.getItem('ns-checkout')) void checkPayment();
 } catch (error) {
   render();
   showNotice(error.message, true);

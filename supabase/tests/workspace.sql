@@ -94,8 +94,15 @@ select public.ns_sync_subscription('evt_active', :'attempt', 'price_month', 'sub
 reset role;
 select pg_temp.assert(notestream.plan(:'personal_id') = 'pro', 'paid access survives duplicate and stale events');
 set local role service_role;
-select public.ns_sync_subscription('evt_cancel', :'attempt', 'price_month', 'sub_first', 'cus_first', 'canceled', now(), false, 4);
-select public.ns_sync_subscription('evt_stale_active', :'attempt', 'price_month', 'sub_first', 'cus_first', 'active', now() + interval '1 month', false, 5);
+select pg_temp.assert(public.ns_checkout_link(:'attempt', 'sub_first', 'https://rzp.example/1') ->> 'checkout_url' = 'https://rzp.example/1', 'payment page stored');
+select pg_temp.assert(public.ns_checkout_link(:'attempt', 'sub_other', 'https://rzp.example/2') ->> 'checkout_url' = 'https://rzp.example/1', 'first payment page wins');
+select public.ns_sync_subscription('evt_scheduled', :'attempt', 'price_month', 'sub_first', 'cus_first', 'active', now() + interval '1 month', true, 3);
+select public.ns_sync_subscription('evt_after_schedule', :'attempt', 'price_month', 'sub_first', 'cus_first', 'active', now() + interval '1 month', false, 4);
+reset role;
+select pg_temp.assert((select cancel_at_period_end from notestream.subscriptions where external_subscription = 'sub_first'), 'later events keep the scheduled cancellation');
+set local role service_role;
+select public.ns_sync_subscription('evt_cancel', :'attempt', 'price_month', 'sub_first', 'cus_first', 'canceled', now(), false, 5);
+select public.ns_sync_subscription('evt_stale_active', :'attempt', 'price_month', 'sub_first', 'cus_first', 'active', now() + interval '1 month', false, 6);
 reset role;
 select pg_temp.assert(notestream.plan(:'personal_id') = 'free', 'terminal cancellation cannot restore paid access');
 update notestream.contracts set starts_at = now() - interval '2 days', ends_at = now() - interval '1 day' where workspace_id = :'company_id';

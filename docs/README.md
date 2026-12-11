@@ -25,7 +25,7 @@ The end-user guide is the root [README.md](../README.md). The older developer ha
 | 13 | [Audio layer](13-lld-audio.md) | Theme sounds: cues, packs, mixer, per-event volumes, settings | **LLD** |
 | 14 | [Hindi audio (beta)](14-lld-hindi-audio.md) | Local player dub: caption lines, Chrome Translator / Gemini, Web Speech voice, timing | **LLD** |
 | — | [NoteStream SaaS plan](plans/notestream-saas.md) | Company contracts, individual subscriptions, and workspace access | Architecture |
-| — | [Console setup](../saas/README.md) | Supabase, Docker, operator access and Stripe setup | Operations |
+| — | [Console setup](../saas/README.md) | Supabase, Docker, operator access and Razorpay setup | Operations |
 | — | [Store listing](store-listing.md) | Chrome Web Store single purpose, permission justifications, data-use disclosures | Release |
 | — | [Showcase website](../site/README.md) | The public walkthrough site in `site/`: structure, screenshots, Vercel deploy. Separate from the extension. | Marketing |
 

@@ -8,10 +8,16 @@ const PUBLIC_ORIGIN = new URL(process.env.NOTESTREAM_PUBLIC_ORIGIN || `http://lo
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, '');
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const STRIPE_KEY = process.env.STRIPE_SECRET_KEY;
-const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
-const prices = { monthly: process.env.STRIPE_MONTHLY_PRICE_ID, yearly: process.env.STRIPE_YEARLY_PRICE_ID };
-const billingEnabled = Boolean(SERVICE_KEY && STRIPE_KEY && STRIPE_WEBHOOK_SECRET && prices.monthly && prices.yearly);
+const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID;
+const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
+const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET;
+const plans = { monthly: process.env.RAZORPAY_MONTHLY_PLAN_ID, yearly: process.env.RAZORPAY_YEARLY_PLAN_ID };
+// Razorpay subscriptions need a fixed cycle count: ten years of either interval.
+const cycles = { monthly: 120, yearly: 10 };
+// Razorpay status to the status the database understands. Only `active` grants Pro.
+const statuses = { created: 'incomplete', authenticated: 'incomplete', active: 'active', pending: 'past_due',
+  halted: 'unpaid', paused: 'paused', cancelled: 'canceled', completed: 'canceled', expired: 'incomplete_expired' };
+const billingEnabled = Boolean(SERVICE_KEY && RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET && RAZORPAY_WEBHOOK_SECRET && plans.monthly && plans.yearly);
 const extensionOrigins = new Set((process.env.NOTESTREAM_EXTENSION_ORIGINS || '').split(',').map(origin => origin.trim()).filter(Boolean));
 const secure = PUBLIC_ORIGIN.startsWith('https:');
 const accessCookie = secure ? '__Host-ns-access' : 'ns-access';
@@ -68,54 +74,52 @@ function rpc(name, data, token, service = false) {
   return supabase(`/rest/v1/rpc/ns_${name}`, { data, token, service });
 }
 
-async function stripe(path, params, idempotencyKey) {
+async function razorpay(path, data) {
   if (!billingEnabled) throw new RequestError(503, 'Online billing is not configured.');
-  const headers = { authorization: `Bearer ${STRIPE_KEY}`, 'stripe-version': '2025-04-30.basil' };
-  if (params) headers['content-type'] = 'application/x-www-form-urlencoded';
-  if (idempotencyKey) headers['idempotency-key'] = idempotencyKey;
-  const { response, result } = await upstream(`https://api.stripe.com/v1/${path}`, {
-    method: params ? 'POST' : 'GET', headers, body: params ? new URLSearchParams(params) : undefined,
+  const headers = { authorization: `Basic ${Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64')}` };
+  if (data) headers['content-type'] = 'application/json';
+  const { response, result } = await upstream(`https://api.razorpay.com/v1/${path}`, {
+    method: data ? 'POST' : 'GET', headers, body: data ? JSON.stringify(data) : undefined,
   });
   if (!response.ok) {
-    console.error('Stripe error', response.status, result?.error?.code || result?.error?.type || '');
-    throw new RequestError(502, 'The billing provider could not complete this request.');
+    console.error('Razorpay error', response.status, result?.error?.code || '');
+    throw new RequestError(502, 'The payment service could not complete this request.');
   }
   return result;
 }
 
-export function verifyStripeSignature(raw, header, secret, now = Date.now()) {
-  if (!secret || typeof header !== 'string') return false;
-  const parts = header.split(',').map(part => part.trim().split('='));
-  const timestamp = parts.find(([key]) => key === 't')?.[1];
-  if (!/^\d+$/.test(timestamp || '') || Math.abs(now / 1000 - Number(timestamp)) > 300) return false;
-  const valid = createHmac('sha256', secret).update(`${timestamp}.`).update(raw).digest();
-  return parts.some(([key, value]) => key === 'v1' && /^[a-f0-9]{64}$/i.test(value || '') &&
-    timingSafeEqual(valid, Buffer.from(value, 'hex')));
+export function verifyRazorpaySignature(raw, signature, secret) {
+  if (!secret || !/^[a-f0-9]{64}$/i.test(signature || '')) return false;
+  return timingSafeEqual(createHmac('sha256', secret).update(raw).digest(), Buffer.from(signature, 'hex'));
+}
+
+async function syncSubscription(subscription, event, observation, cancelling = false) {
+  const attempt = subscription.notes?.notestream_attempt;
+  const status = statuses[subscription.status];
+  if (!uuid.test(attempt || '')) return;
+  if (!status || !subscription.plan_id) throw new RequestError(422, 'Subscription is missing billing state.');
+  // Nothing has been charged yet, so there is no paid period to record.
+  if (status === 'incomplete' && !subscription.current_end) return;
+  const periodEnd = subscription.current_end || subscription.ended_at || Math.floor(Date.now() / 1000);
+  await rpc('sync_subscription', {
+    p_event: event, p_attempt: attempt, p_price: subscription.plan_id, p_subscription: subscription.id,
+    p_customer: subscription.customer_id || '', p_status: status,
+    p_period_end: new Date(periodEnd * 1000).toISOString(), p_cancel: cancelling, p_observation: observation,
+  }, undefined, true);
 }
 
 async function webhook(req) {
   const raw = await readBody(req, 1024 * 1024);
-  if (!verifyStripeSignature(raw, req.headers['stripe-signature'], STRIPE_WEBHOOK_SECRET)) {
+  if (!verifyRazorpaySignature(raw, req.headers['x-razorpay-signature'], RAZORPAY_WEBHOOK_SECRET)) {
     throw new RequestError(400, 'Invalid webhook signature.');
   }
   const event = decodeJson(raw);
-  const subscriptionId = event.data?.object?.id;
-  if (!event.type?.startsWith('customer.subscription.') || !/^sub_[\w]+$/.test(subscriptionId || '')) return { received: true };
+  const eventId = req.headers['x-razorpay-event-id'];
+  const subscriptionId = event.payload?.subscription?.entity?.id;
+  if (!eventId || !event.event?.startsWith('subscription.') || !/^sub_\w+$/.test(subscriptionId || '')) return { received: true };
   const observation = await rpc('billing_observation', {}, undefined, true);
-  const subscription = await stripe(`subscriptions/${subscriptionId}`);
-  const attempt = subscription.metadata?.notestream_attempt;
-  if (!uuid.test(attempt || '')) return { received: true };
-  const item = subscription.items?.data?.[0];
-  if (!item?.price?.id || !Number.isFinite(item.current_period_end) || !subscription.customer || !subscription.status) {
-    throw new RequestError(422, 'Subscription is missing billing state.');
-  }
-  const periodEnd = Math.min(item.current_period_end, subscription.cancel_at || Infinity);
-  await rpc('sync_subscription', {
-    p_event: event.id, p_attempt: attempt, p_price: item.price.id, p_subscription: subscriptionId,
-    p_customer: subscription.customer, p_status: subscription.status,
-    p_period_end: new Date(periodEnd * 1000).toISOString(),
-    p_cancel: Boolean(subscription.cancel_at_period_end || subscription.cancel_at), p_observation: observation,
-  }, undefined, true);
+  // Webhooks can arrive out of order, so the current state is read from Razorpay.
+  await syncSubscription(await razorpay(`subscriptions/${subscriptionId}`), eventId, observation);
   return { received: true };
 }
 
@@ -177,25 +181,34 @@ async function billingAction(path, data, token) {
   const account = await rpc('account', {}, token);
   const workspace = account.workspaces.find(item => item.id === data.id && item.kind === 'personal' && item.role === 'owner');
   if (!workspace) throw new RequestError(403, 'Personal workspace ownership required.');
-  if (path === '/api/billing/portal') {
-    const customer = await rpc('billing_customer', { p_workspace: workspace.id, p_user: account.userId }, undefined, true);
-    if (!customer) throw new RequestError(409, 'This account does not have a billing profile yet.');
-    const portal = await stripe('billing_portal/sessions', { customer, return_url: `${PUBLIC_ORIGIN}/#account` });
-    return { url: portal.url };
+  if (path === '/api/billing/cancel') {
+    const current = await rpc('billing_subscription', { p_workspace: workspace.id, p_user: account.userId }, undefined, true);
+    if (!current || ['canceled', 'incomplete_expired'].includes(current.status)) {
+      throw new RequestError(409, 'There is no subscription to cancel.');
+    }
+    const observation = await rpc('billing_observation', {}, undefined, true);
+    // A paid cycle runs to its end. Without one (failed or paused payments) the subscription ends now.
+    const subscription = await razorpay(`subscriptions/${current.id}/cancel`, { cancel_at_cycle_end: current.status === 'active' });
+    await syncSubscription(subscription, `cancel_${current.id}_${observation}`, observation, true);
+    return { cancelled: true };
   }
-  const price = Object.hasOwn(prices, data.interval) && prices[data.interval];
+  const price = Object.hasOwn(plans, data.interval) && plans[data.interval];
   if (!price) throw new RequestError(400, 'Choose monthly or annual billing.');
-  const attempt = await rpc('checkout_attempt', {
+  let attempt = await rpc('checkout_attempt', {
     p_workspace: workspace.id, p_user: account.userId, p_price: price,
   }, undefined, true);
-  const checkout = await stripe('checkout/sessions', {
-    mode: 'subscription', 'line_items[0][price]': attempt.price_id, 'line_items[0][quantity]': '1',
-    'subscription_data[metadata][notestream_attempt]': attempt.id,
-    client_reference_id: attempt.id, success_url: `${PUBLIC_ORIGIN}/#billing-return`, cancel_url: `${PUBLIC_ORIGIN}/#account`,
-    ...(attempt.customer ? { customer: attempt.customer } : {}),
-  }, `notestream-checkout-${attempt.id}`);
-  if (!checkout.url) throw new RequestError(409, 'Checkout is being processed. Refresh your account shortly.');
-  return { url: checkout.url };
+  if (!attempt.checkout_url) {
+    const subscription = await razorpay('subscriptions', {
+      plan_id: attempt.price_id, total_count: cycles[data.interval], notes: { notestream_attempt: attempt.id },
+      // The payment page stops working when the attempt does, so an old tab cannot start a second subscription.
+      expire_by: Math.floor(Date.parse(attempt.expires_at) / 1000),
+    });
+    if (!subscription.short_url) throw new RequestError(502, 'The payment service did not return a payment page.');
+    attempt = await rpc('checkout_link', {
+      p_attempt: attempt.id, p_subscription: subscription.id, p_url: subscription.short_url,
+    }, undefined, true);
+  }
+  return { url: attempt.checkout_url };
 }
 
 async function api(req, res, path, isExtension) {
@@ -274,7 +287,7 @@ async function api(req, res, path, isExtension) {
     const [name, toParams] = consoleOperations[path];
     return rpc(name, toParams(data), token);
   }
-  if (path === '/api/billing/checkout' || path === '/api/billing/portal') return billingAction(path, data, token);
+  if (path === '/api/billing/checkout' || path === '/api/billing/cancel') return billingAction(path, data, token);
   throw new RequestError(404, 'Endpoint not found.');
 }
 

@@ -2,20 +2,18 @@ import { strict as assert } from 'node:assert';
 import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { server, verifyStripeSignature } from '../server.mjs';
+import { server, verifyRazorpaySignature } from '../server.mjs';
 
-const secret = 'whsec_notestream_test';
-const received = 1_800_000_000_000;
-const body = Buffer.from('{"id":"evt_notestream"}');
-const timestamp = received / 1000;
-const signed = `t=${timestamp},v1=${createHmac('sha256', secret).update(`${timestamp}.`).update(body).digest('hex')}`;
+const secret = 'notestream_webhook_test';
+const body = Buffer.from('{"event":"subscription.charged"}');
+const signed = createHmac('sha256', secret).update(body).digest('hex');
 
-test('Stripe verification authenticates the original bytes within its delivery window', () => {
-  assert.equal(verifyStripeSignature(body, signed, secret, received), true);
-  assert.equal(verifyStripeSignature(body, `${signed},v1=invalid`, secret, received), true);
-  assert.equal(verifyStripeSignature(Buffer.concat([body, Buffer.from(' ')]), signed, secret, received), false);
-  assert.equal(verifyStripeSignature(body, signed, secret, received + 301000), false);
-  assert.equal(verifyStripeSignature(body, `t=${timestamp},v1=no`, secret, received), false);
+test('Razorpay verification authenticates the original bytes', () => {
+  assert.equal(verifyRazorpaySignature(body, signed, secret), true);
+  assert.equal(verifyRazorpaySignature(Buffer.concat([body, Buffer.from(' ')]), signed, secret), false);
+  assert.equal(verifyRazorpaySignature(body, signed, 'another_secret'), false);
+  assert.equal(verifyRazorpaySignature(body, 'no', secret), false);
+  assert.equal(verifyRazorpaySignature(body, undefined, secret), false);
 });
 
 test('the console serves static assets and guards its mutation endpoints', async t => {
