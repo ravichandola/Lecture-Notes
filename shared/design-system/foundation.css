@@ -93,6 +93,13 @@ button, input, select { font: inherit; }
 .ns-picker__menu button { display:flex; align-items:center; gap:9px; width:100%; min-height:40px; padding:8px 10px; border:0; border-radius:7px; background:transparent; color:var(--body); text-align:left; cursor:pointer; }
 .ns-picker__menu button:hover,.ns-picker__menu button.selected { background:var(--lavender); color:var(--purple-hover); }
 .ns-picker__menu button span { width:16px; color:var(--purple); font-weight:800; }
+.ns-picker__trigger { gap:16px; min-height:44px; line-height:1.4; }
+.ns-picker__trigger > span { flex:none; }
+.ns-picker__menu { min-width:100%; width:max-content; max-width:min(320px,calc(100vw - 32px)); left:auto; right:0; max-height:260px; overflow:auto; }
+.ns-picker__menu button { min-width:0; min-height:44px; white-space:normal; overflow-wrap:anywhere; font:inherit; }
+.ns-picker__menu button[aria-selected=true]::after { content:'✓'; margin-left:auto; padding-left:12px; }
+.ns-picker:has(.ns-picker__menu) { z-index:5; }
+.ns-picker__menu.open-above { top:auto; bottom:calc(100% + 6px); }
 .ns-button { display: inline-flex; align-items: center; justify-content: center; min-height: 37px; padding: 8px 13px; border: 1px solid transparent; border-radius: var(--radius-sm); background: var(--surface-subtle); color: var(--ink); font-size: var(--text-md); font-weight: 720; line-height: 1.25; white-space: nowrap; }
 .ns-button--secondary { background: var(--surface); border-color: var(--line-strong); }
 .ns-button--secondary:hover, .ns-button--quiet:hover { background: var(--lavender); }

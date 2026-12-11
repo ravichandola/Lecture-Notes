@@ -848,3 +848,11 @@ input[type=checkbox] { width:18px; height:18px; }
 
 /* Keep visually hidden table labels inside their scroll container. */
 .table-scroll,.side-nav { position:relative; }
+.feature-picker { width:190px; }
+.feature-row { grid-template-columns:minmax(0,1fr) 100px 190px; }
+.feature-row > .pill { justify-self:start; }
+@media(max-width:620px) {
+  .feature-row { grid-template-columns:minmax(0,1fr) auto; }
+  .feature-picker { grid-column:1 / -1; width:100%; }
+  .feature-picker .ns-picker__menu { width:100%; }
+}

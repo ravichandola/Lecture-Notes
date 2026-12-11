@@ -52,7 +52,15 @@ try {
   await page.getByRole('button', { name: 'Back to workspaces' }).click();
   await page.getByRole('button', { name: 'Open', exact: true }).first().click();
   assert.equal(await page.getByRole('button', { name: 'Suspend workspace' }).evaluate(el => el.classList.contains('ns-button--danger')), true);
-  await page.getByLabel('Study Studio override').selectOption('false');
+  await page.getByRole('button', { name: 'Study Studio override' }).click();
+  await page.getByRole('listbox').waitFor();
+  await page.screenshot({ path: `${shots}/feature-picker.png`, fullPage: true });
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('role')), 'option');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('listbox').count(), 0);
+  await page.getByRole('button', { name: 'Study Studio override' }).click();
+  await page.getByRole('option', { name: 'Disable', exact: true }).click();
   await page.getByText('Workspace updated.', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Study Studio override');
   for (const width of [390, 320, 768]) {

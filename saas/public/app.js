@@ -194,6 +194,20 @@ function render() {
   const nav = root.querySelector('.side-nav');
   const selected = nav?.querySelector('.selected');
   if (selected && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, selected.offsetLeft - 12);
+  root.querySelectorAll('.ns-picker').forEach((picker, index) => {
+    const trigger = picker.querySelector('.ns-picker__trigger');
+    const menu = picker.querySelector('.ns-picker__menu');
+    const feature = picker.closest('.feature-row')?.querySelector('strong')?.textContent;
+    if (feature) trigger.setAttribute('aria-label', `${feature} override`);
+    if (!menu) return;
+    menu.id = `picker-menu-${index}`;
+    trigger.setAttribute('aria-controls', menu.id);
+    menu.querySelectorAll('[role=option]').forEach(option => {
+      option.setAttribute('aria-selected', String(option.classList.contains('selected')));
+      option.tabIndex = -1;
+    });
+    if (menu.getBoundingClientRect().bottom > innerHeight - 16 && trigger.getBoundingClientRect().top > menu.offsetHeight + 16) menu.classList.add('open-above');
+  });
 }
 
 function contractValues(data) {
@@ -342,7 +356,10 @@ async function run(control, operation, restore) {
     } else if (!root.querySelector('.invite-url input:focus')) {
       const changedView = previousView !== `${state.view}:${state.detailTab}`;
       const target = changedView ? root.querySelector('h1') : focusKey ? root.querySelector(focusKey) : null;
-      (target || root.querySelector('form input, h1'))?.focus({ preventScroll: !changedView });
+      const choice = control?.dataset.action;
+      const pickerAction = choice?.startsWith('feature-choice:') ? choice.replace('feature-choice:', 'toggle-feature:').split(':').slice(0, 3).join(':') : choice?.startsWith('kind-switch:') ? 'toggle-kind' : choice?.startsWith('workspace-switch:') ? 'toggle-workspace' : null;
+      const pickerTrigger = pickerAction && root.querySelector(`[data-action="${CSS.escape(pickerAction)}"]`);
+      (pickerTrigger || target || root.querySelector('form input, h1'))?.focus({ preventScroll: !changedView });
     }
   }
 }
@@ -358,8 +375,30 @@ root.addEventListener('submit', event => {
 root.addEventListener('change', event => {
   if (event.target.dataset.change) run(event.target, () => handleChange(event.target), true);
 });
+function closePickers(restoreFocus = false) {
+  const picker = root.querySelector('.ns-picker:has(.ns-picker__menu)');
+  if (!picker) return;
+  const trigger = picker.querySelector('.ns-picker__trigger');
+  picker.querySelector('.ns-picker__menu').remove();
+  trigger.setAttribute('aria-expanded', 'false');
+  state.workspaceMenu = false; state.kindMenu = false; state.featureMenu = '';
+  if (restoreFocus) trigger.focus();
+}
+document.addEventListener('pointerdown', event => {
+  if (!event.target.closest('.ns-picker')) closePickers();
+});
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && (state.workspaceMenu || state.kindMenu || state.featureMenu)) { state.workspaceMenu = false; state.kindMenu = false; state.featureMenu = ''; render(); }
+  const picker = event.target.closest('.ns-picker');
+  if (!picker) return;
+  const options = [...picker.querySelectorAll('[role=option]')];
+  if (event.key === 'Escape') { event.preventDefault(); closePickers(true); }
+  if (event.key === 'Tab') closePickers(true);
+  if (options.length && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+    event.preventDefault();
+    const current = options.indexOf(document.activeElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : (current + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+    options[next].focus();
+  }
 });
 
 // Razorpay's payment page opens in its own tab and does not send the buyer back, so the account is polled.
