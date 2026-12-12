@@ -78,3 +78,37 @@ test('theme routes require sign-in and validate skins, workspaces and locks befo
   assert.equal((await post('/api/admin/themes', { workspace: '' }, { signedIn: true })).status, 400);
   assert.equal((await post('/api/account/theme', { workspace: 'nope' }, { signedIn: true })).status, 400);
 });
+
+test('theme sale routes require sign-in and never accept franchise or unknown themes', async t => {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const publicOrigin = process.env.NOTESTREAM_PUBLIC_ORIGIN || `http://localhost:${process.env.PORT || 8787}`;
+  const workspace = '3f1c2b7e-8a4d-4c1e-9b8f-2d6a7e5c9b10';
+  const post = (path, body, signedIn = true) => fetch(`${origin}${path}`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', ...(signedIn ? { cookie: 'ns-access=test-token' } : {}) },
+    body: JSON.stringify(body),
+  });
+  const plan = { theme: 'midnight-lofi', available: true, free: false, pro: true };
+  const grant = { workspace, theme: 'midnight-lofi', granted: null };
+
+  for (const [path, body] of [['/api/admin/theme-catalog', {}], ['/api/admin/theme-plan', plan],
+    ['/api/admin/theme-grant', grant], ['/api/account/themes', { workspace }]]) {
+    assert.equal((await post(path, body, false)).status, 401, path);
+    assert.equal((await fetch(`${origin}${path}`, { method: 'POST', body: JSON.stringify(body) })).status, 403, path);
+  }
+  for (const theme of ['gotham-noir', 'web-verse', 'leviathan-frost', 'dark-prism', 'not-a-theme', null, ['midnight-lofi']]) {
+    assert.equal((await post('/api/admin/theme-plan', { ...plan, theme })).status, 400, `plan ${theme}`);
+    assert.equal((await post('/api/admin/theme-grant', { ...grant, theme })).status, 400, `grant ${theme}`);
+  }
+  for (const flag of ['available', 'free', 'pro']) {
+    assert.equal((await post('/api/admin/theme-plan', { ...plan, [flag]: 'yes' })).status, 400, flag);
+    assert.equal((await post('/api/admin/theme-plan', { ...plan, [flag]: undefined })).status, 400, flag);
+  }
+  assert.equal((await post('/api/admin/theme-grant', { ...grant, granted: 'true' })).status, 400);
+  assert.equal((await post('/api/admin/theme-grant', { ...grant, granted: undefined })).status, 400);
+  assert.equal((await post('/api/admin/theme-grant', { ...grant, workspace: 'nope' })).status, 400);
+  assert.equal((await post('/api/account/themes', { workspace: 'nope' })).status, 400);
+});

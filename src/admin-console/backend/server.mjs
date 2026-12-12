@@ -33,6 +33,14 @@ const themeSkins = new Set(['scholar-ascent', 'sunrise-sprint', 'cosmic-desk', '
 const offeredThemes = process.env.NOTESTREAM_FRANCHISE_THEMES === '1' ? themeCatalog : themeCatalog.filter(theme => !theme.franchise);
 for (const theme of themeCatalog) if (!offeredThemes.includes(theme)) themeSkins.delete(theme.id);
 
+// Franchise themes are never sold or granted. The database enforces the same rule on notestream.themes.
+const franchiseThemes = new Set(['gotham-noir', 'web-verse', 'leviathan-frost', 'dark-prism']);
+
+function sellableThemeOf(value) {
+  if (!themeSkins.has(value) || franchiseThemes.has(value)) throw new RequestError(400, 'Choose a theme that can be sold.');
+  return value;
+}
+
 class RequestError extends Error {
   constructor(status, message) {
     super(message);
@@ -274,6 +282,9 @@ async function api(req, res, path, isExtension) {
     const workspace = uuidOf(data.workspace, 'Choose a valid workspace.');
     return rpc('assigned_theme', { p_workspace: workspace }, token);
   }
+  if (path === '/api/account/themes') {
+    return rpc('workspace_themes', { p_workspace: uuidOf(data.workspace, 'Choose a valid workspace.') }, token);
+  }
   if (isExtension) throw new RequestError(404, 'Endpoint not found.');
   if (path === '/api/auth/mfa/factors') {
     const user = await supabase('/auth/v1/user', { token, method: 'GET' });
@@ -321,6 +332,24 @@ async function api(req, res, path, isExtension) {
     await rpc('theme_assign', { p_workspace: workspace, p_user: user, p_skin: data.skin, p_locked: locked }, token);
     return { saved: true };
   }
+  if (path === '/api/admin/theme-catalog') return rpc('theme_catalog', {}, token);
+  if (path === '/api/admin/theme-plan') {
+    const theme = sellableThemeOf(data.theme);
+    const { available, free, pro } = data;
+    if ([available, free, pro].some(flag => typeof flag !== 'boolean')) {
+      throw new RequestError(400, 'Available, Free and Pro must be true or false.');
+    }
+    await rpc('theme_plan', { p_theme: theme, p_available: available, p_free: free, p_pro: pro }, token);
+    return { saved: true };
+  }
+  if (path === '/api/admin/theme-grant') {
+    const workspace = uuidOf(data.workspace, 'Choose a valid workspace.');
+    const theme = sellableThemeOf(data.theme);
+    // Null removes the override, so the workspace follows its plan again.
+    if (data.granted !== null && typeof data.granted !== 'boolean') throw new RequestError(400, 'Granted must be true, false or null.');
+    await rpc('theme_grant', { p_workspace: workspace, p_theme: theme, p_granted: data.granted }, token);
+    return { saved: true };
+  }
   if (path === '/api/admin/themes') {
     return rpc('theme_assignments', { p_workspace: uuidOf(data.workspace, 'Choose a valid workspace.') }, token);
   }
@@ -352,6 +381,10 @@ const server = createServer(async (req, res) => {
     if (path === '/api/plans/free' && req.method === 'GET') {
       res.setHeader('access-control-allow-origin', '*');
       return json(res, 200, { features: await rpc('free_features', {}) });
+    }
+    if (path === '/api/plans/themes' && req.method === 'GET') {
+      res.setHeader('access-control-allow-origin', '*');
+      return json(res, 200, { themes: await rpc('free_themes', {}) });
     }
     if (path === '/api/billing/webhook' && req.method === 'POST') return json(res, 200, await webhook(req));
     if (path.startsWith('/api/')) {
