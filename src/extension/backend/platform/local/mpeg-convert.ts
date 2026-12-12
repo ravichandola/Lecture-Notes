@@ -8,6 +8,8 @@ const MPEG_NAME = /\.(mpeg|mpg|mpe)$/i;
 const CACHE_DIR = 'converted-videos';
 const CACHE_LIMIT = 5;
 const PROBE_TIMEOUT_MS = 8000;
+// Lecture slides read fine at this width, and encoding time grows with the number of pixels.
+export const MAX_WIDTH = 854;
 
 export interface ConversionProgress {
   /** 0..1, or null while the length of the video is still unknown. */
@@ -28,6 +30,18 @@ export function parseLogDuration(line: string): number | null {
   if (!match) return null;
   const seconds = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
   return seconds > 0 ? seconds : null;
+}
+
+/**
+ * Decides from ffmpeg's stream listing whether the video needs deinterlacing. ffmpeg marks interlaced video in the
+ * pixel-format text (`yuv420p(tff, ...)`, `bottom first`) and progressive video as `progressive`. When the listing
+ * says nothing, deinterlace anyway: a wrong guess costs a little time, while skipping it would leave combing lines.
+ */
+export function isInterlacedLog(lines: readonly string[]): boolean {
+  const video = lines.find(line => /Stream #\d+:\d+.*Video:/.test(line));
+  if (!video) return true;
+  if (/progressive/i.test(video)) return false;
+  return true;
 }
 
 /** Resolves true when Chrome can show this file's video frames without conversion. */
@@ -103,7 +117,10 @@ async function transcode(file: File, onProgress: (progress: ConversionProgress) 
   signal?.addEventListener('abort', abort, {once: true});
   let duration: number | null = null;
   const log: string[] = [];
+  let probing = true;
+  const probe: string[] = [];
   ffmpeg.on('log', ({message}) => {
+    if (probing) probe.push(message);
     duration ??= parseLogDuration(message);
     log.push(message);
     if (log.length > 40) log.shift();
@@ -121,10 +138,17 @@ async function transcode(file: File, onProgress: (progress: ConversionProgress) 
     await ffmpeg.createDir('/in');
     // WORKERFS reads the file lazily, so large lectures are not copied into memory.
     await ffmpeg.mount('WORKERFS' as FFFSType, {files: [file]}, '/in');
+    // Listing the streams fails on purpose (no output is given), and costs almost nothing.
+    await ffmpeg.exec(['-i', '/in/' + file.name]);
+    probing = false;
+    const filters = [
+      isInterlacedLog(probe) ? 'yadif=deint=interlaced' : null,
+      `scale='min(${MAX_WIDTH},iw)':-2`,
+    ].filter(Boolean).join(',');
     const code = await ffmpeg.exec([
       '-i', '/in/' + file.name,
       '-map', '0:v:0', '-map', '0:a:0?',
-      '-vf', "yadif=deint=interlaced,scale='min(1280,iw)':-2",
+      '-vf', filters,
       '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-pix_fmt', 'yuv420p',
       '-c:a', 'aac', '-b:a', '128k', '-ac', '2',
       '-movflags', '+faststart',

@@ -103,7 +103,9 @@ Chrome cannot decode MPEG-1/MPEG-2 (`.mpeg`, `.mpg`, `.mpe`), so `openFile` pass
 
 1. The lecture id is still `makeLocalLectureId(original file)`, so notes, progress and the saved file handle stay tied to the `.mpeg`.
 2. A converted MP4 cached in OPFS (`converted-videos/`, newest 5 kept) is used when present.
-3. Otherwise, if a probe `<video>` cannot show frames, ffmpeg.wasm (`build/ffmpeg/`, single-threaded, about 31 MB) converts it in a worker: `yadif` (interlaced frames only), at most 1280 px wide, H.264 `ultrafast` CRF 26 plus AAC 128k, `+faststart`. The input is mounted with WORKERFS, so it is read lazily and not copied into memory.
+3. Otherwise, if a probe `<video>` cannot show frames, ffmpeg.wasm (`build/ffmpeg/`, single-threaded, about 31 MB) converts it in a worker: `yadif` only when ffmpeg's stream listing marks the video interlaced, or does not say (`isInterlacedLog`), at most 854 px wide (`MAX_WIDTH`; encoding time grows with the number of pixels), H.264 `ultrafast` CRF 26 plus AAC 128k, `+faststart`. The input is mounted with WORKERFS, so it is read lazily and not copied into memory.
+Why it is slow: the whole pipeline (decode, `yadif`, scale, H.264 encode) runs in one WebAssembly thread, and x264 is the largest cost. Expect the first open of a long file to take a while; reopening uses the cache. Further options, not yet done: the multi-threaded `@ffmpeg/core-mt` build, which needs cross-origin isolation headers (these can block cross-origin images such as playlist thumbnails, so it needs a test first). Until then, convert the file natively once (`ffmpeg -i in.mpg -vf scale=854:-2 -c:v libx264 -preset veryfast -crf 26 -c:a aac out.mp4`) and open the MP4.
+
 4. The player shows `#mpeg-conversion` with progress and a Cancel button. Playback, Whisper and screenshots then use the MP4.
 
 ### Panel ↔ player protocol
