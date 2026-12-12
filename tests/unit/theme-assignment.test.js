@@ -7,7 +7,7 @@ import {THEME_ASSIGNMENT_KEY, cachedAssignmentFor, themeAssignmentEntry} from '.
 
 const december = new Date(2026, 11, 12); // Seasonal auto picks cosmic-desk.
 const ASSIGNED = 'erdtree-gold';
-const MANUAL = 'dark-prism';
+const MANUAL = 'heavy-chrome';
 
 test('precedence: locked > manual choice > unlocked assignment > seasonal auto', () => {
   const assignments = {locked: {skin: ASSIGNED, locked: true}, unlocked: {skin: ASSIGNED, locked: false}, none: null};

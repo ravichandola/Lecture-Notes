@@ -5,7 +5,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decodePng } from './png.js';
-import { THEME_SKINS } from '../../src/extension/ui/common/theme-skins.ts';
+import { themeSkinsFor } from '../../src/extension/ui/common/theme-skins.ts';
+
+// The default build hides franchise skins.
+const SKINS = themeSkinsFor({ franchise: false });
 import { EXT_DIR } from './ext-dir.js';
 
 /**
@@ -129,7 +132,7 @@ test('every theme keeps AA text contrast over its animated scene on player, pane
       await page.waitForTimeout(500); // let open/close transitions settle before measuring
     };
 
-    for (const skin of THEME_SKINS) {
+    for (const skin of SKINS) {
       await player.evaluate(async id => {
         const key = 'lectureNotesComfort';
         const current = (await chrome.storage.local.get(key))[key] ?? {};
@@ -171,6 +174,6 @@ test('every theme keeps AA text contrast over its animated scene on player, pane
     rmSync(dir, { recursive: true, force: true });
   }
   writeFileSync('output/theme-contrast-report.txt', `${measured} text checks, ${failures.length} below AA\n` + failures.join('\n') + '\n');
-  assert.ok(measured > THEME_SKINS.length * 3 * 5, 'measured ' + measured);
+  assert.ok(measured > SKINS.length * 3 * 5, 'measured ' + measured);
   assert.deepEqual(failures, []);
 });

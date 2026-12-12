@@ -1,7 +1,7 @@
 import {resolveActiveSkin} from './seasonal-calendar.ts';
 import type {ThemeAssignment} from './seasonal-calendar.ts';
 import {THEME_ASSIGNMENT_MIRROR_KEY} from '../../backend/platform/cloud/theme-assignment.ts';
-import {applySkin, getThemeSkin} from './theme-skins.ts';
+import {THEME_SKINS, applySkin, getThemeSkin} from './theme-skins.ts';
 import type {SkinId} from './theme-skins.ts';
 import {asRecord} from '../../backend/domain/validation.ts';
 import {DEFAULT_SOUND_SETTINGS, normalizeSoundSettings} from '../audio/index.ts';
@@ -64,9 +64,11 @@ export function normalizePrefs(value: unknown): ReadingPrefs {
   const motivation = raw.motivation !== false;
   // Older versions stored flat `sounds` / `soundVolume`; the audio layer migrates them.
   const sound = normalizeSoundSettings(raw.sound, {sounds: raw.sounds, soundVolume: raw.soundVolume});
-  return {skin: getThemeSkin(raw.skin)?.id ?? null, theme, autoMethod, fontSize, lineHeight, reduceMotion, effects, motivation, sound,
+  // Any catalog skin is kept, even one this build hides; resolving the active skin ignores those.
+  const skin = THEME_SKINS.find(item => item.id === raw.skin)?.id ?? null;
+  return {skin, theme, autoMethod, fontSize, lineHeight, reduceMotion, effects, motivation, sound,
     // Applying a skin or turning seasonal auto on ends the Classic choice.
-    classic: raw.classic === true && !getThemeSkin(raw.skin) && raw.seasonal !== true,
+    classic: raw.classic === true && !skin && raw.seasonal !== true,
     seasonal: raw.seasonal === true, seasonalPinned: raw.seasonalPinned === true,
     seasonalSkip: typeof raw.seasonalSkip === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.seasonalSkip) ? raw.seasonalSkip : null,
   };

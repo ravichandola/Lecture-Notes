@@ -4,7 +4,10 @@ import {chromium} from 'playwright-core';
 import {mkdirSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {THEME_SKINS} from '../../src/extension/ui/common/theme-skins.ts';
+import {themeSkinsFor} from '../../src/extension/ui/common/theme-skins.ts';
+
+// The default build hides franchise skins.
+const SKINS = themeSkinsFor({franchise: false});
 import {EXT_DIR} from './ext-dir.js';
 
 test('all theme identities preview independently, animate, persist and respect motion preferences', {timeout: 120000}, async () => {
@@ -22,9 +25,9 @@ test('all theme identities preview independently, animate, persist and respect m
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base + '/extension/pages/player.html');
     await page.locator('#theme-studio-open').click();
-    assert.equal(await page.locator('[data-theme-card] svg').count(), THEME_SKINS.length);
-    assert.match(await page.locator('#theme-studio').innerText(), /20 worlds/);
-    for (const skin of THEME_SKINS) {
+    assert.equal(await page.locator('[data-theme-card] svg').count(), SKINS.length);
+    assert.match(await page.locator('#theme-studio').innerText(), /16 worlds/);
+    for (const skin of SKINS) {
       await page.locator(`[data-theme-card="${skin.id}"]`).click();
       const art = page.locator('.theme-scene-preview svg');
       await art.scrollIntoViewIfNeeded();
@@ -41,19 +44,19 @@ test('all theme identities preview independently, animate, persist and respect m
       // A settled, full-colour still of every identity for visual review.
       await art.screenshot({path: `output/theme-identities/${skin.id}.png`, animations: 'disabled'});
     }
-    await page.locator('[data-theme-card="leviathan-frost"]').click();
-    const axe = page.locator('.theme-scene-preview .art-axe');
-    await axe.scrollIntoViewIfNeeded();
+    await page.locator('[data-theme-card="winterfell-frost"]').click();
+    // How far the preview's animations have run; replay remounts the artwork, so they start over.
+    const elapsed = () => page.locator('.theme-scene-preview svg').evaluate(el => Math.max(...el.getAnimations({subtree: true}).map(a => a.currentTime)));
     await page.waitForTimeout(1900);
-    assert.equal(await axe.evaluate(el => getComputedStyle(el).transform), 'matrix(1, 0, 0, 1, 0, 0)');
+    const before = await elapsed();
     await page.getByRole('button', {name: 'Replay animation', exact: true}).click();
-    assert.notEqual(await axe.evaluate(el => getComputedStyle(el).transform), 'matrix(1, 0, 0, 1, 0, 0)', 'replay restarts the recall');
+    assert.ok(await elapsed() < before, 'replay restarts the animation');
     await page.locator('#theme-apply').click();
-    await page.waitForSelector('.theme-identity-layer [data-art-skin="leviathan-frost"]');
+    await page.waitForSelector('.theme-identity-layer [data-art-skin="winterfell-frost"]');
     await page.keyboard.press('Escape');
     // The dialog's close event is queued, so React unmounts the artwork just after the keypress.
     await page.waitForFunction(() => !document.querySelector('#theme-studio svg'), null, {timeout: 3000});
-    await page.screenshot({path: 'output/theme-identities/applied-leviathan.png', animations: 'disabled'});
+    await page.screenshot({path: 'output/theme-identities/applied-winterfell.png', animations: 'disabled'});
     await page.locator('#theme-studio-open').click();
     await page.getByRole('checkbox', {name: 'Reduce motion', exact: true}).check();
     await page.waitForFunction(() => document.documentElement.dataset.fx === 'static');

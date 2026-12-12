@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import themeCatalog from '../../shared/theme-catalog.json' with { type: 'json' };
 
 const PORT = Number(process.env.PORT || 8787);
 const PUBLIC_ORIGIN = new URL(process.env.NOTESTREAM_PUBLIC_ORIGIN || `http://localhost:${PORT}`).origin;
@@ -28,6 +29,9 @@ const themeSkins = new Set(['scholar-ascent', 'sunrise-sprint', 'cosmic-desk', '
   'wizarding-hall', 'galactic-saber', 'winterfell-frost', 'neon-edgerunner', 'nichirin-ember', 'cursed-indigo',
   'matcha-sanctuary', 'dualsense-pulse', 'erdtree-gold', 'leviathan-frost', 'vice-horizon', 'sunset-heist',
   'dark-prism', 'heavy-chrome', 'midnight-lofi']);
+// Franchise-themed skins are neither listed nor assignable unless the server opts in.
+const offeredThemes = process.env.NOTESTREAM_FRANCHISE_THEMES === '1' ? themeCatalog : themeCatalog.filter(theme => !theme.franchise);
+for (const theme of themeCatalog) if (!offeredThemes.includes(theme)) themeSkins.delete(theme.id);
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -49,7 +53,6 @@ const assets = new Map([
   ['/app.css', ['src/admin-console/ui/css/app.css', 'text/css; charset=utf-8']],
   ['/app.js', ['src/admin-console/ui/js/app.js', 'text/javascript; charset=utf-8']],
   ['/brand.png', ['src/shared/icons/notestream-128.png', 'image/png']],
-  ['/theme-catalog.json', ['src/shared/theme-catalog.json', 'application/json']],
 ]);
 
 async function upstream(url, { headers, body, method = 'POST' }) {
@@ -362,6 +365,7 @@ const server = createServer(async (req, res) => {
       if (req.method === 'POST' && origin !== PUBLIC_ORIGIN && !isExtension) throw new RequestError(403, 'Origin not authorized.');
       return json(res, 200, await api(req, res, path, isExtension));
     }
+    if (path === '/theme-catalog.json' && req.method === 'GET') return json(res, 200, offeredThemes);
     const asset = assets.get(path);
     if (!asset || req.method !== 'GET') throw new RequestError(404, 'Page not found.');
     const content = await readFile(new URL(`../../../${asset[0]}`, import.meta.url));

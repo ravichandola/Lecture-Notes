@@ -45,23 +45,24 @@ await step('the company owner sees the Themes tab', async () => {
 });
 await step('the workspace default saves with the right request', async () => {
   await openWorkspace(op, company, 'Themes');
-  await op.locator('.theme-option', { hasText: 'Gotham Noir' }).click();
-  same(await lastSave(1, 'Workspace default saved.'), { workspace: workspaceId, user: null, skin: 'gotham-noir', locked: false });
+  await op.locator('.theme-option', { hasText: 'Golden Boughs' }).click();
+  same(await lastSave(1, 'Workspace default saved.'), { workspace: workspaceId, user: null, skin: 'erdtree-gold', locked: false });
   await op.getByLabel('Lock the workspace default for everyone').check();
-  same(await lastSave(2, 'Workspace default saved.'), { workspace: workspaceId, user: null, skin: 'gotham-noir', locked: true });
-  expect(row(null) === 'gotham-noir:true', 'stored ' + row(null));
+  same(await lastSave(2, 'Workspace default saved.'), { workspace: workspaceId, user: null, skin: 'erdtree-gold', locked: true });
+  expect(row(null) === 'erdtree-gold:true', 'stored ' + row(null));
 });
 await step('a member override and its lock save', async () => {
   const select = op.getByLabel(`Theme for ${mail('owner')}`, { exact: true });
   const lock = op.getByLabel(`Lock theme for ${mail('owner')}`);
   expect(await lock.isDisabled(), 'lock enabled before an override');
-  await select.selectOption('web-verse');
-  same(await lastSave(3, 'Member theme saved.'), { workspace: workspaceId, user: ownerId, skin: 'web-verse', locked: false });
+  await select.selectOption('vice-horizon');
+  same(await lastSave(3, 'Member theme saved.'), { workspace: workspaceId, user: ownerId, skin: 'vice-horizon', locked: false });
   expect(await lock.isEnabled(), 'lock still disabled');
   await lock.check();
-  same(await lastSave(4, 'Member theme saved.'), { workspace: workspaceId, user: ownerId, skin: 'web-verse', locked: true });
-  expect(row(ownerId) === 'web-verse:true', 'stored ' + row(ownerId));
-  expect((await select.locator('option', { hasText: 'Franchise' }).count()) > 0, 'no Franchise label');
+  same(await lastSave(4, 'Member theme saved.'), { workspace: workspaceId, user: ownerId, skin: 'vice-horizon', locked: true });
+  expect(row(ownerId) === 'vice-horizon:true', 'stored ' + row(ownerId));
+  expect((await select.locator('option', { hasText: 'Franchise' }).count()) === 0, 'franchise themes are offered');
+  expect((await select.locator('option[value="web-verse"]').count()) === 0, 'Web-Verse is offered');
   await op.locator('.theme-table').scrollIntoViewIfNeeded();
   await op.locator('main.workspace').screenshot({ path: shots + '/themes.png' });
 });
@@ -81,5 +82,18 @@ await step('a failed save puts the control back and shows the error', async () =
     expect(await op.getByLabel(`Lock theme for ${mail('owner')}`).isDisabled(), 'lock enabled after failure');
     expect(row(ownerId) === '', 'row stored despite failure');
   } finally { await op.unroute('**/api/admin/theme'); }
+});
+await step('a franchise theme is rejected, and a stored one shows as unset', async () => {
+  const status = await op.evaluate(async body => (await fetch('/api/admin/theme',
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).status,
+  { workspace: workspaceId, user: null, skin: 'gotham-noir', locked: false });
+  expect(status === 400, 'status ' + status);
+  sql(`update notestream.theme_assignments set skin='gotham-noir' where workspace_id='${workspaceId}' and user_id is null`);
+  expect(row(null) === 'gotham-noir:true', 'seeded ' + row(null));
+  await op.reload();
+  await op.getByRole('heading', { name: 'Member themes' }).waitFor();
+  expect(await op.locator('input[name="theme-default"][value=""]').isChecked(), 'No default not selected');
+  expect(await op.getByLabel('Lock the workspace default for everyone').isDisabled(), 'lock usable for a hidden theme');
+  expect(await op.getByLabel(`Theme for ${mail('owner')}`, { exact: true }).inputValue() === '', 'member select');
 });
 await finish();

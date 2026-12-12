@@ -21,11 +21,17 @@ export const THEME_SKINS = catalog.map(row => ({
   ...row, id: row.id as SkinId, category: row.category as ThemeCategory, ink: '#f8fafc', muted: '#cbd5e1',
 }));
 export type ThemeSkin = typeof THEME_SKINS[number];
-export function getThemeSkin(id: unknown) { return THEME_SKINS.find(skin => skin.id === id); }
 /** Skins to offer. Franchise-themed skins are hidden when `franchise` is false; the default keeps all skins. */
 export function themeSkinsFor({franchise = true}: {franchise?: boolean} = {}): ThemeSkin[] {
   return franchise ? THEME_SKINS : THEME_SKINS.filter(skin => !skin.franchise);
 }
+declare const __NOTESTREAM_FRANCHISE_THEMES__: boolean | undefined;
+/** Build flag (scripts/build.mjs). Outside a build (unit tests) it is undefined and counts as off, like the default build. */
+export const FRANCHISE_THEMES = typeof __NOTESTREAM_FRANCHISE_THEMES__ === 'boolean' && __NOTESTREAM_FRANCHISE_THEMES__;
+/** The skins this build offers. THEME_SKINS stays the full catalog. */
+export const OFFERED_SKINS = themeSkinsFor({franchise: FRANCHISE_THEMES});
+/** An offered skin by id; a hidden or unknown id gives undefined. */
+export function getThemeSkin(id: unknown, franchise = FRANCHISE_THEMES) { return themeSkinsFor({franchise}).find(skin => skin.id === id); }
 
 /** Static, motion-free identity per theme: progress-bar style and reading-surface texture. Applied before first paint. */
 export const SCRUBBER_SKINS = ['steel', 'thread', 'gold', 'blade', 'frost', 'neon', 'ember', 'ink', 'leaf', 'pulse', 'spectrum', 'eq', 'lofi', 'sunrise', 'starlight'] as const;

@@ -20,14 +20,14 @@ test('Theme Studio: Tailwind preview, three-surface sync, persistence, pin and s
     await Promise.all([player.goto(base + '/extension/pages/player.html'), panel.goto(base + '/extension/pages/panel.html'), study.goto(base + '/extension/pages/study.html')]);
     await player.locator('#theme-studio-open').click();
     await player.getByRole('button', {name: 'Music & Audiophile', exact: true}).click();
-    assert.equal(await player.locator('[data-theme-card]').count(), 3);
-    await player.getByRole('button', {name: 'Preview Dark Prism', exact: true}).click();
+    assert.equal(await player.locator('[data-theme-card]').count(), 2);
+    await player.getByRole('button', {name: 'Preview Heavy Chrome', exact: true}).click();
     assert.equal(await player.getByRole('region', {name: 'Live theme preview'}).evaluate(el => getComputedStyle(el).display), 'flex');
-    assert.notEqual(await player.locator('html').getAttribute('data-skin'), 'dark-prism', 'preview does not persist until Apply');
+    assert.notEqual(await player.locator('html').getAttribute('data-skin'), 'heavy-chrome', 'preview does not persist until Apply');
     await player.locator('#theme-apply').click();
-    for (const page of [player, panel, study]) await page.waitForFunction(() => document.documentElement.dataset.skin === 'dark-prism');
+    for (const page of [player, panel, study]) await page.waitForFunction(() => document.documentElement.dataset.skin === 'heavy-chrome');
     await player.reload();
-    await player.waitForFunction(() => document.documentElement.dataset.skin === 'dark-prism');
+    await player.waitForFunction(() => document.documentElement.dataset.skin === 'heavy-chrome');
     await player.locator('#theme-studio-open').click();
     await player.getByRole('button', {name: 'Seasonal Auto', exact: true}).click();
     await player.getByRole('button', {name: 'Pin current theme', exact: true}).click();
@@ -57,9 +57,9 @@ test('Theme Studio: a cached locked workspace theme wins and locks the theme con
       args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox']});
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const base = `chrome-extension://${new URL(worker.url()).host}`;
-    // The user had applied Dark Prism; the workspace locks Erdtree Gold. No network: the cache is seeded.
+    // The user had applied Heavy Chrome; the workspace locks Erdtree Gold. No network: the cache is seeded.
     await worker.evaluate(() => chrome.storage.local.set({
-      lectureNotesComfort: {skin: 'dark-prism', seasonal: false},
+      lectureNotesComfort: {skin: 'heavy-chrome', seasonal: false},
       notestreamThemeAssignment: {workspaceId: 'w1', skin: 'erdtree-gold', locked: true},
     }));
     const player = await context.newPage();
@@ -69,7 +69,7 @@ test('Theme Studio: a cached locked workspace theme wins and locks the theme con
     assert.equal(await player.evaluate(() => document.documentElement.dataset.skin), 'erdtree-gold', 'applied by the bootstrap after reload');
     await player.locator('#theme-studio-open').click();
     assert.match(await player.locator('#theme-workspace-note').innerText(), /Your workspace set this theme: Golden Boughs/);
-    await player.getByRole('button', {name: 'Preview Dark Prism', exact: true}).click();
+    await player.getByRole('button', {name: 'Preview Heavy Chrome', exact: true}).click();
     assert.equal(await player.locator('#theme-apply').isDisabled(), true, 'Apply is disabled');
     assert.equal(await player.getByRole('button', {name: /^Seasonal Auto/}).isDisabled(), true, 'Seasonal Auto is disabled');
     assert.equal(await player.getByRole('button', {name: /current theme$/}).isDisabled(), true, 'Pin is disabled');

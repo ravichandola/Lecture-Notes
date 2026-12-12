@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import type {CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
-import {THEME_CATEGORIES, THEME_SKINS, getThemeSkin, skinTokens} from './theme-skins.ts';
+import {OFFERED_SKINS, THEME_CATEGORIES, getThemeSkin, skinTokens} from './theme-skins.ts';
 import type {SkinId} from './theme-skins.ts';
 import {manualSkin, monthKey, resolveActiveSkin, seasonalTheme} from './seasonal-calendar.ts';
 import {useReadingComfort} from './theme.ts';
@@ -31,6 +31,8 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
   const followingWorkspace = Boolean(assignment) && active === assignment?.skin && (locked || (!manualSkin(prefs) && !prefs.classic));
   const preview = getThemeSkin(previewId)!;
   const season = seasonalTheme(today, prefs.seasonalSkip);
+  // A pin on a skin this build hides does not count.
+  const pinned = prefs.seasonalPinned && Boolean(getThemeSkin(prefs.skin));
   useEffect(() => {
     if (!open) return;
     const timer = setInterval(() => setToday(new Date()), 60_000);
@@ -50,15 +52,15 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
       <div className="tw:flex tw:items-start tw:justify-between tw:gap-3">
         <div><p className="tw:m-0 tw:text-xs tw:font-bold tw:tracking-widest tw:text-accent">MAKE ROOM FOR FOCUS</p>
           <h2 id="theme-studio-title" className="tw:my-2 tw:text-2xl tw:font-bold tw:text-ink">Theme Studio</h2>
-          <p className="tw:mt-0 tw:text-sm tw:text-muted">{THEME_SKINS.length} worlds. One study space. Synced across NoteStream.</p></div>
+          <p className="tw:mt-0 tw:text-sm tw:text-muted">{OFFERED_SKINS.length} worlds. One study space. Synced across NoteStream.</p></div>
         <button type="button" className={themeButton} aria-label="Close Theme Studio" onClick={() => dialog.current?.close()}>✕</button>
       </div>
       <div className="tw:my-4 tw:flex tw:flex-wrap tw:items-center tw:gap-2" aria-label="Theme mode">
         <button type="button" className={themeButton} disabled={locked} aria-pressed={prefs.seasonal} onClick={() => updatePrefs({seasonal: !prefs.seasonal, seasonalPinned: false, seasonalSkip: null})}>Seasonal Auto {prefs.seasonal ? '✓' : ''}</button>
-        <button type="button" className={themeButton} disabled={locked || !active} aria-pressed={prefs.seasonalPinned}
-          onClick={() => updatePrefs({skin: active, seasonalPinned: !prefs.seasonalPinned})}>{prefs.seasonalPinned ? 'Unpin theme' : 'Pin current theme'}</button>
-        {prefs.seasonal && !prefs.seasonalPinned && !locked && <button type="button" className={themeButton} onClick={() => updatePrefs({seasonalSkip: prefs.seasonalSkip === monthKey(today) ? null : monthKey(today)})}>{prefs.seasonalSkip === monthKey(today) ? 'Undo month skip' : 'Skip this month'}</button>}
-        <span className="tw:text-sm tw:text-muted" role="status">{followingWorkspace ? 'Workspace · ' : prefs.seasonalPinned ? 'Pinned · ' : prefs.seasonal ? 'Seasonal · ' : 'Current · '}{getThemeSkin(active)?.name ?? comfort.resolvedTheme}</span>
+        <button type="button" className={themeButton} disabled={locked || !active} aria-pressed={pinned}
+          onClick={() => updatePrefs({skin: active, seasonalPinned: !pinned})}>{pinned ? 'Unpin theme' : 'Pin current theme'}</button>
+        {prefs.seasonal && !pinned && !locked && <button type="button" className={themeButton} onClick={() => updatePrefs({seasonalSkip: prefs.seasonalSkip === monthKey(today) ? null : monthKey(today)})}>{prefs.seasonalSkip === monthKey(today) ? 'Undo month skip' : 'Skip this month'}</button>}
+        <span className="tw:text-sm tw:text-muted" role="status">{followingWorkspace ? 'Workspace · ' : pinned ? 'Pinned · ' : prefs.seasonal ? 'Seasonal · ' : 'Current · '}{getThemeSkin(active)?.name ?? comfort.resolvedTheme}</span>
       </div>
       {assignment && assignedName && (locked
         ? <p id="theme-workspace-note" className="tw:text-sm tw:text-ink">Your workspace set this theme: {assignedName}. Reading comfort settings below still apply.</p>
@@ -71,7 +73,7 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
       </div>
       <div className="tw:grid tw:gap-4 tw:md:grid-cols-[1fr_380px]">
         <div className="tw:grid tw:grid-cols-2 tw:content-start tw:gap-2 tw:sm:grid-cols-3" aria-label="Theme gallery">
-          {THEME_SKINS.filter(skin => category === 'All' || skin.category === category).map(skin => <button
+          {OFFERED_SKINS.filter(skin => category === 'All' || skin.category === category).map(skin => <button
             type="button" key={skin.id} data-theme-card={skin.id} aria-label={`Preview ${skin.name}`} aria-pressed={previewId === skin.id}
             className={themeButton + ' tw:min-w-0 tw:p-3 tw:text-left tw:aria-pressed:border-accent tw:aria-pressed:outline-1 tw:aria-pressed:outline-accent'}
             onMouseEnter={() => setHovered(skin.id)} onMouseLeave={() => setHovered(null)}

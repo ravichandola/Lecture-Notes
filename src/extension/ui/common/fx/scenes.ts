@@ -1,5 +1,5 @@
 import type {SkinId, ThemeSkin} from '../theme-skins.ts';
-import {getThemeSkin} from '../theme-skins.ts';
+import {THEME_SKINS} from '../theme-skins.ts';
 import type {Palette, SceneConfig, SceneLayer, Surface} from './types.ts';
 import {rgba} from './util.ts';
 
@@ -231,6 +231,6 @@ export function paletteFor(skin: ThemeSkin): Palette {
 }
 
 export function sceneFor(id: unknown): SceneConfig | null {
-  const skin = getThemeSkin(id);
+  const skin = THEME_SKINS.find(item => item.id === id);
   return skin ? SCENES[skin.id] : null;
 }

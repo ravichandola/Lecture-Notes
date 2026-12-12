@@ -6,6 +6,10 @@ _Docs › Extension › UI_
 
 Everything here is optional polish shared by the panel, Study Studio and the NoteStream Player. Code: [src/extension/ui/common/](../../../src/extension/ui/common) and [src/extension/ui/styles/](../../../src/extension/ui/styles).
 
+## Franchise themes
+
+The catalog entries with `franchise: true` (Gotham Noir, Web-Verse, Leviathan Frost, Dark Prism) are **off by default**. Build with `NOTESTREAM_FRANCHISE_THEMES=1` to offer them. Without it they are left out of Theme Studio, a stored preference or workspace assignment naming one is ignored (the stored value is kept), and seasonal auto uses Sunrise Sprint in April and Indigo Surge in October. The admin console needs the same variable ([Admin console](../../admin-console/README.md)).
+
 ## 10.1 Reading comfort & theme resolution
 
 Preferences type: `ReadingPrefs` in [reading-prefs.ts](../../../src/extension/ui/common/reading-prefs.ts).
@@ -17,7 +21,7 @@ Preferences type: `ReadingPrefs` in [reading-prefs.ts](../../../src/extension/ui
 | `fontSize` | 14 · 15 · 16 · 18 · 20 | 16 |
 | `lineHeight` | 1.5 · 1.7 · 1.9 (Devanagari min 1.7) | 1.7 |
 | `reduceMotion` | bool (OS preference also respected) | false |
-| `skin` | one of 20 skins or null | null |
+| `skin` | one of 20 skins (16 offered by default) or null | null |
 | `seasonal`, `seasonalPinned`, `seasonalSkip` | monthly rotating skin | off |
 | `effects` | off · low · full (ThemeFX) | low |
 | `motivation` | celebrations + XP | true |

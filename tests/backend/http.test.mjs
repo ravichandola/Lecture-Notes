@@ -35,7 +35,9 @@ test('the console serves static assets and guards its mutation endpoints', async
   const themes = await fetch(`${origin}/theme-catalog.json`);
   assert.equal(themes.status, 200);
   assert.match(themes.headers.get('content-type'), /application\/json/);
-  assert.equal((await themes.json()).length, 20);
+  const listed = await themes.json();
+  assert.equal(listed.length, 16);
+  assert.ok(listed.every(theme => !theme.franchise), 'franchise themes are off by default');
   assert.equal((await fetch(`${origin}/src/admin-console/backend/server.mjs`)).status, 404);
   assert.equal((await fetch(`${origin}/api/admin/company`, { method: 'POST', body: '{}' })).status, 403);
   assert.equal((await fetch(`${origin}/api/account`, {
@@ -65,6 +67,9 @@ test('theme routes require sign-in and validate skins, workspaces and locks befo
 
   const badSkin = await post('/api/admin/theme', { ...valid, skin: 'not-a-theme' }, { signedIn: true });
   assert.equal(badSkin.status, 400);
+  for (const skin of ['gotham-noir', 'web-verse', 'leviathan-frost', 'dark-prism']) {
+    assert.equal((await post('/api/admin/theme', { ...valid, skin }, { signedIn: true })).status, 400, skin);
+  }
   assert.equal((await post('/api/admin/theme', { ...valid, skin: undefined }, { signedIn: true })).status, 400);
   assert.equal((await post('/api/admin/theme', { ...valid, skin: 'Midnight-Lofi' }, { signedIn: true })).status, 400);
   assert.equal((await post('/api/admin/theme', { ...valid, workspace: 'not-a-uuid' }, { signedIn: true })).status, 400);

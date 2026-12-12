@@ -105,7 +105,9 @@ async function loadThemes(id) {
   }).catch(error => { themeCatalog = undefined; throw error; });
   const [list, assignments] = await Promise.all([themeCatalog, api('admin/themes', { workspace: id })]);
   state.themeCatalog = list;
-  state.themes = { workspace: id, default: assignments?.default || null, members: assignments?.members || [] };
+  // A stored assignment can name a theme this server no longer offers; show it as unset.
+  const offered = row => list.some(theme => theme.id === row?.skin);
+  state.themes = { workspace: id, default: offered(assignments?.default) ? assignments.default : null, members: (assignments?.members || []).filter(offered) };
 }
 
 const workspaceRole = id => state.account.workspaces.find(item => item.id === id)?.role;
