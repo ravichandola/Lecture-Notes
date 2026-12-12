@@ -38,6 +38,7 @@ const assets = new Map([
   ['/search.js', ['../../shared/design-system/search.js', 'text/javascript; charset=utf-8']],
   ['/select.css', ['../../shared/design-system/select.css', 'text/css; charset=utf-8']],
   ['/select.js', ['../../shared/design-system/select.js', 'text/javascript; charset=utf-8']],
+  ['/chart.js', ['../../shared/design-system/chart.js', 'text/javascript; charset=utf-8']],
   ['/app.css', ['app.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/brand.png', ['../../icons/notestream-128.png', 'image/png']],
@@ -177,6 +178,8 @@ const consoleOperations = {
   '/api/workspace': ['workspace', data => ({ p_workspace: data.id })],
   '/api/workspace/action': ['workspace_action', data => ({ p_workspace: data.id, p_action: data.action, p_data: data.values })],
   '/api/admin/directory': ['directory', data => ({ p_search: data.search, p_kind: data.kind, p_offset: data.offset })],
+  '/api/admin/activity': ['activity_series', data => ({ p_days: data.days || 30 })],
+  '/api/admin/activity-feed': ['activity', data => ({ p_kind: data.kind, p_day: data.day || '', p_limit: data.limit, p_offset: data.offset })],
   '/api/admin/catalog': ['catalog_toggle', data => ({ p_feature: data.feature, p_enabled: data.enabled })],
   '/api/admin/plan': ['catalog_plan', data => ({ p_feature: data.feature, p_free: data.free })],
 };

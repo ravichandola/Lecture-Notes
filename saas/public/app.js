@@ -1,9 +1,10 @@
 import { confirmDialog } from '/dialog.js';
 import { SEARCH_MAX, createSearch, resultLabel } from '/search.js';
+import { columnChart, sizeCharts } from '/chart.js';
 
 const root = document.querySelector('#app');
 const notice = document.querySelector('#notice');
-const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', openGroups: new Set(), activityFilter: 'All' };
+const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', openGroups: new Set(), activityFilter: 'All', activityLimit: 10, activityOffset: 0, feed: null, series: null, activityMetric: 'changes', activityRange: 30, activityDay: '', chartView: 'chart', chartExpanded: false, activityEvent: null };
 let authEmail = '';
 let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 const subscribeEntry = location.hash === '#subscribe';
@@ -56,6 +57,16 @@ async function loadAccount() {
     const preferred = sessionStorage.getItem('ns-workspace');
     state.active = state.account.workspaces.find(item => item.id === preferred) || state.account.workspaces[0];
   }
+}
+
+async function activitySeries() {
+  state.series = await api('admin/activity', { days: state.activityRange });
+}
+
+// One page of the feed for the current filter and page size. The server counts and slices, so the page stays small.
+async function activityFeed() {
+  const kind = state.activityFilter === 'All' ? '' : state.activityFilter;
+  state.feed = await api('admin/activity-feed', { kind, day: state.activityDay, limit: state.activityLimit, offset: state.activityOffset });
 }
 
 async function directory() {
@@ -241,14 +252,170 @@ function auditList(entries) {
   }).join('')}</ol></section>`).join('');
 }
 
+// Platform activity: an overview first. KPIs pick the chart, a bar picks a day, a category narrows the chart and
+// the log, and a row opens its details in a drawer.
+const KIND_ORDER = ['Availability', 'Free plan', 'Access', 'Workspace', 'Members', 'Contract', 'Billing', 'Other'];
+const RANGES = [7, 30, 90];
+const PRO_NOTE = "Counted from each subscription's checkout date. Changes made before this graph existed are not recorded, so the earliest days are approximate.";
+const fmtNumber = value => new Intl.NumberFormat().format(value);
+const shortDate = day => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
+const eventsOn = (day, kind) => (kind === 'All' ? Object.values(day.events).reduce((sum, n) => sum + n, 0) : day.events[kind] || 0);
+
+const METRIC_UNITS = {
+  changes: ['change', 'changes'],
+  new: ['new workspace', 'new workspaces'],
+  pro: ['Pro workspace', 'Pro workspaces'],
+  total: ['workspace', 'workspaces'],
+};
+
+function metricParts(metric, kind) {
+  if (metric === 'new') return day => [{ kind: 'workspaces', n: day.created }];
+  if (metric === 'pro') return day => [{ kind: 'pro', n: day.pro || 0 }];
+  if (metric === 'total') return day => [{ kind: 'total', n: day.total }];
+  return day => KIND_ORDER.filter(name => kind === 'All' || name === kind).map(name => ({ kind: name, n: day.events[name] || 0 }));
+}
+
+// Headline numbers and one summary line for the chart, for the current range and category.
+function activityNumbers(days, kind) {
+  const changes = days.reduce((sum, day) => sum + eventsOn(day, kind), 0);
+  const created = days.reduce((sum, day) => sum + day.created, 0);
+  const busiest = days.reduce((best, day) => (eventsOn(day, kind) > eventsOn(best, kind) ? day : best), days[0]);
+  const startPro = days[0]?.pro ?? 0;
+  const pro = state.series.pro;
+  const total = days.at(-1)?.total ?? state.series.workspaces;
+  return { changes, created, busiest, startPro, pro, total, range: days.length, start: days[0]?.day };
+}
+
+function metricSummary(metric, numbers, kind) {
+  const { changes, created, busiest, startPro, pro, total, range, start } = numbers;
+  if (metric === 'new') return `${fmtNumber(created)} new in ${range} days`;
+  if (metric === 'pro') return `${fmtNumber(pro)} active now · ${fmtNumber(startPro)} on ${shortDate(start)}`;
+  if (metric === 'total') return `${fmtNumber(total)} workspaces now`;
+  const scope = kind === 'All' ? '' : `${kind} `;
+  if (!changes) return `No ${scope}changes in ${range} days`;
+  return `${fmtNumber(changes)} ${scope}${changes === 1 ? 'change' : 'changes'} · busiest ${shortDate(busiest.day)} (${fmtNumber(eventsOn(busiest, kind))})`;
+}
+
+const infoTip = text => `<span class="info"><button type="button" class="info-btn" aria-label="${escapeHtml(text)}">i</button><span class="info-bubble" role="tooltip">${escapeHtml(text)}</span></span>`;
+
+function activityKpis(numbers, kind) {
+  const tile = (id, label, value, sub) => `<button type="button" class="kpi" aria-pressed="${state.activityMetric === id}" data-action="metric:${id}">
+      <span class="kpi-label">${label}</span><strong class="kpi-value">${value}</strong><span class="kpi-sub">${sub}</span></button>`;
+  const changeSub = kind === 'All' ? `last ${numbers.range} days` : `${kind} · last ${numbers.range} days`;
+  const proDelta = numbers.pro - numbers.startPro;
+  return `<div class="kpis" role="group" aria-label="Choose what the chart shows">
+    ${tile('changes', 'Changes', fmtNumber(numbers.changes), changeSub)}
+    ${tile('new', 'New workspaces', fmtNumber(numbers.created), `last ${numbers.range} days`)}
+    ${tile('pro', 'Active Pro now', fmtNumber(numbers.pro), `${proDelta >= 0 ? '+' : ''}${fmtNumber(proDelta)} in ${numbers.range} days`)}
+    ${tile('total', 'Total workspaces', fmtNumber(numbers.total), 'all time')}
+  </div>`;
+}
+
+function dailyTable(days) {
+  const rows = [...days].reverse().map(day => `<tr data-day="${day.day}"><th scope="row">${shortDate(day.day)}</th><td>${fmtNumber(eventsOn(day, 'All'))}</td><td>${fmtNumber(day.created)}</td><td>${fmtNumber(day.total)}</td><td>${fmtNumber(day.pro || 0)}</td></tr>`).join('');
+  return `<div class="table-scroll daily-table"><table><caption class="sr-only">Daily numbers, newest first</caption>
+    <thead><tr><th>Day</th><th>Changes</th><th>New</th><th>Total</th><th>Pro</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function mainChart(days, numbers) {
+  const metric = state.activityMetric;
+  const kind = state.activityFilter;
+  const title = METRICS_TITLE[metric];
+  const info = metric === 'pro' ? infoTip(PRO_NOTE) : '';
+  const body = state.chartView === 'table' ? dailyTable(days) : `${columnChart({
+    days,
+    parts: metricParts(metric, kind),
+    unit: METRIC_UNITS[metric],
+    label: `${title}, last ${days.length} days`,
+    selected: state.activityDay,
+    action: day => `select-day:${day}`,
+  })}${metric === 'changes' && kind === 'All' ? legend(days) : ''}`;
+  return `<section class="card ns-surface main-chart${state.chartExpanded ? ' expanded' : ''}" aria-labelledby="chart-title">
+    <div class="chart-head">
+      <div><h2 id="chart-title">${title}${info}</h2><p class="chart-summary">${metricSummary(metric, numbers, kind)}</p></div>
+      <div class="chart-tools">
+        <div class="ns-segmented" role="group" aria-label="Show as">${[['chart', 'Chart'], ['table', 'Daily numbers']].map(([view, label]) => `<button type="button" aria-pressed="${state.chartView === view}" data-action="chart-view:${view}">${label}</button>`).join('')}</div>
+        <button type="button" class="ns-button ns-button--secondary" aria-expanded="${state.chartExpanded}" data-action="${state.chartExpanded ? 'collapse-chart' : 'expand-chart'}">${state.chartExpanded ? 'Close' : 'Expand'}</button>
+      </div>
+    </div>
+    ${body}
+  </section>`;
+}
+
+const METRICS_TITLE = { changes: 'Changes per day', new: 'New workspaces per day', pro: 'Active Pro workspaces', total: 'Total workspaces' };
+
+function legend(days) {
+  const totals = Object.fromEntries(KIND_ORDER.map(kind => [kind, days.reduce((sum, day) => sum + (day.events[kind] || 0), 0)]));
+  const present = KIND_ORDER.filter(kind => totals[kind] > 0);
+  return present.length ? `<ul class="ns-chart-legend">${present.map(kind => `<li data-kind="${kind}"><i></i>${kind} <b>${fmtNumber(totals[kind])}</b></li>`).join('')}</ul>` : '';
+}
+
+function activityGroups(entries) {
+  if (!entries.length) return `<div class="feed-empty"><strong>No changes here</strong><p>Try another category or day, or wait for the next change.</p></div>`;
+  const days = new Map();
+  const dayName = date => {
+    const age = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 864e5);
+    return age === 0 ? 'Today' : age === 1 ? 'Yesterday' : new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(date);
+  };
+  for (const entry of entries) {
+    const day = dayName(new Date(entry.occurred_at));
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(entry);
+  }
+  const time = new Intl.DateTimeFormat('en', { timeStyle: 'short' });
+  return [...days].map(([day, items]) => `<section class="activity-day" aria-label="${escapeHtml(day)}"><h3>${escapeHtml(day)}</h3><ol class="ns-timeline">${items.map(entry => {
+    const { kind, title, tone, note } = describeActivity(entry);
+    const where = [entry.actor || 'System', entry.workspace_name, note].filter(Boolean).map(escapeHtml).join(' · ');
+    return `<li data-tone="${tone}" class="feed-row" role="button" tabindex="0" data-action="open-event:${entry.id}"><div><strong>${escapeHtml(title)}</strong><small>${where}</small></div>${pill(kind)}<time datetime="${escapeHtml(entry.occurred_at)}">${time.format(new Date(entry.occurred_at))}</time></li>`;
+  }).join('')}</ol></section>`).join('');
+}
+
+function eventDrawer() {
+  const entry = state.feed?.rows.find(row => String(row.id) === String(state.activityEvent));
+  if (!entry) return '';
+  const { kind, title } = describeActivity(entry);
+  const when = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(entry.occurred_at));
+  const details = Object.entries(entry.details || {}).map(([key, value]) => `<div><dt>${escapeHtml(key)}</dt><dd>${escapeHtml(typeof value === 'object' ? JSON.stringify(value) : String(value))}</dd></div>`).join('');
+  return `<div class="drawer-backdrop" data-action="close-event"></div>
+    <aside class="event-drawer" role="dialog" aria-modal="true" aria-labelledby="event-title">
+      <header><div>${pill(kind)}<h2 id="event-title">${escapeHtml(title)}</h2></div><button type="button" class="ns-button ns-button--secondary" data-action="close-event">Close</button></header>
+      <dl class="event-facts"><div><dt>When</dt><dd>${escapeHtml(when)} IST</dd></div><div><dt>Who</dt><dd>${escapeHtml(entry.actor || 'System')}</dd></div><div><dt>Workspace</dt><dd>${escapeHtml(entry.workspace_name || 'Platform')}</dd></div><div><dt>Type</dt><dd><code>${escapeHtml(entry.action)}</code></dd></div></dl>
+      ${details ? `<h3>Details</h3><dl class="event-details">${details}</dl>` : ''}
+    </aside>`;
+}
+
 function activityView() {
-  const entries = state.directory.audit;
-  const filters = ['All', 'Availability', 'Free plan'];
-  const shown = state.activityFilter === 'All' ? entries : entries.filter(entry => describeActivity(entry).kind === state.activityFilter);
-  const count = name => name === 'All' ? entries.length : entries.filter(entry => describeActivity(entry).kind === name).length;
-  return `${heading('Platform activity', 'The latest 30 changes to the product catalog.')}
-    <div class="ns-segmented" role="group" aria-label="Filter activity">${filters.map(name => `<button type="button" aria-pressed="${state.activityFilter === name}" data-action="activity-filter:${name}">${name} <span>${count(name)}</span></button>`).join('')}</div>
-    ${auditList(shown)}`;
+  const feed = state.feed || { total: 0, counts: {}, rows: [] };
+  const days = state.series ? state.series.days : [];
+  const numbers = state.series ? activityNumbers(days, state.activityFilter) : null;
+  const filters = ['All', ...KIND_ORDER.filter(kind => feed.counts[kind])];
+  const from = feed.total ? state.activityOffset + 1 : 0;
+  const to = Math.min(state.activityOffset + state.activityLimit, feed.total);
+  const pageSizes = [5, 10, 20, 30, 50];
+  const dayChip = state.activityDay ? `<span class="day-chip">${shortDate(state.activityDay)} <button type="button" class="ns-button ns-button--quiet" data-action="select-day:${state.activityDay}" aria-label="Clear day filter">Clear</button></span>` : '';
+  const range = `<div class="ns-segmented" role="group" aria-label="Date range">${RANGES.map(n => `<button type="button" aria-pressed="${state.activityRange === n}" data-action="range:${n}">${n} days</button>`).join('')}</div>`;
+  return `<div class="activity-page">
+    ${heading('Platform activity', 'Health, change and recent events on one screen.', range)}
+    ${numbers ? activityKpis(numbers, state.activityFilter) : ''}
+    ${numbers ? mainChart(days, numbers) : ''}
+    <section class="card ns-surface feed" aria-label="Change history">
+      <div class="feed-toolbar">
+        <div class="ns-segmented" role="group" aria-label="Filter activity">${filters.map(name => `<button type="button" aria-pressed="${state.activityFilter === name}" data-action="activity-filter:${name}">${name} <span>${name === 'All' ? feed.total : feed.counts[name] || 0}</span></button>`).join('')}</div>
+        ${dayChip}
+      </div>
+      ${activityGroups(feed.rows)}
+      <div class="feed-footer">
+        <small role="status">${feed.total ? `Showing ${from}–${to} of ${feed.total}` : 'No changes match these filters'}</small>
+        <div class="feed-pager">
+          <label class="feed-size"><span>Rows per page</span><select class="ns-input" data-change="activity-size">${pageSizes.map(n => `<option value="${n}" ${n === state.activityLimit ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <button type="button" class="ns-button ns-button--secondary" data-action="activity-previous" ${state.activityOffset ? '' : 'disabled'}>Previous</button>
+          <button type="button" class="ns-button ns-button--secondary" data-action="activity-next" ${to < feed.total ? '' : 'disabled'}>Next</button>
+        </div>
+      </div>
+    </section>
+    ${eventDrawer()}
+    ${state.chartExpanded ? '<div class="expand-backdrop" data-action="collapse-chart"></div>' : ''}
+  </div>`;
 }
 
 function detailView() {
@@ -330,7 +497,7 @@ async function openRoute() {
   } else if (page === 'catalog' && operator) {
     state.catalog = await api('catalog'); state.view = 'catalog';
   } else if (page === 'activity' && operator) {
-    await directory(); state.view = 'activity';
+    await Promise.all([activitySeries(), activityFeed()]); state.view = 'activity';
   } else if (page === 'verify') {
     state.mfa = await api('auth/mfa/factors'); state.view = 'mfa';
   } else state.view = 'account';
@@ -346,6 +513,7 @@ function render() {
   const entering = screen !== shownScreen;
   shownScreen = screen;
   root.innerHTML = `<a class="skip-link" href="#main-content">Skip to content</a><div class="shell">${sidebar()}<main class="workspace${entering ? ' ns-enter' : ''}" id="main-content">${views[state.view]()}${state.inviteUrl ? `<section class="callout ns-surface invite-url"><div><strong>Invitation ready</strong><p>Share this link securely with the invited person.</p><input class="ns-input" readonly aria-label="Invitation link" value="${escapeHtml(state.inviteUrl)}"></div>${action('Copy link', 'copy-invite', 'primary')}${action('Dismiss', 'dismiss-invite', 'quiet')}</section>` : ''}</main></div>`;
+  sizeCharts(root);
   const nav = root.querySelector('.side-nav');
   const selected = nav?.querySelector('.selected');
   if (selected && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, selected.offsetLeft - 12);
@@ -371,8 +539,19 @@ async function handleAction(input) {
     case 'account': state.view = 'account'; await loadAccount(); break;
     case 'directory': state.offset = 0; await directory(); break;
     case 'catalog': state.catalog = await api('catalog'); state.view = 'catalog'; break;
-    case 'activity-filter': state.activityFilter = arg; break;
-    case 'activity': await directory(); state.view = 'activity'; break;
+    case 'activity-filter': state.activityFilter = arg; state.activityOffset = 0; await activityFeed(); break;
+    case 'metric': state.activityMetric = arg; break;
+    case 'range': state.activityRange = Number(arg); await activitySeries(); break;
+    case 'select-day': state.activityDay = state.activityDay === arg ? '' : arg; state.activityOffset = 0; await activityFeed(); break;
+    case 'clear-day': state.activityDay = ''; state.activityOffset = 0; await activityFeed(); break;
+    case 'chart-view': state.chartView = arg; break;
+    case 'expand-chart': state.chartExpanded = true; break;
+    case 'collapse-chart': state.chartExpanded = false; break;
+    case 'open-event': state.activityEvent = arg; break;
+    case 'close-event': state.activityEvent = null; break;
+    case 'activity-previous': state.activityOffset = Math.max(0, state.activityOffset - state.activityLimit); await activityFeed(); break;
+    case 'activity-next': state.activityOffset += state.activityLimit; await activityFeed(); break;
+    case 'activity': await Promise.all([activitySeries(), activityFeed()]); state.view = 'activity'; break;
     case 'clear-search': state.search = ''; state.kind = ''; state.offset = 0; await directory(); break;
     case 'previous': state.offset = Math.max(0, state.offset - 25); await directory(); break;
     case 'next': state.offset += 25; await directory(); break;
@@ -452,6 +631,7 @@ async function handleChange(target) {
   switch (target.dataset.change) {
     case 'switch': sessionStorage.setItem('ns-workspace', target.value); await loadAccount(); break;
     case 'member': state.memberId = target.value; break;
+    case 'activity-size': state.activityLimit = Number(target.value); state.activityOffset = 0; await activityFeed(); break;
     case 'feature': {
       const user = target.dataset.target || undefined;
       await updateWorkspace(user ? 'member-feature' : 'workspace-feature', {
@@ -508,6 +688,18 @@ async function run(control, operation, restore) {
 root.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   if (control) run(control, () => handleAction(control.dataset.action));
+});
+// Rows and bars are buttons for keyboard users too; Escape closes the drawer or the expanded chart.
+root.addEventListener('keydown', event => {
+  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[role=button][data-action]')) {
+    event.preventDefault();
+    event.target.click();
+  }
+  if (event.key === 'Escape' && state.account && (state.activityEvent || state.chartExpanded)) {
+    state.activityEvent = null;
+    state.chartExpanded = false;
+    render();
+  }
 });
 root.addEventListener('submit', event => {
   event.preventDefault();
