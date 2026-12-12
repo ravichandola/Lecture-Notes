@@ -32,6 +32,7 @@ Node ≥ 22.18 runs the `.ts` sources directly via type stripping — this is wh
 | `transcript-and-export.test.js` | Transcript parsing, sections, Markdown/HTML export |
 | `udemy.test.js` | Udemy URL matching, lecture identity, links, text tracks, overlay captions, seeking |
 | `local-video.test.js` | Local ids, subtitle parsing (VTT/SRT/TXT), WebVTT generation, local bridge |
+| `mpeg-convert-filter.test.js` | When MPEG conversion deinterlaces (stream listing), and the 854 px output width |
 | `gemini-and-e2e.test.js` | Gemini request/response validation, retry, diagnostics |
 | `note-language-guard.test.js`, `notes-language.test.js`, `study-language-notes.test.js` | Language detection, retry on wrong language, Studio backfill planning |
 | `ai-capabilities.test.js`, `chrome-ai.test.js` | Engine routing and Chrome built-in AI wrappers |
