@@ -19,7 +19,8 @@ export const DEFAULT_SOUND_SETTINGS: Readonly<SoundSettings> = Object.freeze({
   events: DEFAULT_SOUND_EVENTS,
 });
 
-const record = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+const record = (value: unknown) =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
 /** A 0–1 volume rounded to 5% steps, or the fallback for anything else. */
 export function normalizeVolume(value: unknown, fallback: number) {
@@ -31,17 +32,28 @@ export function normalizeVolume(value: unknown, fallback: number) {
  * Reads stored sound settings defensively: unknown packs, missing events and out-of-range volumes fall back
  * to defaults. `legacy` accepts the flat `sounds` / `soundVolume` keys older versions stored on the prefs.
  */
-export function normalizeSoundSettings(value: unknown, legacy?: {sounds?: unknown; soundVolume?: unknown}): SoundSettings {
+export function normalizeSoundSettings(
+  value: unknown,
+  legacy?: {sounds?: unknown; soundVolume?: unknown},
+): SoundSettings {
   const raw = record(value);
   const events = record(raw?.events);
   return {
     enabled: typeof raw?.enabled === 'boolean' ? raw.enabled : legacy?.sounds === true,
     volume: normalizeVolume(raw?.volume ?? legacy?.soundVolume, DEFAULT_SOUND_SETTINGS.volume),
     pack: SOUND_PACK_IDS.find(pack => pack === raw?.pack) ?? 'theme',
-    events: Object.fromEntries(SOUND_EVENTS.map(event => {
-      const item = record(events?.[event]);
-      const fallback = DEFAULT_SOUND_EVENTS[event];
-      return [event, {on: typeof item?.on === 'boolean' ? item.on : fallback.on, volume: normalizeVolume(item?.volume, fallback.volume)}];
-    })) as SoundEventSettings,
+    events: Object.fromEntries(
+      SOUND_EVENTS.map(event => {
+        const item = record(events?.[event]);
+        const fallback = DEFAULT_SOUND_EVENTS[event];
+        return [
+          event,
+          {
+            on: typeof item?.on === 'boolean' ? item.on : fallback.on,
+            volume: normalizeVolume(item?.volume, fallback.volume),
+          },
+        ];
+      }),
+    ) as SoundEventSettings,
   };
 }

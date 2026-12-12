@@ -19,10 +19,69 @@ interface RetrievedNote extends NoteReference {
 }
 
 const STOP_WORDS = new Set([
-  'a', 'an', 'the', 'is', 'are', 'was', 'were', 'in', 'on', 'at', 'to', 'for', 'of', 'and', 'or', 'what', 'why',
-  'how', 'when', 'where', 'which', 'who', 'this', 'that', 'it', 'be', 'do', 'does', 'did', 'can', 'could', 'would',
-  'kya', 'hai', 'hain', 'ka', 'ki', 'ke', 'ko', 'se', 'mein', 'me', 'par', 'aur', 'ya', 'kaise', 'kyun', 'kab',
-  'kahan', 'kaun', 'ye', 'wo', 'is', 'iss', 'us', 'tha', 'thi', 'the', 'ho', 'hota', 'hoti', 'explain', 'batao',
+  'a',
+  'an',
+  'the',
+  'is',
+  'are',
+  'was',
+  'were',
+  'in',
+  'on',
+  'at',
+  'to',
+  'for',
+  'of',
+  'and',
+  'or',
+  'what',
+  'why',
+  'how',
+  'when',
+  'where',
+  'which',
+  'who',
+  'this',
+  'that',
+  'it',
+  'be',
+  'do',
+  'does',
+  'did',
+  'can',
+  'could',
+  'would',
+  'kya',
+  'hai',
+  'hain',
+  'ka',
+  'ki',
+  'ke',
+  'ko',
+  'se',
+  'mein',
+  'me',
+  'par',
+  'aur',
+  'ya',
+  'kaise',
+  'kyun',
+  'kab',
+  'kahan',
+  'kaun',
+  'ye',
+  'wo',
+  'is',
+  'iss',
+  'us',
+  'tha',
+  'thi',
+  'the',
+  'ho',
+  'hota',
+  'hoti',
+  'explain',
+  'batao',
 ]);
 
 export function tokenizeQuery(text: string) {
@@ -34,7 +93,10 @@ export function tokenizeQuery(text: string) {
 
 function scoreDocument(tokens: readonly string[], text: string, k1 = 1.5, b = 0.75, avgLen = 14) {
   if (!tokens.length || !text) return 0;
-  const docTokens = String(text).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const docTokens = String(text)
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
   if (!docTokens.length) return 0;
   const tfMap = new Map<string, number>();
   for (const word of docTokens) tfMap.set(word, (tfMap.get(word) ?? 0) + 1);
@@ -86,7 +148,9 @@ export function retrieveLectureContext({
         ...(topic.points ?? []).map(point => point.text),
         ...(topic.terms ?? []).map(term => term.term + ' ' + term.meaning),
         topic.example,
-      ].filter(Boolean).join(' ');
+      ]
+        .filter(Boolean)
+        .join(' ');
       allowedNotes.push({
         sectionId: entry.id,
         chapterStart: entry.chapter?.start,
@@ -116,15 +180,10 @@ export function retrieveLectureContext({
 
   // Check spoiler rule: in follow mode, detect when the question targets unwatched material
   if (scope === 'follow' && tokens.length > 0) {
-    const allowedText = [
-      ...allowedRows.map(row => row.text),
-      ...allowedNotes.map(note => note.text),
-    ].join(' ').toLowerCase();
-    const bestAllowedScore = Math.max(
-      0,
-      ...scoredRows.map(item => item.score),
-      ...scoredNotes.map(item => item.score),
-    );
+    const allowedText = [...allowedRows.map(row => row.text), ...allowedNotes.map(note => note.text)]
+      .join(' ')
+      .toLowerCase();
+    const bestAllowedScore = Math.max(0, ...scoredRows.map(item => item.score), ...scoredNotes.map(item => item.score));
     const futureTextScores = [
       ...futureRows.map(row => scoreDocument(tokens, row.text)),
       ...chapters.filter(chapter => chapter.start > limitTime).map(chapter => scoreDocument(tokens, chapter.title)),
@@ -132,20 +191,22 @@ export function retrieveLectureContext({
     const bestFutureScore = Math.max(0, ...futureTextScores);
     const hasUnwatchedToken = tokens.some(token => {
       if (allowedText.includes(token)) return false;
-      return futureRows.some(row => row.text.toLowerCase().includes(token)) ||
-        chapters.some(chapter => chapter.start > limitTime && chapter.title.toLowerCase().includes(token));
+      return (
+        futureRows.some(row => row.text.toLowerCase().includes(token)) ||
+        chapters.some(chapter => chapter.start > limitTime && chapter.title.toLowerCase().includes(token))
+      );
     });
-    if ((matchedRowCount === 0 && matchedNoteCount === 0 && bestFutureScore > 0) ||
-        (hasUnwatchedToken && bestFutureScore > bestAllowedScore)) {
+    if (
+      (matchedRowCount === 0 && matchedNoteCount === 0 && bestFutureScore > 0) ||
+      (hasUnwatchedToken && bestFutureScore > bestAllowedScore)
+    ) {
       return {spoilerBlocked: true, rows: [], notes: []};
     }
   }
 
   // Select top relevant caption rows plus +/- 1 neighboring row for continuity (max 24 rows)
   const selectedIndexes = new Set<number>();
-  const topMatches = [...scoredRows]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 12);
+  const topMatches = [...scoredRows].sort((a, b) => b.score - a.score).slice(0, 12);
 
   for (const item of topMatches) {
     if (item.score <= 0 && tokens.length > 0) continue;
@@ -172,15 +233,23 @@ export function retrieveLectureContext({
     .slice(0, 24)
     .map(index => allowedRows[index]);
 
-  const finalNotes = (matchedNoteCount > 0
-    ? scoredNotes.filter(item => item.score > 0).slice(0, 6)
-    : scoredNotes.filter(item => !currentChapter || item.note.chapterStart === currentChapter.start).slice(0, 4)
+  const finalNotes = (
+    matchedNoteCount > 0
+      ? scoredNotes.filter(item => item.score > 0).slice(0, 6)
+      : scoredNotes.filter(item => !currentChapter || item.note.chapterStart === currentChapter.start).slice(0, 4)
   ).map(item => item.note);
 
   return {spoilerBlocked: false, rows: finalRows, notes: finalNotes};
 }
 
-export function buildSuggestedQuestions({chapter, entries = []}: {chapter?: Chapter; entries?: readonly NoteSection[]; language?: Language}) {
+export function buildSuggestedQuestions({
+  chapter,
+  entries = [],
+}: {
+  chapter?: Chapter;
+  entries?: readonly NoteSection[];
+  language?: Language;
+}) {
   const suggestions = [];
   if (chapter?.title) {
     suggestions.push(`What is the main idea of "${chapter.title}"?`);

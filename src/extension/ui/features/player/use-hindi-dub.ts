@@ -51,7 +51,9 @@ function errorMessage(error: unknown) {
 }
 
 function readyMessage(translator: HindiTranslator, speech: HindiSpeech) {
-  return translator.engine === 'passthrough' ? 'Already in Hindi: reading captions aloud' : `Voice: ${speech.voiceName}`;
+  return translator.engine === 'passthrough'
+    ? 'Already in Hindi: reading captions aloud'
+    : `Voice: ${speech.voiceName}`;
 }
 
 export function useHindiDub({
@@ -101,15 +103,21 @@ export function useHindiDub({
   const isTranslated = useCallback((index: number) => translationOf(index) !== undefined, [translationOf]);
 
   /** Translates the next pending lines from `time`; resolves once they are stored. */
-  const translateAhead = useCallback(async (engine: HindiTranslator, time: number, batchSize: number, signal?: AbortSignal) => {
-    const cuesNow = cuesRef.current;
-    const indexes = pendingTranslationIndexes(cuesNow, time, isTranslated, {batchSize});
-    if (!indexes.length) return false;
-    const batch = indexes.map(index => cuesNow[index]);
-    const lines = await engine.translate(batch.map(cue => cue.text), signal);
-    batch.forEach((cue, position) => translationsRef.current.set(cueKey(cue), lines[position] ?? cue.text));
-    return true;
-  }, [isTranslated]);
+  const translateAhead = useCallback(
+    async (engine: HindiTranslator, time: number, batchSize: number, signal?: AbortSignal) => {
+      const cuesNow = cuesRef.current;
+      const indexes = pendingTranslationIndexes(cuesNow, time, isTranslated, {batchSize});
+      if (!indexes.length) return false;
+      const batch = indexes.map(index => cuesNow[index]);
+      const lines = await engine.translate(
+        batch.map(cue => cue.text),
+        signal,
+      );
+      batch.forEach((cue, position) => translationsRef.current.set(cueKey(cue), lines[position] ?? cue.text));
+      return true;
+    },
+    [isTranslated],
+  );
 
   const stop = useCallback((nextPhase: HindiDubPhase = 'off', nextMessage = '') => {
     startTokenRef.current++;
@@ -134,7 +142,10 @@ export function useHindiDub({
     const isCurrent = () => token === startTokenRef.current;
     setPhase('starting');
     setMessage('Getting Hindi audio ready…');
-    const sample = cuesRef.current.slice(0, 6).map(cue => cue.text).join(' ');
+    const sample = cuesRef.current
+      .slice(0, 6)
+      .map(cue => cue.text)
+      .join(' ');
     const requestedVoice = voiceNameRef.current;
     // Started inside the click so Chrome may download its translation model (needs a user gesture).
     const translatorPromise = createHindiTranslator(sample);
@@ -171,7 +182,9 @@ export function useHindiDub({
     void listHindiVoices().then(list => {
       if (active) setVoices(list);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Switching voice in the menu while the dub plays swaps only the speech engine.
@@ -179,14 +192,19 @@ export function useHindiDub({
     if (!speech || !translator || requestedVoiceRef.current === voiceName) return;
     requestedVoiceRef.current = voiceName;
     let active = true;
-    void createHindiSpeech(voiceName).then(next => {
-      if (!active) return;
-      setSpeech(next);
-      setMessage(readyMessage(translator, next));
-    }, error => {
-      if (active) setMessage(errorMessage(error));
-    });
-    return () => { active = false; };
+    void createHindiSpeech(voiceName).then(
+      next => {
+        if (!active) return;
+        setSpeech(next);
+        setMessage(readyMessage(translator, next));
+      },
+      error => {
+        if (active) setMessage(errorMessage(error));
+      },
+    );
+    return () => {
+      active = false;
+    };
   }, [voiceName, speech, translator]);
 
   // A different video means different lines.
@@ -194,7 +212,12 @@ export function useHindiDub({
     translationsRef.current = new Map();
   }, [videoUrl]);
 
-  useEffect(() => () => { startTokenRef.current++; }, []);
+  useEffect(
+    () => () => {
+      startTokenRef.current++;
+    },
+    [],
+  );
   useEffect(() => () => translator?.destroy(), [translator]);
   useEffect(() => () => speech?.cancel(), [speech]);
 
@@ -240,7 +263,9 @@ export function useHindiDub({
       publishHold('');
       if (video.paused && !video.ended) {
         ownPlay = true;
-        void video.play().catch(() => { ownPlay = false; });
+        void video.play().catch(() => {
+          ownPlay = false;
+        });
       }
     };
 
@@ -265,13 +290,16 @@ export function useHindiDub({
     const pumpTranslations = () => {
       if (translating || abort.signal.aborted) return;
       translating = true;
-      void translateAhead(translator, video.currentTime, 4, abort.signal).then(didWork => {
-        translating = false;
-        if (didWork && !abort.signal.aborted) tick();
-      }, error => {
-        translating = false;
-        if (!abort.signal.aborted) stop('error', errorMessage(error));
-      });
+      void translateAhead(translator, video.currentTime, 4, abort.signal).then(
+        didWork => {
+          translating = false;
+          if (didWork && !abort.signal.aborted) tick();
+        },
+        error => {
+          translating = false;
+          if (!abort.signal.aborted) stop('error', errorMessage(error));
+        },
+      );
     };
 
     function tick() {
@@ -296,14 +324,16 @@ export function useHindiDub({
       const {volume: userVolume, muted: isMuted} = outputRef.current;
       lastStarted = index;
       speakingIndex = index;
-      void voice.speak(text, {
-        rate: dubSpeechRate(video.playbackRate),
-        volume: isMuted ? 0 : userVolume,
-      }).then(() => {
-        if (speakingIndex !== index) return;
-        speakingIndex = -1;
-        tick();
-      });
+      void voice
+        .speak(text, {
+          rate: dubSpeechRate(video.playbackRate),
+          volume: isMuted ? 0 : userVolume,
+        })
+        .then(() => {
+          if (speakingIndex !== index) return;
+          speakingIndex = -1;
+          tick();
+        });
       endHold();
     }
 
@@ -391,7 +421,7 @@ export function useHindiDub({
     message,
     duckFactor: phase === 'on' ? duckLevel : 1,
     voices,
-    activeVoice: phase === 'on' ? speech?.voiceName ?? '' : '',
+    activeVoice: phase === 'on' ? (speech?.voiceName ?? '') : '',
     toggle,
     stop,
   };

@@ -1,8 +1,32 @@
 import {DEFAULT_LANGUAGE, matchesNoteLanguage} from '../../domain/languages.ts';
-import type {AnswerSegment, AskTurn, InterviewQuestion, NoteReference, NoteTopic, QuizQuestion} from '../../domain/lecture.ts';
+import type {
+  AnswerSegment,
+  AskTurn,
+  InterviewQuestion,
+  NoteReference,
+  NoteTopic,
+  QuizQuestion,
+} from '../../domain/lecture.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
-import {askLecture, explainSlideWithGemini, generateChaptersWithGemini, generateNotes, generatePractice, gradeRecallBatchWithGemini, transformTextWithGemini, translateTextWithGemini, writeReviewQuestionsWithGemini} from '../gemini.ts';
-import {askLectureWithNano, generateNotesWithNano, generatePracticeWithNano, gradeRecallBatchWithNano, promptNanoJson, writeReviewQuestionsWithNano} from '../chrome-ai/prompt.ts';
+import {
+  askLecture,
+  explainSlideWithGemini,
+  generateChaptersWithGemini,
+  generateNotes,
+  generatePractice,
+  gradeRecallBatchWithGemini,
+  transformTextWithGemini,
+  translateTextWithGemini,
+  writeReviewQuestionsWithGemini,
+} from '../gemini.ts';
+import {
+  askLectureWithNano,
+  generateNotesWithNano,
+  generatePracticeWithNano,
+  gradeRecallBatchWithNano,
+  promptNanoJson,
+  writeReviewQuestionsWithNano,
+} from '../chrome-ai/prompt.ts';
 import type {GradeItem, QuestionSource, RecallGrade} from '../../domain/recall-grade.ts';
 import type {Chapter} from '../../domain/lecture.ts';
 import {asList, asRecord} from '../../domain/validation.ts';
@@ -53,8 +77,10 @@ export async function generateSectionNotes({
 }): Promise<NoteTopic[]> {
   const {engine, geminiKey: key} = await resolveExecutionEngine(geminiKey);
   const run = (languageRetry: boolean) => {
-    if (engine === 'gemini' && key) return generateNotes(key, rows, previousHeadings, signal, chapterTitle, language, hint, languageRetry);
-    if (engine === 'chrome') return generateNotesWithNano(rows, previousHeadings, signal, chapterTitle, language, hint, languageRetry);
+    if (engine === 'gemini' && key)
+      return generateNotes(key, rows, previousHeadings, signal, chapterTitle, language, hint, languageRetry);
+    if (engine === 'chrome')
+      return generateNotesWithNano(rows, previousHeadings, signal, chapterTitle, language, hint, languageRetry);
     throw new Error('Connect a Gemini API key or enable Chrome Built-in AI in Settings.');
   };
   const topics = await run(false);
@@ -69,8 +95,15 @@ export async function generateSectionNotes({
 }
 
 function topicsText(topics: readonly NoteTopic[]) {
-  return topics.flatMap(topic => [topic.heading, topic.explanation, topic.takeaway ?? '', topic.example ?? '',
-    ...topic.points.map(point => point.text)]).join(' ');
+  return topics
+    .flatMap(topic => [
+      topic.heading,
+      topic.explanation,
+      topic.takeaway ?? '',
+      topic.example ?? '',
+      ...topic.points.map(point => point.text),
+    ])
+    .join(' ');
 }
 
 export async function answerLectureQuestion({
@@ -158,7 +191,11 @@ export async function hasStudyAi() {
  * Scores every typed answer of a review session together, at its end. Null when no AI is ready, so the caller
  * keeps the learner's own ratings; ids missing from the map were not scored.
  */
-export async function gradeRecallAnswers(items: readonly GradeItem[], language = DEFAULT_LANGUAGE, signal?: AbortSignal): Promise<Map<number, RecallGrade> | null> {
+export async function gradeRecallAnswers(
+  items: readonly GradeItem[],
+  language = DEFAULT_LANGUAGE,
+  signal?: AbortSignal,
+): Promise<Map<number, RecallGrade> | null> {
   if (!items.length) return new Map();
   const {engine, key} = await studyEngine();
   if (engine === 'gemini' && key) return gradeRecallBatchWithGemini(key, language, items, signal);
@@ -167,7 +204,11 @@ export async function gradeRecallAnswers(items: readonly GradeItem[], language =
 }
 
 /** Rewrites template review questions. An empty map when no AI is ready. */
-export async function writeReviewQuestions(language: string, cards: readonly QuestionSource[], signal?: AbortSignal): Promise<Map<number, string>> {
+export async function writeReviewQuestions(
+  language: string,
+  cards: readonly QuestionSource[],
+  signal?: AbortSignal,
+): Promise<Map<number, string>> {
   if (!cards.length) return new Map();
   const {engine, key} = await studyEngine();
   if (engine === 'gemini' && key) return writeReviewQuestionsWithGemini(key, language, cards, signal);
@@ -263,16 +304,18 @@ export async function generateSmartChapters({
 }): Promise<Chapter[]> {
   if (rows.length < 3) return [];
   const {engine, geminiKey: key} = await resolveExecutionEngine(geminiKey);
-  let rawChapters: {title: string; start: number}[] = [];
+  let rawChapters: {title: string; start: number}[];
 
   if (engine === 'gemini' && key) {
     rawChapters = await generateChaptersWithGemini(key, rows, duration, signal);
   } else if (engine === 'chrome') {
     const step = Math.max(1, Math.ceil(rows.length / 40));
-    const sampled = rows.filter((_, index) => index % step === 0).map(row => ({
-      start: Math.floor(row.start),
-      text: row.text.slice(0, 120),
-    }));
+    const sampled = rows
+      .filter((_, index) => index % step === 0)
+      .map(row => ({
+        start: Math.floor(row.start),
+        text: row.text.slice(0, 120),
+      }));
     const schema = {
       type: 'object',
       required: ['chapters'],
@@ -297,7 +340,8 @@ export async function generateSmartChapters({
     rawChapters = asList(asRecord(parsed)?.chapters).flatMap(item => {
       const ch = asRecord(item);
       const title = typeof ch?.title === 'string' ? ch.title.trim().slice(0, 80) : '';
-      const start = typeof ch?.start === 'number' && Number.isFinite(ch.start) ? Math.max(0, Math.floor(ch.start)) : NaN;
+      const start =
+        typeof ch?.start === 'number' && Number.isFinite(ch.start) ? Math.max(0, Math.floor(ch.start)) : NaN;
       return title && Number.isFinite(start) ? [{title, start}] : [];
     });
   } else {

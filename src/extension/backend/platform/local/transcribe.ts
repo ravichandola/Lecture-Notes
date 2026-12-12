@@ -18,11 +18,13 @@ export interface TranscriptionProgress {
 }
 
 export async function resolveTranscriptionEngine(): Promise<{engine: TranscriptionEngine; geminiKey?: string}> {
-  const api = (globalThis as {
-    chrome?: {
-      storage?: {session?: {get?: (key: string) => Promise<Record<string, unknown>>}};
-    };
-  }).chrome;
+  const api = (
+    globalThis as {
+      chrome?: {
+        storage?: {session?: {get?: (key: string) => Promise<Record<string, unknown>>}};
+      };
+    }
+  ).chrome;
 
   try {
     const stored = await api?.storage?.session?.get?.('geminiKey');

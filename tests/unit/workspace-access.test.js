@@ -1,5 +1,5 @@
 // What each kind of user may open, driven through the real account module with a stubbed browser and server.
-import { test } from 'node:test';
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
 const KEY = 'notestreamWorkspaceSession';
@@ -17,28 +17,42 @@ test('account builds give signed-out users the Free plan only', async () => {
   let policy = {};
   let features = ['capture', 'studio', 'hindi-audio'];
   const listeners = [];
-  const emit = (changes, area) => { for (const listener of listeners) listener(changes, area); };
+  const emit = (changes, area) => {
+    for (const listener of listeners) listener(changes, area);
+  };
   globalThis.__NOTESTREAM_ACCOUNT_ORIGIN__ = 'http://localhost:8787';
-  globalThis.window = { addEventListener() {}, removeEventListener() {} };
-  globalThis.chrome = { storage: {
-    local: {
-      get: async key => ({ [key]: stored[key] }),
-      set: async values => { for (const [key, value] of Object.entries(values)) { const oldValue = stored[key]; stored[key] = value; emit({ [key]: { oldValue, newValue: value } }, 'local'); } },
-      remove: async key => { const oldValue = stored[key]; delete stored[key]; emit({ [key]: { oldValue } }, 'local'); },
+  globalThis.window = {addEventListener() {}, removeEventListener() {}};
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async key => ({[key]: stored[key]}),
+        set: async values => {
+          for (const [key, value] of Object.entries(values)) {
+            const oldValue = stored[key];
+            stored[key] = value;
+            emit({[key]: {oldValue, newValue: value}}, 'local');
+          }
+        },
+        remove: async key => {
+          const oldValue = stored[key];
+          delete stored[key];
+          emit({[key]: {oldValue}}, 'local');
+        },
+      },
+      managed: {get: async () => policy},
+      onChanged: {addListener: listener => listeners.push(listener), removeListener() {}},
     },
-    managed: { get: async () => policy },
-    onChanged: { addListener: listener => listeners.push(listener), removeListener() {} },
-  } };
+  };
   const realFetch = globalThis.fetch;
   let fault;
   globalThis.fetch = async url => {
     if (url.endsWith('/api/plans/free')) {
       if (!free || fault) throw new TypeError('Failed to fetch');
-      return { ok: true, json: async () => ({ features: free }) };
+      return {ok: true, json: async () => ({features: free})};
     }
     if (fault === 'network') throw new TypeError('Failed to fetch');
-    if (fault) return { ok: false, status: fault, json: async () => ({ error: 'refused' }) };
-    return { ok: true, json: async () => ({ email: 'a@example.com', workspaces: [{ id: 'w1', features }] }) };
+    if (fault) return {ok: false, status: fault, json: async () => ({error: 'refused'})};
+    return {ok: true, json: async () => ({email: 'a@example.com', workspaces: [{id: 'w1', features}]})};
   };
   const realNow = Date.now;
   let free = null;
@@ -62,7 +76,7 @@ test('account builds give signed-out users the Free plan only', async () => {
     free = ['capture', 'studio'];
     await access.refreshWorkspace();
 
-    await chrome.storage.local.set({ [KEY]: { tokens: { accessToken: 'a', refreshToken: 'r' } } });
+    await chrome.storage.local.set({[KEY]: {tokens: {accessToken: 'a', refreshToken: 'r'}}});
     assert.equal(access.getWorkspaceSnapshot().status, 'loading');
     assert.equal(access.hasProductAccess('studio'), true, 'open page stays mounted while verifying');
     assert.equal(access.hasProductAccess('hindi-audio'), false, 'no paid access before verification');
@@ -90,7 +104,7 @@ test('account builds give signed-out users the Free plan only', async () => {
     await access.refreshWorkspace();
     assert.equal(access.hasProductAccess('capture'), false, 'suspended workspace');
 
-    policy = { companyWorkspaceId: '00000000-0000-0000-0000-000000000000' };
+    policy = {companyWorkspaceId: '00000000-0000-0000-0000-000000000000'};
     delete stored[KEY];
     await access.refreshWorkspace();
     assert.equal(access.hasProductAccess('capture'), false, 'managed device needs the company sign-in');

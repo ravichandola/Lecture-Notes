@@ -59,7 +59,9 @@ export function normalizePrefs(value: unknown): ReadingPrefs {
   const theme = THEME_OPTIONS.find(theme => theme === raw.theme) ?? DEFAULT_READING_PREFS.theme;
   const autoMethod = AUTO_METHODS.find(method => method === raw.autoMethod) ?? DEFAULT_READING_PREFS.autoMethod;
   const fontSize = FONT_SIZES.includes(Number(raw.fontSize)) ? Number(raw.fontSize) : DEFAULT_READING_PREFS.fontSize;
-  const lineHeight = LINE_HEIGHTS.includes(Number(raw.lineHeight)) ? Number(raw.lineHeight) : DEFAULT_READING_PREFS.lineHeight;
+  const lineHeight = LINE_HEIGHTS.includes(Number(raw.lineHeight))
+    ? Number(raw.lineHeight)
+    : DEFAULT_READING_PREFS.lineHeight;
   const reduceMotion = Boolean(raw.reduceMotion);
   const effects = EFFECTS_MODES.find(mode => mode === raw.effects) ?? DEFAULT_READING_PREFS.effects;
   const motivation = raw.motivation !== false;
@@ -67,11 +69,24 @@ export function normalizePrefs(value: unknown): ReadingPrefs {
   const sound = normalizeSoundSettings(raw.sound, {sounds: raw.sounds, soundVolume: raw.soundVolume});
   // Any catalog skin is kept, even one this build hides; resolving the active skin ignores those.
   const skin = THEME_SKINS.find(item => item.id === raw.skin)?.id ?? null;
-  return {skin, theme, autoMethod, fontSize, lineHeight, reduceMotion, effects, motivation, sound,
+  return {
+    skin,
+    theme,
+    autoMethod,
+    fontSize,
+    lineHeight,
+    reduceMotion,
+    effects,
+    motivation,
+    sound,
     // Applying a skin or turning seasonal auto on ends the Classic choice.
     classic: raw.classic === true && !skin && raw.seasonal !== true,
-    seasonal: raw.seasonal === true, seasonalPinned: raw.seasonalPinned === true,
-    seasonalSkip: typeof raw.seasonalSkip === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.seasonalSkip) ? raw.seasonalSkip : null,
+    seasonal: raw.seasonal === true,
+    seasonalPinned: raw.seasonalPinned === true,
+    seasonalSkip:
+      typeof raw.seasonalSkip === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.seasonalSkip)
+        ? raw.seasonalSkip
+        : null,
   };
 }
 
@@ -113,7 +128,12 @@ export function resolveTheme(theme: Theme, autoMethod: AutoMethod = 'time', date
   return 'dark';
 }
 
-export function resolveReadingAppearance(prefs: ReadingPrefs, root: HTMLElement, assignment: ThemeAssignment | null = null, locked: readonly string[] = []): void {
+export function resolveReadingAppearance(
+  prefs: ReadingPrefs,
+  root: HTMLElement,
+  assignment: ThemeAssignment | null = null,
+  locked: readonly string[] = [],
+): void {
   const skin = resolveActiveSkin(prefs, assignment, undefined, undefined, locked);
   applySkin(root, skin);
   root.style.setProperty('--reader-font-size', prefs.fontSize + 'px');

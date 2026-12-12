@@ -6,13 +6,18 @@ import type {StudyEvent} from './types.ts';
  */
 export function eventKey(event: StudyEvent, today: string) {
   switch (event.type) {
-    case 'milestone': return `m:${event.videoId}:${event.milestone}`;
-    case 'notes': return `n:${event.videoId}:${event.language}:${event.sectionId}`;
-    case 'quiz': return `q:${event.videoId}:${event.language}:${event.key}`;
+    case 'milestone':
+      return `m:${event.videoId}:${event.milestone}`;
+    case 'notes':
+      return `n:${event.videoId}:${event.language}:${event.sectionId}`;
+    case 'quiz':
+      return `q:${event.videoId}:${event.language}:${event.key}`;
     case 'card':
-    case 'flashcard': return `c:${event.cardId}:${today}`;
+    case 'flashcard':
+      return `c:${event.cardId}:${today}`;
     // A topic missed again later has a new missedAt, so resolving it again earns again.
-    case 'weak-resolved': return `w:${event.videoId}:${event.language}:${event.topicKey}:${event.missedAt}`;
+    case 'weak-resolved':
+      return `w:${event.videoId}:${event.language}:${event.topicKey}:${event.missedAt}`;
   }
 }
 

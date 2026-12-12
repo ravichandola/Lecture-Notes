@@ -4,13 +4,16 @@ import {THEME_SKINS, THEME_CATEGORIES, applySkin} from '../../src/extension/ui/c
 import {normalizePrefs} from '../../src/extension/ui/common/reading-prefs.ts';
 
 function luminance(hex) {
-  const channels = hex.slice(1).match(/../g).map(v => parseInt(v, 16) / 255)
-    .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
-  return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+  const channels = hex
+    .slice(1)
+    .match(/../g)
+    .map(v => parseInt(v, 16) / 255)
+    .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
 function contrast(a, b) {
   const [lo, hi] = [luminance(a), luminance(b)].sort((a, b) => a - b);
-  return (hi + .05) / (lo + .05);
+  return (hi + 0.05) / (lo + 0.05);
 }
 test('all 20 curated palettes provide AA reading and accent contrast across five packs', () => {
   assert.equal(THEME_SKINS.length, 20);

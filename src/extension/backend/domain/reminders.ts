@@ -61,17 +61,25 @@ export interface ReminderSettings {
 export const ALL_DAYS = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
 
 export const DEFAULT_REMINDER_SETTINGS: Readonly<ReminderSettings> = Object.freeze({
-  enabled: false, time: '19:00', days: [...ALL_DAYS], streakSaver: true, badge: true, showTitles: false,
+  enabled: false,
+  time: '19:00',
+  days: [...ALL_DAYS],
+  streakSaver: true,
+  badge: true,
+  showTitles: false,
 });
 
-const record = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
-const bool = (value: unknown, fallback: boolean) => typeof value === 'boolean' ? value : fallback;
+const record = (value: unknown) =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+const bool = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function normalizeReminderSettings(value: unknown): ReminderSettings {
   const raw = record(value);
   const days = Array.isArray(raw?.days)
-    ? [...new Set(raw.days.filter((day): day is number => Number.isInteger(day) && day >= 0 && day <= 6))].sort((a, b) => a - b)
+    ? [...new Set(raw.days.filter((day): day is number => Number.isInteger(day) && day >= 0 && day <= 6))].sort(
+        (a, b) => a - b,
+      )
     : [...ALL_DAYS];
   return {
     enabled: bool(raw?.enabled, DEFAULT_REMINDER_SETTINGS.enabled),
@@ -158,12 +166,19 @@ export interface ReminderLog {
 }
 
 export const EMPTY_REMINDER_LOG: Readonly<ReminderLog> = Object.freeze({
-  lastShownDay: null, streakShownDay: null, lastClickedDay: null, ignoredInRow: 0, settledDay: null, snoozeUntil: 0, lastSkip: null,
+  lastShownDay: null,
+  streakShownDay: null,
+  lastClickedDay: null,
+  ignoredInRow: 0,
+  settledDay: null,
+  snoozeUntil: 0,
+  lastSkip: null,
   examId: null,
 });
 
-const dayOrNull = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
-const count = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+const dayOrNull = (value: unknown) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);
+const count = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 
 export function normalizeReminderLog(value: unknown): ReminderLog {
   const raw = record(value);
@@ -191,14 +206,23 @@ export function settleReminderLog(log: ReminderLog, today: string, studiedOn: (d
 }
 
 /** `examId`: the exam a daily reminder was about, if any (a streak saver keeps the daily one's). */
-export function noteReminderShown(log: ReminderLog, kind: 'daily' | 'streak', now: number, examId: string | null = null): ReminderLog {
+export function noteReminderShown(
+  log: ReminderLog,
+  kind: 'daily' | 'streak',
+  now: number,
+  examId: string | null = null,
+): ReminderLog {
   const day = dayKey(new Date(now));
-  return kind === 'streak' ? {...log, streakShownDay: day, lastSkip: null} : {...log, lastShownDay: day, lastSkip: null, examId};
+  return kind === 'streak'
+    ? {...log, streakShownDay: day, lastSkip: null}
+    : {...log, lastShownDay: day, lastSkip: null, examId};
 }
 
 /** Where a click on today's reminder goes: the exam plan it was about, else Review all. */
 export function reminderTarget(log: ReminderLog, now: number): {mode: 'exam'; examId: string} | {mode: 'review'} {
-  return log.examId && log.lastShownDay === dayKey(new Date(now)) ? {mode: 'exam', examId: log.examId} : {mode: 'review'};
+  return log.examId && log.lastShownDay === dayKey(new Date(now))
+    ? {mode: 'exam', examId: log.examId}
+    : {mode: 'review'};
 }
 
 export function noteReminderClicked(log: ReminderLog, now: number): ReminderLog {
@@ -252,8 +276,7 @@ export interface ReminderInput {
 }
 
 export type ReminderDecision =
-  | {show: false; reason: string}
-  | {show: true; kind: ReminderKind; title: string; body: string};
+  {show: false; reason: string} | {show: true; kind: ReminderKind; title: string; body: string};
 
 function fatigued(log: ReminderLog, today: string) {
   if (!log.lastShownDay || log.ignoredInRow < FATIGUE_EVERY_OTHER_DAY) return false;
@@ -265,7 +288,8 @@ export function decideReminder(input: ReminderInput): ReminderDecision {
   const {trigger, now, settings, log} = input;
   const today = dayKey(new Date(now));
   const skip = (reason: string): ReminderDecision => ({show: false, reason});
-  const streakAtRisk = input.motivation && !input.goalMet && input.streak.atRisk && input.streak.current >= STREAK_SAVER_MIN_STREAK;
+  const streakAtRisk =
+    input.motivation && !input.goalMet && input.streak.atRisk && input.streak.current >= STREAK_SAVER_MIN_STREAK;
 
   if (!settings.enabled) return skip('disabled');
   if (now - input.scheduledFor > LATE_LIMIT_MS) return skip('late');
@@ -277,8 +301,10 @@ export function decideReminder(input: ReminderInput): ReminderDecision {
   }
   if (trigger === 'daily' && log.lastShownDay === today) return skip('already-shown');
   // Exam day: a short "all the best" instead of work, whatever is due or done.
-  if (trigger === 'daily' && input.exam?.daysLeft === 0) return {show: true, kind: 'exam-day', ...reminderCopy('exam-day', input)};
-  const examWork = trigger !== 'streak' && !!input.exam && input.exam.daysLeft > 0 && (input.exam.planMinutes > 0 || input.due > 0);
+  if (trigger === 'daily' && input.exam?.daysLeft === 0)
+    return {show: true, kind: 'exam-day', ...reminderCopy('exam-day', input)};
+  const examWork =
+    trigger !== 'streak' && !!input.exam && input.exam.daysLeft > 0 && (input.exam.planMinutes > 0 || input.due > 0);
   if (trigger === 'streak') {
     if (!settings.streakSaver) return skip('streak-saver-off');
     if (log.streakShownDay === today) return skip('already-shown');
@@ -290,9 +316,18 @@ export function decideReminder(input: ReminderInput): ReminderDecision {
   if (input.lastStudiedAt > 0 && now - input.lastStudiedAt < RECENT_STUDY_MS) return skip('studying');
   if (trigger === 'daily' && fatigued(log, today)) return skip('fatigue');
 
-  const kind: ReminderKind | null = trigger === 'streak' ? 'streak'
-    : examWork ? 'exam'
-    : input.due > 0 ? 'due' : input.weakOpen > 0 ? 'weak' : streakAtRisk ? 'streak' : null;
+  const kind: ReminderKind | null =
+    trigger === 'streak'
+      ? 'streak'
+      : examWork
+        ? 'exam'
+        : input.due > 0
+          ? 'due'
+          : input.weakOpen > 0
+            ? 'weak'
+            : streakAtRisk
+              ? 'streak'
+              : null;
   if (!kind) return skip('nothing-due');
   return {show: true, kind, ...reminderCopy(kind, input)};
 }
@@ -330,7 +365,7 @@ const COPY: Record<Language, Copy> = {
     weakBody: 'Aaj fix karo, kal ke quiz mein kaam aayega',
     reviewNow: 'Abhi review karo',
     snooze: '1 ghante baad',
-    examCountdown: (t, d) => d === 1 ? `${t}: kal exam hai` : `${t}: ${d} din bache`,
+    examCountdown: (t, d) => (d === 1 ? `${t}: kal exam hai` : `${t}: ${d} din bache`),
     examPlan: m => `Aaj ka plan ${m} min`,
     openPlan: 'Aaj ka plan dekho',
     examDay: 'All the best! 🍀',
@@ -346,9 +381,9 @@ const COPY: Record<Language, Copy> = {
     weakBody: 'Fix them today. It pays off in your next quiz.',
     reviewNow: 'Review now',
     snooze: 'Snooze 1 hr',
-    examCountdown: (t, d) => d === 1 ? `${t} is tomorrow` : `${t}: ${d} days to go`,
+    examCountdown: (t, d) => (d === 1 ? `${t} is tomorrow` : `${t}: ${d} days to go`),
     examPlan: m => `Today's plan: ${m} min`,
-    openPlan: 'Open today\'s plan',
+    openPlan: "Open today's plan",
     examDay: 'All the best! 🍀',
     examDayBody: t => `${t} is today. A light revision, then go in calm.`,
   },
@@ -362,7 +397,7 @@ const COPY: Record<Language, Copy> = {
     weakBody: 'आज ठीक करो, अगले क्विज़ में काम आएगा',
     reviewNow: 'अभी रिव्यू करो',
     snooze: '1 घंटे बाद',
-    examCountdown: (t, d) => d === 1 ? `${t}: कल परीक्षा है` : `${t}: ${d} दिन बाकी`,
+    examCountdown: (t, d) => (d === 1 ? `${t}: कल परीक्षा है` : `${t}: ${d} दिन बाकी`),
     examPlan: m => `आज का प्लान ${m} मिनट`,
     openPlan: 'आज का प्लान देखो',
     examDay: 'ऑल द बेस्ट! 🍀',
@@ -375,27 +410,42 @@ export function reminderButtons(language: Language, kind: ReminderKind = 'due') 
   return [kind === 'exam' || kind === 'exam-day' ? copy.openPlan : copy.reviewNow, copy.snooze];
 }
 
-const shortTitle = (title: string, max = 32) => title.length > max ? title.slice(0, max - 1) + '…' : title;
+const shortTitle = (title: string, max = 32) => (title.length > max ? title.slice(0, max - 1) + '…' : title);
 
 function titleList(titles: readonly string[]) {
   const unique = [...new Set(titles.filter(Boolean))];
-  const shown = unique.slice(0, 2).map(title => shortTitle(title)).join(', ');
+  const shown = unique
+    .slice(0, 2)
+    .map(title => shortTitle(title))
+    .join(', ');
   return unique.length > 2 ? `${shown} +${unique.length - 2}` : shown;
 }
 
-export function reminderCopy(kind: ReminderKind, input: Pick<ReminderInput,
-  'due' | 'lectureTitles' | 'minutes' | 'weakOpen' | 'goalRemaining' | 'streak' | 'settings' | 'language' | 'exam'>) {
+export function reminderCopy(
+  kind: ReminderKind,
+  input: Pick<
+    ReminderInput,
+    'due' | 'lectureTitles' | 'minutes' | 'weakOpen' | 'goalRemaining' | 'streak' | 'settings' | 'language' | 'exam'
+  >,
+) {
   const copy = COPY[input.language] ?? COPY[DEFAULT_LANGUAGE];
   const exam = input.exam;
   if (kind === 'exam-day' && exam) return {title: copy.examDay, body: copy.examDayBody(shortTitle(exam.title, 40))};
   if (kind === 'exam' && exam) {
-    const parts = [exam.planMinutes > 0 && copy.examPlan(exam.planMinutes), input.due > 0 && copy.due(input.due)].filter(Boolean);
+    const parts = [
+      exam.planMinutes > 0 && copy.examPlan(exam.planMinutes),
+      input.due > 0 && copy.due(input.due),
+    ].filter(Boolean);
     return {title: copy.examCountdown(shortTitle(exam.title, 40), exam.daysLeft), body: parts.join(' · ')};
   }
-  if (kind === 'streak') return {title: copy.streak(input.streak.current), body: copy.streakBody(Math.max(1, input.goalRemaining))};
+  if (kind === 'streak')
+    return {title: copy.streak(input.streak.current), body: copy.streakBody(Math.max(1, input.goalRemaining))};
   if (kind === 'weak') return {title: copy.weak(input.weakOpen), body: copy.weakBody};
   const lectures = new Set(input.lectureTitles).size;
-  const source = input.settings.showTitles && input.lectureTitles.length ? titleList(input.lectureTitles) : copy.from(Math.max(1, lectures));
+  const source =
+    input.settings.showTitles && input.lectureTitles.length
+      ? titleList(input.lectureTitles)
+      : copy.from(Math.max(1, lectures));
   return {title: copy.due(input.due), body: `${source} · ${copy.minutes(Math.max(1, input.minutes))}`};
 }
 

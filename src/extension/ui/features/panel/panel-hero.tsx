@@ -19,14 +19,28 @@ const HEADLINES = [
  */
 export function HeroHeadline() {
   const index = useStep(HEADLINES.length, 4600, 0);
-  return <h2 id="title" className="hero-headline">
-    <span className="tw:sr-only">{HEADLINES[index].join(' ')}</span>
-    {HEADLINES.map((words, phrase) => <span key={phrase === index ? 'on' + index : phrase} aria-hidden="true"
-      className={phrase === index ? 'hero-phrase is-on' : 'hero-phrase'}>
-      {words.map((word, i) => <span key={i} style={{'--i': i} as CSSProperties}
-        className={i >= words.length - 2 ? 'hero-word is-accent' : 'hero-word'}>{word}</span>)}
-    </span>)}
-  </h2>;
+  return (
+    <h2 id="title" className="hero-headline">
+      <span className="tw:sr-only">{HEADLINES[index].join(' ')}</span>
+      {HEADLINES.map((words, phrase) => (
+        <span
+          key={phrase === index ? 'on' + index : phrase}
+          aria-hidden="true"
+          className={phrase === index ? 'hero-phrase is-on' : 'hero-phrase'}
+        >
+          {words.map((word, i) => (
+            <span
+              key={i}
+              style={{'--i': i} as CSSProperties}
+              className={i >= words.length - 2 ? 'hero-word is-accent' : 'hero-word'}
+            >
+              {word}
+            </span>
+          ))}
+        </span>
+      ))}
+    </h2>
+  );
 }
 
 const BEATS = [
@@ -41,10 +55,21 @@ const BEATS = [
 export function HeroTicker() {
   const step = useStep(BEATS.length, 1900, 2);
   const beat = BEATS[step];
-  return <div className="hero-ticker" aria-hidden="true">
-    <span className={beat.kind === 'note' ? 'hero-ticker-badge is-note' : 'hero-ticker-badge'}>
-      {beat.kind === 'note' ? '📌 Note' : <><span className="hero-ticker-dot" />Live</>}
-    </span>
-    <span key={step} className="hero-ticker-text">{beat.text}</span>
-  </div>;
+  return (
+    <div className="hero-ticker" aria-hidden="true">
+      <span className={beat.kind === 'note' ? 'hero-ticker-badge is-note' : 'hero-ticker-badge'}>
+        {beat.kind === 'note' ? (
+          '📌 Note'
+        ) : (
+          <>
+            <span className="hero-ticker-dot" />
+            Live
+          </>
+        )}
+      </span>
+      <span key={step} className="hero-ticker-text">
+        {beat.text}
+      </span>
+    </div>
+  );
 }

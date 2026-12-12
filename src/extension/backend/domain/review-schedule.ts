@@ -53,17 +53,22 @@ export function canRateCard(card: Partial<ReviewCard>, count: number, now = Date
 export function reviewedToday(states: Record<string, CardSchedule> | undefined, now = Date.now()) {
   const start = localMidnight(now);
   const end = localMidnight(now, 1);
-  return Object.values(states ?? {}).filter(state =>
-    state.lastReviewedAt > 0 && state.lastReviewedAt >= start && state.lastReviewedAt < end).length;
+  return Object.values(states ?? {}).filter(
+    state => state.lastReviewedAt > 0 && state.lastReviewedAt >= start && state.lastReviewedAt < end,
+  ).length;
 }
 
 export function dailyDeck<Card extends ReviewCard>(cards: readonly Card[], count: number, now = Date.now()) {
-  const due = sortReviewDeck(cards.filter(card => isCardDue(card, now) && !wasReviewedToday(card.state, now)), now)
-    .slice(0, Math.max(0, DAILY_LIMIT - count));
-  const repeatedMisses = cards.filter(card => hasNewQuizMiss(card) && wasReviewedToday(card.state, now)
-    && !isRetryDue(card.state, now));
+  const due = sortReviewDeck(
+    cards.filter(card => isCardDue(card, now) && !wasReviewedToday(card.state, now)),
+    now,
+  ).slice(0, Math.max(0, DAILY_LIMIT - count));
+  const repeatedMisses = cards.filter(
+    card => hasNewQuizMiss(card) && wasReviewedToday(card.state, now) && !isRetryDue(card.state, now),
+  );
   due.unshift(...repeatedMisses);
-  const retries = cards.filter(card => isRetryDue(card.state, now))
+  const retries = cards
+    .filter(card => isRetryDue(card.state, now))
     .sort((a, b) => a.state.lastReviewedAt - b.state.lastReviewedAt);
   for (const retry of retries.reverse()) {
     const sinceMiss = cards.filter(card => card.state.lastReviewedAt > retry.state.lastReviewedAt).length;

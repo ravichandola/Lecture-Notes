@@ -31,7 +31,19 @@ export const VOICES: Readonly<Record<SoundPack, Voice>> = {
 export const SOUND_PACK_IDS = Object.keys(VOICES) as SoundPack[];
 
 export const SOUND_PACK_LABELS: Readonly<Record<SoundPack, string>> = {
-  bell: 'Bell', bright: 'Bright chime', glass: 'Glass', noir: 'Noir piano', pluck: 'Pluck', hum: 'Hum',
-  crystal: 'Crystal', synth: 'Synthwave', taiko: 'Taiko drum', koto: 'Koto', blip: '8-bit blip', grace: 'Golden chime',
-  rune: 'Rune', metal: 'Metal', lofi: 'Lo-fi keys',
+  bell: 'Bell',
+  bright: 'Bright chime',
+  glass: 'Glass',
+  noir: 'Noir piano',
+  pluck: 'Pluck',
+  hum: 'Hum',
+  crystal: 'Crystal',
+  synth: 'Synthwave',
+  taiko: 'Taiko drum',
+  koto: 'Koto',
+  blip: '8-bit blip',
+  grace: 'Golden chime',
+  rune: 'Rune',
+  metal: 'Metal',
+  lofi: 'Lo-fi keys',
 };

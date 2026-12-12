@@ -1,9 +1,11 @@
-import { inflateSync } from 'node:zlib';
+import {inflateSync} from 'node:zlib';
 
 /** Minimal decoder for the 8-bit, non-interlaced RGB/RGBA PNGs Chrome screenshots produce. */
 export function decodePng(buffer) {
   let offset = 8;
-  let width = 0, height = 0, colorType = 0;
+  let width = 0,
+    height = 0,
+    colorType = 0;
   const data = [];
   while (offset < buffer.length) {
     const length = buffer.readUInt32BE(offset);
@@ -37,7 +39,10 @@ export function decodePng(buffer) {
       else if (filter === 2) value += b;
       else if (filter === 3) value += (a + b) >> 1;
       else if (filter === 4) {
-        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        const p = a + b - c,
+          pa = Math.abs(p - a),
+          pb = Math.abs(p - b),
+          pc = Math.abs(p - c);
         value += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
       }
       row[x] = value & 255;
@@ -51,5 +56,5 @@ export function decodePng(buffer) {
     }
     row.copy(previous);
   }
-  return { width, height, pixels };
+  return {width, height, pixels};
 }

@@ -30,9 +30,11 @@ type LocalRequest =
   | {type: 'notestream:local-frame'; videoId: string};
 
 async function sendToPlayerTab<T>(tabId: number, payload: LocalRequest): Promise<T | null> {
-  const sendMessage = (globalThis as {
-    chrome?: {tabs?: {sendMessage?: (id: number, message: unknown) => Promise<T | undefined>}};
-  }).chrome?.tabs?.sendMessage;
+  const sendMessage = (
+    globalThis as {
+      chrome?: {tabs?: {sendMessage?: (id: number, message: unknown) => Promise<T | undefined>}};
+    }
+  ).chrome?.tabs?.sendMessage;
   if (!sendMessage) return null;
   try {
     return (await sendMessage(tabId, payload)) ?? null;
@@ -67,17 +69,19 @@ export async function captureLocalFrame(tabId: number, videoId: string): Promise
 }
 
 export async function openLocalPlayerTab(videoId?: string, start?: number, playlistId?: string): Promise<void> {
-  const api = (globalThis as {
-    chrome?: {
-      runtime?: {getURL?: (path: string) => string};
-      tabs?: {
-        query?: (queryInfo: {url: string}) => Promise<chrome.tabs.Tab[]>;
-        update?: (tabId: number, props: {url?: string; active?: boolean}) => Promise<unknown>;
-        create?: (props: {url: string}) => Promise<unknown>;
+  const api = (
+    globalThis as {
+      chrome?: {
+        runtime?: {getURL?: (path: string) => string};
+        tabs?: {
+          query?: (queryInfo: {url: string}) => Promise<chrome.tabs.Tab[]>;
+          update?: (tabId: number, props: {url?: string; active?: boolean}) => Promise<unknown>;
+          create?: (props: {url: string}) => Promise<unknown>;
+        };
+        windows?: {update?: (windowId: number, props: {focused: boolean}) => Promise<unknown>};
       };
-      windows?: {update?: (windowId: number, props: {focused: boolean}) => Promise<unknown>};
-    };
-  }).chrome;
+    }
+  ).chrome;
   if (!api?.runtime?.getURL || !api.tabs?.create) return;
 
   const baseUrl = api.runtime.getURL('extension/pages/player.html');
@@ -101,7 +105,11 @@ export async function openLocalPlayerTab(videoId?: string, start?: number, playl
 
     if (matching?.id !== undefined) {
       const openPlaylist = (() => {
-        try { return matching.url ? new URL(matching.url).searchParams.get('playlist') : null; } catch { return null; }
+        try {
+          return matching.url ? new URL(matching.url).searchParams.get('playlist') : null;
+        } catch {
+          return null;
+        }
       })();
       if (playlistId && openPlaylist !== playlistId) {
         // A reload would lose the opened file, so only re-target the tab when it shows another playlist.

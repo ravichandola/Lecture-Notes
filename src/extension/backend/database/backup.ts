@@ -21,12 +21,24 @@ const VERSION = 1;
 
 /** `chrome.storage.local` keys that hold the learner's settings and progress. */
 export const SETTING_KEYS: readonly string[] = [
-  'lectureNotesComfort', 'notestreamProgress2', 'notestreamProgress', REMINDER_SETTINGS_KEY, REMINDER_LOG_KEY,
-  REVIEW_SETTINGS_KEY, REVIEW_DAY_KEY, EXAMS_KEY, EXAM_DAY_KEY, CARD_QUESTIONS_KEY, AI_MODE_STORAGE_KEY,
+  'lectureNotesComfort',
+  'notestreamProgress2',
+  'notestreamProgress',
+  REMINDER_SETTINGS_KEY,
+  REMINDER_LOG_KEY,
+  REVIEW_SETTINGS_KEY,
+  REVIEW_DAY_KEY,
+  EXAMS_KEY,
+  EXAM_DAY_KEY,
+  CARD_QUESTIONS_KEY,
+  AI_MODE_STORAGE_KEY,
 ];
 /** `localStorage` keys of the extension pages. */
 export const LOCAL_KEYS: readonly string[] = [
-  'lecture-notes-comfort', 'notestream-study-workspace', 'notestream-player-prefs', 'lecture-notes-ask-privacy-seen',
+  'lecture-notes-comfort',
+  'notestream-study-workspace',
+  'notestream-player-prefs',
+  'lecture-notes-ask-privacy-seen',
 ];
 
 export interface RestoreSummary {
@@ -39,7 +51,9 @@ const line = (entry: object) => JSON.stringify(entry) + '\n';
 
 export async function createBackup(): Promise<{file: Blob; lectures: number}> {
   const ids = await listVideoIds();
-  const parts: Blob[] = [new Blob([line({type: 'header', format: FORMAT, version: VERSION, createdAt: new Date().toISOString()})])];
+  const parts: Blob[] = [
+    new Blob([line({type: 'header', format: FORMAT, version: VERSION, createdAt: new Date().toISOString()})]),
+  ];
   let count = 1;
   const add = (entries: object[]) => {
     if (!entries.length) return;
@@ -51,12 +65,14 @@ export async function createBackup(): Promise<{file: Blob; lectures: number}> {
   const {playlists, videos} = await readPlaylistStores();
   add(playlists.map(value => ({type: 'playlist', value})));
   add(videos.map(value => ({type: 'video', value})));
-  const settings = await globalThis.chrome?.storage?.local?.get?.([...SETTING_KEYS]) ?? {};
+  const settings = (await globalThis.chrome?.storage?.local?.get?.([...SETTING_KEYS])) ?? {};
   add(Object.entries(settings).map(([key, value]) => ({type: 'setting', key, value})));
-  add(LOCAL_KEYS.flatMap(key => {
-    const value = globalThis.localStorage?.getItem(key);
-    return typeof value === 'string' ? [{type: 'local', key, value}] : [];
-  }));
+  add(
+    LOCAL_KEYS.flatMap(key => {
+      const value = globalThis.localStorage?.getItem(key);
+      return typeof value === 'string' ? [{type: 'local', key, value}] : [];
+    }),
+  );
   parts.push(new Blob([line({type: 'end', entries: count})]));
   return {file: new Blob(parts, {type: 'application/x-ndjson'}), lectures: ids.length};
 }
@@ -66,7 +82,11 @@ async function* entries(file: Blob) {
   let pieces: string[] = [];
   const parse = (text: string) => {
     let entry: Record<string, unknown> | null | undefined;
-    try { entry = asRecord(JSON.parse(text)); } catch { entry = undefined; }
+    try {
+      entry = asRecord(JSON.parse(text));
+    } catch {
+      entry = undefined;
+    }
     if (!entry) throw new Error('This file is not a NoteStream backup, or it is damaged.');
     return entry;
   };
@@ -89,7 +109,12 @@ async function* entries(file: Blob) {
 
 function record(entry: Record<string, unknown>): HistoryRecord {
   const value = asRecord(entry.record);
-  if (typeof value?.videoId !== 'string' || !value.videoId || typeof value.part !== 'string' || value.value === undefined) {
+  if (
+    typeof value?.videoId !== 'string' ||
+    !value.videoId ||
+    typeof value.part !== 'string' ||
+    value.value === undefined
+  ) {
     throw new Error('This backup has a damaged lecture record.');
   }
   return {videoId: value.videoId, part: value.part, value: value.value};
@@ -101,7 +126,8 @@ async function check(file: Blob) {
   let complete = false;
   for await (const entry of entries(file)) {
     if (complete) throw new Error('This backup is damaged.');
-    if (!seen && (entry.type !== 'header' || entry.format !== FORMAT)) throw new Error('This file is not a NoteStream backup.');
+    if (!seen && (entry.type !== 'header' || entry.format !== FORMAT))
+      throw new Error('This file is not a NoteStream backup.');
     if (!seen && entry.version !== VERSION) throw new Error('This backup was made by a different NoteStream version.');
     if (entry.type === 'record') record(entry);
     if (entry.type === 'end') complete = entry.entries === seen;
@@ -138,7 +164,8 @@ export async function restoreBackup(file: Blob): Promise<RestoreSummary> {
       else batch.push(next);
     } else if (entry.type === 'playlist') playlists.push(entry.value);
     else if (entry.type === 'video') videos.push(entry.value);
-    else if (entry.type === 'setting' && SETTING_KEYS.includes(String(entry.key))) settings[String(entry.key)] = entry.value;
+    else if (entry.type === 'setting' && SETTING_KEYS.includes(String(entry.key)))
+      settings[String(entry.key)] = entry.value;
     else if (entry.type === 'local' && LOCAL_KEYS.includes(String(entry.key)) && typeof entry.value === 'string') {
       globalThis.localStorage?.setItem(String(entry.key), entry.value);
     }

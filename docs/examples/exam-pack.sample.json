@@ -7,6 +7,11 @@
     {"videoId": "REPLACE_ID1", "title": "1. Introduction and processes", "duration": 2710, "weight": 2},
     {"videoId": "REPLACE_ID2", "title": "2. Threads", "duration": 2400, "weight": 2},
     {"videoId": "REPLACE_ID3", "title": "3. CPU scheduling", "duration": 3300, "weight": 3},
-    {"videoId": "https://www.youtube.com/watch?v=REPLACE_ID4", "title": "4. Synchronization", "duration": 3600, "weight": 3}
+    {
+      "videoId": "https://www.youtube.com/watch?v=REPLACE_ID4",
+      "title": "4. Synchronization",
+      "duration": 3600,
+      "weight": 3
+    }
   ]
 }

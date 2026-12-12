@@ -102,7 +102,11 @@ async function writeCached(lectureId: string, data: Blob) {
     await writable.close();
     const entries: {name: string; lastModified: number}[] = [];
     for await (const handle of (dir as unknown as {values(): AsyncIterable<FileSystemHandle>}).values()) {
-      if (handle.kind === 'file') entries.push({name: handle.name, lastModified: (await (handle as FileSystemFileHandle).getFile()).lastModified});
+      if (handle.kind === 'file')
+        entries.push({
+          name: handle.name,
+          lastModified: (await (handle as FileSystemFileHandle).getFile()).lastModified,
+        });
     }
     entries.sort((a, b) => b.lastModified - a.lastModified);
     for (const old of entries.slice(CACHE_LIMIT)) await dir.removeEntry(old.name).catch(() => {});
@@ -141,23 +145,42 @@ async function transcode(file: File, onProgress: (progress: ConversionProgress) 
     // Listing the streams fails on purpose (no output is given), and costs almost nothing.
     await ffmpeg.exec(['-i', '/in/' + file.name]);
     probing = false;
-    const filters = [
-      isInterlacedLog(probe) ? 'yadif=deint=interlaced' : null,
-      `scale='min(${MAX_WIDTH},iw)':-2`,
-    ].filter(Boolean).join(',');
+    const filters = [isInterlacedLog(probe) ? 'yadif=deint=interlaced' : null, `scale='min(${MAX_WIDTH},iw)':-2`]
+      .filter(Boolean)
+      .join(',');
     const code = await ffmpeg.exec([
-      '-i', '/in/' + file.name,
-      '-map', '0:v:0', '-map', '0:a:0?',
-      '-vf', filters,
-      '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-pix_fmt', 'yuv420p',
-      '-c:a', 'aac', '-b:a', '128k', '-ac', '2',
-      '-movflags', '+faststart',
+      '-i',
+      '/in/' + file.name,
+      '-map',
+      '0:v:0',
+      '-map',
+      '0:a:0?',
+      '-vf',
+      filters,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'ultrafast',
+      '-crf',
+      '26',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '128k',
+      '-ac',
+      '2',
+      '-movflags',
+      '+faststart',
       '/out.mp4',
     ]);
     if (signal?.aborted) throw new DOMException('Conversion cancelled', 'AbortError');
     if (code !== 0) {
       console.warn('ffmpeg failed', code, log.join('\n'));
-      throw new Error('This MPEG file could not be converted. It may be damaged or use an unusual codec. Convert it to MP4 and try again.');
+      throw new Error(
+        'This MPEG file could not be converted. It may be damaged or use an unusual codec. Convert it to MP4 and try again.',
+      );
     }
     const data = await ffmpeg.readFile('/out.mp4');
     if (typeof data === 'string' || !data.byteLength) throw new Error('The converted video was empty.');

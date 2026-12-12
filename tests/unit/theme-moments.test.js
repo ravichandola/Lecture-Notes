@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MilestoneTracker} from '../../src/extension/ui/common/fx/milestones.ts';
-import {DEFAULT_MOMENTS, MILESTONE_LABELS, MOMENTS, momentsFor} from '../../src/extension/ui/common/fx/moments-config.ts';
+import {
+  DEFAULT_MOMENTS,
+  MILESTONE_LABELS,
+  MOMENTS,
+  momentsFor,
+} from '../../src/extension/ui/common/fx/moments-config.ts';
 import {VOICES} from '../../src/extension/ui/audio/index.ts';
 import {THEME_SKINS} from '../../src/extension/ui/common/theme-skins.ts';
 import {DEFAULT_READING_PREFS, normalizePrefs} from '../../src/extension/ui/common/reading-prefs.ts';
@@ -37,13 +42,21 @@ test('seeking, resuming mid-lecture and paused scrubbing never celebrate', () =>
   assert.equal(paused.update(26, 100, {playing: false}), null, 'dragging while paused is not watching');
 
   const probed = new MilestoneTracker('v');
-  assert.equal(probed.update(100, 100, {playing: false, ended: true}), null, 'a paused probe at the end (reports ended)');
+  assert.equal(
+    probed.update(100, 100, {playing: false, ended: true}),
+    null,
+    'a paused probe at the end (reports ended)',
+  );
   assert.ok(!probed.reached(25), 'uses up nothing');
   assert.deepEqual(watch(probed, 0, 30, 100), [25]);
 
   const scrubbedThenPlayed = new MilestoneTracker('v');
   scrubbedThenPlayed.update(60, 100, {playing: false});
-  assert.equal(scrubbedThenPlayed.update(60.25, 100), null, 'playing on from a paused seek does not celebrate what was skipped');
+  assert.equal(
+    scrubbedThenPlayed.update(60.25, 100),
+    null,
+    'playing on from a paused seek does not celebrate what was skipped',
+  );
 
   const fast = new MilestoneTracker('v');
   fast.update(24, 100, {rate: 2});

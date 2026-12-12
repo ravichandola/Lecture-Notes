@@ -4,17 +4,8 @@
   "description": "Turn YouTube or Udemy lectures into live structured notes, visual screenshots, and quick revision as you watch.",
   "version": "2.0.2",
   "minimum_chrome_version": "114",
-  "permissions": [
-    "sidePanel",
-    "scripting",
-    "activeTab",
-    "storage",
-    "alarms"
-  ],
-  "host_permissions": [
-    "https://www.youtube.com/*",
-    "https://www.udemy.com/course/*"
-  ],
+  "permissions": ["sidePanel", "scripting", "activeTab", "storage", "alarms"],
+  "host_permissions": ["https://www.youtube.com/*", "https://www.udemy.com/course/*"],
   "action": {
     "default_title": "Open NoteStream",
     "default_icon": {
@@ -30,12 +21,8 @@
   "side_panel": {
     "default_path": "extension/pages/panel.html"
   },
-  "optional_permissions": [
-    "notifications"
-  ],
-  "optional_host_permissions": [
-    "https://generativelanguage.googleapis.com/*"
-  ],
+  "optional_permissions": ["notifications"],
+  "optional_host_permissions": ["https://generativelanguage.googleapis.com/*"],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
   },

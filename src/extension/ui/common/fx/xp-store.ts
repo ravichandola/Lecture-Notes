@@ -1,7 +1,16 @@
 import {useEffect, useState} from 'react';
 import {extensionApi} from '../../../backend/platform/extension-api.ts';
 import {normalizePrefs} from '../reading-prefs.ts';
-import {PROGRESS_VERSION, award, emptyProgress, migrateV1, needsPlanning, normalizeProgress, planDay, storedVersion} from '../../../backend/domain/gamification/index.ts';
+import {
+  PROGRESS_VERSION,
+  award,
+  emptyProgress,
+  migrateV1,
+  needsPlanning,
+  normalizeProgress,
+  planDay,
+  storedVersion,
+} from '../../../backend/domain/gamification/index.ts';
 import {reviewLoad} from '../../../backend/database/history.ts';
 import type {AwardResult, Outcome, ProgressState, StudyEvent} from '../../../backend/domain/gamification/index.ts';
 import {announceMoment, playThemeSound} from './moments.ts';
@@ -14,10 +23,13 @@ export const LEGACY_XP_STORAGE_KEY = 'notestreamProgress';
 const PREFS_KEY = 'lectureNotesComfort';
 const LOCK = 'notestream-xp';
 
-type Local = {get: (keys: string | string[]) => Promise<Record<string, unknown>>; set: (items: Record<string, unknown>) => Promise<void>};
+type Local = {
+  get: (keys: string | string[]) => Promise<Record<string, unknown>>;
+  set: (items: Record<string, unknown>) => Promise<void>;
+};
 function local(): Local | undefined {
   const area = extensionApi()?.storage?.local as Partial<Local> | undefined;
-  return area?.get && area.set ? area as Local : undefined;
+  return area?.get && area.set ? (area as Local) : undefined;
 }
 
 /**
@@ -51,7 +63,7 @@ async function withContext(state: ProgressState, event: StudyEvent): Promise<Stu
 
 function lock<T>(run: () => Promise<T>): Promise<T> {
   const locks = (globalThis.navigator as Navigator | undefined)?.locks;
-  return locks ? locks.request(LOCK, run) as Promise<T> : run();
+  return locks ? (locks.request(LOCK, run) as Promise<T>) : run();
 }
 
 /** Turns an action's outcomes into at most two themed toasts (with the reward sound), most important first (see `toastsFor`). */
@@ -125,14 +137,22 @@ export function useProgress(): ProgressState {
   useEffect(() => {
     const area = local();
     let live = true;
-    void area?.get([XP_STORAGE_KEY, LEGACY_XP_STORAGE_KEY])
-      .then(stored => { if (live) setState(readProgress(stored).state); }).catch(() => {});
+    void area
+      ?.get([XP_STORAGE_KEY, LEGACY_XP_STORAGE_KEY])
+      .then(stored => {
+        if (live) setState(readProgress(stored).state);
+      })
+      .catch(() => {});
     const events = extensionApi()?.storage?.onChanged;
     const listener = (changes: Record<string, {newValue?: unknown}>, areaName: string) => {
-      if (areaName === 'local' && changes[XP_STORAGE_KEY]) setState(readProgress({[XP_STORAGE_KEY]: changes[XP_STORAGE_KEY].newValue}).state);
+      if (areaName === 'local' && changes[XP_STORAGE_KEY])
+        setState(readProgress({[XP_STORAGE_KEY]: changes[XP_STORAGE_KEY].newValue}).state);
     };
     events?.addListener(listener as never);
-    return () => { live = false; events?.removeListener(listener as never); };
+    return () => {
+      live = false;
+      events?.removeListener(listener as never);
+    };
   }, []);
   return state;
 }

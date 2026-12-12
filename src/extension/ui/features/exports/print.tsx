@@ -13,7 +13,7 @@ function PrintPanel() {
     const id = new URL(location.href).searchParams.get('job');
     async function load() {
       try {
-        const result = id && await readPrint(id);
+        const result = id && (await readPrint(id));
         if (!result) {
           setStatus('This export has expired. Open Export in the lecture panel to try again.');
           return;
@@ -31,26 +31,34 @@ function PrintPanel() {
     if (!job) return;
     let cancelled = false;
     async function prepare() {
-      await Promise.all([...(content.current?.querySelectorAll('img') ?? [])].map(image => image.decode().catch(() => {})));
+      await Promise.all(
+        [...(content.current?.querySelectorAll('img') ?? [])].map(image => image.decode().catch(() => {})),
+      );
       if (cancelled) return;
       setStatus('Choose Save as PDF in the print dialog.');
       setReady(true);
       window.print();
     }
     void prepare();
-    return () => {cancelled = true;};
+    return () => {
+      cancelled = true;
+    };
   }, [job]);
-  return <>
-    <div className="print-toolbar">
-      <p id="print-status" role="status">{status}</p>
-      <button id="print" className="primary" type="button" hidden={!ready} onClick={() => window.print()}>
-        Print / Save as PDF
-      </button>
-    </div>
-    <div id="print-content" ref={content}>
-      {job && <VisualNotes lecture={job.lecture} entries={job.entries} print />}
-    </div>
-  </>;
+  return (
+    <>
+      <div className="print-toolbar">
+        <p id="print-status" role="status">
+          {status}
+        </p>
+        <button id="print" className="primary" type="button" hidden={!ready} onClick={() => window.print()}>
+          Print / Save as PDF
+        </button>
+      </div>
+      <div id="print-content" ref={content}>
+        {job && <VisualNotes lecture={job.lecture} entries={job.entries} print />}
+      </div>
+    </>
+  );
 }
 
 function mount() {

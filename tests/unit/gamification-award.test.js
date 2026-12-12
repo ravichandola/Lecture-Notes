@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {award, currentStreak, dayKey, emptyProgress, quizKey} from '../../src/extension/backend/domain/gamification/index.ts';
+import {
+  award,
+  currentStreak,
+  dayKey,
+  emptyProgress,
+  quizKey,
+} from '../../src/extension/backend/domain/gamification/index.ts';
 
 const day = (d, h = 12) => new Date(2026, 11, d, h);
 const kinds = r => r.outcomes.map(o => o.kind);
@@ -20,7 +26,10 @@ test('XP favours recall over watching and generating notes', () => {
   assert.equal(xp({type: 'notes', videoId: 'v', language: 'hindi', sectionId: 0}), 2);
   assert.equal(xp({type: 'quiz', videoId: 'v', language: 'hindi', key: 'k', correct: 3, total: 6}), 25);
   assert.equal(xp({type: 'quiz', videoId: 'v', language: 'hindi', key: 'k', correct: 0, total: 0}), 10, 'empty quiz');
-  assert.deepEqual(['again', 'hard', 'good', 'easy'].map(r => xp(card('c', r))), [1, 3, 5, 5]);
+  assert.deepEqual(
+    ['again', 'hard', 'good', 'easy'].map(r => xp(card('c', r))),
+    [1, 3, 5, 5],
+  );
   assert.equal(xp({type: 'weak-resolved', videoId: 'v', language: 'hindi', topicKey: 't', missedAt: 1}), 20);
 });
 
@@ -29,12 +38,19 @@ test('mastery comes only from successful recall, scaled by the box the card land
   const mastery = e => award(s, e, day(1)).state.mastery;
   assert.equal(mastery(card('c', 'good')), 1, 'new → box 1');
   assert.equal(mastery(card('c', 'easy')), 2, 'new → box 2');
-  assert.deepEqual([1, 2, 3, 4].map(b => mastery(card('c', 'good', inBox(b)))), [2, 4, 6, 10]);
+  assert.deepEqual(
+    [1, 2, 3, 4].map(b => mastery(card('c', 'good', inBox(b)))),
+    [2, 4, 6, 10],
+  );
   assert.equal(mastery(card('c', 'good', inBox(5))), 10, 'holding a 16-day memory keeps earning');
   assert.equal(mastery(card('c', 'hard', inBox(3))), 0);
   assert.equal(mastery(card('c', 'again', inBox(4))), 0);
   assert.equal(mastery({type: 'quiz', videoId: 'v', language: 'hindi', key: 'k', correct: 4, total: 5}), 12);
-  assert.equal(mastery({type: 'quiz', videoId: 'v', language: 'hindi', key: 'k', correct: 9, total: 5}), 15, 'correct is clamped');
+  assert.equal(
+    mastery({type: 'quiz', videoId: 'v', language: 'hindi', key: 'k', correct: 9, total: 5}),
+    15,
+    'correct is clamped',
+  );
   assert.equal(mastery({type: 'weak-resolved', videoId: 'v', language: 'hindi', topicKey: 't', missedAt: 1}), 15);
   assert.equal(mastery({type: 'milestone', videoId: 'v', milestone: 100}), 0, 'watching earns no mastery');
   assert.equal(mastery({type: 'notes', videoId: 'v', language: 'hindi', sectionId: 0}), 0);
@@ -60,7 +76,11 @@ test('each action earns once: replays, re-grades and same-day retries do not far
   const weak = {type: 'weak-resolved', videoId: 'v', language: 'hindi', topicKey: 't', missedAt: 1};
   s = award(s, weak, day(1)).state;
   assert.equal(award(s, weak, day(2)).state, s, 'same miss resolved twice');
-  assert.equal(award(s, {...weak, missedAt: 2}, day(2)).state.counters.weakResolved, 2, 'a new miss can be resolved again');
+  assert.equal(
+    award(s, {...weak, missedAt: 2}, day(2)).state.counters.weakResolved,
+    2,
+    'a new miss can be resolved again',
+  );
 });
 
 test('card XP is capped per day; reviews, mastery and counters still count', () => {
@@ -76,11 +96,33 @@ test('card XP is capped per day; reviews, mastery and counters still count', () 
 });
 
 test('day log counts the day and rolls into the bounded history', () => {
-  let s = run([card('a', 'good'), card('b', 'again', inBox(2)), card('c', 'easy', inBox(1)),
+  let s = run([
+    card('a', 'good'),
+    card('b', 'again', inBox(2)),
+    card('c', 'easy', inBox(1)),
     {type: 'quiz', videoId: 'v', language: 'hindi', key: 'k', correct: 1, total: 2},
-    {type: 'milestone', videoId: 'v', milestone: 50}, {type: 'notes', videoId: 'v', language: 'hindi', sectionId: 0}]);
-  assert.deepEqual({...s.today, cardXp: undefined}, {day: '2026-12-01', cardXp: undefined, reviews: 3, newCards: 1,
-    recalls: 2, quizzes: 1, milestones: 1, notes: 1, weakResolved: 0, masteryGained: 1 + 4 + 3, dueAtStart: 0, knownCards: 0, goalMet: true}, 'the quiz met the goal');
+    {type: 'milestone', videoId: 'v', milestone: 50},
+    {type: 'notes', videoId: 'v', language: 'hindi', sectionId: 0},
+  ]);
+  assert.deepEqual(
+    {...s.today, cardXp: undefined},
+    {
+      day: '2026-12-01',
+      cardXp: undefined,
+      reviews: 3,
+      newCards: 1,
+      recalls: 2,
+      quizzes: 1,
+      milestones: 1,
+      notes: 1,
+      weakResolved: 0,
+      masteryGained: 1 + 4 + 3,
+      dueAtStart: 0,
+      knownCards: 0,
+      goalMet: true,
+    },
+    'the quiz met the goal',
+  );
   s = award(s, card('a', 'good', inBox(1)), day(2)).state;
   assert.equal(s.today.day, '2026-12-02');
   assert.deepEqual(s.days, [{day: '2026-12-01', reviews: 3, recalls: 2, masteryGained: 8, goalMet: true}]);
@@ -110,14 +152,29 @@ test('outcomes report xp, mastery, streak, level, rank and achievements once', (
   r = award(r.state, {type: 'milestone', videoId: 'b', milestone: 100}, day(1));
   assert.deepEqual(kinds(r), ['xp'], 'no second first-finish, no second streak-up today');
   r = award(r.state, {type: 'quiz', videoId: 'a', language: 'english', key: 'q', correct: 5, total: 5}, day(2));
-  assert.deepEqual(r.outcomes.filter(o => o.kind !== 'achievement'),
-    [{kind: 'xp', amount: 40}, {kind: 'mastery', amount: 15}, {kind: 'goal-met'}, {kind: 'streak-up', current: 2}, {kind: 'level-up', level: 2}]);
+  assert.deepEqual(
+    r.outcomes.filter(o => o.kind !== 'achievement'),
+    [
+      {kind: 'xp', amount: 40},
+      {kind: 'mastery', amount: 15},
+      {kind: 'goal-met'},
+      {kind: 'streak-up', current: 2},
+      {kind: 'level-up', level: 2},
+    ],
+  );
   assert.ok(r.outcomes.some(o => o.kind === 'achievement' && o.id === 'quiz-ace'));
-  assert.equal(award(emptyProgress(), {type: 'quiz', videoId: 'a', language: 'english', key: 'q', correct: 3, total: 3}, day(2))
-    .outcomes.some(o => o.id === 'quiz-ace'), false, 'needs 5+ questions');
+  assert.equal(
+    award(
+      emptyProgress(),
+      {type: 'quiz', videoId: 'a', language: 'english', key: 'q', correct: 3, total: 3},
+      day(2),
+    ).outcomes.some(o => o.id === 'quiz-ace'),
+    false,
+    'needs 5+ questions',
+  );
 
   let s = emptyProgress();
-  let rankUps = [];
+  const rankUps = [];
   for (let i = 0; i < 60; i++) {
     const res = award(s, card('c' + i, 'good'), day(3));
     s = res.state;
@@ -128,7 +185,13 @@ test('outcomes report xp, mastery, streak, level, rank and achievements once', (
 
 test('onboarding streak (no cards yet): consecutive study days grow it, a gap resets it, and it reads 0 once broken', () => {
   let s = emptyProgress();
-  for (const [d, expected] of [[1, 1], [2, 2], [2, 2], [3, 3], [5, 1]]) {
+  for (const [d, expected] of [
+    [1, 1],
+    [2, 2],
+    [2, 2],
+    [3, 3],
+    [5, 1],
+  ]) {
     s = award(s, {type: 'notes', videoId: 'v', language: 'english', sectionId: d * 100 + s.seen.length}, day(d)).state;
     assert.equal(s.streak.current, expected, 'day ' + d);
   }
@@ -140,7 +203,8 @@ test('onboarding streak (no cards yet): consecutive study days grow it, a gap re
 
 test('dedupe keys are bounded and quiz keys are stable', () => {
   let s = emptyProgress();
-  for (let i = 0; i < 3100; i++) s = award(s, {type: 'notes', videoId: 'v', language: 'english', sectionId: i}, day(1)).state;
+  for (let i = 0; i < 3100; i++)
+    s = award(s, {type: 'notes', videoId: 'v', language: 'english', sectionId: i}, day(1)).state;
   assert.equal(s.seen.length, 3000);
   assert.equal(quizKey([{question: 'a'}, {question: 'b'}]), quizKey([{question: 'a'}, {question: 'b'}]));
   assert.notEqual(quizKey([{question: 'a'}]), quizKey([{question: 'b'}]));

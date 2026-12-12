@@ -21,9 +21,17 @@ interface ScrollIntent {
 
 export function isManualNoteScroll(event: ScrollIntent): boolean {
   const element = event.target as Element | null | undefined;
-  if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
-      element?.closest?.('input, textarea, select, [contenteditable], dialog, .popover-body')) return false;
+  if (
+    event.defaultPrevented ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.metaKey ||
+    element?.closest?.('input, textarea, select, [contenteditable], dialog, .popover-body')
+  )
+    return false;
   if (event.type === 'wheel') return Boolean(event.deltaY);
   if (event.type === 'touchmove') return true;
-  return Boolean(event.key && SCROLL_KEYS.has(event.key)) && !(event.key === ' ' && element?.closest?.('button, a, summary'));
+  return (
+    Boolean(event.key && SCROLL_KEYS.has(event.key)) && !(event.key === ' ' && element?.closest?.('button, a, summary'))
+  );
 }

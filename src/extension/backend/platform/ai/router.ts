@@ -21,7 +21,9 @@ export interface AiRuntimeState {
 
 export async function readGeminiSessionKey(): Promise<string> {
   try {
-    const storage = (globalThis as {chrome?: {storage?: {session?: {get?: (key: string) => Promise<Record<string, unknown>>}}}}).chrome?.storage?.session;
+    const storage = (
+      globalThis as {chrome?: {storage?: {session?: {get?: (key: string) => Promise<Record<string, unknown>>}}}}
+    ).chrome?.storage?.session;
     const stored = await storage?.get?.('geminiKey');
     return typeof stored?.geminiKey === 'string' ? stored.geminiKey.trim() : '';
   } catch {
@@ -39,9 +41,13 @@ export async function getAiRuntimeState(explicitGeminiKey?: string): Promise<AiR
   const chromeSupported = isChromeAiSupported(capabilities);
   const chromeReady = isChromeAiReady(capabilities);
   const engine = resolveActiveEngine(mode, hasGeminiKey, capabilities);
-  const needsDownload = chromeSupported && !chromeReady &&
-    (capabilities.languageModel === 'downloadable' || capabilities.languageModel === 'downloading' ||
-     capabilities.summarizer === 'downloadable' || capabilities.summarizer === 'downloading');
+  const needsDownload =
+    chromeSupported &&
+    !chromeReady &&
+    (capabilities.languageModel === 'downloadable' ||
+      capabilities.languageModel === 'downloading' ||
+      capabilities.summarizer === 'downloadable' ||
+      capabilities.summarizer === 'downloading');
 
   return {
     mode,
@@ -59,7 +65,9 @@ export async function setAiMode(mode: AiMode): Promise<AiMode> {
   return mode;
 }
 
-export async function activateChromeAi(onProgress?: (percent: number, label: string) => void): Promise<ChromeAiCapabilities> {
+export async function activateChromeAi(
+  onProgress?: (percent: number, label: string) => void,
+): Promise<ChromeAiCapabilities> {
   return enableChromeBuiltInAi(onProgress);
 }
 

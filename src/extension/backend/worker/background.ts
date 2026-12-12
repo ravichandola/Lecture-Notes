@@ -1,5 +1,10 @@
 import {
-  REMINDER_ALARM, REMINDER_NOTIFICATION, REMINDER_SETTINGS_KEY, REVIEW_CHANGED_MESSAGE, REVIEW_REFRESH_ALARM, SNOOZE_ALARM,
+  REMINDER_ALARM,
+  REMINDER_NOTIFICATION,
+  REMINDER_SETTINGS_KEY,
+  REVIEW_CHANGED_MESSAGE,
+  REVIEW_REFRESH_ALARM,
+  SNOOZE_ALARM,
   STREAK_SAVER_ALARM,
 } from '../domain/reminders.ts';
 import type {ReminderTrigger} from '../domain/reminders.ts';
@@ -30,7 +35,11 @@ chrome.action?.onClicked.addListener(tab => {
   chrome.sidePanel.open?.({windowId: tab.windowId}).catch(console.error);
 });
 
-const TRIGGERS: Record<string, ReminderTrigger> = {[REMINDER_ALARM]: 'daily', [STREAK_SAVER_ALARM]: 'streak', [SNOOZE_ALARM]: 'snooze'};
+const TRIGGERS: Record<string, ReminderTrigger> = {
+  [REMINDER_ALARM]: 'daily',
+  [STREAK_SAVER_ALARM]: 'streak',
+  [SNOOZE_ALARM]: 'snooze',
+};
 
 chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === REVIEW_REFRESH_ALARM) {

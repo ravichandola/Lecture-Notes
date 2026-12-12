@@ -52,7 +52,9 @@ export interface ChromeLanguageModelSession {
 }
 
 export interface ChromeLanguageModelApi {
-  availability: (options?: Pick<ChromeLanguageModelOptions, 'expectedInputs' | 'expectedOutputs'>) => Promise<ChromeAiAvailability>;
+  availability: (
+    options?: Pick<ChromeLanguageModelOptions, 'expectedInputs' | 'expectedOutputs'>,
+  ) => Promise<ChromeAiAvailability>;
   create: (options?: ChromeLanguageModelOptions) => Promise<ChromeLanguageModelSession>;
   params?: () => Promise<ChromeLanguageModelParams>;
 }
@@ -161,7 +163,9 @@ export interface ChromeTranslatorInstance {
 }
 
 export interface ChromeTranslatorApi {
-  availability: (options: Pick<ChromeTranslatorOptions, 'sourceLanguage' | 'targetLanguage'>) => Promise<ChromeAiAvailability>;
+  availability: (
+    options: Pick<ChromeTranslatorOptions, 'sourceLanguage' | 'targetLanguage'>,
+  ) => Promise<ChromeAiAvailability>;
   create: (options: ChromeTranslatorOptions) => Promise<ChromeTranslatorInstance>;
 }
 

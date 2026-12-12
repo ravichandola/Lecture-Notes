@@ -1,12 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {award, emptyProgress, emptyReviewLoad, planDay, todayStatus} from '../../src/extension/backend/domain/gamification/index.ts';
+import {
+  award,
+  emptyProgress,
+  emptyReviewLoad,
+  planDay,
+  todayStatus,
+} from '../../src/extension/backend/domain/gamification/index.ts';
 import {goalText, questText, repairText, streakText} from '../../src/extension/ui/common/fx/outcome-copy.ts';
 import {questTarget} from '../../src/extension/ui/features/study/quest-target.ts';
 
 const day = (d, h = 12) => new Date(2026, 11, d, h);
 const quiz = key => ({type: 'quiz', videoId: 'v', language: 'hindi', key, correct: 5, total: 5});
-const withStreak = (patch) => ({...emptyProgress(), streak: {current: 5, best: 5, lastGoalDay: '2026-12-01', freezes: 0, broken: null, ...patch}});
+const withStreak = patch => ({
+  ...emptyProgress(),
+  streak: {current: 5, best: 5, lastGoalDay: '2026-12-01', freezes: 0, broken: null, ...patch},
+});
 
 test('a fresh learner has no streak, no quests and the full goal ahead', () => {
   const t = todayStatus(emptyProgress(), day(1));
@@ -58,11 +67,17 @@ test('quest words and shortcuts', () => {
   assert.equal(questText(quest('review-due', 12)), 'Review 12 due cards');
   assert.equal(questText(quest('new-cards', 1)), 'Learn 1 new card');
   const pointers = {mostDue: {videoId: 'a', language: 'hindi', count: 4}, mostWeak: null};
-  assert.deepEqual(questTarget(quest('review-due', 4), pointers), {tab: 'flashcards', review: true}, 'reviews happen across all lectures');
+  assert.deepEqual(
+    questTarget(quest('review-due', 4), pointers),
+    {tab: 'flashcards', review: true},
+    'reviews happen across all lectures',
+  );
   assert.deepEqual(questTarget(quest('new-cards', 5), pointers), {tab: 'flashcards', review: true});
   assert.deepEqual(questTarget(quest('resolve-weak'), pointers), {tab: 'flashcards'});
-  assert.deepEqual(questTarget(quest('resolve-weak'), {mostDue: null, mostWeak: {videoId: 'w', language: 'english', count: 2}}),
-    {tab: 'flashcards', videoId: 'w', language: 'english'});
+  assert.deepEqual(
+    questTarget(quest('resolve-weak'), {mostDue: null, mostWeak: {videoId: 'w', language: 'english', count: 2}}),
+    {tab: 'flashcards', videoId: 'w', language: 'english'},
+  );
   assert.deepEqual(questTarget(quest('quiz'), pointers), {tab: 'quiz'});
   assert.deepEqual(questTarget(quest('watch'), pointers), {tab: 'notes'});
 });

@@ -17,7 +17,7 @@ export function transition(previous: PreviousCard | null, rating: Rating) {
 
 /** Mastery is earned only by recall: Good or Easy. Holding a card in box 5 keeps earning the box-5 value. */
 export function masteryFor(rating: Rating, to: number) {
-  return rating === 'good' || rating === 'easy' ? MASTERY_BY_BOX[to] ?? 0 : 0;
+  return rating === 'good' || rating === 'easy' ? (MASTERY_BY_BOX[to] ?? 0) : 0;
 }
 
 export function isNewCard(previous: PreviousCard | null) {

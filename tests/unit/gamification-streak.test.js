@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {award, currentStreak, emptyDay, emptyProgress, goalProgress, isGoalMet} from '../../src/extension/backend/domain/gamification/index.ts';
+import {
+  award,
+  currentStreak,
+  emptyDay,
+  emptyProgress,
+  goalProgress,
+  isGoalMet,
+} from '../../src/extension/backend/domain/gamification/index.ts';
 
 const day = (d, h = 12) => new Date(2026, 11, d, h);
 const reviewed = {intervalDays: 1, reps: 1, lastReviewedAt: 1};
@@ -10,15 +17,19 @@ function review(s, d, n) {
   const outcomes = [];
   for (let i = 0; i < n; i++) {
     const r = award(s, {type: 'card', cardId: 'c' + uid++, rating: 'good', previous: reviewed}, day(d));
-    s = r.state; outcomes.push(...r.outcomes);
+    s = r.state;
+    outcomes.push(...r.outcomes);
   }
   return {state: s, outcomes};
 }
 /** A learner who already has cards, with a streak of `current` days ending on `lastDay`. */
 function learner(current, lastDay, freezes = 0) {
   const s = emptyProgress();
-  return {...s, counters: {...s.counters, cards: 50},
-    streak: {current, best: current, lastGoalDay: `2026-12-${String(lastDay).padStart(2, '0')}`, freezes, broken: null}};
+  return {
+    ...s,
+    counters: {...s.counters, cards: 50},
+    streak: {current, best: current, lastGoalDay: `2026-12-${String(lastDay).padStart(2, '0')}`, freezes, broken: null},
+  };
 }
 const find = (outcomes, kind) => outcomes.find(o => o.kind === kind);
 
@@ -30,7 +41,11 @@ test('daily goal: 10 reviews, all due cleared, or a quiz', () => {
   assert.equal(isGoalMet(log({reviews: 4, dueAtStart: 4}), counters), true, 'cleared everything due');
   assert.equal(isGoalMet(log({reviews: 3, dueAtStart: 4}), counters), false);
   assert.equal(isGoalMet(log({quizzes: 1}), counters), true);
-  assert.equal(isGoalMet(log({milestones: 3, notes: 20}), counters), false, 'watching is not the goal once cards exist');
+  assert.equal(
+    isGoalMet(log({milestones: 3, notes: 20}), counters),
+    false,
+    'watching is not the goal once cards exist',
+  );
   assert.equal(isGoalMet(log({milestones: 1}), {...counters, cards: 0}), true, 'onboarding: no cards yet');
   assert.equal(isGoalMet(log({}), {...counters, cards: 0}), false, 'onboarding still needs some study');
   assert.deepEqual(goalProgress(log({reviews: 3, dueAtStart: 6})), {met: false, reviews: 3, target: 6, remaining: 3});
@@ -42,8 +57,10 @@ test('the goal is met once a day and grows the streak by one', () => {
   assert.equal(r.state.streak.current, 4, 'not yet');
   assert.equal(find(r.outcomes, 'goal-met'), undefined);
   r = review(r.state, 2, 1);
-  assert.deepEqual(r.outcomes.filter(o => o.kind.startsWith('goal') || o.kind.startsWith('streak')),
-    [{kind: 'goal-met'}, {kind: 'streak-up', current: 5}]);
+  assert.deepEqual(
+    r.outcomes.filter(o => o.kind.startsWith('goal') || o.kind.startsWith('streak')),
+    [{kind: 'goal-met'}, {kind: 'streak-up', current: 5}],
+  );
   r = review(r.state, 2, 15);
   assert.equal(find(r.outcomes, 'goal-met'), undefined, 'only once per day');
   assert.equal(r.state.streak.current, 5);
@@ -119,7 +136,11 @@ test('a first goal ever starts at 1 with no break reported', () => {
   const r = review(learner(0, 1), 9, 10);
   assert.equal(r.state.streak.current, 1);
   assert.equal(find(r.outcomes, 'streak-broken'), undefined);
-  const fresh = award(emptyProgress(), {type: 'quiz', videoId: 'v', language: 'hindi', key: 'k', correct: 1, total: 1}, day(1));
+  const fresh = award(
+    emptyProgress(),
+    {type: 'quiz', videoId: 'v', language: 'hindi', key: 'k', correct: 1, total: 1},
+    day(1),
+  );
   assert.equal(fresh.state.streak.current, 1);
   assert.equal(find(fresh.outcomes, 'streak-broken'), undefined);
 });

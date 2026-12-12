@@ -15,9 +15,12 @@ export function initJourney() {
     url.textContent = layers[i].dataset.url;
   };
 
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) if (entry.isIntersecting) activate(Number(entry.target.dataset.step));
-  }, { rootMargin: '-45% 0px -45% 0px' });
+  const observer = new IntersectionObserver(
+    entries => {
+      for (const entry of entries) if (entry.isIntersecting) activate(Number(entry.target.dataset.step));
+    },
+    {rootMargin: '-45% 0px -45% 0px'},
+  );
   steps.forEach(step => observer.observe(step));
   activate(0);
 }

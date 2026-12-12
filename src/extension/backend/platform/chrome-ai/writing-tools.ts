@@ -14,10 +14,13 @@ function rewriterOptionsFor(style: RewriteStyle) {
 
 function rewriteInstruction(style: RewriteStyle, language: string): string {
   const base =
-    style === 'shorter' ? 'Rewrite the text to be noticeably shorter, concise, and punchy while keeping key facts.' :
-    style === 'longer' ? 'Expand the text slightly with clearer explanation and a practical detail while staying accurate.' :
-    style === 'simpler' ? 'Rewrite the text in simpler, beginner-friendly language without jargon.' :
-    'Rewrite the text in a clear, formal, exam-ready academic tone.';
+    style === 'shorter'
+      ? 'Rewrite the text to be noticeably shorter, concise, and punchy while keeping key facts.'
+      : style === 'longer'
+        ? 'Expand the text slightly with clearer explanation and a practical detail while staying accurate.'
+        : style === 'simpler'
+          ? 'Rewrite the text in simpler, beginner-friendly language without jargon.'
+          : 'Rewrite the text in a clear, formal, exam-ready academic tone.';
   return `${base}\n\n${getLanguage(language).instruction}`;
 }
 
@@ -26,7 +29,11 @@ function rewriteInstruction(style: RewriteStyle, language: string): string {
  */
 export async function expandNoteWithChrome(
   draft: string,
-  {sharedContext = '', language = DEFAULT_LANGUAGE, signal}: {sharedContext?: string; language?: string; signal?: AbortSignal} = {},
+  {
+    sharedContext = '',
+    language = DEFAULT_LANGUAGE,
+    signal,
+  }: {sharedContext?: string; language?: string; signal?: AbortSignal} = {},
 ): Promise<string> {
   const clean = draft.trim();
   if (!clean) return '';
@@ -63,7 +70,9 @@ export async function expandNoteWithChrome(
     'Expand the learner’s rough study note into a concise, accurate 2–4 sentence study note. Keep all technical terms accurate.',
     sharedContext ? `Lecture context: ${sharedContext.slice(0, 500)}` : '',
     getLanguage(language).instruction,
-  ].filter(Boolean).join('\n\n');
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   return (await promptNanoText(system, clean, signal)).trim();
 }
 
@@ -114,10 +123,7 @@ export async function rewriteTextWithChrome(
 /**
  * Fixes grammar, spelling, and readability using Chrome's Proofreader API (falling back to Prompt API).
  */
-export async function proofreadTextWithChrome(
-  text: string,
-  {signal}: {signal?: AbortSignal} = {},
-): Promise<string> {
+export async function proofreadTextWithChrome(text: string, {signal}: {signal?: AbortSignal} = {}): Promise<string> {
   const clean = text.trim();
   if (!clean) return '';
   const api = chromeAiGlobals().Proofreader;
@@ -128,9 +134,7 @@ export async function proofreadTextWithChrome(
         const proofreader = await api.create({expectedInputLanguages: ['en'], signal});
         try {
           const result = await proofreader.proofread(clean, {signal});
-          const corrected = typeof result === 'string'
-            ? result
-            : (result?.correctedInput ?? result?.corrected ?? '');
+          const corrected = typeof result === 'string' ? result : (result?.correctedInput ?? result?.corrected ?? '');
           if (corrected.trim()) return corrected.trim();
         } finally {
           proofreader.destroy();
@@ -141,9 +145,11 @@ export async function proofreadTextWithChrome(
     }
   }
 
-  return (await promptNanoText(
-    'Fix spelling, grammar, punctuation, and clarity in this study note without changing its meaning or adding extra commentary. Return only the corrected text.',
-    clean,
-    signal,
-  )).trim();
+  return (
+    await promptNanoText(
+      'Fix spelling, grammar, punctuation, and clarity in this study note without changing its meaning or adding extra commentary. Return only the corrected text.',
+      clean,
+      signal,
+    )
+  ).trim();
 }

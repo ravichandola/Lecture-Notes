@@ -1,4 +1,29 @@
-.lightbox { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 4vw; background: rgba(11, 7, 24, .86); backdrop-filter: blur(10px); opacity: 0; pointer-events: none; transition: opacity .3s; cursor: zoom-out; }
-.lightbox.open { opacity: 1; pointer-events: auto; }
-.lightbox img { max-height: 90vh; width: auto; border-radius: 14px; box-shadow: 0 40px 100px rgba(0, 0, 0, .6); transform: scale(.96); transition: transform .4s var(--ease); }
-.lightbox.open img { transform: none; }
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 4vw;
+  background: rgba(11, 7, 24, 0.86);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+  cursor: zoom-out;
+}
+.lightbox.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.lightbox img {
+  max-height: 90vh;
+  width: auto;
+  border-radius: 14px;
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6);
+  transform: scale(0.96);
+  transition: transform 0.4s var(--ease);
+}
+.lightbox.open img {
+  transform: none;
+}

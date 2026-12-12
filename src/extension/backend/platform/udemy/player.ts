@@ -2,7 +2,8 @@ import {cleanRows} from '../../domain/transcript.ts';
 import type {CaptionRow} from '../../domain/timeline.ts';
 
 declare global {
-  var lectureNotesUdemyCaption: {path: string; video: HTMLVideoElement; rows: CaptionRow[]; row?: CaptionRow} | undefined;
+  var lectureNotesUdemyCaption:
+    {path: string; video: HTMLVideoElement; rows: CaptionRow[]; row?: CaptionRow} | undefined;
 }
 
 function inspectLecture(path: string) {
@@ -10,8 +11,11 @@ function inspectLecture(path: string) {
   const video = [...document.querySelectorAll('video')].find(item => item.getClientRects().length && item.readyState);
   if (!video) return null;
 
-  const tracks = [...video.textTracks].filter(track => track.mode !== 'disabled' && ['captions', 'subtitles'].includes(track.kind));
-  const track = tracks.find(item => item.mode === 'showing' && item.cues?.length) ?? tracks.find(item => item.cues?.length);
+  const tracks = [...video.textTracks].filter(
+    track => track.mode !== 'disabled' && ['captions', 'subtitles'].includes(track.kind),
+  );
+  const track =
+    tracks.find(item => item.mode === 'showing' && item.cues?.length) ?? tracks.find(item => item.cues?.length);
   const timed = Array.from(track?.cues ?? []);
   const cues = timed.map(cue => ({
     start: cue.startTime,
@@ -24,10 +28,16 @@ function inspectLecture(path: string) {
   if (cues.length || video.seeking) {
     capture.row = undefined;
   } else {
-    const selector = '[data-purpose="captions-cue-text"], [class*="captions-display--captions-cue-text"], .vjs-text-track-display';
-    const lines = [...document.querySelectorAll(selector)].filter(node =>
-      node.getClientRects().length && !node.closest('[hidden], [aria-hidden="true"]'));
-    const text = lines.map(node => (node as HTMLElement).innerText || node.textContent).join(' ').replace(/\s+/g, ' ').trim();
+    const selector =
+      '[data-purpose="captions-cue-text"], [class*="captions-display--captions-cue-text"], .vjs-text-track-display';
+    const lines = [...document.querySelectorAll(selector)].filter(
+      node => node.getClientRects().length && !node.closest('[hidden], [aria-hidden="true"]'),
+    );
+    const text = lines
+      .map(node => (node as HTMLElement).innerText || node.textContent)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!text) {
       capture.row = undefined;
     } else {
@@ -58,15 +68,26 @@ function inspectLecture(path: string) {
 
 export async function readUdemyLecture(tabId: number, id: string, path: string) {
   const [{result}] = await chrome.scripting.executeScript({target: {tabId}, func: inspectLecture, args: [path]});
-  return result && {...result, id, transcript: [] as CaptionRow[], captions: cleanRows(result.captions), cues: cleanRows(result.cues)};
+  return (
+    result && {
+      ...result,
+      id,
+      transcript: [] as CaptionRow[],
+      captions: cleanRows(result.captions),
+      cues: cleanRows(result.cues),
+    }
+  );
 }
 
 export async function seekUdemyLecture(tabId: number, path: string, time: number) {
   const [{result}] = await chrome.scripting.executeScript({
     target: {tabId},
     func: (pathname: string, seconds: number) => {
-      if (location.origin !== 'https://www.udemy.com' || location.pathname.replace(/\/$/, '') !== pathname) return false;
-      const video = [...document.querySelectorAll('video')].find(item => item.getClientRects().length && item.readyState);
+      if (location.origin !== 'https://www.udemy.com' || location.pathname.replace(/\/$/, '') !== pathname)
+        return false;
+      const video = [...document.querySelectorAll('video')].find(
+        item => item.getClientRects().length && item.readyState,
+      );
       if (!video) return false;
       video.currentTime = seconds;
       return true;

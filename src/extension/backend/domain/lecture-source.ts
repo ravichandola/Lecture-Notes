@@ -11,7 +11,10 @@ export function lectureId(url: URL | null) {
   if (url?.origin === 'https://www.udemy.com' && udemyPath.test(url.pathname)) {
     return udemyPrefix + url.pathname.replace(/\/$/, '');
   }
-  if (url?.protocol === 'chrome-extension:' && (url.pathname === '/extension/pages/player.html' || url.pathname === '/player.html')) {
+  if (
+    url?.protocol === 'chrome-extension:' &&
+    (url.pathname === '/extension/pages/player.html' || url.pathname === '/player.html')
+  ) {
     const extId = (globalThis as {chrome?: {runtime?: {id?: string}}}).chrome?.runtime?.id;
     if (extId && url.hostname !== extId) return null;
     return localLectureId(url.searchParams.get('video') ?? '');
@@ -45,11 +48,12 @@ export function localLectureId(id: string) {
 }
 
 export function makeLocalLectureId(file: {name: string; size: number; lastModified: number}) {
-  const slug = file.name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 64) || 'video';
+  const slug =
+    file.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64) || 'video';
   const size = Math.max(0, Math.floor(file.size)).toString(36);
   const mtime = Math.max(0, Math.floor(file.lastModified)).toString(36);
   return `${localPrefix}${slug}-${size}-${mtime}`;

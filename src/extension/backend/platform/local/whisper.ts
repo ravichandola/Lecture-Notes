@@ -72,7 +72,12 @@ export class WhisperClient {
     return this.readyPromise;
   }
 
-  async transcribeChunk(samples: Float32Array, offsetSeconds: number, durationSeconds: number, signal?: AbortSignal): Promise<CaptionRow[]> {
+  async transcribeChunk(
+    samples: Float32Array,
+    offsetSeconds: number,
+    durationSeconds: number,
+    signal?: AbortSignal,
+  ): Promise<CaptionRow[]> {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     await this.ensureWorker();
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');

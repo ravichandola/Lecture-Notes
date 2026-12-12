@@ -12,32 +12,53 @@ import {rng} from '../../src/extension/ui/common/fx/util.ts';
 /** A 2D context stand-in: records calls, returns gradient/pattern stubs, rejects non-finite geometry. */
 function fakeContext(log = {calls: 0, nonFinite: []}) {
   const gradient = {addColorStop() {}};
-  return new Proxy({log}, {
-    get(target, key) {
-      if (key in target) return target[key];
-      if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => gradient;
-      if (key === 'createPattern') return () => ({});
-      return (...args) => {
-        log.calls++;
-        if (args.some(a => typeof a === 'number' && !Number.isFinite(a))) log.nonFinite.push(String(key));
-      };
+  return new Proxy(
+    {log},
+    {
+      get(target, key) {
+        if (key in target) return target[key];
+        if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => gradient;
+        if (key === 'createPattern') return () => ({});
+        return (...args) => {
+          log.calls++;
+          if (args.some(a => typeof a === 'number' && !Number.isFinite(a))) log.nonFinite.push(String(key));
+        };
+      },
+      set(target, key, value) {
+        target[key] = value;
+        return true;
+      },
     },
-    set(target, key, value) { target[key] = value; return true; },
-  });
+  );
 }
 
 function harness({surface = 'player', size = {width: 1280, height: 800}, dpr = 2, onDegrade, buffer} = {}) {
   const frames = [];
   const timers = [];
   const cancelled = new Set();
-  let id = 0, now = 0, rafRequests = 0;
+  let id = 0,
+    now = 0,
+    rafRequests = 0;
   const g = fakeContext();
   const canvas = {width: 0, height: 0, getContext: () => g};
   const engine = new ThemeFxEngine({
-    canvas, surface, size: () => size, dpr: () => dpr, sprite: () => null, onDegrade, buffer: buffer ?? (() => null),
-    raf: cb => { rafRequests++; frames.push({id: ++id, cb}); return id; },
+    canvas,
+    surface,
+    size: () => size,
+    dpr: () => dpr,
+    sprite: () => null,
+    onDegrade,
+    buffer: buffer ?? (() => null),
+    raf: cb => {
+      rafRequests++;
+      frames.push({id: ++id, cb});
+      return id;
+    },
     caf: n => cancelled.add(n),
-    timeout: (cb, ms) => { timers.push({id: ++id, due: now + ms, cb}); return id; },
+    timeout: (cb, ms) => {
+      timers.push({id: ++id, due: now + ms, cb});
+      return id;
+    },
     clearTimeout: n => cancelled.add(n),
   });
   /** Fires timers due by `time`, then pending rAF callbacks — like one display refresh at `time`. */
@@ -45,7 +66,8 @@ function harness({surface = 'player', size = {width: 1280, height: 800}, dpr = 2
     now = time;
     for (const t of timers.splice(0)) {
       if (cancelled.has(t.id)) continue;
-      if (t.due <= time) t.cb(); else timers.push(t);
+      if (t.due <= time) t.cb();
+      else timers.push(t);
     }
     const due = frames.splice(0).filter(f => !cancelled.has(f.id));
     for (const f of due) f.cb(time);
@@ -67,13 +89,27 @@ test('every module renders finite geometry, resizes, and accepts triggers', () =
   for (const id of MODULE_IDS) {
     const log = {calls: 0, nonFinite: []};
     const g = fakeContext(log);
-    const ctx = {width: 1280, height: 800, density: 1, speed: 1, params: {}, palette, rand: rng(7),
-      pointer: {x: 640, y: 300, active: true}, state: {playing: true}, sprite: () => null};
+    const ctx = {
+      width: 1280,
+      height: 800,
+      density: 1,
+      speed: 1,
+      params: {},
+      palette,
+      rand: rng(7),
+      pointer: {x: 640, y: 300, active: true},
+      state: {playing: true},
+      sprite: () => null,
+    };
     const fx = MODULES[id](ctx);
     for (let i = 1; i <= 90; i++) {
       fx.update(1 / 30, i / 30);
       if (i === 30) fx.trigger?.('scene-enter');
-      if (i === 45) { ctx.width = 390; ctx.height = 844; fx.resize?.(); }
+      if (i === 45) {
+        ctx.width = 390;
+        ctx.height = 844;
+        fx.resize?.();
+      }
       fx.draw(g, 0.8);
     }
     assert.deepEqual(log.nonFinite, [], `${id} produced non-finite drawing arguments`);
@@ -83,8 +119,18 @@ test('every module renders finite geometry, resizes, and accepts triggers', () =
 test('particle counts scale with density so Low draws less than Full', () => {
   const draws = density => {
     const log = {calls: 0, nonFinite: []};
-    const fx = MODULES.snowfall({width: 1280, height: 800, density, speed: 1, params: {}, palette, rand: rng(3),
-      pointer: {x: 0, y: 0, active: false}, state: {playing: false}, sprite: () => null});
+    const fx = MODULES.snowfall({
+      width: 1280,
+      height: 800,
+      density,
+      speed: 1,
+      params: {},
+      palette,
+      rand: rng(3),
+      pointer: {x: 0, y: 0, active: false},
+      state: {playing: false},
+      sprite: () => null,
+    });
     fx.draw(fakeContext(log), 1);
     return log.calls;
   };
@@ -124,10 +170,16 @@ test('Low sleeps on a timer between frames instead of waking every vsync', () =>
 test('soft layers render into a low-res buffer at most ~15 times a second', () => {
   const softCalls = {count: 0};
   const softCtx = fakeContext();
-  const buffer = (w, h) => ({width: w, height: h, getContext: () => new Proxy(softCtx, {get: (t, k) => k === 'clearRect' ? (() => softCalls.count++) : t[k]})});
+  const buffer = (w, h) => ({
+    width: w,
+    height: h,
+    getContext: () => new Proxy(softCtx, {get: (t, k) => (k === 'clearRect' ? () => softCalls.count++ : t[k])}),
+  });
   const {engine, tick} = harness({buffer});
   engine.setLevel('full');
-  engine.setScene(sceneFor('cursed-indigo'), paletteFor(THEME_SKINS.find(s => s.id === 'cursed-indigo')), {crossfade: false});
+  engine.setScene(sceneFor('cursed-indigo'), paletteFor(THEME_SKINS.find(s => s.id === 'cursed-indigo')), {
+    crossfade: false,
+  });
   for (let t = 0; t <= 1000; t += 1000 / 60) tick(t);
   assert.ok(softCalls.count >= 13 && softCalls.count <= 17, `soft buffer redrawn ${softCalls.count}× in 1s`);
   assert.ok(engine.frames >= 58, 'main canvas still runs at full rate');
@@ -201,7 +253,7 @@ test('a single long hitch (tab switch, GC) does not count as poor frame rate', (
   engine.setScene(scene, palette);
   let t = 0;
   for (; t < 1000; t += 16.7) tick(t);
-  tick(t += 5000);
+  tick((t += 5000));
   for (const end = t + 4000; t < end; t += 16.7) tick(t);
   assert.equal(degraded, 0);
 });
@@ -224,7 +276,9 @@ test('every theme resolves to a valid scene with dim reading surfaces and asset-
 
 test('validator rejects bright reading surfaces, unknown modules and remote assets', () => {
   const bad = {
-    layers: [{module: 'lasers', intensity: {player: 1, panel: 0.9, study: 0.2}, params: {img: 'url(https://x.test/a.png)'}}],
+    layers: [
+      {module: 'lasers', intensity: {player: 1, panel: 0.9, study: 0.2}, params: {img: 'url(https://x.test/a.png)'}},
+    ],
     scrim: {vignette: 0.3, underText: 2},
     staticScene: 'url(https://x.test/bg.png)',
   };
@@ -239,7 +293,11 @@ test('effects preference: defaults to Low, rejects junk, and drives data-fx (sta
   assert.equal(normalizePrefs({effects: 'ultra'}).effects, 'low');
   assert.equal(normalizePrefs({effects: 'full'}).effects, 'full');
   const root = () => ({dataset: {}, style: {setProperty() {}, removeProperty() {}}});
-  const apply = prefs => { const r = root(); resolveReadingAppearance(normalizePrefs(prefs), r); return r.dataset.fx; };
+  const apply = prefs => {
+    const r = root();
+    resolveReadingAppearance(normalizePrefs(prefs), r);
+    return r.dataset.fx;
+  };
   assert.equal(apply({skin: 'heavy-chrome', effects: 'full'}), 'full');
   assert.equal(apply({skin: 'heavy-chrome', effects: 'off'}), undefined, 'Off mounts nothing');
   assert.equal(apply({skin: 'heavy-chrome', effects: 'full', reduceMotion: true}), 'static');

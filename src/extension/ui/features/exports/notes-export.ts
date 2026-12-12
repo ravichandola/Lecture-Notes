@@ -18,7 +18,10 @@ export function chapterGroups(entries: readonly NoteSection[]) {
   return groups.values();
 }
 
-export function filterExportEntries(entries: readonly NoteSection[] | undefined, {includeUserNotes = true, includeScreenshots = true, excludeBad = false}: ExportFilters = {}): NoteSection[] {
+export function filterExportEntries(
+  entries: readonly NoteSection[] | undefined,
+  {includeUserNotes = true, includeScreenshots = true, excludeBad = false}: ExportFilters = {},
+): NoteSection[] {
   return (entries ?? []).flatMap(entry => {
     const ratings = entry.edits?.ratings ?? {};
     const userLines = includeUserNotes ? (entry.edits?.userLines ?? []) : [];
@@ -38,20 +41,27 @@ export function filterExportEntries(entries: readonly NoteSection[] | undefined,
       return {...line, afterTopic: indexMap.get(target) ?? target};
     });
 
-    const hasContent = keptTopics.length > 0 || mappedLines.length > 0 || entry.state === 'captions' || frames.length > 0;
+    const hasContent =
+      keptTopics.length > 0 || mappedLines.length > 0 || entry.state === 'captions' || frames.length > 0;
     if (!hasContent) return [];
-    return [{
-      ...entry,
-      topics: keptTopics,
-      frames,
-      edits: {...(entry.edits ?? {}), userLines: mappedLines},
-    }];
+    return [
+      {
+        ...entry,
+        topics: keptTopics,
+        frames,
+        edits: {...(entry.edits ?? {}), userLines: mappedLines},
+      },
+    ];
   });
 }
 
-export function markdownNotes(lecture: Lecture, entries: readonly NoteSection[], options: {imagePaths?: ReadonlyMap<number, string>} = {}) {
+export function markdownNotes(
+  lecture: Lecture,
+  entries: readonly NoteSection[],
+  options: {imagePaths?: ReadonlyMap<number, string>} = {},
+) {
   const imagePaths = options.imagePaths;
-  const escape = (text: string) => text.replace(/[\[\]<>#]/g, '\\$&');
+  const escape = (text: string) => text.replace(/[[\]<>#]/g, '\\$&');
   const ref = (start: number) => '[' + timestamp(start) + '](' + videoLink(lecture.id, start) + ')';
   const lines = ['# ' + escape(lecture.title), '', videoLink(lecture.id, 0), ''];
   for (const group of chapterGroups(entries)) {
@@ -67,7 +77,12 @@ export function markdownNotes(lecture: Lecture, entries: readonly NoteSection[],
         lines.push('> **My note:** ' + escape(line.text), '');
       }
       for (const [topicIndex, topic] of (topics ?? []).entries()) {
-        lines.push(topicHeading + escape(topic.heading), '', escape(topic.explanation) + ' ' + ref(topic.caption.start), '');
+        lines.push(
+          topicHeading + escape(topic.heading),
+          '',
+          escape(topic.explanation) + ' ' + ref(topic.caption.start),
+          '',
+        );
         if (topic.takeaway) lines.push('> **Key takeaway:** ' + escape(topic.takeaway), '');
         for (const point of topic.points) lines.push('- ' + escape(point.text) + ' ' + ref(point.evidence.start));
         if (topic.code?.snippet) {
@@ -79,8 +94,15 @@ export function markdownNotes(lecture: Lecture, entries: readonly NoteSection[],
           const flow = topic.diagram.kind === 'flow';
           lines.push('', flow ? '**Process diagram**' : '**Comparison diagram**');
           for (const [index, step] of topic.diagram.steps.entries()) {
-            lines.push((flow ? (index + 1) + '. ' : '- ') + '**' + escape(step.label) + '** ' +
-              escape(step.detail) + ' ' + ref(step.evidence.start));
+            lines.push(
+              (flow ? index + 1 + '. ' : '- ') +
+                '**' +
+                escape(step.label) +
+                '** ' +
+                escape(step.detail) +
+                ' ' +
+                ref(step.evidence.start),
+            );
           }
         }
         lines.push('');
@@ -95,8 +117,12 @@ export function markdownNotes(lecture: Lecture, entries: readonly NoteSection[],
       for (const frame of frames) {
         const rel = imagePaths?.get(frame.start);
         if (rel) {
-          lines.push('![Screenshot at ' + timestamp(frame.start) + '](' + rel + ')', '',
-            '*Jump to ' + ref(frame.start) + '*', '');
+          lines.push(
+            '![Screenshot at ' + timestamp(frame.start) + '](' + rel + ')',
+            '',
+            '*Jump to ' + ref(frame.start) + '*',
+            '',
+          );
         } else {
           lines.push('Lecture screenshot reference ' + ref(frame.start), '');
         }

@@ -11,5 +11,5 @@ export function getQuizProgress(questions: readonly ScoredQuestion[], answers: r
     answered += 1;
     if (answer === correctIndex) score += 1;
   }
-  return {answered, score, percent: questions.length ? Math.round(score / questions.length * 100) : 0};
+  return {answered, score, percent: questions.length ? Math.round((score / questions.length) * 100) : 0};
 }

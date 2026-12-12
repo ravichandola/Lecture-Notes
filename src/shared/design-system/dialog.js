@@ -11,7 +11,7 @@ function element(tag, className, text) {
 let count = 0;
 
 /** Resolves with the field value ('' without a field), or null when dismissed. */
-function open({ title, message, field, confirmLabel, cancelLabel = 'Cancel', danger = false }) {
+function open({title, message, field, confirmLabel, cancelLabel = 'Cancel', danger = false}) {
   const id = `ns-dialog-${++count}`;
   const dialog = element('dialog', 'ns-dialog');
   const form = element('form');
@@ -46,11 +46,13 @@ function open({ title, message, field, confirmLabel, cancelLabel = 'Cancel', dan
   dialog.append(form);
   // Page shortcuts (play, pause, seek) must not react to keys typed into the dialog.
   dialog.addEventListener('keydown', event => event.stopPropagation());
-  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
   return new Promise(resolve => {
     dialog.addEventListener('close', () => {
       dialog.remove();
-      resolve(dialog.returnValue === 'ok' ? input?.value ?? '' : null);
+      resolve(dialog.returnValue === 'ok' ? (input?.value ?? '') : null);
     });
     document.body.append(dialog);
     dialog.showModal();
@@ -60,10 +62,10 @@ function open({ title, message, field, confirmLabel, cancelLabel = 'Cancel', dan
   });
 }
 
-export async function confirmDialog({ confirmLabel = 'Confirm', ...options }) {
-  return await open({ ...options, confirmLabel }) !== null;
+export async function confirmDialog({confirmLabel = 'Confirm', ...options}) {
+  return (await open({...options, confirmLabel})) !== null;
 }
 
-export function promptDialog({ title, label, value, confirmLabel = 'Save' }) {
-  return open({ title, field: { label, value }, confirmLabel });
+export function promptDialog({title, label, value, confirmLabel = 'Save'}) {
+  return open({title, field: {label, value}, confirmLabel});
 }

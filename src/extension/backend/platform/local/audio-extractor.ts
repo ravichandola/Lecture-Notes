@@ -12,10 +12,15 @@ const MAX_DECODE_BYTES = 500 * 1024 * 1024;
  */
 export async function decodeAudioToMono16k(file: File): Promise<Float32Array> {
   if (file.size > MAX_DECODE_BYTES) {
-    throw new Error('This video file is larger than 500 MB for in-browser audio decoding. Upload a .vtt or .srt transcript instead.');
+    throw new Error(
+      'This video file is larger than 500 MB for in-browser audio decoding. Upload a .vtt or .srt transcript instead.',
+    );
   }
-  const AudioCtx = globalThis.AudioContext || (globalThis as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
-  const OfflineCtx = globalThis.OfflineAudioContext || (globalThis as {webkitOfflineAudioContext?: typeof OfflineAudioContext}).webkitOfflineAudioContext;
+  const AudioCtx =
+    globalThis.AudioContext || (globalThis as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
+  const OfflineCtx =
+    globalThis.OfflineAudioContext ||
+    (globalThis as {webkitOfflineAudioContext?: typeof OfflineAudioContext}).webkitOfflineAudioContext;
   if (!AudioCtx || !OfflineCtx) {
     throw new Error('Web Audio decoding is unavailable in this browser.');
   }

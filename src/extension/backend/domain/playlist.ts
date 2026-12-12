@@ -111,19 +111,22 @@ export function readPlaylist(value: unknown): Playlist | undefined {
   const source = asRecord(record?.source);
   const listId = text(source?.listId);
   const seen = new Set<string>();
-  const items = asList(record?.items).map(readPlaylistEntry).filter((item): item is PlaylistEntry => {
-    if (!item || seen.has(item.videoId)) return false;
-    seen.add(item.videoId);
-    return true;
-  });
+  const items = asList(record?.items)
+    .map(readPlaylistEntry)
+    .filter((item): item is PlaylistEntry => {
+      if (!item || seen.has(item.videoId)) return false;
+      seen.add(item.videoId);
+      return true;
+    });
   return {
     id,
     title: text(record?.title).trim() || 'Untitled playlist',
     description: text(record?.description),
     items,
-    source: source?.kind === 'youtube' && listIdPattern.test(listId)
-      ? {kind: 'youtube', listId, syncedAt: finite(source.syncedAt), channel: text(source.channel) || undefined}
-      : undefined,
+    source:
+      source?.kind === 'youtube' && listIdPattern.test(listId)
+        ? {kind: 'youtube', listId, syncedAt: finite(source.syncedAt), channel: text(source.channel) || undefined}
+        : undefined,
     createdAt: finite(record?.createdAt),
     updatedAt: finite(record?.updatedAt),
   };
@@ -155,7 +158,11 @@ export function playlistHas(playlist: Playlist, videoId: string) {
 }
 
 /** Adds entries that are not in the playlist yet, at the end. Returns the same object when nothing changed. */
-export function addToPlaylist(playlist: Playlist, entries: readonly Omit<PlaylistEntry, 'addedAt'>[], now = Date.now()): Playlist {
+export function addToPlaylist(
+  playlist: Playlist,
+  entries: readonly Omit<PlaylistEntry, 'addedAt'>[],
+  now = Date.now(),
+): Playlist {
   const known = new Set(playlist.items.map(item => item.videoId));
   const added: PlaylistEntry[] = [];
   for (const entry of entries) {
@@ -188,12 +195,17 @@ export function moveInPlaylist(playlist: Playlist, videoId: string, delta: numbe
  * Applies a fresh YouTube listing to a synced playlist: YouTube's order wins, videos removed on YouTube go,
  * new ones are added. Entries you added by hand (not YouTube videos, e.g. local files) stay at the end.
  */
-export function applyPlaylistSync(playlist: Playlist, fetched: {
-  title?: string;
-  description?: string;
-  channel?: string;
-  items: readonly Omit<PlaylistEntry, 'addedAt'>[];
-}, listId: string, now = Date.now()): Playlist {
+export function applyPlaylistSync(
+  playlist: Playlist,
+  fetched: {
+    title?: string;
+    description?: string;
+    channel?: string;
+    items: readonly Omit<PlaylistEntry, 'addedAt'>[];
+  },
+  listId: string,
+  now = Date.now(),
+): Playlist {
   const previous = new Map(playlist.items.map(item => [item.videoId, item]));
   const seen = new Set<string>();
   const items: PlaylistEntry[] = [];
@@ -236,7 +248,10 @@ export function playlistDuration(playlist: Playlist) {
 }
 
 /** Watched fraction (0–1) per entry, from saved lecture progress. */
-export function playlistProgress(playlist: Playlist, watched: ReadonlyMap<string, {watchedThrough: number; duration: number}>) {
+export function playlistProgress(
+  playlist: Playlist,
+  watched: ReadonlyMap<string, {watchedThrough: number; duration: number}>,
+) {
   let done = 0;
   let started = 0;
   for (const item of playlist.items) {
@@ -250,12 +265,17 @@ export function playlistProgress(playlist: Playlist, watched: ReadonlyMap<string
 }
 
 /** First entry not watched to the end, else the first entry. */
-export function resumeEntry(playlist: Playlist, watched: ReadonlyMap<string, {watchedThrough: number; duration: number}>) {
-  return playlist.items.find(item => {
-    const lecture = watched.get(item.videoId);
-    const total = lecture?.duration || item.duration;
-    return !lecture || total <= 0 || lecture.watchedThrough < total * 0.9;
-  }) ?? playlist.items[0];
+export function resumeEntry(
+  playlist: Playlist,
+  watched: ReadonlyMap<string, {watchedThrough: number; duration: number}>,
+) {
+  return (
+    playlist.items.find(item => {
+      const lecture = watched.get(item.videoId);
+      const total = lecture?.duration || item.duration;
+      return !lecture || total <= 0 || lecture.watchedThrough < total * 0.9;
+    }) ?? playlist.items[0]
+  );
 }
 
 export type DescriptionPart =
@@ -264,7 +284,8 @@ export type DescriptionPart =
   | {kind: 'time'; text: string; seconds: number}
   | {kind: 'hashtag'; text: string};
 
-const descriptionToken = /(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])|(?<![\w:])((?:\d{1,2}:)?\d{1,2}:\d{2})(?![\w:])|(?<![\w#])(#[\p{L}\p{N}_]{2,})/gu;
+const descriptionToken =
+  /(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])|(?<![\w:])((?:\d{1,2}:)?\d{1,2}:\d{2})(?![\w:])|(?<![\w#])(#[\p{L}\p{N}_]{2,})/gu;
 
 function clockSeconds(value: string) {
   const parts = value.split(':').map(Number);
@@ -302,7 +323,12 @@ export function relativeDate(isoDate: string, now = Date.now()) {
   if (!Number.isFinite(time)) return '';
   const days = Math.floor((now - time) / 86_400_000);
   if (days < 1) return 'today';
-  const units: [number, string][] = [[365, 'year'], [30, 'month'], [7, 'week'], [1, 'day']];
+  const units: [number, string][] = [
+    [365, 'year'],
+    [30, 'month'],
+    [7, 'week'],
+    [1, 'day'],
+  ];
   for (const [size, unit] of units) {
     if (days >= size) {
       const count = Math.floor(days / size);

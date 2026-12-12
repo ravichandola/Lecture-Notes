@@ -11,9 +11,11 @@ export interface HindiSpeech {
 
 export class HindiVoiceUnavailableError extends Error {
   constructor(reason: 'no-speech-api' | 'no-voice') {
-    super(reason === 'no-speech-api'
-      ? 'This browser cannot synthesise speech.'
-      : 'No Hindi voice is installed. Add one in your system\'s speech settings, then try again.');
+    super(
+      reason === 'no-speech-api'
+        ? 'This browser cannot synthesise speech.'
+        : "No Hindi voice is installed. Add one in your system's speech settings, then try again.",
+    );
     this.name = 'HindiVoiceUnavailableError';
   }
 }
@@ -49,11 +51,13 @@ const isHindi = (voice: VoiceLike) => /^hi([-_]|$)/i.test(voice.lang);
  */
 export function pickHindiVoice<T extends VoiceLike>(voices: readonly T[], preferredName = ''): T | null {
   const hindi = voices.filter(isHindi);
-  return (preferredName ? hindi.find(voice => voice.name === preferredName) : undefined)
-    ?? hindi.find(voice => /google/i.test(voice.name))
-    ?? hindi.find(voice => /^hi[-_]IN$/i.test(voice.lang))
-    ?? hindi[0]
-    ?? null;
+  return (
+    (preferredName ? hindi.find(voice => voice.name === preferredName) : undefined) ??
+    hindi.find(voice => /google/i.test(voice.name)) ??
+    hindi.find(voice => /^hi[-_]IN$/i.test(voice.lang)) ??
+    hindi[0] ??
+    null
+  );
 }
 
 /** A Hindi voice the learner can pick. On-device voices start speaking faster than network (Google) ones. */

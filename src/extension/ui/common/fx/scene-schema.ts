@@ -16,18 +16,23 @@ export function validateScene(scene: SceneConfig): string[] {
     const at = `layer ${i} (${layer.module})`;
     if (!(MODULE_IDS as readonly string[]).includes(layer.module)) errors.push(`${at}: unknown module`);
     if (layer.density !== undefined && !inUnit(layer.density)) errors.push(`${at}: density must be 0..1`);
-    if (layer.speed !== undefined && !(layer.speed >= 0.1 && layer.speed <= 3)) errors.push(`${at}: speed must be 0.1..3`);
+    if (layer.speed !== undefined && !(layer.speed >= 0.1 && layer.speed <= 3))
+      errors.push(`${at}: speed must be 0.1..3`);
     for (const surface of SURFACES) {
       const value = layer.intensity?.[surface];
       if (!inUnit(value)) errors.push(`${at}: ${surface} intensity must be 0..1`);
-      else if (surface !== 'player' && value > READING_SURFACE_MAX) errors.push(`${at}: ${surface} intensity exceeds ${READING_SURFACE_MAX}`);
+      else if (surface !== 'player' && value > READING_SURFACE_MAX)
+        errors.push(`${at}: ${surface} intensity exceeds ${READING_SURFACE_MAX}`);
     }
     for (const [key, value] of Object.entries(layer.params ?? {})) {
-      if (typeof value === 'string' && /url\(|https?:|\/\//i.test(value)) errors.push(`${at}: param ${key} must not reference external assets`);
+      if (typeof value === 'string' && /url\(|https?:|\/\//i.test(value))
+        errors.push(`${at}: param ${key} must not reference external assets`);
     }
   });
   if (!inUnit(scene.scrim?.vignette) || !inUnit(scene.scrim?.underText)) errors.push('scrim values must be 0..1');
-  if (typeof scene.staticScene !== 'string' || !scene.staticScene.trim()) errors.push('staticScene is required for reduced motion');
-  else if (/url\(|https?:|image-set|@import/i.test(scene.staticScene)) errors.push('staticScene must be gradients only (no assets)');
+  if (typeof scene.staticScene !== 'string' || !scene.staticScene.trim())
+    errors.push('staticScene is required for reduced motion');
+  else if (/url\(|https?:|image-set|@import/i.test(scene.staticScene))
+    errors.push('staticScene must be gradients only (no assets)');
   return errors;
 }

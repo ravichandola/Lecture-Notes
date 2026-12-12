@@ -62,10 +62,12 @@ function runsText(value: unknown): string {
   if (!record) return typeof value === 'string' ? value : '';
   if (typeof record.simpleText === 'string') return record.simpleText;
   if (typeof record.content === 'string') return record.content;
-  return asList(record.runs).map(run => {
-    const text = asRecord(run)?.text;
-    return typeof text === 'string' ? text : '';
-  }).join('');
+  return asList(record.runs)
+    .map(run => {
+      const text = asRecord(run)?.text;
+      return typeof text === 'string' ? text : '';
+    })
+    .join('');
 }
 
 function lastThumbnail(value: unknown): string {
@@ -76,7 +78,11 @@ function lastThumbnail(value: unknown): string {
 
 function clockToSeconds(value: string) {
   if (!/^\d+(?::\d{1,2}){0,2}$/.test(value.trim())) return 0;
-  return value.trim().split(':').map(Number).reduce((sum, part) => sum * 60 + part, 0);
+  return value
+    .trim()
+    .split(':')
+    .map(Number)
+    .reduce((sum, part) => sum * 60 + part, 0);
 }
 
 /** Visits every object in a JSON tree (iteratively, so huge pages cannot overflow the stack). */
@@ -153,7 +159,8 @@ export function readPlaylistHeader(data: unknown) {
       if (!title && typeof value.title === 'string') title = value.title;
       if (!description && typeof value.description === 'string') description = value.description;
     } else if (key === 'playlistHeaderRenderer' || key === 'playlistSidebarSecondaryInfoRenderer') {
-      channel ||= runsText(value.ownerText) || runsText(asRecord(asRecord(value.videoOwner)?.videoOwnerRenderer)?.title);
+      channel ||=
+        runsText(value.ownerText) || runsText(asRecord(asRecord(value.videoOwner)?.videoOwnerRenderer)?.title);
     } else if (key === 'alertRenderer' || key === 'alertWithButtonRenderer') {
       alert ||= runsText(value.text);
     }
@@ -181,21 +188,34 @@ async function fetchText(url: string, signal?: AbortSignal) {
 }
 
 /** Downloads every entry of a YouTube playlist, following continuation pages. */
-export async function fetchYouTubePlaylist(listId: string, {signal, onProgress}: {
-  signal?: AbortSignal;
-  onProgress?: (count: number) => void;
-} = {}): Promise<FetchedPlaylist> {
-  const html = await fetchText('https://www.youtube.com/playlist?list=' + encodeURIComponent(listId) + '&hl=en', signal);
+export async function fetchYouTubePlaylist(
+  listId: string,
+  {
+    signal,
+    onProgress,
+  }: {
+    signal?: AbortSignal;
+    onProgress?: (count: number) => void;
+  } = {},
+): Promise<FetchedPlaylist> {
+  const html = await fetchText(
+    'https://www.youtube.com/playlist?list=' + encodeURIComponent(listId) + '&hl=en',
+    signal,
+  );
   const data = extractJsonAssignment(html, 'ytInitialData');
   if (!data) {
-    throw new YouTubeFetchError('YouTube did not return this playlist. Open youtube.com once in this browser (to accept its cookie notice), then try again.');
+    throw new YouTubeFetchError(
+      'YouTube did not return this playlist. Open youtube.com once in this browser (to accept its cookie notice), then try again.',
+    );
   }
   const header = readPlaylistHeader(data);
   const first = readPlaylistChunk(data);
   const items = [...first.items];
   if (!items.length && header.alert) throw new YouTubeFetchError(header.alert);
   if (!items.length && !header.title) {
-    throw new YouTubeFetchError('This playlist is private or does not exist. Make it Public or Unlisted on YouTube, or sign in to YouTube in this browser.');
+    throw new YouTubeFetchError(
+      'This playlist is private or does not exist. Make it Public or Unlisted on YouTube, or sign in to YouTube in this browser.',
+    );
   }
   onProgress?.(items.length);
 
@@ -204,13 +224,22 @@ export async function fetchYouTubePlaylist(listId: string, {signal, onProgress}:
   let partial = false;
   for (let page = 0; continuation && page < MAX_CONTINUATIONS && items.length < MAX_PLAYLIST_ITEMS; page++) {
     try {
-      const response = await fetch('https://www.youtube.com/youtubei/v1/browse?prettyPrint=false' + (config.key ? '&key=' + config.key : ''), {
-        method: 'POST',
-        credentials: 'include',
-        signal,
-        headers: {'Content-Type': 'application/json', ...(config.visitor ? {'X-Goog-Visitor-Id': config.visitor} : {})},
-        body: JSON.stringify({context: {client: {clientName: 'WEB', clientVersion: config.version, hl: 'en'}}, continuation}),
-      });
+      const response = await fetch(
+        'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false' + (config.key ? '&key=' + config.key : ''),
+        {
+          method: 'POST',
+          credentials: 'include',
+          signal,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(config.visitor ? {'X-Goog-Visitor-Id': config.visitor} : {}),
+          },
+          body: JSON.stringify({
+            context: {client: {clientName: 'WEB', clientVersion: config.version, hl: 'en'}},
+            continuation,
+          }),
+        },
+      );
       if (!response.ok) throw new Error(String(response.status));
       const chunk = readPlaylistChunk(await response.json());
       if (!chunk.items.length) break;
@@ -231,7 +260,9 @@ export async function fetchYouTubePlaylist(listId: string, {signal, onProgress}:
     title: header.title || 'YouTube playlist',
     description: header.description,
     channel: header.channel,
-    items: items.filter(item => !seen.has(item.videoId) && Boolean(seen.add(item.videoId))).slice(0, MAX_PLAYLIST_ITEMS),
+    items: items
+      .filter(item => !seen.has(item.videoId) && Boolean(seen.add(item.videoId)))
+      .slice(0, MAX_PLAYLIST_ITEMS),
     partial,
   };
 }

@@ -67,8 +67,16 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
       if (!tracking || disposed || document.hidden) return;
       lastSpaceAt = performance.now();
       const viewport = {width: innerWidth, height: innerHeight};
-      const tiles = findFreeTiles(viewport.width, viewport.height, collectObstacles(document.body, layer, viewport), TILE_SIZES[surface]);
-      if (JSON.stringify(tiles) !== JSON.stringify(space.tiles)) { space.tiles = tiles; space.version++; }
+      const tiles = findFreeTiles(
+        viewport.width,
+        viewport.height,
+        collectObstacles(document.body, layer, viewport),
+        TILE_SIZES[surface],
+      );
+      if (JSON.stringify(tiles) !== JSON.stringify(space.tiles)) {
+        space.tiles = tiles;
+        space.version++;
+      }
     }
     function scheduleSpace() {
       if (!tracking || spaceTimer) return;
@@ -81,7 +89,12 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
       if (on === tracking) return;
       tracking = on;
       if (on) {
-        layoutObserver.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'style']});
+        layoutObserver.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['class', 'hidden', 'open', 'style'],
+        });
         scheduleSpace();
       } else {
         layoutObserver.disconnect();
@@ -95,7 +108,15 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
     function sweep() {
       const kind = activeScene?.transition;
       const mode = root.dataset.fx;
-      if (!kind || !mode || mode === 'off' || mode === 'static' || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (
+        !kind ||
+        !mode ||
+        mode === 'off' ||
+        mode === 'static' ||
+        document.hidden ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
+        return;
       const now = performance.now();
       if (now - lastSweepAt < 1200) return;
       lastSweepAt = now;
@@ -118,13 +139,17 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
       });
       document.body.append(el);
       const start = performance.now();
-      const ease = (x: number) => x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+      const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
       const frame = () => {
         const t = performance.now() - start;
-        if (t >= SWEEP_MS || !el.isConnected) { el.remove(); return; }
+        if (t >= SWEEP_MS || !el.isConnected) {
+          el.remove();
+          return;
+        }
         const box = t / SWEEP_MS;
         el.style.setProperty('--fx-letterbox', String(box < 0.3 ? box / 0.3 : box > 0.7 ? (1 - box) / 0.3 : 1));
-        for (const {band, delay} of bands) band.style.setProperty('--fx-band', String(ease(Math.min(1, Math.max(0, (t - delay) / 950)))));
+        for (const {band, delay} of bands)
+          band.style.setProperty('--fx-band', String(ease(Math.min(1, Math.max(0, (t - delay) / 950)))));
         requestAnimationFrame(frame);
       };
       frame();
@@ -149,9 +174,17 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
       const nextArtKey = `${skin?.id ?? ''}:${mode}`;
       if (nextArtKey !== artKey) {
         artKey = nextArtKey;
-        identityRoot.render(skin && mode && mode !== 'off' ? createElement(ThemeArtwork, {skin: skin.id, animated: mode !== 'static', key: `${skin.id}:${artVersion}`}) : null);
+        identityRoot.render(
+          skin && mode && mode !== 'off'
+            ? createElement(ThemeArtwork, {skin: skin.id, animated: mode !== 'static', key: `${skin.id}:${artVersion}`})
+            : null,
+        );
       }
-      setTracking(Boolean(scene && mode && mode !== 'off' && mode !== 'static' && scene.layers.some(l => l.module === 'cinema-clips')));
+      setTracking(
+        Boolean(
+          scene && mode && mode !== 'off' && mode !== 'static' && scene.layers.some(l => l.module === 'cinema-clips'),
+        ),
+      );
       if (entering && scene) sweep();
       if (!skin || !scene || !mode || mode === 'off') {
         destroyEngine();
@@ -166,13 +199,19 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
       layer.style.setProperty('--fx-vignette', String(scene.scrim.vignette));
       layer.style.setProperty('--fx-under-text', String(scene.scrim.underText));
       requestAnimationFrame(() => layer.classList.add('is-ready'));
-      if (mode === 'static') { destroyEngine(); return; }
+      if (mode === 'static') {
+        destroyEngine();
+        return;
+      }
 
       const level = mode === 'full' ? 'full' : 'low';
       const engine = engineRef.current;
       if (engine) {
         engine.setLevel(level);
-        if (skinId !== skin.id) { skinId = skin.id; engine.setScene(scene, paletteFor(skin)); }
+        if (skinId !== skin.id) {
+          skinId = skin.id;
+          engine.setScene(scene, paletteFor(skin));
+        }
         return;
       }
       const token = ++loading;
@@ -182,7 +221,9 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
         canvas.className = 'theme-fx-canvas';
         layer.insertBefore(canvas, identity);
         const created = new ThemeFxEngine({
-          canvas, surface, space,
+          canvas,
+          surface,
+          space,
           onDegrade: () => degradeRef.current?.(),
         });
         engineRef.current = created;
@@ -200,10 +241,27 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
     const observer = new MutationObserver(sync);
     observer.observe(root, {attributes: true, attributeFilter: ['data-skin', 'data-fx']});
 
-    const syncArtPause = () => { layer.dataset.paused = String(document.hidden || Boolean(document.fullscreenElement) || (!playingRef.current && performance.now() - lastInput > IDLE_MS)); };
-    const onVisibility = () => { syncArtPause(); document.hidden ? engineRef.current?.pause('hidden') : engineRef.current?.resume('hidden'); };
-    const onFullscreen = () => { syncArtPause(); document.fullscreenElement ? engineRef.current?.pause('fullscreen') : engineRef.current?.resume('fullscreen'); };
-    const onResize = () => { engineRef.current?.resize(); scheduleSpace(); };
+    const syncArtPause = () => {
+      layer.dataset.paused = String(
+        document.hidden ||
+          Boolean(document.fullscreenElement) ||
+          (!playingRef.current && performance.now() - lastInput > IDLE_MS),
+      );
+    };
+    const onVisibility = () => {
+      syncArtPause();
+      if (document.hidden) engineRef.current?.pause('hidden');
+      else engineRef.current?.resume('hidden');
+    };
+    const onFullscreen = () => {
+      syncArtPause();
+      if (document.fullscreenElement) engineRef.current?.pause('fullscreen');
+      else engineRef.current?.resume('fullscreen');
+    };
+    const onResize = () => {
+      engineRef.current?.resize();
+      scheduleSpace();
+    };
     const onScroll = () => scheduleSpace();
     const onActivity = () => {
       lastInput = performance.now();
@@ -224,7 +282,9 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
         if (name === 'milestone' || name === 'lecture-start') {
           const skin = getThemeSkin(root.dataset.skin);
           if (skin && (root.dataset.fx === 'low' || root.dataset.fx === 'full')) {
-            identityRoot.render(createElement(ThemeArtwork, {skin: skin.id, animated: true, key: `${skin.id}:${++artVersion}`}));
+            identityRoot.render(
+              createElement(ThemeArtwork, {skin: skin.id, animated: true, key: `${skin.id}:${++artVersion}`}),
+            );
           }
         }
         if (name === 'lecture-start' || name === 'transition') sweep();

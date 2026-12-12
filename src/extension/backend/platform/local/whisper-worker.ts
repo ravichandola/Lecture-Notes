@@ -30,7 +30,9 @@ async function createTranscriber(ortBaseUrl: string, model: string): Promise<Aut
   const hasWebGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
   if (hasWebGpu) {
     try {
-      const adapter = await (navigator as Navigator & {gpu?: {requestAdapter?: () => Promise<unknown>}}).gpu?.requestAdapter?.();
+      const adapter = await (
+        navigator as Navigator & {gpu?: {requestAdapter?: () => Promise<unknown>}}
+      ).gpu?.requestAdapter?.();
       if (adapter) {
         return await pipeline('automatic-speech-recognition', model, {
           device: 'webgpu',
@@ -68,9 +70,10 @@ function normalizeWhisperChunks(result: unknown, offsetSeconds: number, duration
     for (const chunk of output.chunks) {
       const text = typeof chunk?.text === 'string' ? chunk.text.replace(/\s+/g, ' ').trim() : '';
       if (!text) continue;
-      const localStart = typeof chunk.timestamp?.[0] === 'number' && Number.isFinite(chunk.timestamp[0])
-        ? Math.max(0, Math.min(durationSeconds, chunk.timestamp[0]))
-        : 0;
+      const localStart =
+        typeof chunk.timestamp?.[0] === 'number' && Number.isFinite(chunk.timestamp[0])
+          ? Math.max(0, Math.min(durationSeconds, chunk.timestamp[0]))
+          : 0;
       rows.push({start: Math.floor((offsetSeconds + localStart) * 10) / 10, text});
     }
   } else if (typeof output?.text === 'string' && output.text.trim()) {

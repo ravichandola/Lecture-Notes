@@ -12,25 +12,33 @@ test('mocked Gemini validates notes, Ask cues, Practice, retries 503 silently, a
     calls++;
     if (calls === 1) return {ok: false, status: 503, headers};
     return {
-      ok: true, status: 200, headers,
+      ok: true,
+      status: 200,
+      headers,
       json: async () => ({
-        candidates: [{
-          content: {
-            parts: [{
-              text: JSON.stringify({
-                topics: [{
-                  heading: 'Stack Frames',
-                  explanation: '**Call stack** stores active `frames`.',
-                  cue: 0,
-                  points: [
-                    {text: 'Valid point', cue: 0},
-                    {text: 'Hallucinated cue dropped', cue: 99},
-                  ],
-                }],
-              }),
-            }],
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    topics: [
+                      {
+                        heading: 'Stack Frames',
+                        explanation: '**Call stack** stores active `frames`.',
+                        cue: 0,
+                        points: [
+                          {text: 'Valid point', cue: 0},
+                          {text: 'Hallucinated cue dropped', cue: 99},
+                        ],
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
           },
-        }],
+        ],
       }),
     };
   };
@@ -42,45 +50,62 @@ test('mocked Gemini validates notes, Ask cues, Practice, retries 503 silently, a
 
   // Zero valid cues throws 'parse' vs intentional empty topics returns []
   globalThis.fetch = async () => ({
-    ok: true, status: 200, headers,
+    ok: true,
+    status: 200,
+    headers,
     json: async () => ({candidates: [{content: {parts: [{text: JSON.stringify({topics: []})}]}}]}),
   });
   const intentionalEmpty = await generateNotes('k', rows, [], new AbortController().signal);
   assert.equal(intentionalEmpty.length, 0);
 
   globalThis.fetch = async () => ({
-    ok: true, status: 200, headers,
+    ok: true,
+    status: 200,
+    headers,
     json: async () => ({
-      candidates: [{
-        content: {
-          parts: [{
-            text: JSON.stringify({
-              topics: [{heading: 'Hallucinated', explanation: 'None', cue: 88, points: []}],
-            }),
-          }],
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  topics: [{heading: 'Hallucinated', explanation: 'None', cue: 88, points: []}],
+                }),
+              },
+            ],
+          },
         },
-      }],
+      ],
     }),
   });
-  await assert.rejects(() => generateNotes('k', rows, [], new AbortController().signal), err => err.code === 'parse');
+  await assert.rejects(
+    () => generateNotes('k', rows, [], new AbortController().signal),
+    err => err.code === 'parse',
+  );
 
   // Ask rejects invalid cues cleanly
   globalThis.fetch = async () => ({
-    ok: true, status: 200, headers,
+    ok: true,
+    status: 200,
+    headers,
     json: async () => ({
-      candidates: [{
-        content: {
-          parts: [{
-            text: JSON.stringify({
-              found: true,
-              segments: [
-                {text: 'Real claim', cues: [0]},
-                {text: 'Fake claim', cues: [77]},
-              ],
-            }),
-          }],
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  found: true,
+                  segments: [
+                    {text: 'Real claim', cues: [0]},
+                    {text: 'Fake claim', cues: [77]},
+                  ],
+                }),
+              },
+            ],
+          },
         },
-      }],
+      ],
     }),
   });
   const askRes = await askLecture('k', 'What is pushed?', {language: 'hinglish', captions: rows});
@@ -89,23 +114,31 @@ test('mocked Gemini validates notes, Ask cues, Practice, retries 503 silently, a
 
   // Practice validates 4 distinct options & source cue
   globalThis.fetch = async () => ({
-    ok: true, status: 200, headers,
+    ok: true,
+    status: 200,
+    headers,
     json: async () => ({
-      candidates: [{
-        content: {
-          parts: [{
-            text: JSON.stringify({
-              questions: [{
-                question: 'Where are call frames stored?',
-                source: 0,
-                options: ['Call stack', 'Heap', 'Disk', 'GPU'],
-                correctIndex: 0,
-                explanation: 'Pushed onto call stack.',
-              }],
-            }),
-          }],
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  questions: [
+                    {
+                      question: 'Where are call frames stored?',
+                      source: 0,
+                      options: ['Call stack', 'Heap', 'Disk', 'GPU'],
+                      correctIndex: 0,
+                      explanation: 'Pushed onto call stack.',
+                    },
+                  ],
+                }),
+              },
+            ],
+          },
         },
-      }],
+      ],
     }),
   });
   const quiz = await generatePractice('k', 'quiz', 'english', topics, new AbortController().signal);
@@ -113,7 +146,9 @@ test('mocked Gemini validates notes, Ask cues, Practice, retries 503 silently, a
 
   // Human error without leaking raw Google error
   globalThis.fetch = async () => ({
-    ok: false, status: 400, headers,
+    ok: false,
+    status: 400,
+    headers,
     json: async () => ({error: {message: 'API key not valid. Please pass a valid API key.'}}),
   });
   await assert.rejects(
@@ -128,14 +163,23 @@ test('a busy Gemini server (5xx) is retried with back-off, then explained withou
   let calls = 0;
   globalThis.fetch = async () => {
     calls++;
-    return {ok: false, status: 503, headers, json: async () => ({error: {message: 'The model is overloaded. Please try again later.'}})};
+    return {
+      ok: false,
+      status: 503,
+      headers,
+      json: async () => ({error: {message: 'The model is overloaded. Please try again later.'}}),
+    };
   };
   const started = Date.now();
   await assert.rejects(
     () => generatePractice('k', 'interview', 'english', topics, new AbortController().signal),
-    err => err.code === 'network' && err.status === 503 &&
-      err.message.includes('error 503') && err.message.includes('The model is overloaded') &&
-      err.message.includes('Your API key is fine') && !/retrying automatically/i.test(err.message),
+    err =>
+      err.code === 'network' &&
+      err.status === 503 &&
+      err.message.includes('error 503') &&
+      err.message.includes('The model is overloaded') &&
+      err.message.includes('Your API key is fine') &&
+      !/retrying automatically/i.test(err.message),
   );
   assert.equal(calls, 3, 'tries three times before giving up');
   assert.ok(Date.now() - started >= 5900, 'waits 2 s, then 4 s');
@@ -145,9 +189,26 @@ test('a busy Gemini server (5xx) is retried with back-off, then explained withou
   globalThis.fetch = async () => {
     calls++;
     if (calls < 3) return {ok: false, status: 500, headers, json: async () => ({})};
-    return {ok: true, status: 200, headers, json: async () => ({candidates: [{content: {parts: [{text: JSON.stringify({
-      questions: [{question: 'What is a frame?', source: 0, answer: 'An active call record.'}],
-    })}]}}]})};
+    return {
+      ok: true,
+      status: 200,
+      headers,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    questions: [{question: 'What is a frame?', source: 0, answer: 'An active call record.'}],
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    };
   };
   const questions = await generatePractice('k', 'interview', 'english', topics, new AbortController().signal);
   assert.equal(questions.length, 1);
@@ -184,7 +245,8 @@ test('REL-2: all transient patterns warn quietly across polls, seek, and capture
     env.triggerNav();
     await new Promise(r => setTimeout(r, 20));
     assert.equal(store.getSnapshot().playbackError, '', `poll ${i + 1} must stay silent`);
-    if (i >= 2) assert.equal(store.getSnapshot().showSelfCheckHint, true, '3 consecutive fails triggers Self-check link');
+    if (i >= 2)
+      assert.equal(store.getSnapshot().showSelfCheckHint, true, '3 consecutive fails triggers Self-check link');
   }
 
   // 5th consecutive failing poll triggers human error message + Self-check link
@@ -217,23 +279,80 @@ test('REL-1 & REL-3 eligibility + Self-check 9 checks, 3s timeout, and sanitized
       {start: 0, text: 'Secret spoken caption text.'},
       {start: 15, text: 'Second secret line.'},
     ],
-    chapters: [{start: 0, title: 'Intro'}, {start: 30, title: 'Core'}],
+    chapters: [
+      {start: 0, title: 'Intro'},
+      {start: 30, title: 'Core'},
+    ],
   });
 
   const store = await import('../../src/extension/ui/features/panel/panel-store.ts');
 
   // Verify REL-3 eligibility boundaries: 2s after limit, 6s pause, or video end
-  assert.equal(store.isSectionEligible({id: 0, limit: 30, rows: [{start: 5}], end: 25}, {scope: 'follow', ended: false, watchedThrough: 31, pausedAt: 0, activeBucket: 30, now: 10000}), false);
-  assert.equal(store.isSectionEligible({id: 0, limit: 30, rows: [{start: 5}], end: 25}, {scope: 'follow', ended: false, watchedThrough: 32, pausedAt: 0, activeBucket: 30, now: 10000}), true);
-  assert.equal(store.isSectionEligible({id: 30, limit: 90, rows: [{start: 35}], end: 40}, {scope: 'follow', ended: false, watchedThrough: 40, pausedAt: 4000, activeBucket: 30, now: 9500}), false);
-  assert.equal(store.isSectionEligible({id: 30, limit: 90, rows: [{start: 35}], end: 40}, {scope: 'follow', ended: false, watchedThrough: 40, pausedAt: 4000, activeBucket: 30, now: 10000}), true);
-  assert.equal(store.isSectionEligible({id: 30, limit: 90, rows: [{start: 35}], end: 40}, {scope: 'follow', ended: true, watchedThrough: 40, pausedAt: 0, activeBucket: 90, now: 10000}), true);
+  assert.equal(
+    store.isSectionEligible(
+      {id: 0, limit: 30, rows: [{start: 5}], end: 25},
+      {scope: 'follow', ended: false, watchedThrough: 31, pausedAt: 0, activeBucket: 30, now: 10000},
+    ),
+    false,
+  );
+  assert.equal(
+    store.isSectionEligible(
+      {id: 0, limit: 30, rows: [{start: 5}], end: 25},
+      {scope: 'follow', ended: false, watchedThrough: 32, pausedAt: 0, activeBucket: 30, now: 10000},
+    ),
+    true,
+  );
+  assert.equal(
+    store.isSectionEligible(
+      {id: 30, limit: 90, rows: [{start: 35}], end: 40},
+      {scope: 'follow', ended: false, watchedThrough: 40, pausedAt: 4000, activeBucket: 30, now: 9500},
+    ),
+    false,
+  );
+  assert.equal(
+    store.isSectionEligible(
+      {id: 30, limit: 90, rows: [{start: 35}], end: 40},
+      {scope: 'follow', ended: false, watchedThrough: 40, pausedAt: 4000, activeBucket: 30, now: 10000},
+    ),
+    true,
+  );
+  assert.equal(
+    store.isSectionEligible(
+      {id: 30, limit: 90, rows: [{start: 35}], end: 40},
+      {scope: 'follow', ended: true, watchedThrough: 40, pausedAt: 0, activeBucket: 90, now: 10000},
+    ),
+    true,
+  );
   // Real-time generation blocks while video is paused (unless ended)
-  assert.equal(store.isSectionEligible({id: 0, limit: 30, rows: [{start: 0}, {start: 6}], end: 6}, {scope: 'all', ended: false, paused: true, watchedThrough: 10, pausedAt: 0, activeBucket: 0, now: 10000}), false);
-  assert.equal(store.isSectionEligible({id: 0, limit: 30, start: 0, end: 6, rows: [{start: 0}, {start: 6}]}, {scope: 'follow', ended: false, paused: false, watchedThrough: 6, pausedAt: 0, activeBucket: 0, now: 10000}), true);
+  assert.equal(
+    store.isSectionEligible(
+      {id: 0, limit: 30, rows: [{start: 0}, {start: 6}], end: 6},
+      {scope: 'all', ended: false, paused: true, watchedThrough: 10, pausedAt: 0, activeBucket: 0, now: 10000},
+    ),
+    false,
+  );
+  assert.equal(
+    store.isSectionEligible(
+      {id: 0, limit: 30, start: 0, end: 6, rows: [{start: 0}, {start: 6}]},
+      {scope: 'follow', ended: false, paused: false, watchedThrough: 6, pausedAt: 0, activeBucket: 0, now: 10000},
+    ),
+    true,
+  );
   // Paused: the live section waits, but already-watched sections can be (re)generated, e.g. in a new language.
-  assert.equal(store.isSectionEligible({id: 30, limit: 90, rows: [{start: 35}], end: 40}, {scope: 'follow', ended: false, paused: true, watchedThrough: 40, pausedAt: 4000, activeBucket: 30, now: 20000}), false);
-  assert.equal(store.isSectionEligible({id: 0, limit: 30, rows: [{start: 5}], end: 25}, {scope: 'follow', ended: false, paused: true, watchedThrough: 60, pausedAt: 4000, activeBucket: 30, now: 20000}), true);
+  assert.equal(
+    store.isSectionEligible(
+      {id: 30, limit: 90, rows: [{start: 35}], end: 40},
+      {scope: 'follow', ended: false, paused: true, watchedThrough: 40, pausedAt: 4000, activeBucket: 30, now: 20000},
+    ),
+    false,
+  );
+  assert.equal(
+    store.isSectionEligible(
+      {id: 0, limit: 30, rows: [{start: 5}], end: 25},
+      {scope: 'follow', ended: false, paused: true, watchedThrough: 60, pausedAt: 4000, activeBucket: 30, now: 20000},
+    ),
+    true,
+  );
 
   const stop = store.startPanel();
   await new Promise(r => setTimeout(r, 70));
@@ -259,7 +378,11 @@ test('REL-1 & REL-3 eligibility + Self-check 9 checks, 3s timeout, and sanitized
   globalThis.chrome.scripting.executeScript = () => new Promise(() => {});
   const timedReport = await store.runSelfCheck({timeoutMs: 60});
   assert.equal(timedReport.items.find(i => i.id === 'player')?.message, 'Timed out');
-  assert.equal(timedReport.items.find(i => i.id === 'storage')?.status, 'ok', 'storage still checked when DOM probe hangs');
+  assert.equal(
+    timedReport.items.find(i => i.id === 'storage')?.status,
+    'ok',
+    'storage still checked when DOM probe hangs',
+  );
   globalThis.chrome.scripting.executeScript = origExecute;
 
   stop();

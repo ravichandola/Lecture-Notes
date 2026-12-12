@@ -29,9 +29,14 @@ export interface ReviewSettings {
   interleave: boolean;
 }
 
-export const DEFAULT_REVIEW_SETTINGS: Readonly<ReviewSettings> = Object.freeze({dailyCap: 60, newPerDay: 10, interleave: true});
+export const DEFAULT_REVIEW_SETTINGS: Readonly<ReviewSettings> = Object.freeze({
+  dailyCap: 60,
+  newPerDay: 10,
+  interleave: true,
+});
 
-const record = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+const record = (value: unknown) =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
 /** Reads stored settings defensively: anything outside the offered options falls back to the default. */
 export function normalizeReviewSettings(value: unknown): ReviewSettings {
@@ -39,7 +44,10 @@ export function normalizeReviewSettings(value: unknown): ReviewSettings {
   const cap = raw?.dailyCap;
   const fresh = raw?.newPerDay;
   return {
-    dailyCap: DAILY_CAP_OPTIONS.find(option => option === cap) === undefined ? DEFAULT_REVIEW_SETTINGS.dailyCap : cap as number | null,
+    dailyCap:
+      DAILY_CAP_OPTIONS.find(option => option === cap) === undefined
+        ? DEFAULT_REVIEW_SETTINGS.dailyCap
+        : (cap as number | null),
     newPerDay: NEW_PER_DAY_OPTIONS.find(option => option === fresh) ?? DEFAULT_REVIEW_SETTINGS.newPerDay,
     interleave: typeof raw?.interleave === 'boolean' ? raw.interleave : DEFAULT_REVIEW_SETTINGS.interleave,
   };
@@ -59,7 +67,8 @@ export function readReviewDay(value: unknown, now = new Date()): ReviewDayLog {
   const day = dayKey(now);
   const count = raw?.newIntroduced;
   return raw?.day === day && typeof count === 'number' && Number.isFinite(count) && count >= 0
-    ? {day, newIntroduced: Math.floor(count)} : {day, newIntroduced: 0};
+    ? {day, newIntroduced: Math.floor(count)}
+    : {day, newIntroduced: 0};
 }
 
 /** The log after one accepted rating. Returns the same object when nothing changes. */
@@ -124,9 +133,11 @@ function rank(card: GlobalCard<DeckCard>, now: number, focus?: ReadonlySet<strin
 }
 
 function byPriority<C extends GlobalCard<DeckCard>>(now: number, focus?: ReadonlySet<string>) {
-  return (a: C, b: C) => rank(a, now, focus) - rank(b, now, focus)
-    || (a.state.dueAt ?? 0) - (b.state.dueAt ?? 0)
-    || a.videoId.localeCompare(b.videoId) || a.id.localeCompare(b.id);
+  return (a: C, b: C) =>
+    rank(a, now, focus) - rank(b, now, focus) ||
+    (a.state.dueAt ?? 0) - (b.state.dueAt ?? 0) ||
+    a.videoId.localeCompare(b.videoId) ||
+    a.id.localeCompare(b.id);
 }
 
 /** Reorders so that, where possible, no two neighbouring cards come from the same lecture. Stable otherwise. */
@@ -135,7 +146,10 @@ export function interleaveByLecture<C extends {videoId: string}>(cards: readonly
   const out: C[] = [];
   while (pool.length) {
     const previous = out.at(-1)?.videoId;
-    const index = Math.max(0, pool.findIndex(card => card.videoId !== previous));
+    const index = Math.max(
+      0,
+      pool.findIndex(card => card.videoId !== previous),
+    );
     out.push(pool.splice(index, 1)[0]);
   }
   return out;
@@ -158,14 +172,22 @@ export const REVIEWS_PER_NEW = 4;
  * retries), so the daily cap is spent on the syllabus first.
  */
 export function composeGlobalDeck<C extends DeckCard>(
-  decks: readonly LectureDeck<C>[], settings: ReviewSettings, today: GlobalDeckToday, now = Date.now(),
+  decks: readonly LectureDeck<C>[],
+  settings: ReviewSettings,
+  today: GlobalDeckToday,
+  now = Date.now(),
   focus?: ReadonlySet<string>,
 ): GlobalCard<C>[] {
   const carried: GlobalCard<C>[] = [];
   const reviews: GlobalCard<C>[] = [];
   const fresh: GlobalCard<C>[] = [];
   for (const deck of decks) {
-    const tag = (card: C): GlobalCard<C> => ({...card, videoId: deck.videoId, language: deck.language, lectureTitle: deck.title});
+    const tag = (card: C): GlobalCard<C> => ({
+      ...card,
+      videoId: deck.videoId,
+      language: deck.language,
+      lectureTitle: deck.title,
+    });
     let room = Math.max(0, DAILY_LIMIT - deck.reviewedToday);
     const pendingReviews: GlobalCard<C>[] = [];
     const pendingNew: GlobalCard<C>[] = [];
@@ -181,7 +203,9 @@ export function composeGlobalDeck<C extends DeckCard>(
     reviews.push(...taken);
     room -= taken.length;
     if (deck.allowNew && room > 0) {
-      fresh.push(...pendingNew.sort((a, b) => (a.start ?? 0) - (b.start ?? 0) || a.id.localeCompare(b.id)).slice(0, room));
+      fresh.push(
+        ...pendingNew.sort((a, b) => (a.start ?? 0) - (b.start ?? 0) || a.id.localeCompare(b.id)).slice(0, room),
+      );
     }
   }
 
@@ -189,8 +213,10 @@ export function composeGlobalDeck<C extends DeckCard>(
   const reviewsDone = Math.max(0, today.reviewed - today.newIntroduced);
   const reviewRoom = settings.dailyCap === null ? Infinity : Math.max(0, settings.dailyCap - reviewsDone);
   const chosenReviews = reviews.sort(byPriority(now, focus)).slice(0, reviewRoom);
-  const inFocus = (card: GlobalCard<C>) => focus?.size && !focus.has(card.videoId) ? 1 : 0;
-  const chosenNew = fresh.sort((a, b) => inFocus(a) - inFocus(b)).slice(0, Math.max(0, settings.newPerDay - today.newIntroduced));
+  const inFocus = (card: GlobalCard<C>) => (focus?.size && !focus.has(card.videoId) ? 1 : 0);
+  const chosenNew = fresh
+    .sort((a, b) => inFocus(a) - inFocus(b))
+    .slice(0, Math.max(0, settings.newPerDay - today.newIntroduced));
 
   const mixed: GlobalCard<C>[] = [];
   let next = 0;
@@ -235,10 +261,20 @@ export interface ReviewSource {
 }
 
 function emptySource(videoId: string, language: Language): ReviewSource {
-  return {videoId, language, reviewedDue: 0, reviewedToday: 0, openWeak: 0, latestMissAt: 0, lastStudiedAt: 0, noteSections: 0, preferred: false};
+  return {
+    videoId,
+    language,
+    reviewedDue: 0,
+    reviewedToday: 0,
+    openWeak: 0,
+    latestMissAt: 0,
+    lastStudiedAt: 0,
+    noteSections: 0,
+    preferred: false,
+  };
 }
 
-const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : 0;
+const finite = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
 export function summarizeReviewSources(entries: readonly ScanEntry[], now = Date.now()): ReviewSource[] {
   const sources = new Map<string, ReviewSource>();
@@ -246,7 +282,7 @@ export function summarizeReviewSources(entries: readonly ScanEntry[], now = Date
   const source = (videoId: string, language: Language) => {
     const key = videoId + '\u0000' + language;
     let item = sources.get(key);
-    if (!item) sources.set(key, item = emptySource(videoId, language));
+    if (!item) sources.set(key, (item = emptySource(videoId, language)));
     return item;
   };
   for (const {videoId, part, value} of entries) {
@@ -291,11 +327,15 @@ export function summarizeReviewSources(entries: readonly ScanEntry[], now = Date
     const withNotes = list.filter(item => item.noteSections > 0);
     if (!withNotes.length) continue;
     const viewed = withNotes.find(item => item.language === views.get(videoId));
-    const rank = (language: Language) => language === DEFAULT_LANGUAGE ? -1 : LANGUAGE_IDS.indexOf(language);
-    const best = viewed ?? [...withNotes].sort((a, b) => b.noteSections - a.noteSections || rank(a.language) - rank(b.language))[0];
+    const rank = (language: Language) => (language === DEFAULT_LANGUAGE ? -1 : LANGUAGE_IDS.indexOf(language));
+    const best =
+      viewed ??
+      [...withNotes].sort((a, b) => b.noteSections - a.noteSections || rank(a.language) - rank(b.language))[0];
     best.preferred = true;
   }
-  return [...sources.values()].sort((a, b) => a.videoId.localeCompare(b.videoId) || a.language.localeCompare(b.language));
+  return [...sources.values()].sort(
+    (a, b) => a.videoId.localeCompare(b.videoId) || a.language.localeCompare(b.language),
+  );
 }
 
 export interface DeckLoadPlan {
@@ -306,9 +346,12 @@ export interface DeckLoadPlan {
 }
 
 export function planDeckLoads(sources: readonly ReviewSource[]): DeckLoadPlan {
-  const due = sources.filter(item => item.reviewedDue > 0 || item.reviewedToday > 0 || item.latestMissAt > item.lastStudiedAt);
+  const due = sources.filter(
+    item => item.reviewedDue > 0 || item.reviewedToday > 0 || item.latestMissAt > item.lastStudiedAt,
+  );
   const loaded = new Set(due);
-  const fresh = sources.filter(item => item.preferred && item.noteSections > 0 && !loaded.has(item))
+  const fresh = sources
+    .filter(item => item.preferred && item.noteSections > 0 && !loaded.has(item))
     .sort((a, b) => b.lastStudiedAt - a.lastStudiedAt || a.videoId.localeCompare(b.videoId));
   return {due, fresh};
 }

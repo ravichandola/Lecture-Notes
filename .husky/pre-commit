@@ -1,0 +1,4 @@
+# Checks only the staged files: ESLint fixes what it can and stops the commit on errors; Prettier formats.
+npx lint-staged
+# Types span files, so this checks the whole project.
+npm run typecheck --silent

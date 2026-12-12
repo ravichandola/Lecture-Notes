@@ -31,7 +31,11 @@ function database() {
   return connection;
 }
 
-async function run<T>(store: string, mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+async function run<T>(
+  store: string,
+  mode: IDBTransactionMode,
+  action: (store: IDBObjectStore) => IDBRequest<T> | void,
+): Promise<T | undefined> {
   const db = await database();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(store, mode);
@@ -60,7 +64,9 @@ function notify(type: 'playlists-updated' | 'video-meta-updated', id: string) {
 /** Newest first. */
 export async function listPlaylists(): Promise<Playlist[]> {
   const values = await run(PLAYLISTS, 'readonly', store => store.getAll());
-  return asList(values).map(readPlaylist).filter((item): item is Playlist => item !== undefined)
+  return asList(values)
+    .map(readPlaylist)
+    .filter((item): item is Playlist => item !== undefined)
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
@@ -71,7 +77,10 @@ export async function savePlaylist(playlist: Playlist) {
 }
 
 /** Read-modify-write in one transaction, so two pages editing one playlist cannot lose an edit. */
-export async function changePlaylist(id: string, update: (current: Playlist) => Playlist): Promise<Playlist | undefined> {
+export async function changePlaylist(
+  id: string,
+  update: (current: Playlist) => Playlist,
+): Promise<Playlist | undefined> {
   let next: Playlist | undefined;
   await run(PLAYLISTS, 'readwrite', store => {
     const lookup = store.get(id);
@@ -123,14 +132,14 @@ export async function addPlaylistStores(playlists: readonly unknown[], videos: r
   let added = 0;
   for (const value of playlists) {
     const playlist = readPlaylist(value);
-    if (!playlist || await run(PLAYLISTS, 'readonly', store => store.get(playlist.id))) continue;
+    if (!playlist || (await run(PLAYLISTS, 'readonly', store => store.get(playlist.id)))) continue;
     await run(PLAYLISTS, 'readwrite', store => store.put(playlist));
     notify('playlists-updated', playlist.id);
     added += 1;
   }
   for (const value of videos) {
     const video = readVideoMeta(value);
-    if (!video || await run(VIDEOS, 'readonly', store => store.get(video.videoId))) continue;
+    if (!video || (await run(VIDEOS, 'readonly', store => store.get(video.videoId)))) continue;
     await run(VIDEOS, 'readwrite', store => store.put(video));
     notify('video-meta-updated', video.videoId);
   }

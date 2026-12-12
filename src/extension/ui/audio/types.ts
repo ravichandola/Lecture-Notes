@@ -4,8 +4,22 @@
  */
 
 /** A pack is a timbre: the same cues sound different in each one. Themes pick one; learners may override. */
-export type SoundPack = 'bell' | 'bright' | 'glass' | 'noir' | 'pluck' | 'hum' | 'crystal' | 'synth' | 'taiko' | 'koto'
-  | 'blip' | 'grace' | 'rune' | 'metal' | 'lofi';
+export type SoundPack =
+  | 'bell'
+  | 'bright'
+  | 'glass'
+  | 'noir'
+  | 'pluck'
+  | 'hum'
+  | 'crystal'
+  | 'synth'
+  | 'taiko'
+  | 'koto'
+  | 'blip'
+  | 'grace'
+  | 'rune'
+  | 'metal'
+  | 'lofi';
 
 /** What the app asks to play. Each cue has its own musical shape (see cues.ts). */
 export type SoundCue = 'click' | 'xp' | 'milestone' | 'reward' | 'complete' | 'error';

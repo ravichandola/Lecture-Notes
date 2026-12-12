@@ -36,25 +36,32 @@ async function safeAvailability(probe?: () => Promise<ChromeAiAvailability>): Pr
  */
 export async function probeChromeAiCapabilities(): Promise<ChromeAiCapabilities> {
   const api = chromeAiGlobals();
-  const [languageModel, languageModelVision, summarizer, writer, rewriter, proofreader, languageDetector] = await Promise.all([
-    safeAvailability(() => api.LanguageModel!.availability({
-      expectedInputs: [{type: 'text', languages: ['en']}],
-      expectedOutputs: [{type: 'text', languages: ['en']}],
-    })),
-    safeAvailability(() => api.LanguageModel!.availability({
-      expectedInputs: [{type: 'image'}, {type: 'text', languages: ['en']}],
-      expectedOutputs: [{type: 'text', languages: ['en']}],
-    })),
-    safeAvailability(() => api.Summarizer!.availability({
-      type: 'key-points',
-      format: 'markdown',
-      outputLanguage: 'en',
-    })),
-    safeAvailability(() => api.Writer!.availability({outputLanguage: 'en'})),
-    safeAvailability(() => api.Rewriter!.availability({outputLanguage: 'en'})),
-    safeAvailability(() => api.Proofreader!.availability({expectedInputLanguages: ['en']})),
-    safeAvailability(() => api.LanguageDetector!.availability()),
-  ]);
+  const [languageModel, languageModelVision, summarizer, writer, rewriter, proofreader, languageDetector] =
+    await Promise.all([
+      safeAvailability(() =>
+        api.LanguageModel!.availability({
+          expectedInputs: [{type: 'text', languages: ['en']}],
+          expectedOutputs: [{type: 'text', languages: ['en']}],
+        }),
+      ),
+      safeAvailability(() =>
+        api.LanguageModel!.availability({
+          expectedInputs: [{type: 'image'}, {type: 'text', languages: ['en']}],
+          expectedOutputs: [{type: 'text', languages: ['en']}],
+        }),
+      ),
+      safeAvailability(() =>
+        api.Summarizer!.availability({
+          type: 'key-points',
+          format: 'markdown',
+          outputLanguage: 'en',
+        }),
+      ),
+      safeAvailability(() => api.Writer!.availability({outputLanguage: 'en'})),
+      safeAvailability(() => api.Rewriter!.availability({outputLanguage: 'en'})),
+      safeAvailability(() => api.Proofreader!.availability({expectedInputLanguages: ['en']})),
+      safeAvailability(() => api.LanguageDetector!.availability()),
+    ]);
 
   return {
     languageModel,
@@ -98,7 +105,9 @@ export function normalizeAiMode(value: unknown): AiMode {
 
 export async function readAiMode(): Promise<AiMode> {
   try {
-    const storage = (globalThis as {chrome?: {storage?: {local?: {get?: (key: string) => Promise<Record<string, unknown>>}}}}).chrome?.storage?.local;
+    const storage = (
+      globalThis as {chrome?: {storage?: {local?: {get?: (key: string) => Promise<Record<string, unknown>>}}}}
+    ).chrome?.storage?.local;
     const stored = await storage?.get?.(AI_MODE_STORAGE_KEY);
     return normalizeAiMode(stored?.[AI_MODE_STORAGE_KEY]);
   } catch {
@@ -107,14 +116,20 @@ export async function readAiMode(): Promise<AiMode> {
 }
 
 export async function writeAiMode(mode: AiMode): Promise<void> {
-  const storage = (globalThis as {chrome?: {storage?: {local?: {set?: (items: Record<string, unknown>) => Promise<void>}}}}).chrome?.storage?.local;
+  const storage = (
+    globalThis as {chrome?: {storage?: {local?: {set?: (items: Record<string, unknown>) => Promise<void>}}}}
+  ).chrome?.storage?.local;
   await storage?.set?.({[AI_MODE_STORAGE_KEY]: mode});
 }
 
-export async function enableChromeBuiltInAi(onProgress?: (percent: number, label: string) => void): Promise<ChromeAiCapabilities> {
+export async function enableChromeBuiltInAi(
+  onProgress?: (percent: number, label: string) => void,
+): Promise<ChromeAiCapabilities> {
   const api = chromeAiGlobals();
   const monitor = (label: string) => ({
-    monitor(target: {addEventListener: (type: 'downloadprogress', cb: (event: {loaded?: number; total?: number}) => void) => void}) {
+    monitor(target: {
+      addEventListener: (type: 'downloadprogress', cb: (event: {loaded?: number; total?: number}) => void) => void;
+    }) {
       target.addEventListener('downloadprogress', event => {
         const total = event.total || 1;
         const pct = Math.min(100, Math.max(0, Math.round(((event.loaded ?? 0) / total) * 100)));
@@ -124,10 +139,12 @@ export async function enableChromeBuiltInAi(onProgress?: (percent: number, label
   });
 
   if (api.LanguageModel) {
-    const status = await safeAvailability(() => api.LanguageModel!.availability({
-      expectedInputs: [{type: 'text', languages: ['en']}],
-      expectedOutputs: [{type: 'text', languages: ['en']}],
-    }));
+    const status = await safeAvailability(() =>
+      api.LanguageModel!.availability({
+        expectedInputs: [{type: 'text', languages: ['en']}],
+        expectedOutputs: [{type: 'text', languages: ['en']}],
+      }),
+    );
     if (status !== 'unavailable') {
       const session = await api.LanguageModel.create({
         expectedInputs: [{type: 'text', languages: ['en']}],
@@ -139,7 +156,9 @@ export async function enableChromeBuiltInAi(onProgress?: (percent: number, label
   }
 
   if (api.Summarizer) {
-    const status = await safeAvailability(() => api.Summarizer!.availability({type: 'key-points', outputLanguage: 'en'}));
+    const status = await safeAvailability(() =>
+      api.Summarizer!.availability({type: 'key-points', outputLanguage: 'en'}),
+    );
     if (status !== 'unavailable') {
       const summarizer = await api.Summarizer.create({
         type: 'key-points',

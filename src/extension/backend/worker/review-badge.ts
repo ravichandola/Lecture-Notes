@@ -30,7 +30,7 @@ const chromeDeps: BadgeDeps = {
 
 /** Sets the badge once. A failed count leaves the previous badge in place until the next refresh. */
 export async function refreshBadge(deps: BadgeDeps = chromeDeps) {
-  const text = await deps.enabled() ? badgeText(await deps.count()) : '';
+  const text = (await deps.enabled()) ? badgeText(await deps.count()) : '';
   await deps.show(text);
 }
 
@@ -45,7 +45,10 @@ export function createBadgeRefresher(refresh: () => Promise<void>, delay = 1500)
   async function now(): Promise<void> {
     clearTimeout(timer);
     timer = undefined;
-    if (running) { again = true; return running; }
+    if (running) {
+      again = true;
+      return running;
+    }
     running = (async () => {
       try {
         do {

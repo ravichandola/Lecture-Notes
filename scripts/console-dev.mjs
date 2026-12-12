@@ -12,11 +12,17 @@ import {fileURLToPath} from 'node:url';
 import {parseEnv} from 'node:util';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const fail = message => { console.error('✖ ' + message); process.exit(1); };
+const fail = message => {
+  console.error('✖ ' + message);
+  process.exit(1);
+};
 
 let env;
-try { env = parseEnv(readFileSync(join(root, '.env.saas'), 'utf8')); }
-catch { fail('.env.saas is missing. Run "npm run console" once first.'); }
+try {
+  env = parseEnv(readFileSync(join(root, '.env.saas'), 'utf8'));
+} catch {
+  fail('.env.saas is missing. Run "npm run console" once first.');
+}
 const database = URL.parse(env.SUPABASE_URL || '');
 if (!database || !['127.0.0.1', 'localhost', 'host.docker.internal'].includes(database.hostname)) {
   fail('The dev server only works with the local database. SUPABASE_URL in .env.saas is not local.');
@@ -24,11 +30,21 @@ if (!database || !['127.0.0.1', 'localhost', 'host.docker.internal'].includes(da
 // .env.saas names the host as Docker sees it. This server runs directly on the machine.
 database.hostname = '127.0.0.1';
 const port = env.NOTESTREAM_PORT || '8787';
-Object.assign(process.env, env, {SUPABASE_URL: database.origin, PORT: port, NOTESTREAM_PUBLIC_ORIGIN: `http://localhost:${port}`});
+Object.assign(process.env, env, {
+  SUPABASE_URL: database.origin,
+  PORT: port,
+  NOTESTREAM_PUBLIC_ORIGIN: `http://localhost:${port}`,
+});
 
 // The Docker console uses the same port. Using one address keeps sign-ins and the extension working.
-try { execFileSync('docker', ['compose', '-f', 'deploy/compose.yaml', '--env-file', '.env.saas', 'stop', 'console'], {cwd: root, stdio: 'ignore'}); }
-catch { /* Docker is not running, so nothing holds the port. */ }
+try {
+  execFileSync('docker', ['compose', '-f', 'deploy/compose.yaml', '--env-file', '.env.saas', 'stop', 'console'], {
+    cwd: root,
+    stdio: 'ignore',
+  });
+} catch {
+  /* Docker is not running, so nothing holds the port. */
+}
 
 const {server} = await import('../src/admin-console/backend/server.mjs');
 const [serve] = server.listeners('request');
@@ -94,8 +110,9 @@ async function openPages() {
   const inbox = `http://127.0.0.1:${Number(database.port) + 3}`;
   console.log(`▶ Local inbox (sign-in codes) at ${inbox}`);
   let databaseUp = true;
-  try { await fetch(inbox, {signal: AbortSignal.timeout(1500)}); }
-  catch {
+  try {
+    await fetch(inbox, {signal: AbortSignal.timeout(1500)});
+  } catch {
     databaseUp = false;
     console.log('  (not reachable: run "npm run console" once to start the local database and mail)');
   }
@@ -104,7 +121,16 @@ async function openPages() {
   if (existsSync(marker)) return;
   writeFileSync(marker, '');
   for (const address of [`http://localhost:${port}`, ...(databaseUp ? [inbox] : [])]) {
-    const opener = process.platform === 'darwin' ? ['open', [address]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', address]] : ['xdg-open', [address]];
-    try { execFileSync(opener[0], opener[1], {stdio: 'ignore'}); } catch { /* the address above still works */ }
+    const opener =
+      process.platform === 'darwin'
+        ? ['open', [address]]
+        : process.platform === 'win32'
+          ? ['cmd', ['/c', 'start', '', address]]
+          : ['xdg-open', [address]];
+    try {
+      execFileSync(opener[0], opener[1], {stdio: 'ignore'});
+    } catch {
+      /* the address above still works */
+    }
   }
 }

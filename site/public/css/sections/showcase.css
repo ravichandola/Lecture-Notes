@@ -1,15 +1,73 @@
-.showcase { display: grid; grid-template-columns: 1fr 1.25fr; gap: 72px; align-items: center; }
-.showcase + .showcase { margin-top: 140px; }
-.showcase.flip { grid-template-columns: 1.25fr 1fr; }
-.showcase.flip .show-copy { order: 2; }
-.show-copy h3 { font-size: clamp(30px, 3.4vw, 42px); font-weight: 800; margin: 14px 0 16px; }
-.show-copy p { color: var(--ink-2); font-size: 17px; }
-.feature-list { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 28px; }
-.feature-list div { padding: 16px; border-radius: 16px; background: #fff; border: 1px solid var(--line); }
-.feature-list b { display: block; font-size: 15px; margin-bottom: 4px; }
-.feature-list span { font-size: 14px; color: var(--muted); line-height: 1.5; display: block; }
-.shot { position: relative; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--line); background: #fff; cursor: zoom-in; }
-.shot img { width: 100%; transition: transform 1.2s var(--ease); }
-.shot:hover img { transform: scale(1.02); }
-.shot-stack { position: relative; }
-.shot-stack .shot.back { position: absolute; width: 70%; right: -6%; bottom: -14%; transform: rotate(3deg); }
+.showcase {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 72px;
+  align-items: center;
+}
+.showcase + .showcase {
+  margin-top: 140px;
+}
+.showcase.flip {
+  grid-template-columns: 1.25fr 1fr;
+}
+.showcase.flip .show-copy {
+  order: 2;
+}
+.show-copy h3 {
+  font-size: clamp(30px, 3.4vw, 42px);
+  font-weight: 800;
+  margin: 14px 0 16px;
+}
+.show-copy p {
+  color: var(--ink-2);
+  font-size: 17px;
+}
+.feature-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 28px;
+}
+.feature-list div {
+  padding: 16px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.feature-list b {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.feature-list span {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+  display: block;
+}
+.shot {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  background: #fff;
+  cursor: zoom-in;
+}
+.shot img {
+  width: 100%;
+  transition: transform 1.2s var(--ease);
+}
+.shot:hover img {
+  transform: scale(1.02);
+}
+.shot-stack {
+  position: relative;
+}
+.shot-stack .shot.back {
+  position: absolute;
+  width: 70%;
+  right: -6%;
+  bottom: -14%;
+  transform: rotate(3deg);
+}

@@ -11,7 +11,7 @@ export const RANKS = [
   {id: 'r5', from: 4000},
   {id: 'r6', from: 10000},
 ] as const;
-export type RankId = typeof RANKS[number]['id'];
+export type RankId = (typeof RANKS)[number]['id'];
 
 export function rankIndex(mastery: number) {
   let index = 0;
@@ -19,7 +19,9 @@ export function rankIndex(mastery: number) {
   return index;
 }
 
-export function rankFor(mastery: number): RankId { return RANKS[rankIndex(mastery)].id; }
+export function rankFor(mastery: number): RankId {
+  return RANKS[rankIndex(mastery)].id;
+}
 
 /** Progress inside the current rank; `ratio` is 1 at the top rank. */
 export function rankProgress(mastery: number) {

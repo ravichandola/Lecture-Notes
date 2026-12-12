@@ -16,5 +16,11 @@ export type * from './types.ts';
 export {VOICES, SOUND_PACK_IDS, SOUND_PACK_LABELS} from './voices.ts';
 export {cueNotes} from './cues.ts';
 export {CUE_EVENT, CUE_LEVEL, cueGain, resolvePack} from './mixer.ts';
-export {DEFAULT_SOUND_EVENTS, DEFAULT_SOUND_SETTINGS, SOUND_EVENTS, normalizeSoundSettings, normalizeVolume} from './settings.ts';
+export {
+  DEFAULT_SOUND_EVENTS,
+  DEFAULT_SOUND_SETTINGS,
+  SOUND_EVENTS,
+  normalizeSoundSettings,
+  normalizeVolume,
+} from './settings.ts';
 export {audioSettings, configureAudio, playCue} from './player.ts';

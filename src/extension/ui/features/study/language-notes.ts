@@ -8,7 +8,11 @@ import {asList, asRecord} from '../../../backend/domain/validation.ts';
 import type {HistoryRecord} from '../../../backend/database/history.ts';
 import {readCaption, readChapters, readStoredSummary} from '../../../backend/database/record-values.ts';
 
-export interface MissingSection {id: number; rows: CaptionRow[]; chapterTitle?: string}
+export interface MissingSection {
+  id: number;
+  rows: CaptionRow[];
+  chapterTitle?: string;
+}
 export interface LanguagePlan {
   /** Sections studied in another language that have no notes yet in the target language, in lecture order. */
   missing: MissingSection[];
@@ -30,7 +34,12 @@ export function planLanguageNotes(records: readonly HistoryRecord[], language: L
   let chapters: ReturnType<typeof readChapters> = [];
   for (const {part, value} of records) {
     const [kind, lang, id] = part.split(':');
-    if (kind === 'rows') captions.push(...asList(value).map(readCaption).filter(row => row !== undefined));
+    if (kind === 'rows')
+      captions.push(
+        ...asList(value)
+          .map(readCaption)
+          .filter(row => row !== undefined),
+      );
     else if (kind === 'progress') chapters = readChapters(asRecord(value)?.chapters);
     else if (kind === 'notes' && isSupportedLanguage(lang)) {
       const sectionId = Number(id);
@@ -40,29 +49,39 @@ export function planLanguageNotes(records: readonly HistoryRecord[], language: L
       else if (summary.topics.length && !studied.has(sectionId)) studied.set(sectionId, lang);
     }
   }
-  const sections = new Map(makeSections(cleanRows(captions), Infinity, chapters).map(section => [section.start, section]));
+  const sections = new Map(
+    makeSections(cleanRows(captions), Infinity, chapters).map(section => [section.start, section]),
+  );
   const missing: MissingSection[] = [];
   let withoutCaptions = 0;
   for (const id of [...studied.keys()].sort((a, b) => a - b)) {
     if (present.has(id)) continue;
     const section = sections.get(id);
-    if (!section?.rows.length) { withoutCaptions++; continue; }
+    if (!section?.rows.length) {
+      withoutCaptions++;
+      continue;
+    }
     missing.push({id, rows: section.rows, chapterTitle: section.chapter?.title});
   }
   const counts = new Map<Language, number>();
   for (const lang of studied.values()) counts.set(lang, (counts.get(lang) ?? 0) + 1);
-  const sourceLanguage = LANGUAGE_IDS.filter(lang => lang !== language).sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))[0];
+  const sourceLanguage = LANGUAGE_IDS.filter(lang => lang !== language).sort(
+    (a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0),
+  )[0];
   return {missing, withoutCaptions, sourceLanguage: counts.size ? sourceLanguage : undefined};
 }
 
 /** The record the side panel writes for a generated section, so Study Studio output is interchangeable. */
 export function noteRecord(language: Language, section: MissingSection, topics: NoteTopic[]): [string, unknown] {
-  return ['notes:' + language + ':' + section.id, {
-    topics,
-    signature: JSON.stringify(section.rows),
-    first: section.rows[0].start,
-    last: section.rows.at(-1)?.start ?? section.rows[0].start,
-  }];
+  return [
+    'notes:' + language + ':' + section.id,
+    {
+      topics,
+      signature: JSON.stringify(section.rows),
+      first: section.rows[0].start,
+      last: section.rows.at(-1)?.start ?? section.rows[0].start,
+    },
+  ];
 }
 
 export interface GenerateOptions {
@@ -81,7 +100,15 @@ export interface GenerateOptions {
  * Generates the missing sections in order with bounded concurrency, saving each as soon as it is ready so
  * notes appear progressively. Stops at the first failure (auth, quota, network) and rethrows it.
  */
-export async function generateLanguageNotes({language, plan, signal, generate, save, onProgress, concurrency = 2}: GenerateOptions) {
+export async function generateLanguageNotes({
+  language,
+  plan,
+  signal,
+  generate,
+  save,
+  onProgress,
+  concurrency = 2,
+}: GenerateOptions) {
   const queue = [...plan.missing];
   const total = queue.length;
   const headings: string[] = [];

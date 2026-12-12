@@ -84,11 +84,13 @@ export async function translateTextWithChrome(
     }
   }
 
-  return (await promptNanoText(
-    `Translate the following study text into ${targetLabel(targetLanguage)}. Keep technical identifiers and code intact. Return only the translated text.`,
-    clean,
-    signal,
-  )).trim();
+  return (
+    await promptNanoText(
+      `Translate the following study text into ${targetLabel(targetLanguage)}. Keep technical identifiers and code intact. Return only the translated text.`,
+      clean,
+      signal,
+    )
+  ).trim();
 }
 
 /**
@@ -101,7 +103,10 @@ export async function translateCaptionsForNano(
   signal?: AbortSignal,
 ): Promise<CaptionRow[]> {
   if (!rows.length) return [];
-  const sample = rows.slice(0, 6).map(r => r.text).join(' ');
+  const sample = rows
+    .slice(0, 6)
+    .map(r => r.text)
+    .join(' ');
   const detected = await detectLanguageWithChrome(sample, signal).catch(() => null);
   if (!detected || detected.language === targetLanguage || detected.confidence < 0.65) {
     return [...rows];

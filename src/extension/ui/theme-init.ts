@@ -1,4 +1,10 @@
-import {normalizePrefs, readAssignmentMirror, readLocksMirror, resolveReadingAppearance, resolveTheme} from './common/reading-prefs.ts';
+import {
+  normalizePrefs,
+  readAssignmentMirror,
+  readLocksMirror,
+  resolveReadingAppearance,
+  resolveTheme,
+} from './common/reading-prefs.ts';
 
 const root = document.documentElement;
 try {

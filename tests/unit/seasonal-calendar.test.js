@@ -1,16 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {seasonalTheme, resolveSkin, resolveActiveSkin, manualSkin, monthKey} from '../../src/extension/ui/common/seasonal-calendar.ts';
+import {
+  seasonalTheme,
+  resolveSkin,
+  resolveActiveSkin,
+  manualSkin,
+  monthKey,
+} from '../../src/extension/ui/common/seasonal-calendar.ts';
 import {normalizePrefs} from '../../src/extension/ui/common/reading-prefs.ts';
 import {getThemeSkin, themeSkinsFor} from '../../src/extension/ui/common/theme-skins.ts';
 
 test('with franchise skins, the seasonal calendar rotates through all twelve local months', () => {
-  const expected = ['dualsense-pulse', 'midnight-lofi', 'matcha-sanctuary', 'web-verse', 'galactic-saber', 'vice-horizon', 'neon-edgerunner', 'scholar-ascent', 'wizarding-hall', 'gotham-noir', 'winterfell-frost', 'cosmic-desk'];
+  const expected = [
+    'dualsense-pulse',
+    'midnight-lofi',
+    'matcha-sanctuary',
+    'web-verse',
+    'galactic-saber',
+    'vice-horizon',
+    'neon-edgerunner',
+    'scholar-ascent',
+    'wizarding-hall',
+    'gotham-noir',
+    'winterfell-frost',
+    'cosmic-desk',
+  ];
   expected.forEach((skin, month) => assert.equal(seasonalTheme(new Date(2026, month, 4), null, true).skin, skin));
 });
 test('by default, April and October fall back to non-franchise skins', () => {
-  const hidden = new Set(themeSkinsFor({franchise: true}).filter(s => s.franchise).map(s => s.id));
-  for (let month = 0; month < 12; month++) assert.ok(!hidden.has(seasonalTheme(new Date(2026, month, 4)).skin), String(month));
+  const hidden = new Set(
+    themeSkinsFor({franchise: true})
+      .filter(s => s.franchise)
+      .map(s => s.id),
+  );
+  for (let month = 0; month < 12; month++)
+    assert.ok(!hidden.has(seasonalTheme(new Date(2026, month, 4)).skin), String(month));
   assert.deepEqual(seasonalTheme(new Date(2026, 3, 4)), {skin: 'sunrise-sprint', spirit: 'Build Momentum'});
   assert.deepEqual(seasonalTheme(new Date(2026, 9, 4)), {skin: 'cursed-indigo', spirit: 'Night Owl Study Sessions'});
   assert.equal(seasonalTheme(new Date(2026, 2, 4), '2026-03').skin, 'sunrise-sprint', 'skipping into a fallback month');
@@ -34,7 +58,10 @@ test('a hidden skin is ignored but stays stored, and works again when franchise 
   assert.equal(manual.skin, 'dark-prism', 'the stored preference is not rewritten');
   assert.equal(getThemeSkin('dark-prism'), undefined);
   assert.equal(getThemeSkin('dark-prism', true).id, 'dark-prism');
-  for (const [franchise, own, seasonal, locked] of [[false, null, 'cosmic-desk', null], [true, 'dark-prism', 'dark-prism', 'gotham-noir']]) {
+  for (const [franchise, own, seasonal, locked] of [
+    [false, null, 'cosmic-desk', null],
+    [true, 'dark-prism', 'dark-prism', 'gotham-noir'],
+  ]) {
     assert.equal(manualSkin(manual, franchise), own);
     assert.equal(resolveActiveSkin(manual, null, date, franchise), own);
     assert.equal(resolveActiveSkin(pinned, null, date, franchise), seasonal);

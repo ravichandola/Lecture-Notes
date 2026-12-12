@@ -1,6 +1,6 @@
-import { test } from 'node:test';
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import { SEARCH_MAX, cleanQuery, createSearch, resultLabel } from '../../src/shared/design-system/search.js';
+import {SEARCH_MAX, cleanQuery, createSearch, resultLabel} from '../../src/shared/design-system/search.js';
 
 test('queries are cleaned and capped the same way everywhere', () => {
   assert.equal(cleanQuery('  binary   search \n'), 'binary search');
@@ -16,12 +16,18 @@ test('result counts read naturally', () => {
 
 test('typing runs once after the pause, and only the newest answer counts', async () => {
   const runs = [];
-  const search = createSearch((query, isLatest) => runs.push({ query, isLatest }), 5);
+  const search = createSearch((query, isLatest) => runs.push({query, isLatest}), 5);
   search.type('b');
   search.type('bi ');
   await new Promise(resolve => setTimeout(resolve, 30));
-  assert.deepEqual(runs.map(run => run.query), ['bi']);
+  assert.deepEqual(
+    runs.map(run => run.query),
+    ['bi'],
+  );
   search.now('binary');
   await new Promise(resolve => setTimeout(resolve, 10));
-  assert.deepEqual(runs.map(run => run.isLatest()), [false, true]);
+  assert.deepEqual(
+    runs.map(run => run.isLatest()),
+    [false, true],
+  );
 });

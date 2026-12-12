@@ -19,7 +19,6 @@ interface LibraryExport {
   signal?: AbortSignal;
 }
 
-
 export function buildNotionZipBlob(lecture: Lecture, entries: readonly NoteSection[], markdownName = 'notes') {
   const zip = new ZipWriter();
   const imagePaths = new Map<number, string>();
@@ -77,7 +76,8 @@ export async function buildLibraryZipBlob({
     const records = await readLectureRecords(summary.videoId);
     if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
 
-    const folderName = summary.videoId.replace(/[^\w-]/g, '') + '-' + sanitizeSlug(summary.title || summary.videoId, 40);
+    const folderName =
+      summary.videoId.replace(/[^\w-]/g, '') + '-' + sanitizeSlug(summary.title || summary.videoId, 40);
     const folderPrefix = 'library/' + folderName + '/';
     const imagePaths = new Map<number, string>();
     let exportedAnyLanguage = false;
@@ -105,8 +105,11 @@ export async function buildLibraryZipBlob({
 
     for (const lang of languages) {
       const built = buildLectureNotes(summary.videoId, records, lang);
-      const hasContentForLang = built.counts[lang] > 0 ||
-        built.entries.some(entry => entry.language === lang && (entry.edits?.userLines?.length || entry.state === 'captions')) ||
+      const hasContentForLang =
+        built.counts[lang] > 0 ||
+        built.entries.some(
+          entry => entry.language === lang && (entry.edits?.userLines?.length || entry.state === 'captions'),
+        ) ||
         built.quizResult?.questions?.length ||
         built.interviewResult?.questions?.length;
 
@@ -159,12 +162,19 @@ export async function buildLibraryZipBlob({
     await new Promise(resolve => setTimeout(resolve, 0));
   }
 
-  zip.addFile('library/manifest.json', JSON.stringify({
-    version,
-    exportedAt: new Date().toISOString(),
-    lectureCount: manifestLectures.length,
-    lectures: manifestLectures,
-  }, null, 2));
+  zip.addFile(
+    'library/manifest.json',
+    JSON.stringify(
+      {
+        version,
+        exportedAt: new Date().toISOString(),
+        lectureCount: manifestLectures.length,
+        lectures: manifestLectures,
+      },
+      null,
+      2,
+    ),
+  );
 
   return {blob: zip.finish(), count: manifestLectures.length};
 }

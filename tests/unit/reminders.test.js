@@ -3,8 +3,20 @@ process.env.TZ = 'Europe/London';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_REMINDER_SETTINGS, EMPTY_REMINDER_LOG, badgeText, decideReminder, nextBadgeRefresh, nextReminderAt, noteReminderClicked,
-  noteReminderShown, normalizeReminderLog, normalizeReminderSettings, reminderButtons, reminderLanguage, settleReminderLog, streakSaverAt,
+  DEFAULT_REMINDER_SETTINGS,
+  EMPTY_REMINDER_LOG,
+  badgeText,
+  decideReminder,
+  nextBadgeRefresh,
+  nextReminderAt,
+  noteReminderClicked,
+  noteReminderShown,
+  normalizeReminderLog,
+  normalizeReminderSettings,
+  reminderButtons,
+  reminderLanguage,
+  settleReminderLog,
+  streakSaverAt,
   streakSaverTime,
 } from '../../src/extension/backend/domain/reminders.ts';
 import {createBadgeRefresher, refreshBadge} from '../../src/extension/backend/worker/review-badge.ts';
@@ -22,13 +34,22 @@ test('badge text: empty when nothing is due, capped at 99+', () => {
 });
 
 test('reminder settings: badge on and reminder off by default, stored values read defensively', () => {
-  const defaults = {enabled: false, time: '19:00', days: [0, 1, 2, 3, 4, 5, 6], streakSaver: true, badge: true, showTitles: false};
+  const defaults = {
+    enabled: false,
+    time: '19:00',
+    days: [0, 1, 2, 3, 4, 5, 6],
+    streakSaver: true,
+    badge: true,
+    showTitles: false,
+  };
   assert.deepEqual(DEFAULT_REMINDER_SETTINGS, defaults);
   assert.deepEqual(normalizeReminderSettings(undefined), defaults);
   assert.deepEqual(normalizeReminderSettings([false]), defaults);
   assert.deepEqual(normalizeReminderSettings({badge: 'no', time: '25:00', days: 'all', enabled: 1}), defaults);
-  assert.deepEqual(normalizeReminderSettings({enabled: true, time: '07:30', days: [5, 1, 1, 9, 2.5, -1], badge: false}),
-    {...defaults, enabled: true, time: '07:30', days: [1, 5], badge: false});
+  assert.deepEqual(
+    normalizeReminderSettings({enabled: true, time: '07:30', days: [5, 1, 1, 9, 2.5, -1], badge: false}),
+    {...defaults, enabled: true, time: '07:30', days: [1, 5], badge: false},
+  );
   assert.deepEqual(normalizeReminderSettings({days: []}).days, [], 'no days is kept: the reminder never fires');
 });
 
@@ -41,12 +62,24 @@ test('refresh alarm: within the hour, or just after local midnight when that com
 
 test('refreshBadge shows the due count, or nothing when the badge is off', async () => {
   const shown = [];
-  const deps = (enabled, count) => ({enabled: async () => enabled, count: async () => count, show: async text => { shown.push(text); }});
+  const deps = (enabled, count) => ({
+    enabled: async () => enabled,
+    count: async () => count,
+    show: async text => {
+      shown.push(text);
+    },
+  });
   await refreshBadge(deps(true, 14));
   await refreshBadge(deps(true, 0));
   await refreshBadge(deps(true, 250));
   let counted = false;
-  await refreshBadge({...deps(false, 5), count: async () => { counted = true; return 5; }});
+  await refreshBadge({
+    ...deps(false, 5),
+    count: async () => {
+      counted = true;
+      return 5;
+    },
+  });
   assert.deepEqual(shown, ['14', '', '99+', '']);
   assert.equal(counted, false, 'no deck is built while the badge is off');
 });
@@ -56,7 +89,10 @@ test('badge refresher: a burst costs one refresh, and a change during a refresh 
   let release;
   const refresher = createBadgeRefresher(async () => {
     calls++;
-    if (calls === 1) await new Promise(resolve => { release = resolve; });
+    if (calls === 1)
+      await new Promise(resolve => {
+        release = resolve;
+      });
   }, 10);
 
   refresher.soon();
@@ -77,7 +113,10 @@ test('badge refresher: a failed refresh does not stop later ones', async () => {
   const warn = console.warn;
   console.warn = () => {};
   try {
-    const refresher = createBadgeRefresher(async () => { calls++; if (calls === 1) throw new Error('IndexedDB closed'); }, 0);
+    const refresher = createBadgeRefresher(async () => {
+      calls++;
+      if (calls === 1) throw new Error('IndexedDB closed');
+    }, 0);
     await refresher.now();
     await refresher.now();
   } finally {
@@ -122,16 +161,33 @@ test('streak saver: two and a half hours after the reminder, never past midnight
 
 function input(patch = {}) {
   return {
-    trigger: 'daily', now: TUE, scheduledFor: TUE, settings: on(), log: {...EMPTY_REMINDER_LOG},
-    due: 14, lectureTitles: ['Hash Maps', 'Graph Basics', 'Heaps'], minutes: 6, weakOpen: 0,
-    goalMet: false, goalRemaining: 10, streak: {current: 0, atRisk: false}, lastStudiedAt: TUE - 86_400_000,
-    motivation: true, language: 'hinglish', ...patch,
+    trigger: 'daily',
+    now: TUE,
+    scheduledFor: TUE,
+    settings: on(),
+    log: {...EMPTY_REMINDER_LOG},
+    due: 14,
+    lectureTitles: ['Hash Maps', 'Graph Basics', 'Heaps'],
+    minutes: 6,
+    weakOpen: 0,
+    goalMet: false,
+    goalRemaining: 10,
+    streak: {current: 0, atRisk: false},
+    lastStudiedAt: TUE - 86_400_000,
+    motivation: true,
+    language: 'hinglish',
+    ...patch,
   };
 }
 const reason = patch => decideReminder(input(patch)).reason;
 
 test('reminder: shows due cards in Hinglish by default', () => {
-  assert.deepEqual(decideReminder(input()), {show: true, kind: 'due', title: '14 cards due hain', body: '3 lectures se · ~6 min ka kaam'});
+  assert.deepEqual(decideReminder(input()), {
+    show: true,
+    kind: 'due',
+    title: '14 cards due hain',
+    body: '3 lectures se · ~6 min ka kaam',
+  });
 });
 
 test('reminder: every skip rule', () => {
@@ -150,9 +206,22 @@ test('reminder: every skip rule', () => {
 test('reminder: weak topics when nothing is due, then a streak at risk', () => {
   assert.equal(decideReminder(input({due: 0, weakOpen: 2})).title, '2 weak topics wait kar rahe hain');
   const streak = decideReminder(input({due: 0, streak: {current: 9, atRisk: true}, goalRemaining: 4}));
-  assert.deepEqual(streak, {show: true, kind: 'streak', title: '🔥 9 din ka streak khatre mein', body: 'Bas 4 reviews aur, streak bach jayega'});
-  assert.equal(reason({due: 0, streak: {current: 9, atRisk: true}, motivation: false}), 'nothing-due', 'no streak talk with motivation off');
-  assert.equal(reason({due: 0, streak: {current: 2, atRisk: true}}), 'nothing-due', 'streaks under 3 days are not chased');
+  assert.deepEqual(streak, {
+    show: true,
+    kind: 'streak',
+    title: '🔥 9 din ka streak khatre mein',
+    body: 'Bas 4 reviews aur, streak bach jayega',
+  });
+  assert.equal(
+    reason({due: 0, streak: {current: 9, atRisk: true}, motivation: false}),
+    'nothing-due',
+    'no streak talk with motivation off',
+  );
+  assert.equal(
+    reason({due: 0, streak: {current: 2, atRisk: true}}),
+    'nothing-due',
+    'streaks under 3 days are not chased',
+  );
 });
 
 test('reminder: fatigue reminds every other day after 3 ignored, weekly after 7', () => {
@@ -171,17 +240,36 @@ test('ignored reminders are counted once the day is over; a click or a review re
   assert.equal(ignored.ignoredInRow, 3);
   assert.equal(settleReminderLog(ignored, '2026-12-09', never), ignored, 'each shown day is counted once');
   assert.equal(settleReminderLog(shown, '2026-12-07', never), shown, 'not before the day is over');
-  assert.equal(settleReminderLog(shown, '2026-12-08', day => day === '2026-12-07').ignoredInRow, 0, 'reviewed that day');
-  assert.equal(settleReminderLog({...shown, lastClickedDay: '2026-12-07'}, '2026-12-08', never).ignoredInRow, 0, 'clicked');
+  assert.equal(
+    settleReminderLog(shown, '2026-12-08', day => day === '2026-12-07').ignoredInRow,
+    0,
+    'reviewed that day',
+  );
+  assert.equal(
+    settleReminderLog({...shown, lastClickedDay: '2026-12-07'}, '2026-12-08', never).ignoredInRow,
+    0,
+    'clicked',
+  );
   assert.equal(noteReminderClicked({...shown, snoozeUntil: 5}, TUE).ignoredInRow, 0);
 });
 
 test('streak saver: only when the evening reminder was ignored and a 3+ day streak would end', () => {
   const saver = at(2026, 12, 8, 21, 30);
   const shownToday = {...EMPTY_REMINDER_LOG, lastShownDay: '2026-12-08'};
-  const base = {trigger: 'streak', now: saver, scheduledFor: saver, log: shownToday, streak: {current: 5, atRisk: true}, goalRemaining: 3};
-  assert.deepEqual(decideReminder(input(base)),
-    {show: true, kind: 'streak', title: '🔥 5 din ka streak khatre mein', body: 'Bas 3 reviews aur, streak bach jayega'});
+  const base = {
+    trigger: 'streak',
+    now: saver,
+    scheduledFor: saver,
+    log: shownToday,
+    streak: {current: 5, atRisk: true},
+    goalRemaining: 3,
+  };
+  assert.deepEqual(decideReminder(input(base)), {
+    show: true,
+    kind: 'streak',
+    title: '🔥 5 din ka streak khatre mein',
+    body: 'Bas 3 reviews aur, streak bach jayega',
+  });
   assert.equal(reason({...base, settings: on({streakSaver: false})}), 'streak-saver-off');
   assert.equal(reason({...base, log: {...shownToday, lastClickedDay: '2026-12-08'}}), 'daily-not-ignored');
   assert.equal(reason({...base, log: EMPTY_REMINDER_LOG}), 'daily-not-ignored', 'no evening reminder today');
@@ -195,17 +283,33 @@ test('snooze: comes back once, unless the learner already clicked today', () => 
   const later = TUE + 3_600_000;
   const log = {...EMPTY_REMINDER_LOG, lastShownDay: '2026-12-08', snoozeUntil: later};
   assert.equal(decideReminder(input({trigger: 'snooze', now: later, scheduledFor: later, log})).show, true);
-  assert.equal(reason({trigger: 'snooze', now: later, scheduledFor: later, log: {...log, lastClickedDay: '2026-12-08'}}), 'clicked');
+  assert.equal(
+    reason({trigger: 'snooze', now: later, scheduledFor: later, log: {...log, lastClickedDay: '2026-12-08'}}),
+    'clicked',
+  );
 });
 
 test('copy: three languages, singulars, and lecture names only when allowed', () => {
-  assert.deepEqual(decideReminder(input({language: 'english'})), {show: true, kind: 'due', title: '14 cards due', body: 'From 3 lectures · about 6 min'});
-  assert.deepEqual(decideReminder(input({language: 'hindi'})), {show: true, kind: 'due', title: '14 कार्ड रिव्यू के लिए बाकी', body: '3 लेक्चर से · लगभग 6 मिनट का काम'});
+  assert.deepEqual(decideReminder(input({language: 'english'})), {
+    show: true,
+    kind: 'due',
+    title: '14 cards due',
+    body: 'From 3 lectures · about 6 min',
+  });
+  assert.deepEqual(decideReminder(input({language: 'hindi'})), {
+    show: true,
+    kind: 'due',
+    title: '14 कार्ड रिव्यू के लिए बाकी',
+    body: '3 लेक्चर से · लगभग 6 मिनट का काम',
+  });
   const one = decideReminder(input({due: 1, lectureTitles: ['Heaps'], minutes: 1, language: 'english'}));
   assert.equal(one.title, '1 card due');
   assert.equal(one.body, 'From 1 lecture · about 1 min');
   assert.equal(decideReminder(input({due: 1, lectureTitles: ['Heaps']})).title, '1 card due hai');
-  assert.equal(decideReminder(input({settings: on({showTitles: true})})).body, 'Hash Maps, Graph Basics +1 · ~6 min ka kaam');
+  assert.equal(
+    decideReminder(input({settings: on({showTitles: true})})).body,
+    'Hash Maps, Graph Basics +1 · ~6 min ka kaam',
+  );
   assert.equal(decideReminder(input({language: 'english', due: 0, weakOpen: 1})).title, '1 weak topic is waiting');
   assert.deepEqual(reminderButtons('english'), ['Review now', 'Snooze 1 hr']);
   assert.deepEqual(reminderButtons('hinglish'), ['Abhi review karo', '1 ghante baad']);
@@ -214,17 +318,32 @@ test('copy: three languages, singulars, and lecture names only when allowed', ()
 test('notification language: the lecture rated most recently, else Hinglish', () => {
   assert.equal(reminderLanguage([]), 'hinglish');
   assert.equal(reminderLanguage([{language: 'english', lastStudiedAt: 0}]), 'hinglish');
-  assert.equal(reminderLanguage([{language: 'english', lastStudiedAt: 5}, {language: 'hindi', lastStudiedAt: 9}]), 'hindi');
+  assert.equal(
+    reminderLanguage([
+      {language: 'english', lastStudiedAt: 5},
+      {language: 'hindi', lastStudiedAt: 9},
+    ]),
+    'hindi',
+  );
 });
 
 test('reminder log: read defensively', () => {
   assert.deepEqual(normalizeReminderLog(null), EMPTY_REMINDER_LOG);
-  assert.deepEqual(normalizeReminderLog({lastShownDay: 'today', ignoredInRow: -2, snoozeUntil: 'x'}), EMPTY_REMINDER_LOG);
+  assert.deepEqual(
+    normalizeReminderLog({lastShownDay: 'today', ignoredInRow: -2, snoozeUntil: 'x'}),
+    EMPTY_REMINDER_LOG,
+  );
   assert.equal(noteReminderShown(EMPTY_REMINDER_LOG, 'streak', TUE).streakShownDay, '2026-12-08');
 });
 
 test('studiedOn reads today and past days from progress', () => {
-  const state = {today: {day: '2026-12-08', reviews: 0}, days: [{day: '2026-12-07', reviews: 4}, {day: '2026-12-06', reviews: 0}]};
+  const state = {
+    today: {day: '2026-12-08', reviews: 0},
+    days: [
+      {day: '2026-12-07', reviews: 4},
+      {day: '2026-12-06', reviews: 0},
+    ],
+  };
   assert.equal(studiedOn(state, '2026-12-08'), false);
   assert.equal(studiedOn(state, '2026-12-07'), true);
   assert.equal(studiedOn(state, '2026-12-06'), false);
@@ -240,20 +359,31 @@ function fakeEnv({now = TUE, canNotify = true, snapshot = {}} = {}) {
       now: () => now,
       snapshot: async () => ({settings: base.settings, log: base.log, input: base, ...snapshot}),
       canNotify: async () => canNotify,
-      notify: async (title, body, language) => { calls.notified.push({title, body, language}); },
-      saveLog: async log => { calls.logs.push(log); },
-      alarm: async (name, when) => { calls.alarms.push([name, when]); },
+      notify: async (title, body, language) => {
+        calls.notified.push({title, body, language});
+      },
+      saveLog: async log => {
+        calls.logs.push(log);
+      },
+      alarm: async (name, when) => {
+        calls.alarms.push([name, when]);
+      },
     },
   };
 }
 
-test('runReminder: shows, logs the day, schedules tomorrow and tonight\'s streak saver', async () => {
+test("runReminder: shows, logs the day, schedules tomorrow and tonight's streak saver", async () => {
   const {env, calls} = fakeEnv();
   const decision = await runReminder('daily', TUE, env);
   assert.equal(decision.show, true);
-  assert.deepEqual(calls.notified, [{title: '14 cards due hain', body: '3 lectures se · ~6 min ka kaam', language: 'hinglish'}]);
+  assert.deepEqual(calls.notified, [
+    {title: '14 cards due hain', body: '3 lectures se · ~6 min ka kaam', language: 'hinglish'},
+  ]);
   assert.equal(calls.logs.at(-1).lastShownDay, '2026-12-08');
-  assert.deepEqual(calls.alarms, [['review-reminder', at(2026, 12, 9, 19)], ['review-streak-saver', at(2026, 12, 8, 21, 30)]]);
+  assert.deepEqual(calls.alarms, [
+    ['review-reminder', at(2026, 12, 9, 19)],
+    ['review-streak-saver', at(2026, 12, 8, 21, 30)],
+  ]);
 });
 
 test('runReminder: a skip is logged with its reason and still schedules tomorrow', async () => {
@@ -261,7 +391,10 @@ test('runReminder: a skip is logged with its reason and still schedules tomorrow
   assert.equal((await runReminder('daily', TUE, env)).reason, 'goal-met');
   assert.deepEqual(calls.notified, []);
   assert.equal(calls.logs.at(-1).lastSkip, 'daily:goal-met');
-  assert.deepEqual(calls.alarms, [['review-reminder', at(2026, 12, 9, 19)], ['review-streak-saver', null]]);
+  assert.deepEqual(calls.alarms, [
+    ['review-reminder', at(2026, 12, 9, 19)],
+    ['review-streak-saver', null],
+  ]);
 });
 
 test('runReminder: nothing is shown once the notification permission is removed', async () => {
@@ -287,11 +420,19 @@ const {createExam, planExam, addDays} = await import('../../src/extension/backen
 
 const osExam = (patch = {}) => ({id: 'os', title: 'OS exam', daysLeft: 5, planMinutes: 70, ...patch});
 
-test('reminder: an exam ahead leads with the countdown and today\'s plan', () => {
-  assert.deepEqual(decideReminder(input({exam: osExam()})),
-    {show: true, kind: 'exam', title: 'OS exam: 5 din bache', body: 'Aaj ka plan 70 min · 14 cards due hain'});
-  assert.deepEqual(decideReminder(input({exam: osExam({daysLeft: 1, planMinutes: 0}), language: 'english'})),
-    {show: true, kind: 'exam', title: 'OS exam is tomorrow', body: '14 cards due'});
+test("reminder: an exam ahead leads with the countdown and today's plan", () => {
+  assert.deepEqual(decideReminder(input({exam: osExam()})), {
+    show: true,
+    kind: 'exam',
+    title: 'OS exam: 5 din bache',
+    body: 'Aaj ka plan 70 min · 14 cards due hain',
+  });
+  assert.deepEqual(decideReminder(input({exam: osExam({daysLeft: 1, planMinutes: 0}), language: 'english'})), {
+    show: true,
+    kind: 'exam',
+    title: 'OS exam is tomorrow',
+    body: '14 cards due',
+  });
   assert.equal(decideReminder(input({exam: osExam(), language: 'hindi'})).title, 'OS exam: 5 दिन बाकी');
   // The review goal is met but the plan is not done: still remind. Nothing left anywhere: the usual skip.
   assert.equal(decideReminder(input({exam: osExam(), goalMet: true})).kind, 'exam');
@@ -301,24 +442,42 @@ test('reminder: an exam ahead leads with the countdown and today\'s plan', () =>
   assert.equal(reason({exam: osExam(), lastStudiedAt: TUE - 60_000}), 'studying');
   assert.equal(reason({exam: osExam(), settings: {...on(), enabled: false}}), 'disabled');
   // The streak saver stays about the streak.
-  const streak = input({trigger: 'streak', exam: osExam(), streak: {current: 5, atRisk: true},
-    log: {...EMPTY_REMINDER_LOG, lastShownDay: '2026-12-08'}});
+  const streak = input({
+    trigger: 'streak',
+    exam: osExam(),
+    streak: {current: 5, atRisk: true},
+    log: {...EMPTY_REMINDER_LOG, lastShownDay: '2026-12-08'},
+  });
   assert.equal(decideReminder(streak).kind, 'streak');
 });
 
 test('reminder: exam day is a short "all the best", even with the goal met or nothing due', () => {
   const examDay = osExam({daysLeft: 0, planMinutes: 0});
-  assert.deepEqual(decideReminder(input({exam: examDay, goalMet: true, due: 0})),
-    {show: true, kind: 'exam-day', title: 'All the best! 🍀', body: 'OS exam aaj hai. Halka sa revision, aur tension mat lo.'});
-  assert.equal(decideReminder(input({exam: examDay, language: 'english'})).body, 'OS exam is today. A light revision, then go in calm.');
+  assert.deepEqual(decideReminder(input({exam: examDay, goalMet: true, due: 0})), {
+    show: true,
+    kind: 'exam-day',
+    title: 'All the best! 🍀',
+    body: 'OS exam aaj hai. Halka sa revision, aur tension mat lo.',
+  });
+  assert.equal(
+    decideReminder(input({exam: examDay, language: 'english'})).body,
+    'OS exam is today. A light revision, then go in calm.',
+  );
   assert.equal(reason({exam: examDay, log: {...EMPTY_REMINDER_LOG, lastShownDay: '2026-12-08'}}), 'already-shown');
-  assert.equal(reason({exam: examDay, trigger: 'snooze', due: 0, weakOpen: 0}), 'nothing-due', 'only the daily run wishes luck');
-  assert.match(decideReminder(input({exam: osExam({title: 'Semester 5 · Operating Systems and Computer Networks'})})).title, /^Semester 5 · Operating Systems and Comp…: 5 din bache$/);
+  assert.equal(
+    reason({exam: examDay, trigger: 'snooze', due: 0, weakOpen: 0}),
+    'nothing-due',
+    'only the daily run wishes luck',
+  );
+  assert.match(
+    decideReminder(input({exam: osExam({title: 'Semester 5 · Operating Systems and Computer Networks'})})).title,
+    /^Semester 5 · Operating Systems and Comp…: 5 din bache$/,
+  );
 });
 
-test('exam reminder: plan button, and a click opens that exam\'s plan only on the day it was shown', () => {
+test("exam reminder: plan button, and a click opens that exam's plan only on the day it was shown", () => {
   assert.deepEqual(reminderButtons('hinglish', 'exam'), ['Aaj ka plan dekho', '1 ghante baad']);
-  assert.deepEqual(reminderButtons('english', 'exam-day'), ['Open today\'s plan', 'Snooze 1 hr']);
+  assert.deepEqual(reminderButtons('english', 'exam-day'), ["Open today's plan", 'Snooze 1 hr']);
   assert.deepEqual(reminderButtons('english', 'due'), ['Review now', 'Snooze 1 hr']);
   const shown = noteReminderShown(EMPTY_REMINDER_LOG, 'daily', TUE, 'os');
   assert.equal(shown.examId, 'os');
@@ -334,36 +493,80 @@ test('runReminder: an exam reminder sends its kind and logs the exam', async () 
   const {env, calls} = fakeEnv({snapshot: {input: input({exam: osExam()})}});
   const kinds = [];
   const notify = env.notify;
-  env.notify = async (title, body, language, kind) => { kinds.push(kind); await notify(title, body, language); };
+  env.notify = async (title, body, language, kind) => {
+    kinds.push(kind);
+    await notify(title, body, language);
+  };
   await runReminder('daily', TUE, env);
   assert.deepEqual(kinds, ['exam']);
   assert.equal(calls.logs.at(-1).examId, 'os');
 });
 
-test('loadExamReminder: nearest exam, minutes left of today\'s plan, null without an exam', async () => {
+test("loadExamReminder: nearest exam, minutes left of today's plan, null without an exam", async () => {
   const today = '2026-12-08';
   const os = createExam({title: 'OS exam', examDay: addDays(today, 5), lectureIds: ['a', 'b']}, TUE, 'os');
   const later = createExam({title: 'DBMS', examDay: addDays(today, 9), lectureIds: ['c']}, TUE, 'db');
   const done = createExam({title: 'Old', examDay: addDays(today, -2), lectureIds: ['c']}, TUE, 'old');
-  const deps = (exams, stored) => ({exams: async () => exams, lectures: async () => [], playlists: async () => [],
-    examDay: async () => stored, readParts: async () => []});
+  const deps = (exams, stored) => ({
+    exams: async () => exams,
+    lectures: async () => [],
+    playlists: async () => [],
+    examDay: async () => stored,
+    readParts: async () => [],
+  });
 
   assert.equal(await loadExamReminder(0, TUE, deps([])), null);
   assert.equal(await loadExamReminder(0, TUE, deps([done])), null);
-  assert.equal(await loadExamReminder(0, TUE, {...deps([os]), exams: async () => { throw new Error('broken'); }}), null);
+  assert.equal(
+    await loadExamReminder(0, TUE, {
+      ...deps([os]),
+      exams: async () => {
+        throw new Error('broken');
+      },
+    }),
+    null,
+  );
 
   const fresh = await loadExamReminder(0, TUE, deps([later, os, done]));
-  const plan = planExam(os, ['a', 'b'].map(videoId => ({videoId, title: videoId, duration: 0, watchedThrough: 0, noteSections: 0,
-    weakTopics: 0, cards: 0, reviewedCards: 0, masteredCards: 0})), TUE);
+  const plan = planExam(
+    os,
+    ['a', 'b'].map(videoId => ({
+      videoId,
+      title: videoId,
+      duration: 0,
+      watchedThrough: 0,
+      noteSections: 0,
+      weakTopics: 0,
+      cards: 0,
+      reviewedCards: 0,
+      masteredCards: 0,
+    })),
+    TUE,
+  );
   const todays = plan.days.find(day => day.day === today);
   assert.deepEqual(fresh, {id: 'os', title: 'OS exam', daysLeft: 5, planMinutes: todays.minutes});
   assert.ok(fresh.planMinutes > 0);
 
   // Today's frozen list wins, and ticked tasks are not counted.
-  const stored = {examId: 'os', day: today, tasks: [{kind: 'mock', minutes: 30}, {kind: 'watch', videoId: 'a', title: 'A', from: 0, to: 600, minutes: 12}], ticked: ['mock']};
+  const stored = {
+    examId: 'os',
+    day: today,
+    tasks: [
+      {kind: 'mock', minutes: 30},
+      {kind: 'watch', videoId: 'a', title: 'A', from: 0, to: 600, minutes: 12},
+    ],
+    ticked: ['mock'],
+  };
   assert.equal((await loadExamReminder(0, TUE, deps([os], stored))).planMinutes, 12);
 
   const examDay = createExam({title: 'Today', examDay: today, lectureIds: ['a']}, TUE, 'td');
-  assert.deepEqual(await loadExamReminder(0, TUE, {...deps([examDay]), lectures: async () => { throw new Error('not needed'); }}),
-    {id: 'td', title: 'Today', daysLeft: 0, planMinutes: 0});
+  assert.deepEqual(
+    await loadExamReminder(0, TUE, {
+      ...deps([examDay]),
+      lectures: async () => {
+        throw new Error('not needed');
+      },
+    }),
+    {id: 'td', title: 'Today', daysLeft: 0, planMinutes: 0},
+  );
 });

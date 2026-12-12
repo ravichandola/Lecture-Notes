@@ -5,20 +5,49 @@ export type Surface = 'player' | 'panel' | 'study';
 export const SURFACES: readonly Surface[] = ['player', 'panel', 'study'];
 
 export const MODULE_IDS = [
-  'particles', 'snowfall', 'embers', 'leaves', 'floating-lights',
-  'rain', 'starfield', 'hyperspace-streak', 'lightning', 'searchlight',
-  'gradient-drift', 'glow-pulse', 'spectrum-beam', 'scanlines',
-  'parallax-silhouette', 'web-lines', 'neon-grid', 'eq-bars', 'rune-shimmer',
+  'particles',
+  'snowfall',
+  'embers',
+  'leaves',
+  'floating-lights',
+  'rain',
+  'starfield',
+  'hyperspace-streak',
+  'lightning',
+  'searchlight',
+  'gradient-drift',
+  'glow-pulse',
+  'spectrum-beam',
+  'scanlines',
+  'parallax-silhouette',
+  'web-lines',
+  'neon-grid',
+  'eq-bars',
+  'rune-shimmer',
   'cinema-clips',
 ] as const;
-export type ModuleId = typeof MODULE_IDS[number];
+export type ModuleId = (typeof MODULE_IDS)[number];
 
-export interface Palette {accent: string; secondary: string; canvas: string; surface: string; ink: string}
+export interface Palette {
+  accent: string;
+  secondary: string;
+  canvas: string;
+  surface: string;
+  ink: string;
+}
 export type Params = Record<string, number | string | boolean>;
 
-export interface Rect {x: number; y: number; w: number; h: number}
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 /** Empty areas of the page (CSS px), refreshed by the host as the layout changes; `version` bumps on each change. */
-export interface FreeSpace {tiles: Rect[]; version: number}
+export interface FreeSpace {
+  tiles: Rect[];
+  version: number;
+}
 
 export interface ModuleContext {
   width: number;

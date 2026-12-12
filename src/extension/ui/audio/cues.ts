@@ -14,10 +14,16 @@ export function cueNotes(pack: SoundPack, cue: SoundCue): Note[] {
     case 'click':
       return [{freq: base * 2, at: 0, length: 0.05}];
     case 'error':
-      return [{freq: base, at: 0, length: 0.18}, {freq: base * 0.84, at: 0.14, length: 0.26}];
+      return [
+        {freq: base, at: 0, length: 0.18},
+        {freq: base * 0.84, at: 0.14, length: 0.26},
+      ];
     case 'xp': {
       const coin = base < 300 ? base * 4 : base * 2;
-      return [{freq: coin, at: 0, length: 0.08, gain: 0.7}, {freq: coin * third, at: 0.07, length: Math.max(0.25, voice.decay * 0.45)}];
+      return [
+        {freq: coin, at: 0, length: 0.08, gain: 0.7},
+        {freq: coin * third, at: 0.07, length: Math.max(0.25, voice.decay * 0.45)},
+      ];
     }
     case 'milestone': {
       const step = Math.min(0.12, voice.decay / 3);

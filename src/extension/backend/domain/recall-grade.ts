@@ -98,7 +98,9 @@ export function normalizeRecallGrade(raw: unknown): RecallGrade | null {
   if (!item) return null;
   const said = RECALL_VERDICTS.find(value => value === item.verdict);
   if (!said) return null;
-  const points = Array.isArray(item.keyPoints) ? item.keyPoints.filter(point => typeof point === 'string' && point.trim()) : [];
+  const points = Array.isArray(item.keyPoints)
+    ? item.keyPoints.filter(point => typeof point === 'string' && point.trim())
+    : [];
   const covered = Array.isArray(item.covered) ? item.covered : [];
   if (points.length && covered.length === points.length) {
     const share = covered.filter(value => value === true).length / points.length;
@@ -150,7 +152,11 @@ export const reviewQuestionsSchema = {
   properties: {
     questions: {
       type: 'array',
-      items: {type: 'object', required: ['id', 'question'], properties: {id: {type: 'integer', minimum: 0}, question: {type: 'string'}}},
+      items: {
+        type: 'object',
+        required: ['id', 'question'],
+        properties: {id: {type: 'integer', minimum: 0}, question: {type: 'string'}},
+      },
     },
   },
 };
@@ -175,7 +181,9 @@ export function normalizeReviewQuestions(raw: unknown, sources: readonly Questio
     const item = asRecord(entry);
     const id = item?.id;
     if (typeof id !== 'number' || !byId.has(id) || result.has(id)) continue;
-    const question = text(item?.question, 260).replace(/^["“]+|["”]+$/g, '').replace(/^\d+[.)]\s*/, '');
+    const question = text(item?.question, 260)
+      .replace(/^["“]+|["”]+$/g, '')
+      .replace(/^\d+[.)]\s*/, '');
     if (question.length < 8) continue;
     const answer = text(byId.get(id)!.answer, 600).toLowerCase();
     // An answer of a few words copied into the question gives it away.
@@ -254,7 +262,17 @@ export function answersToGrade(outcomes: readonly CardOutcome[]): {index: number
 export function applyGrades(outcomes: readonly CardOutcome[], grades: ReadonlyMap<number, RecallGrade>): CardOutcome[] {
   return outcomes.map((outcome, index) => {
     const grade = grades.get(index);
-    return grade ? {...outcome, source: 'ai', unscored: false, verdict: grade.verdict, score: grade.score, feedback: grade.feedback, missing: grade.missing} : outcome;
+    return grade
+      ? {
+          ...outcome,
+          source: 'ai',
+          unscored: false,
+          verdict: grade.verdict,
+          score: grade.score,
+          feedback: grade.feedback,
+          missing: grade.missing,
+        }
+      : outcome;
   });
 }
 
@@ -278,7 +296,7 @@ export function buildScorecard(outcomes: readonly CardOutcome[]): Scorecard {
     partial,
     incorrect: count('incorrect'),
     unscored: items.length - judged.length,
-    accuracy: judged.length ? Math.round((correct + partial / 2) / judged.length * 100) : 0,
+    accuracy: judged.length ? Math.round(((correct + partial / 2) / judged.length) * 100) : 0,
     averageScore: scored.length ? Math.round(scored.reduce((sum, item) => sum + item.score!, 0) / scored.length) : null,
     items,
   };

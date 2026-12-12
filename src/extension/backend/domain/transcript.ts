@@ -29,7 +29,8 @@ export function cleanRows(rows: readonly CaptionRow[]) {
   return [...unique.values()].sort((a, b) => a.start - b.start);
 }
 
-const TRANSIENT_SCRIPT_ERROR = /Frame with ID .* was removed|No tab with id|tab was closed|Receiving end does not exist|Cannot access contents|Cannot access a chrome:\/\/|back\/forward cache|Extension context invalidated/i;
+const TRANSIENT_SCRIPT_ERROR =
+  /Frame with ID .* was removed|No tab with id|tab was closed|Receiving end does not exist|Cannot access contents|Cannot access a chrome:\/\/|back\/forward cache|Extension context invalidated/i;
 
 export function isTransientScriptError(error: unknown) {
   const message = String(asRecord(error)?.message ?? error ?? '');
@@ -70,7 +71,10 @@ function decodeEntities(value: string) {
 function mergePieces(pieces: readonly (CaptionRow & {end?: number})[]) {
   const lines: (CaptionRow & {end: number})[] = [];
   for (const piece of pieces) {
-    const text = piece.text.replace(/^>>\s*/, '').replace(/\s+/g, ' ').trim();
+    const text = piece.text
+      .replace(/^>>\s*/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!text || NOISE.test(text)) continue;
     const last = lines.at(-1);
     if (last && (text === last.text || (last.text.endsWith(text) && piece.start - last.start < 2))) continue;
@@ -115,7 +119,11 @@ export function rowsFromCaptionPayload(payload: unknown): CaptionRow[] {
   for (const item of events) {
     const event = asRecord(item);
     if (!Array.isArray(event?.segs)) continue;
-    const text = decodeEntities(asList(event.segs).map(segment => asRecord(segment)?.utf8 ?? '').join(''))
+    const text = decodeEntities(
+      asList(event.segs)
+        .map(segment => asRecord(segment)?.utf8 ?? '')
+        .join(''),
+    )
       .replace(/\n+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -134,7 +142,10 @@ export function videoLink(id: string, start: number) {
   if (path) return 'https://www.udemy.com' + path;
   const localId = localLectureId(id);
   if (localId) {
-    const base = (globalThis as {chrome?: {runtime?: {getURL?: (path: string) => string}}}).chrome?.runtime?.getURL?.('extension/pages/player.html') || 'extension/pages/player.html';
+    const base =
+      (globalThis as {chrome?: {runtime?: {getURL?: (path: string) => string}}}).chrome?.runtime?.getURL?.(
+        'extension/pages/player.html',
+      ) || 'extension/pages/player.html';
     const seconds = Math.max(0, Math.floor(start));
     return base + '?video=' + encodeURIComponent(localId) + (seconds > 0 ? '&t=' + seconds : '');
   }

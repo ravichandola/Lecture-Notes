@@ -15,19 +15,23 @@ export interface CachedQuestion {
 }
 
 type Store = Record<string, CachedQuestion>;
-type Local = {get: (keys: string) => Promise<Record<string, unknown>>; set: (items: Record<string, unknown>) => Promise<void>};
+type Local = {
+  get: (keys: string) => Promise<Record<string, unknown>>;
+  set: (items: Record<string, unknown>) => Promise<void>;
+};
 
 function local(): Local | undefined {
   const area = extensionApi()?.storage?.local as Partial<Local> | undefined;
-  return area?.get && area.set ? area as Local : undefined;
+  return area?.get && area.set ? (area as Local) : undefined;
 }
 
-export const cardQuestionKey = (videoId: string, language: string, cardId: string) => videoId + '|' + language + '|' + cardId;
+export const cardQuestionKey = (videoId: string, language: string, cardId: string) =>
+  videoId + '|' + language + '|' + cardId;
 
 export async function loadCardQuestions(): Promise<Store> {
   try {
     const stored = (await local()?.get(CARD_QUESTIONS_KEY))?.[CARD_QUESTIONS_KEY];
-    return stored && typeof stored === 'object' ? stored as Store : {};
+    return stored && typeof stored === 'object' ? (stored as Store) : {};
   } catch {
     return {};
   }
@@ -37,10 +41,13 @@ export async function saveCardQuestions(entries: Store): Promise<void> {
   const area = local();
   if (!area || !Object.keys(entries).length) return;
   const write = async () => {
-    const merged = {...await loadCardQuestions(), ...entries};
+    const merged = {...(await loadCardQuestions()), ...entries};
     const keys = Object.keys(merged);
     if (keys.length > MAX_ENTRIES) {
-      keys.sort((a, b) => merged[a].at - merged[b].at).slice(0, keys.length - MAX_ENTRIES).forEach(key => delete merged[key]);
+      keys
+        .sort((a, b) => merged[a].at - merged[b].at)
+        .slice(0, keys.length - MAX_ENTRIES)
+        .forEach(key => delete merged[key]);
     }
     await area.set({[CARD_QUESTIONS_KEY]: merged});
   };

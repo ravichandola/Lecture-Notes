@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_WIDTH, isInterlacedLog } from '../../src/extension/backend/platform/local/mpeg-convert.ts';
+import {MAX_WIDTH, isInterlacedLog} from '../../src/extension/backend/platform/local/mpeg-convert.ts';
 
 const stream = video => [
   '  Duration: 01:00:00.00, start: 0.000000, bitrate: 4500 kb/s',

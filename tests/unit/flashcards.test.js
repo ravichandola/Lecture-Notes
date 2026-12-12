@@ -1,18 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildFlashcards, dailyDeck, defaultCardState, exportAnkiTsv, listWeakTopics, rateRevision,
-  quizMissParts, recordQuizWeakTopics, reviewedToday, scheduleCard, resolveTopic, newlyResolvedTopics} from '../../src/extension/backend/study/revision.ts';
+import {
+  buildFlashcards,
+  dailyDeck,
+  defaultCardState,
+  exportAnkiTsv,
+  listWeakTopics,
+  rateRevision,
+  quizMissParts,
+  recordQuizWeakTopics,
+  reviewedToday,
+  scheduleCard,
+  resolveTopic,
+  newlyResolvedTopics,
+} from '../../src/extension/backend/study/revision.ts';
 
 const empty = {cards: {}, weakTopics: {}};
 const card = {id: 'term:hash:3', topicKey: 'maps:3', topic: 'Maps', start: 3};
 const entries = [{topics: [{heading: 'Maps', caption: {start: 3}, terms: [{term: 'Hash', meaning: 'Index'}]}]}];
-const quiz = {graded: true, answers: [1, 0], questions: ['A?', 'B?'].map(question =>
-  ({question, start: 4, options: ['Yes', 'No'], correctIndex: 0}))};
+const quiz = {
+  graded: true,
+  answers: [1, 0],
+  questions: ['A?', 'B?'].map(question => ({question, start: 4, options: ['Yes', 'No'], correctIndex: 0})),
+};
 
 test('FC1 stable derived IDs and legacy states, FC4 weak topic lifecycle', () => {
-  const revision = {cards: {[card.id]: {...defaultCardState(), dueAt: 12345}}, weakTopics: recordQuizWeakTopics({}, entries, quiz)};
+  const revision = {
+    cards: {[card.id]: {...defaultCardState(), dueAt: 12345}},
+    weakTopics: recordQuizWeakTopics({}, entries, quiz),
+  };
   const deck = buildFlashcards({entries, quizResult: quiz, revision, language: 'english'});
-  assert.deepEqual(deck.map(x => x.id), [card.id, 'quiz:a:4']);
+  assert.deepEqual(
+    deck.map(x => x.id),
+    [card.id, 'quiz:a:4'],
+  );
   assert.equal(deck[0].state.dueAt, 12345);
   assert.equal(listWeakTopics(revision)[0].quizMisses, 1);
   const missed = rateRevision(revision, card, 'again');
@@ -25,7 +46,10 @@ test('FC2 Leitner transitions, old intervals, local midnight across both DST cha
   const original = process.env.TZ;
   process.env.TZ = 'America/New_York';
   try {
-    for (const [month, day] of [[2, 8], [10, 1]]) {
+    for (const [month, day] of [
+      [2, 8],
+      [10, 1],
+    ]) {
       const now = new Date(2025, month, day, 23, 15).getTime();
       const initial = scheduleCard(undefined, 'easy', now);
       assert.equal(initial.dueAt, new Date(2025, month, day + 2).getTime());
@@ -59,8 +83,20 @@ test('FC3 daily quota survives reconstruction, rejects duplicate ratings and res
 });
 
 test('FC6 Anki TSV has four columns, escaped HTML, Unicode, tags and timestamp', () => {
-  const lines = exportAnkiTsv([{...card, front: '"क्\t<&', back: 'एक\rदो\nतीन', weak: true, language: 'hinglish',
-    videoId: 'abc', sourceType: 'term'}], '<demo>').split('\n');
+  const lines = exportAnkiTsv(
+    [
+      {
+        ...card,
+        front: '"क्\t<&',
+        back: 'एक\rदो\nतीन',
+        weak: true,
+        language: 'hinglish',
+        videoId: 'abc',
+        sourceType: 'term',
+      },
+    ],
+    '<demo>',
+  ).split('\n');
   assert.deepEqual(lines.slice(0, 3), ['#separator:tab', '#html:true', '#tags column:4']);
   const fields = lines[3].split('\t');
   assert.equal(lines.length, 4);
@@ -92,8 +128,10 @@ test('FC7 offline history round trip keeps language and lecture records independ
   const newMisses = quizMissParts('english', entries, quiz, {}, now);
   await changeRevision('lecture', 'english', revision => revision, newMisses);
   const replacement = {graded: false, questions: []};
-  await writeHistory('lecture', [...quizMissParts('english', entries, quiz, {}, now, true),
-    ['practice:english:quiz', replacement]]);
+  await writeHistory('lecture', [
+    ...quizMissParts('english', entries, quiz, {}, now, true),
+    ['practice:english:quiz', replacement],
+  ]);
   const {buildLectureNotes} = await import('../../src/extension/backend/study/library-data.ts');
   const saved = buildLectureNotes('lecture', await readHistory('lecture'), 'english');
   assert.deepEqual(saved.quizResult, replacement);
@@ -104,12 +142,24 @@ test('FC7 offline history round trip keeps language and lecture records independ
 
 test('concept and diagram cards work without glossary terms and show only a nearby saved frame', () => {
   const frame = {start: 22, image: 'data:image/jpeg;base64,AA=='};
-  const entries = [{start: 4, frames: [frame], topics: [{
-    heading: 'Tree traversal', explanation: 'Visit each node in an order.',
-    diagram: {steps: [{label: 'Visit the root', detail: 'Record it first', evidence: {start: 21}}]},
-  }]}];
+  const entries = [
+    {
+      start: 4,
+      frames: [frame],
+      topics: [
+        {
+          heading: 'Tree traversal',
+          explanation: 'Visit each node in an order.',
+          diagram: {steps: [{label: 'Visit the root', detail: 'Record it first', evidence: {start: 21}}]},
+        },
+      ],
+    },
+  ];
   const deck = buildFlashcards({entries, language: 'hinglish'});
-  assert.deepEqual(deck.map(card => card.sourceType), ['concept', 'diagram']);
+  assert.deepEqual(
+    deck.map(card => card.sourceType),
+    ['concept', 'diagram'],
+  );
   assert.match(deck[0].front, /samjhao/);
   assert.equal(deck[0].back, 'Visit each node in an order.');
   assert.equal(deck[0].frame, undefined);
@@ -120,9 +170,18 @@ test('concept and diagram cards work without glossary terms and show only a near
 test('C and C++ have distinct IDs, share no scheduling state, and survive a term reorder', () => {
   const terms = ['C', 'C++', 'C#'].map(term => ({term, meaning: 'Language'}));
   const revision = {cards: {'term:c:3': {...defaultCardState(), dueAt: 12345}}};
-  const build = terms => Object.fromEntries(buildFlashcards({revision, entries: [{
-    start: 3, topics: [{heading: 'Compilers', terms}],
-  }]}).map(card => [card.identity, [card.id, card.state.dueAt]]));
+  const build = terms =>
+    Object.fromEntries(
+      buildFlashcards({
+        revision,
+        entries: [
+          {
+            start: 3,
+            topics: [{heading: 'Compilers', terms}],
+          },
+        ],
+      }).map(card => [card.identity, [card.id, card.state.dueAt]]),
+    );
   const initial = build(terms);
   assert.deepEqual(build([...terms].reverse()), initial);
   assert.deepEqual(initial.C, ['term:c:3', 12345]);
@@ -138,7 +197,10 @@ test('Again returns after two other cards, retries past the daily limit, and blo
   const failed = {...first, state: revision.cards[first.id]};
   assert.equal(dailyDeck([failed, ...others], 1, now)[2].id, first.id);
   for (const [i, other] of others.slice(0, 19).entries()) revision = rateRevision(revision, other, 'good', now + i + 1);
-  assert.deepEqual(dailyDeck([failed, others[19]], 20, now + 20).map(card => card.id), [first.id]);
+  assert.deepEqual(
+    dailyDeck([failed, others[19]], 20, now + 20).map(card => card.id),
+    [first.id],
+  );
   const recalled = rateRevision(revision, failed, 'good', now + 21);
   assert.equal(recalled.cards[first.id].lastRating, 'good');
   assert.equal(reviewedToday(recalled.cards, now + 21), 20);
@@ -151,7 +213,8 @@ test('archived quiz options survive replacement and mastery waits for all missed
   const parts = quizMissParts('english', entries, missed, {}, now);
   const archive = Object.fromEntries(parts.map(([, item]) => [item.key, item]));
   const initial = {...empty, weakTopics: recordQuizWeakTopics({}, entries, missed, now)};
-  const load = revision => buildFlashcards({entries, archive, revision, quizResult: {graded: false, questions: []}, language: 'english'});
+  const load = revision =>
+    buildFlashcards({entries, archive, revision, quizResult: {graded: false, questions: []}, language: 'english'});
   const firstDeck = load(initial);
   const [a, b] = firstDeck.filter(card => card.sourceType === 'quiz-miss');
   assert.deepEqual(a.options, ['Yes', 'No']);
@@ -182,14 +245,23 @@ test('saved quiz archive is loaded for the selected language after quiz replacem
 });
 
 test('Transformer is asked as a question in both languages while retaining the original schedule and Anki prompt', () => {
-  const entries = [{start: 14, chapter: {title: 'Introduction'}, topics: [{
-    heading: 'Course Overview', explanation: 'Today we will cover the topics in the syllabus.',
-    terms: [
-      {term: 'Transformer', meaning: 'A model architecture built around attention.'},
-      {term: 'Attention', meaning: 'Attention'},
-      {term: 'Token', meaning: '  '},
-    ],
-  }]}];
+  const entries = [
+    {
+      start: 14,
+      chapter: {title: 'Introduction'},
+      topics: [
+        {
+          heading: 'Course Overview',
+          explanation: 'Today we will cover the topics in the syllabus.',
+          terms: [
+            {term: 'Transformer', meaning: 'A model architecture built around attention.'},
+            {term: 'Attention', meaning: 'Attention'},
+            {term: 'Token', meaning: '  '},
+          ],
+        },
+      ],
+    },
+  ];
   const id = 'term:transformer:14';
   const revision = {cards: {[id]: {...defaultCardState(), dueAt: 12345}}};
   for (const [language, question] of [
@@ -197,7 +269,10 @@ test('Transformer is asked as a question in both languages while retaining the o
     ['english', 'What does “Transformer” mean?'],
   ]) {
     const deck = buildFlashcards({entries, revision, language});
-    assert.deepEqual(deck.map(card => card.front), [question]);
+    assert.deepEqual(
+      deck.map(card => card.front),
+      [question],
+    );
     assert.equal(deck[0].id, id);
     assert.equal(deck[0].state.dueAt, 12345);
     assert.equal(deck[0].back, 'A model architecture built around attention.');
@@ -206,14 +281,24 @@ test('Transformer is asked as a question in both languages while retaining the o
 });
 
 test('diagram prompts ask about a named step or alternative and leave out generic step labels', () => {
-  const entries = [{start: 20, topics: [{
-    heading: 'How do attention masks work?',
-    explanation: 'A mask controls which positions can be used.',
-    diagram: {kind: 'comparison', steps: [
-      {label: 'Causal mask', detail: 'Blocks access to future positions.'},
-      {label: 'Step 2', detail: 'Some detail.'},
-    ]},
-  }]}];
+  const entries = [
+    {
+      start: 20,
+      topics: [
+        {
+          heading: 'How do attention masks work?',
+          explanation: 'A mask controls which positions can be used.',
+          diagram: {
+            kind: 'comparison',
+            steps: [
+              {label: 'Causal mask', detail: 'Blocks access to future positions.'},
+              {label: 'Step 2', detail: 'Some detail.'},
+            ],
+          },
+        },
+      ],
+    },
+  ];
   const cards = buildFlashcards({entries, language: 'english'});
   assert.equal(cards.length, 2);
   assert.equal(cards[0].front, 'How do attention masks work?');
@@ -230,7 +315,11 @@ test('shared quiz scoring uses the current questions and treats missing answers 
 
 test('newlyResolvedTopics lists only topics that went from open to resolved', () => {
   const open = {key: 'a', resolved: false, lastMissedAt: 50};
-  const before = {a: open, b: {key: 'b', resolved: true, lastMissedAt: 10}, c: {key: 'c', resolved: false, lastMissedAt: 70}};
+  const before = {
+    a: open,
+    b: {key: 'b', resolved: true, lastMissedAt: 10},
+    c: {key: 'c', resolved: false, lastMissedAt: 70},
+  };
   const after = {...before, a: {...open, resolved: true}, d: {key: 'd', resolved: true, lastMissedAt: 90}};
   assert.deepEqual(newlyResolvedTopics(before, after), [{topicKey: 'a', missedAt: 50}]);
   assert.deepEqual(newlyResolvedTopics(before, before), []);
@@ -241,7 +330,14 @@ test('a rating before an exam brings the card back by the exam eve, without chan
   const now = new Date(2026, 11, 8, 12).getTime();
   const examDay = '2026-12-12'; // Saturday; the eve is Friday 11 December.
   const eve = new Date(2026, 11, 11).getTime();
-  const seen = {...defaultCardState(), intervalDays: 7, reps: 3, lastReviewedAt: now - 7 * 86_400_000, dueAt: now - 1000, lastRating: 'good'};
+  const seen = {
+    ...defaultCardState(),
+    intervalDays: 7,
+    reps: 3,
+    lastReviewedAt: now - 7 * 86_400_000,
+    dueAt: now - 1000,
+    lastRating: 'good',
+  };
   const revision = {cards: {[card.id]: seen}, weakTopics: {}};
   const plain = rateRevision(revision, card, 'good', now).cards[card.id];
   const capped = rateRevision(revision, card, 'good', now, examDay).cards[card.id];
@@ -249,6 +345,9 @@ test('a rating before an exam brings the card back by the exam eve, without chan
   assert.equal(capped.dueAt, eve);
   assert.equal(capped.intervalDays, plain.intervalDays, 'the Leitner box is unchanged');
   // "Again" is due tomorrow anyway; an exam already over changes nothing.
-  assert.equal(rateRevision(revision, card, 'again', now, examDay).cards[card.id].dueAt, rateRevision(revision, card, 'again', now).cards[card.id].dueAt);
+  assert.equal(
+    rateRevision(revision, card, 'again', now, examDay).cards[card.id].dueAt,
+    rateRevision(revision, card, 'again', now).cards[card.id].dueAt,
+  );
   assert.equal(rateRevision(revision, card, 'good', now, '2026-12-08').cards[card.id].dueAt, plain.dueAt);
 });

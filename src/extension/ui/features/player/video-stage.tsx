@@ -2,12 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import type {MouseEvent as ReactMouseEvent, ReactNode, RefObject, SyntheticEvent} from 'react';
 import {timestamp} from '../../../backend/domain/transcript.ts';
 import {PlayerIcon} from './player-icons.tsx';
-import {
-  KEYBOARD_SHORTCUTS,
-  PLAYBACK_SPEEDS,
-  clampTime,
-  stepPlaybackSpeed,
-} from './player-helpers.ts';
+import {KEYBOARD_SHORTCUTS, PLAYBACK_SPEEDS, clampTime, stepPlaybackSpeed} from './player-helpers.ts';
 
 export {KEYBOARD_SHORTCUTS, PLAYBACK_SPEEDS, clampTime, stepPlaybackSpeed};
 
@@ -194,14 +189,17 @@ export function VideoStage({
     bumpActivity();
   }, [videoRef, flashPlayIcon, bumpActivity]);
 
-  const seekBy = useCallback((delta: number) => {
-    const video = videoRef.current;
-    if (!video) return;
-    const next = clampTime(video.currentTime + delta, video.duration);
-    onSeek(next);
-    triggerRipple(delta < 0 ? 'left' : 'right', delta);
-    bumpActivity();
-  }, [videoRef, onSeek, triggerRipple, bumpActivity]);
+  const seekBy = useCallback(
+    (delta: number) => {
+      const video = videoRef.current;
+      if (!video) return;
+      const next = clampTime(video.currentTime + delta, video.duration);
+      onSeek(next);
+      triggerRipple(delta < 0 ? 'left' : 'right', delta);
+      bumpActivity();
+    },
+    [videoRef, onSeek, triggerRipple, bumpActivity],
+  );
 
   const toggleFullscreen = useCallback(async () => {
     const stage = stageRef.current;
@@ -309,9 +307,24 @@ export function VideoStage({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    shortcutsOpen, togglePlay, seekBy, volume, muted, onVolumeChange, showOsd,
-    toggleFullscreen, onToggleTheater, theaterMode, togglePip, onToggleCaptions,
-    captionsEnabled, onCaptureSlide, playbackRate, onChangeSpeed, duration, onSeek,
+    shortcutsOpen,
+    togglePlay,
+    seekBy,
+    volume,
+    muted,
+    onVolumeChange,
+    showOsd,
+    toggleFullscreen,
+    onToggleTheater,
+    theaterMode,
+    togglePip,
+    onToggleCaptions,
+    captionsEnabled,
+    onCaptureSlide,
+    playbackRate,
+    onChangeSpeed,
+    duration,
+    onSeek,
   ]);
 
   function handleDoubleClick(event: ReactMouseEvent<HTMLDivElement>) {
@@ -326,243 +339,285 @@ export function VideoStage({
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const bufferedPct = duration > 0 ? Math.min(100, (bufferedEnd / duration) * 100) : 0;
 
-  return <div className={ambientGlow ? 'player-video-wrap has-ambient' : 'player-video-wrap'}>
-    <canvas
-      ref={ambientCanvasRef}
-      id="player-ambient-canvas"
-      className="player-ambient-canvas"
-      width={24}
-      height={14}
-      aria-hidden="true"
-    />
-    <div
-      ref={stageRef}
-      className={[
-        'player-video-card',
-        theaterMode ? 'is-theater' : '',
-        ambientGlow ? 'has-ambient' : '',
-        idle && !paused ? 'is-idle' : '',
-      ].filter(Boolean).join(' ')}
-      onMouseMove={bumpActivity}
-      onMouseLeave={() => { if (!paused) setIdle(true); }}
-    >
-    <video
-      ref={videoRef}
-      id="local-video-element"
-      className="player-video"
-      src={videoUrl}
-      playsInline
-      onLoadedMetadata={onLoadedMetadata}
-      onLoadedData={sampleAmbient}
-      onSeeked={sampleAmbient}
-      onDurationChange={event => {
-        const d = event.currentTarget.duration;
-        if (Number.isFinite(d) && d > 0) onDurationChange?.(d);
-      }}
-      onTimeUpdate={event => {
-        const video = event.currentTarget;
-        const buf = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0;
-        if (Number.isFinite(video.duration) && video.duration > 0) onDurationChange?.(video.duration);
-        onTimeUpdate(video.currentTime, buf);
-      }}
-      onPlay={() => onPlayStateChange(false)}
-      onPause={() => onPlayStateChange(true)}
-      onEnded={event => {
-        const video = event.currentTarget;
-        if (!Number.isFinite(video.duration) && video.currentTime > 0) onDurationChange?.(video.currentTime);
-        onPlayStateChange(true);
-        onEnded?.();
-      }}
-    >
-      {trackUrl && <track kind="captions" label="Lecture transcript" src={trackUrl} default />}
-    </video>
-
-    <div
-      className="player-hit-surface"
-      onClick={togglePlay}
-      onDoubleClick={handleDoubleClick}
-      role="presentation"
-    />
-
-    <div className="player-top-overlay">
-      <div className="player-top-meta">
-        <span className="player-overlay-title">{title}</span>
-        {activeChapterTitle && <span className="player-overlay-chapter">{activeChapterTitle}</span>}
-      </div>
-      <div className="player-top-actions">
-        {topRightSlot}
-        <button
-          id="player-shortcuts-btn"
-          type="button"
-          className="player-chrome-btn"
-          title="Keyboard shortcuts (?)"
-          aria-label="Keyboard shortcuts"
-          onClick={event => { event.stopPropagation(); setShortcutsOpen(prev => !prev); }}
-        >
-          <PlayerIcon name="keyboard" size={18} />
-        </button>
-      </div>
-    </div>
-
-    {captionsOverlaySlot}
-
-    {endOverlaySlot}
-
-    {centerFlash && (
-      <div className="player-center-flash" key={centerFlash + '-' + Math.floor(currentTime)} aria-hidden="true">
-        <PlayerIcon name={centerFlash} size={32} />
-      </div>
-    )}
-
-    {seekRipple && (
-      <div key={seekRipple.key} className={`player-seek-ripple is-${seekRipple.side}`} aria-hidden="true">
-        <span>{seekRipple.label}</span>
-      </div>
-    )}
-
-    {osdText && <div className="player-osd-pill" role="status">{osdText}</div>}
-    {!osdText && statusPill && <div className="player-osd-pill is-soft" role="status">{statusPill}</div>}
-
-    {shortcutsOpen && (
-      <div id="player-shortcuts-modal" className="player-shortcuts-overlay" role="dialog" aria-label="Keyboard shortcuts"
-        onClick={event => event.stopPropagation()}>
-        <div className="player-shortcuts-head">
-          <strong>Keyboard shortcuts</strong>
-          <button type="button" className="player-chrome-btn" aria-label="Close shortcuts" onClick={() => setShortcutsOpen(false)}>
-            <PlayerIcon name="close" size={18} />
-          </button>
-        </div>
-        <dl className="player-shortcuts-grid">
-          {KEYBOARD_SHORTCUTS.map(item => (
-            <div key={item.keys} className="player-shortcut-row">
-              <dt><kbd>{item.keys}</kbd></dt>
-              <dd>{item.action}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    )}
-
-    <div className="player-bottom-controls" onClick={event => event.stopPropagation()}>
-      {renderScrubber ? renderScrubber({currentTime, duration, bufferedEnd, onSeek}) : (
-        <div
-          id="player-seek-bar"
-          className="player-scrubber"
-          role="slider"
-          aria-label="Seek video"
-          aria-valuemin={0}
-          aria-valuemax={Math.floor(duration)}
-          aria-valuenow={Math.floor(currentTime)}
-          tabIndex={0}
-          onClick={event => {
-            if (duration <= 0) return;
-            const rect = event.currentTarget.getBoundingClientRect();
-            const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
-            onSeek(ratio * duration);
+  return (
+    <div className={ambientGlow ? 'player-video-wrap has-ambient' : 'player-video-wrap'}>
+      <canvas
+        ref={ambientCanvasRef}
+        id="player-ambient-canvas"
+        className="player-ambient-canvas"
+        width={24}
+        height={14}
+        aria-hidden="true"
+      />
+      <div
+        ref={stageRef}
+        className={[
+          'player-video-card',
+          theaterMode ? 'is-theater' : '',
+          ambientGlow ? 'has-ambient' : '',
+          idle && !paused ? 'is-idle' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        onMouseMove={bumpActivity}
+        onMouseLeave={() => {
+          if (!paused) setIdle(true);
+        }}
+      >
+        <video
+          ref={videoRef}
+          id="local-video-element"
+          className="player-video"
+          src={videoUrl}
+          playsInline
+          onLoadedMetadata={onLoadedMetadata}
+          onLoadedData={sampleAmbient}
+          onSeeked={sampleAmbient}
+          onDurationChange={event => {
+            const d = event.currentTarget.duration;
+            if (Number.isFinite(d) && d > 0) onDurationChange?.(d);
+          }}
+          onTimeUpdate={event => {
+            const video = event.currentTarget;
+            const buf = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0;
+            if (Number.isFinite(video.duration) && video.duration > 0) onDurationChange?.(video.duration);
+            onTimeUpdate(video.currentTime, buf);
+          }}
+          onPlay={() => onPlayStateChange(false)}
+          onPause={() => onPlayStateChange(true)}
+          onEnded={event => {
+            const video = event.currentTarget;
+            if (!Number.isFinite(video.duration) && video.currentTime > 0) onDurationChange?.(video.currentTime);
+            onPlayStateChange(true);
+            onEnded?.();
           }}
         >
-          <div className="player-scrubber-track">
-            <div className="player-scrubber-buffered" style={{width: `${bufferedPct}%`}} />
-            <div className="player-scrubber-played" style={{width: `${progressPct}%`}} />
-            <div className="player-scrubber-thumb" style={{left: `${progressPct}%`}} />
-          </div>
-        </div>
-      )}
+          {trackUrl && <track kind="captions" label="Lecture transcript" src={trackUrl} default />}
+        </video>
 
-      <div className="player-controls-row">
-        <div className="player-controls-left">
-          <button id="player-play-toggle" type="button" className="player-chrome-btn" onClick={togglePlay}
-            aria-label={paused ? 'Play (k)' : 'Pause (k)'} title={paused ? 'Play (k)' : 'Pause (k)'}>
-            <PlayerIcon name={paused ? 'play' : 'pause'} size={22} />
-          </button>
-          {playlistControlsSlot}
-          <div className="player-volume-wrap">
-            <button id="player-mute-btn" type="button" className="player-chrome-btn"
-              onClick={() => onVolumeChange(volume, !muted)}
-              aria-label={muted ? 'Unmute (m)' : 'Mute (m)'} title={muted ? 'Unmute (m)' : 'Mute (m)'}>
-              <PlayerIcon name={volumeIcon} size={20} />
-            </button>
-            <input
-              id="player-volume-slider"
-              className="player-volume-slider"
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={muted ? 0 : volume}
-              aria-label="Volume"
-              onChange={event => {
-                const next = Number(event.currentTarget.value);
-                onVolumeChange(next, next === 0);
-              }}
-            />
-          </div>
-          <span className="player-timecode" id="player-timecode">
-            {timestamp(currentTime)} / {timestamp(duration)}
-          </span>
-        </div>
+        <div
+          className="player-hit-surface"
+          onClick={togglePlay}
+          onDoubleClick={handleDoubleClick}
+          role="presentation"
+        />
 
-        <div className="player-controls-right">
-          {hasCaptions && (
+        <div className="player-top-overlay">
+          <div className="player-top-meta">
+            <span className="player-overlay-title">{title}</span>
+            {activeChapterTitle && <span className="player-overlay-chapter">{activeChapterTitle}</span>}
+          </div>
+          <div className="player-top-actions">
+            {topRightSlot}
             <button
-              id="player-cc-toggle"
+              id="player-shortcuts-btn"
               type="button"
-              className={captionsEnabled ? 'player-chrome-btn is-active' : 'player-chrome-btn'}
-              onClick={onToggleCaptions}
-              aria-pressed={captionsEnabled}
-              title="Subtitles/CC (c)"
-              aria-label="Toggle captions"
+              className="player-chrome-btn"
+              title="Keyboard shortcuts (?)"
+              aria-label="Keyboard shortcuts"
+              onClick={event => {
+                event.stopPropagation();
+                setShortcutsOpen(prev => !prev);
+              }}
             >
-              <PlayerIcon name="captions" size={20} />
+              <PlayerIcon name="keyboard" size={18} />
             </button>
+          </div>
+        </div>
+
+        {captionsOverlaySlot}
+
+        {endOverlaySlot}
+
+        {centerFlash && (
+          <div className="player-center-flash" key={centerFlash + '-' + Math.floor(currentTime)} aria-hidden="true">
+            <PlayerIcon name={centerFlash} size={32} />
+          </div>
+        )}
+
+        {seekRipple && (
+          <div key={seekRipple.key} className={`player-seek-ripple is-${seekRipple.side}`} aria-hidden="true">
+            <span>{seekRipple.label}</span>
+          </div>
+        )}
+
+        {osdText && (
+          <div className="player-osd-pill" role="status">
+            {osdText}
+          </div>
+        )}
+        {!osdText && statusPill && (
+          <div className="player-osd-pill is-soft" role="status">
+            {statusPill}
+          </div>
+        )}
+
+        {shortcutsOpen && (
+          <div
+            id="player-shortcuts-modal"
+            className="player-shortcuts-overlay"
+            role="dialog"
+            aria-label="Keyboard shortcuts"
+            onClick={event => event.stopPropagation()}
+          >
+            <div className="player-shortcuts-head">
+              <strong>Keyboard shortcuts</strong>
+              <button
+                type="button"
+                className="player-chrome-btn"
+                aria-label="Close shortcuts"
+                onClick={() => setShortcutsOpen(false)}
+              >
+                <PlayerIcon name="close" size={18} />
+              </button>
+            </div>
+            <dl className="player-shortcuts-grid">
+              {KEYBOARD_SHORTCUTS.map(item => (
+                <div key={item.keys} className="player-shortcut-row">
+                  <dt>
+                    <kbd>{item.keys}</kbd>
+                  </dt>
+                  <dd>{item.action}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+
+        <div className="player-bottom-controls" onClick={event => event.stopPropagation()}>
+          {renderScrubber ? (
+            renderScrubber({currentTime, duration, bufferedEnd, onSeek})
+          ) : (
+            <div
+              id="player-seek-bar"
+              className="player-scrubber"
+              role="slider"
+              aria-label="Seek video"
+              aria-valuemin={0}
+              aria-valuemax={Math.floor(duration)}
+              aria-valuenow={Math.floor(currentTime)}
+              tabIndex={0}
+              onClick={event => {
+                if (duration <= 0) return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
+                onSeek(ratio * duration);
+              }}
+            >
+              <div className="player-scrubber-track">
+                <div className="player-scrubber-buffered" style={{width: `${bufferedPct}%`}} />
+                <div className="player-scrubber-played" style={{width: `${progressPct}%`}} />
+                <div className="player-scrubber-thumb" style={{left: `${progressPct}%`}} />
+              </div>
+            </div>
           )}
-          <button
-            id="player-speed-pill"
-            type="button"
-            className="player-chrome-pill"
-            onClick={() => {
-              const next = stepPlaybackSpeed(playbackRate, 1);
-              onChangeSpeed(next === 2.5 && playbackRate === 2.5 ? 1 : next === playbackRate ? 0.5 : next);
-            }}
-            title="Cycle playback speed"
-          >
-            {playbackRate}x
-          </button>
-          {settingsSlot}
-          <button
-            id="player-theater-toggle"
-            type="button"
-            className={theaterMode ? 'player-chrome-btn is-active' : 'player-chrome-btn'}
-            onClick={onToggleTheater}
-            aria-pressed={theaterMode}
-            title="Theater mode (t)"
-            aria-label="Theater mode"
-          >
-            <PlayerIcon name="theater" size={20} />
-          </button>
-          <button
-            id="player-pip-toggle"
-            type="button"
-            className="player-chrome-btn"
-            onClick={() => void togglePip()}
-            title="Picture-in-Picture (p)"
-            aria-label="Picture-in-Picture"
-          >
-            <PlayerIcon name="pip" size={20} />
-          </button>
-          <button
-            id="player-fullscreen-toggle"
-            type="button"
-            className="player-chrome-btn"
-            onClick={() => void toggleFullscreen()}
-            title="Fullscreen (f)"
-            aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-          >
-            <PlayerIcon name={fullscreen ? 'fullscreen-exit' : 'fullscreen'} size={20} />
-          </button>
+
+          <div className="player-controls-row">
+            <div className="player-controls-left">
+              <button
+                id="player-play-toggle"
+                type="button"
+                className="player-chrome-btn"
+                onClick={togglePlay}
+                aria-label={paused ? 'Play (k)' : 'Pause (k)'}
+                title={paused ? 'Play (k)' : 'Pause (k)'}
+              >
+                <PlayerIcon name={paused ? 'play' : 'pause'} size={22} />
+              </button>
+              {playlistControlsSlot}
+              <div className="player-volume-wrap">
+                <button
+                  id="player-mute-btn"
+                  type="button"
+                  className="player-chrome-btn"
+                  onClick={() => onVolumeChange(volume, !muted)}
+                  aria-label={muted ? 'Unmute (m)' : 'Mute (m)'}
+                  title={muted ? 'Unmute (m)' : 'Mute (m)'}
+                >
+                  <PlayerIcon name={volumeIcon} size={20} />
+                </button>
+                <input
+                  id="player-volume-slider"
+                  className="player-volume-slider"
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={muted ? 0 : volume}
+                  aria-label="Volume"
+                  onChange={event => {
+                    const next = Number(event.currentTarget.value);
+                    onVolumeChange(next, next === 0);
+                  }}
+                />
+              </div>
+              <span className="player-timecode" id="player-timecode">
+                {timestamp(currentTime)} / {timestamp(duration)}
+              </span>
+            </div>
+
+            <div className="player-controls-right">
+              {hasCaptions && (
+                <button
+                  id="player-cc-toggle"
+                  type="button"
+                  className={captionsEnabled ? 'player-chrome-btn is-active' : 'player-chrome-btn'}
+                  onClick={onToggleCaptions}
+                  aria-pressed={captionsEnabled}
+                  title="Subtitles/CC (c)"
+                  aria-label="Toggle captions"
+                >
+                  <PlayerIcon name="captions" size={20} />
+                </button>
+              )}
+              <button
+                id="player-speed-pill"
+                type="button"
+                className="player-chrome-pill"
+                onClick={() => {
+                  const next = stepPlaybackSpeed(playbackRate, 1);
+                  onChangeSpeed(next === 2.5 && playbackRate === 2.5 ? 1 : next === playbackRate ? 0.5 : next);
+                }}
+                title="Cycle playback speed"
+              >
+                {playbackRate}x
+              </button>
+              {settingsSlot}
+              <button
+                id="player-theater-toggle"
+                type="button"
+                className={theaterMode ? 'player-chrome-btn is-active' : 'player-chrome-btn'}
+                onClick={onToggleTheater}
+                aria-pressed={theaterMode}
+                title="Theater mode (t)"
+                aria-label="Theater mode"
+              >
+                <PlayerIcon name="theater" size={20} />
+              </button>
+              <button
+                id="player-pip-toggle"
+                type="button"
+                className="player-chrome-btn"
+                onClick={() => void togglePip()}
+                title="Picture-in-Picture (p)"
+                aria-label="Picture-in-Picture"
+              >
+                <PlayerIcon name="pip" size={20} />
+              </button>
+              <button
+                id="player-fullscreen-toggle"
+                type="button"
+                className="player-chrome-btn"
+                onClick={() => void toggleFullscreen()}
+                title="Fullscreen (f)"
+                aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              >
+                <PlayerIcon name={fullscreen ? 'fullscreen-exit' : 'fullscreen'} size={20} />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
-  </div>
-  </div>;
+  );
 }

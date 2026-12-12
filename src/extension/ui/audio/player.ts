@@ -26,7 +26,10 @@ export function audioSettings(): SoundSettings {
  * Plays a cue. `themePack` is the active theme's pack (used unless the learner picked one); `preview`
  * plays even when switched off, for settings previews; `settings` overrides the stored ones for that call.
  */
-export function playCue(cue: SoundCue, {themePack, preview = false, settings = current}: {themePack: SoundPack; preview?: boolean; settings?: SoundSettings}) {
+export function playCue(
+  cue: SoundCue,
+  {themePack, preview = false, settings = current}: {themePack: SoundPack; preview?: boolean; settings?: SoundSettings},
+) {
   const gain = cueGain(settings, cue, {preview});
   if (gain <= 0) return;
   if (cue === 'click') {

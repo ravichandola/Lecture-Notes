@@ -7,11 +7,23 @@ import type {SoundCue, SoundEvent, SoundPack, SoundSettings} from './types.ts';
 
 /** Which settings row controls each cue. `error` follows the master switch only. */
 export const CUE_EVENT: Readonly<Record<SoundCue, SoundEvent | null>> = {
-  click: 'click', xp: 'xp', milestone: 'milestone', reward: 'reward', complete: 'complete', error: null,
+  click: 'click',
+  xp: 'xp',
+  milestone: 'milestone',
+  reward: 'reward',
+  complete: 'complete',
+  error: null,
 };
 
 /** Built-in loudness of each cue, so small moments sit under big ones at equal slider positions. */
-export const CUE_LEVEL: Readonly<Record<SoundCue, number>> = {click: 0.35, xp: 0.6, milestone: 0.7, reward: 0.85, complete: 1, error: 0.6};
+export const CUE_LEVEL: Readonly<Record<SoundCue, number>> = {
+  click: 0.35,
+  xp: 0.6,
+  milestone: 0.7,
+  reward: 0.85,
+  complete: 1,
+  error: 0.6,
+};
 
 /** Headroom so a full chord at 100% stays clean through the compressor. */
 const HEADROOM = 0.55;

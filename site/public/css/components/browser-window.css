@@ -1,12 +1,54 @@
 /* Fake browser window used by the hero and the journey screen. */
 .window {
-  border-radius: 18px; overflow: hidden; background: #fff;
-  box-shadow: 0 60px 120px -40px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .1);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow:
+    0 60px 120px -40px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
 }
-.chrome-bar { display: flex; align-items: center; gap: 14px; height: 42px; padding: 0 16px; background: #f1eff8; border-bottom: 1px solid #e3def2; }
-.lights { display: flex; gap: 7px; }
-.lights i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
-.lights i:nth-child(2) { background: #febc2e; }
-.lights i:nth-child(3) { background: #28c840; }
-.url { white-space: nowrap; overflow: hidden; flex: 1; max-width: 520px; height: 26px; border-radius: 8px; background: #fff; border: 1px solid #e3def2; font-size: 12px; color: var(--muted); display: flex; align-items: center; padding: 0 12px; gap: 8px; }
-.url::before { content: '🔒'; font-size: 10px; }
+.chrome-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 42px;
+  padding: 0 16px;
+  background: #f1eff8;
+  border-bottom: 1px solid #e3def2;
+}
+.lights {
+  display: flex;
+  gap: 7px;
+}
+.lights i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+.lights i:nth-child(2) {
+  background: #febc2e;
+}
+.lights i:nth-child(3) {
+  background: #28c840;
+}
+.url {
+  white-space: nowrap;
+  overflow: hidden;
+  flex: 1;
+  max-width: 520px;
+  height: 26px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #e3def2;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 8px;
+}
+.url::before {
+  content: "🔒";
+  font-size: 10px;
+}

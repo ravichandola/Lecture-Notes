@@ -1,10 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addToPlaylist, applyPlaylistSync, createPlaylist, isSyncStale, linkifyDescription, moveInPlaylist, parseYouTubePlaylistId,
-  playlistNeighbours, playlistProgress, readPlaylist, relativeDate, removeFromPlaylist, resumeEntry,
+  addToPlaylist,
+  applyPlaylistSync,
+  createPlaylist,
+  isSyncStale,
+  linkifyDescription,
+  moveInPlaylist,
+  parseYouTubePlaylistId,
+  playlistNeighbours,
+  playlistProgress,
+  readPlaylist,
+  relativeDate,
+  removeFromPlaylist,
+  resumeEntry,
 } from '../../src/extension/backend/domain/playlist.ts';
-import {extractJsonAssignment, readPlaylistChunk, readPlaylistHeader, readWatchPageMeta} from '../../src/extension/backend/platform/youtube/playlist-sync.ts';
+import {
+  extractJsonAssignment,
+  readPlaylistChunk,
+  readPlaylistHeader,
+  readWatchPageMeta,
+} from '../../src/extension/backend/platform/youtube/playlist-sync.ts';
 
 const entry = (videoId, extra = {}) => ({videoId, title: 'Video ' + videoId, duration: 600, ...extra});
 
@@ -23,13 +39,22 @@ test('playlist editing adds without duplicates, removes and reorders', () => {
   let list = createPlaylist('  DSA  ', 1, 'p1');
   assert.equal(list.title, 'DSA');
   list = addToPlaylist(list, [entry('a'), entry('b'), entry('a')], 2);
-  assert.deepEqual(list.items.map(item => item.videoId), ['a', 'b']);
+  assert.deepEqual(
+    list.items.map(item => item.videoId),
+    ['a', 'b'],
+  );
   assert.equal(addToPlaylist(list, [entry('b')], 3), list, 'unchanged playlists keep their identity');
   list = addToPlaylist(list, [entry('local:lecture-1-2-3')], 4);
   list = moveInPlaylist(list, 'local:lecture-1-2-3', -5, 5);
-  assert.deepEqual(list.items.map(item => item.videoId), ['local:lecture-1-2-3', 'a', 'b']);
+  assert.deepEqual(
+    list.items.map(item => item.videoId),
+    ['local:lecture-1-2-3', 'a', 'b'],
+  );
   list = removeFromPlaylist(list, 'a', 6);
-  assert.deepEqual(list.items.map(item => item.videoId), ['local:lecture-1-2-3', 'b']);
+  assert.deepEqual(
+    list.items.map(item => item.videoId),
+    ['local:lecture-1-2-3', 'b'],
+  );
   assert.equal(list.updatedAt, 6);
   const {previous, next, index} = playlistNeighbours(list, 'b');
   assert.equal(index, 1);
@@ -40,10 +65,20 @@ test('playlist editing adds without duplicates, removes and reorders', () => {
 test('sync follows YouTube order, drops removed videos and keeps hand-added local files', () => {
   let list = createPlaylist('Mine', 1, 'p1');
   list = addToPlaylist(list, [entry('aaaaaaaaaaa'), entry('bbbbbbbbbbb'), entry('local:notes-1-2-3')], 10);
-  const synced = applyPlaylistSync(list, {
-    title: 'Course', channel: 'Prof', items: [entry('ccccccccccc'), entry('aaaaaaaaaaa')],
-  }, 'PLcourse', 20);
-  assert.deepEqual(synced.items.map(item => item.videoId), ['ccccccccccc', 'aaaaaaaaaaa', 'local:notes-1-2-3']);
+  const synced = applyPlaylistSync(
+    list,
+    {
+      title: 'Course',
+      channel: 'Prof',
+      items: [entry('ccccccccccc'), entry('aaaaaaaaaaa')],
+    },
+    'PLcourse',
+    20,
+  );
+  assert.deepEqual(
+    synced.items.map(item => item.videoId),
+    ['ccccccccccc', 'aaaaaaaaaaa', 'local:notes-1-2-3'],
+  );
   assert.equal(synced.items[1].addedAt, 10, 'existing entries keep when they were added');
   assert.equal(synced.items[0].addedAt, 20);
   assert.equal(synced.title, 'Course');
@@ -57,32 +92,60 @@ test('readPlaylist decodes stored values defensively', () => {
   assert.equal(readPlaylist(null), undefined);
   assert.equal(readPlaylist({title: 'x'}), undefined);
   const decoded = readPlaylist({
-    id: 'p', title: '', items: [{videoId: 'a', duration: 'x'}, null, {videoId: 'a'}, {videoId: 'b', title: 'B', duration: 12}],
+    id: 'p',
+    title: '',
+    items: [{videoId: 'a', duration: 'x'}, null, {videoId: 'a'}, {videoId: 'b', title: 'B', duration: 12}],
     source: {kind: 'youtube', listId: 'bad id!'},
   });
   assert.equal(decoded.title, 'Untitled playlist');
-  assert.deepEqual(decoded.items.map(item => [item.videoId, item.title, item.duration]), [['a', 'a', 0], ['b', 'B', 12]]);
+  assert.deepEqual(
+    decoded.items.map(item => [item.videoId, item.title, item.duration]),
+    [
+      ['a', 'a', 0],
+      ['b', 'B', 12],
+    ],
+  );
   assert.equal(decoded.source, undefined);
 });
 
 test('progress and resume use saved lecture progress', () => {
   const list = addToPlaylist(createPlaylist('P', 1, 'p'), [entry('a'), entry('b'), entry('c')], 1);
-  const watched = new Map([['a', {watchedThrough: 590, duration: 600}], ['b', {watchedThrough: 100, duration: 600}]]);
+  const watched = new Map([
+    ['a', {watchedThrough: 590, duration: 600}],
+    ['b', {watchedThrough: 100, duration: 600}],
+  ]);
   assert.deepEqual(playlistProgress(list, watched), {done: 1, started: 2, total: 3});
   assert.equal(resumeEntry(list, watched).videoId, 'b');
-  assert.equal(resumeEntry(list, new Map([['a', {watchedThrough: 600, duration: 600}], ['b', {watchedThrough: 600, duration: 600}], ['c', {watchedThrough: 600, duration: 600}]])).videoId, 'a');
+  assert.equal(
+    resumeEntry(
+      list,
+      new Map([
+        ['a', {watchedThrough: 600, duration: 600}],
+        ['b', {watchedThrough: 600, duration: 600}],
+        ['c', {watchedThrough: 600, duration: 600}],
+      ]),
+    ).videoId,
+    'a',
+  );
 });
 
 test('linkifyDescription finds links, timestamps and hashtags but not lookalikes', () => {
-  const parts = linkifyDescription('Notes: https://example.com/a?b=1.\n0:00 Intro\n1:02:03 Trees #DSA ratio 3:2:1 v1.2:30x');
-  const kinds = parts.filter(part => part.kind !== 'text').map(part => [part.kind, part.text, part.seconds ?? part.href]);
+  const parts = linkifyDescription(
+    'Notes: https://example.com/a?b=1.\n0:00 Intro\n1:02:03 Trees #DSA ratio 3:2:1 v1.2:30x',
+  );
+  const kinds = parts
+    .filter(part => part.kind !== 'text')
+    .map(part => [part.kind, part.text, part.seconds ?? part.href]);
   assert.deepEqual(kinds, [
     ['link', 'https://example.com/a?b=1', 'https://example.com/a?b=1'],
     ['time', '0:00', 0],
     ['time', '1:02:03', 3723],
     ['hashtag', '#DSA', undefined],
   ]);
-  assert.equal(parts.map(part => part.text).join(''), 'Notes: https://example.com/a?b=1.\n0:00 Intro\n1:02:03 Trees #DSA ratio 3:2:1 v1.2:30x');
+  assert.equal(
+    parts.map(part => part.text).join(''),
+    'Notes: https://example.com/a?b=1.\n0:00 Intro\n1:02:03 Trees #DSA ratio 3:2:1 v1.2:30x',
+  );
   assert.deepEqual(linkifyDescription('javascript:alert(1) 9:75'), [{kind: 'text', text: 'javascript:alert(1) 9:75'}]);
 });
 
@@ -113,7 +176,13 @@ test('playlist pages parse into entries, header and continuation', () => {
   const chunk = readPlaylistChunk(data);
   assert.equal(chunk.continuation, 'NEXT_TOKEN');
   assert.deepEqual(chunk.items, [
-    {videoId: 'aaaaaaaaaaa', title: 'BFS', duration: 754, channel: 'Prof', thumbnail: 'https://i.ytimg.com/vi/aaaaaaaaaaa/default.jpg'},
+    {
+      videoId: 'aaaaaaaaaaa',
+      title: 'BFS',
+      duration: 754,
+      channel: 'Prof',
+      thumbnail: 'https://i.ytimg.com/vi/aaaaaaaaaaa/default.jpg',
+    },
     {videoId: 'ccccccccccc', title: 'DFS', duration: 3723, channel: undefined, thumbnail: undefined},
   ]);
   assert.equal(extractJsonAssignment('<html>consent</html>', 'ytInitialData'), undefined);

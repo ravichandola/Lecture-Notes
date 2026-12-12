@@ -1,0 +1,9 @@
+dist/
+output/
+coverage/
+node_modules/
+.claude/
+package-lock.json
+*.md
+src/admin-console/backend/database/
+tests/unit/fixtures/

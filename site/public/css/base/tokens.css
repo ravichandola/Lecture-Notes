@@ -15,6 +15,6 @@
   --night-2: #151029;
   --grad: linear-gradient(135deg, var(--brand-1), var(--brand-2) 52%, var(--brand-3));
   --radius: 22px;
-  --shadow: 0 30px 80px -30px rgba(67, 56, 202, .45), 0 12px 30px -12px rgba(18, 13, 36, .25);
-  --ease: cubic-bezier(.2, .8, .2, 1);
+  --shadow: 0 30px 80px -30px rgba(67, 56, 202, 0.45), 0 12px 30px -12px rgba(18, 13, 36, 0.25);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }

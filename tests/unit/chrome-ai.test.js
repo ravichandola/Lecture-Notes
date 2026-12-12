@@ -16,20 +16,28 @@ import {
   translateCaptionsForNano,
   translateTextWithChrome,
 } from '../../src/extension/backend/platform/chrome-ai/language.ts';
-import {explainCapturedSlide, generateSectionNotes, transformStudyText, translateStudyText} from '../../src/extension/backend/platform/ai/client.ts';
+import {
+  explainCapturedSlide,
+  generateSectionNotes,
+  transformStudyText,
+  translateStudyText,
+} from '../../src/extension/backend/platform/ai/client.ts';
 
 test('generateNotesWithNano generates structured notes via LanguageModel and recovers out-of-range cues', async () => {
   globalThis.LanguageModel = {
     availability: async () => 'available',
     create: async () => ({
-      prompt: async () => JSON.stringify({
-        topics: [{
-          heading: 'Binary Search',
-          explanation: 'Binary search halves the sorted array each step.',
-          cue: 99,
-          points: [{text: 'Time complexity is O(log n).', cue: 0}],
-        }],
-      }),
+      prompt: async () =>
+        JSON.stringify({
+          topics: [
+            {
+              heading: 'Binary Search',
+              explanation: 'Binary search halves the sorted array each step.',
+              cue: 99,
+              points: [{text: 'Time complexity is O(log n).', cue: 0}],
+            },
+          ],
+        }),
       destroy: () => {},
     }),
   };
@@ -52,7 +60,9 @@ test('generateNotesWithNano falls back to Summarizer API when LanguageModel thro
   globalThis.LanguageModel = {
     availability: async () => 'available',
     create: async () => ({
-      prompt: async () => { throw new Error('Malformed output'); },
+      prompt: async () => {
+        throw new Error('Malformed output');
+      },
       destroy: () => {},
     }),
   };
@@ -141,12 +151,14 @@ test('askLectureWithNano and generateSectionNotes route cleanly without Gemini k
           });
         }
         return JSON.stringify({
-          topics: [{
-            heading: 'Hashing',
-            explanation: 'Hash tables map keys to buckets.',
-            cue: 0,
-            points: [{text: 'Average lookup is O(1).', cue: 0}],
-          }],
+          topics: [
+            {
+              heading: 'Hashing',
+              explanation: 'Hash tables map keys to buckets.',
+              cue: 0,
+              points: [{text: 'Average lookup is O(1).', cue: 0}],
+            },
+          ],
         });
       },
       destroy: () => {},
@@ -185,7 +197,8 @@ test('explainSlideWithNano and explainCapturedSlide analyze screenshot images wi
     }),
   };
   try {
-    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const tinyPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
     const direct = await explainSlideWithNano(tinyPng, {language: 'english', context: 'Trees'});
     assert.equal(receivedImage, true);
     assert.match(direct, /binary tree/);
@@ -208,7 +221,10 @@ test('Writer, Rewriter, and Proofreader APIs run natively when available and fal
   };
   globalThis.Proofreader = {
     availability: async () => 'available',
-    create: async () => ({proofread: async () => ({correctedInput: 'Fixed text via Proofreader API.'}), destroy: () => {}}),
+    create: async () => ({
+      proofread: async () => ({correctedInput: 'Fixed text via Proofreader API.'}),
+      destroy: () => {},
+    }),
   };
   try {
     assert.equal(await expandNoteWithChrome('Rough note'), 'Expanded explanation via Writer API.');
