@@ -6,6 +6,7 @@
 !shared/design-system/dialog.js
 !shared/design-system/search.js
 !shared/design-system/select.css
+!shared/design-system/select.js
 !saas/
 !saas/server.mjs
 !saas/public/

@@ -158,10 +158,10 @@ function contractInputs(contract = { grants: [] }) {
     ${field('Seat limit', textInput('seats', contract.seats || 5, 'required type="number" min="1" max="100000"'))}
     ${field('Amount in minor units', textInput('amount_minor', contract.amount_minor, 'required type="number" min="0" max="999999999999" aria-describedby="amount-help"') + '<small id="amount-help">For INR, enter 1250000 for ₹12,500.</small>')}
     ${field('Currency code', textInput('currency', contract.currency, 'required placeholder="INR" pattern="[A-Za-z]{3}" maxlength="3"'))}
-    ${field('Billing interval', `<select class="ns-input" name="cadence">${['year', 'month', 'custom'].map(value => `<option ${value === contract.cadence ? 'selected' : ''}>${value}</option>`).join('')}</select>`)}
+    ${field('Billing interval', `<select class="ns-input" name="cadence">${[['year', 'Yearly'], ['month', 'Monthly'], ['custom', 'Custom']].map(([value, label]) => `<option value="${value}" ${value === contract.cadence ? 'selected' : ''}>${label}</option>`).join('')}</select>`)}
     ${field('Start date (UTC)', textInput('starts_at', dateField(contract.starts_at), 'required type="date"'))}
     ${field('Access ends at start of (UTC)', textInput('ends_at', dateField(contract.ends_at), 'required type="date"'))}</div>
-    <fieldset><legend>Contract features</legend><div class="check-grid">${state.catalog.map(feature => `<label><input name="grants" type="checkbox" value="${feature.key}" ${contract.grants.includes(feature.key) ? 'checked' : ''}>${escapeHtml(feature.label)}</label>`).join('')}</div></fieldset>`;
+    <fieldset><legend>Contract features</legend><div class="check-grid">${state.catalog.map(feature => `<label class="ns-setting-row grant-row"><span><strong>${escapeHtml(feature.label)}</strong></span><span class="ns-switch"><input name="grants" type="checkbox" value="${feature.key}" ${contract.grants.includes(feature.key) ? 'checked' : ''}><span class="ns-switch-track" aria-hidden="true"><span class="ns-switch-thumb"></span></span></span></label>`).join('')}</div></fieldset>`;
 }
 
 function createView() {
@@ -186,7 +186,7 @@ function featureRows(features, overrides, target = '') {
 function teamSection(detail) {
   const person = detail.members.find(member => member.id === state.memberId);
   const workspaceRole = state.active?.id === detail.id ? state.active.role : state.account.workspaces.find(item => item.id === detail.id)?.role;
-  return `<section class="card ns-surface"><div class="card-head"><div><h2>Members and invitations</h2><p>${detail.members.length} assigned · ${detail.invites.length} invitations${detail.contract ? ` · ${detail.contract.seats} contracted seats` : ''}</p></div></div>
+  return `<section class="card ns-surface"><div class="card-head"><div><h2>Members and invitations</h2><p>${detail.members.length} assigned · ${detail.invites.length} ${detail.invites.length === 1 ? 'invitation' : 'invitations'}${detail.contract ? ` · ${detail.contract.seats} contracted seats` : ''}</p></div></div>
     ${detail.kind === 'company' && detail.status === 'active' ? `<form class="filters" data-form="invite"><input class="ns-input" name="email" type="email" required aria-label="Invite email address" placeholder="name@company.com" maxlength="254"><select class="ns-input" name="role" aria-label="Invite role"><option value="member">Member</option><option value="admin">Admin</option>${state.account.operator && !detail.members.some(member => member.role === 'owner') ? '<option value="owner">Owner</option>' : ''}</select><button class="ns-button primary">Create invitation</button></form>` : ''}
     <div class="feature-list">${detail.members.map(member => `<div class="feature-row"><div class="ns-identity">${avatar(member.email)}<strong>${escapeHtml(member.email)}</strong></div>${pill(titleCase(member.role))}${member.role !== 'owner' && (member.role === 'member' || state.account.operator || workspaceRole === 'owner') ? action('Remove', `remove:${member.id}`, 'quiet danger') : ''}</div>`).join('')}
     ${detail.invites.map(item => `<div class="feature-row"><div class="ns-identity">${avatar(item.email)}<div><strong>${escapeHtml(item.email)}</strong><small>Expires ${dateLabel(item.expires_at)}</small></div></div>${pill(`Invited · ${item.role}`)}${item.role !== 'owner' || state.account.operator ? action('Revoke', `revoke:${item.id}`, 'quiet danger') : ''}</div>`).join('') || (detail.members.length ? '' : '<p class="muted">No members or pending invites.</p>')}</div></section>
@@ -297,11 +297,51 @@ function mfaView() {
     ${field('Authenticator code', textInput('code', '', 'required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"'))}<button class="ns-button primary">Verify authenticator</button></form></section>`;
 }
 
+// Every page has its own address (#/catalog, #/workspaces/<id>/members), so Back, Forward,
+// refresh and shared links work. Other hashes (#invite, #subscribe) are left for their own use.
+const tabPaths = { access: 'features', team: 'members', contract: 'contract', audit: 'activity' };
+function routePath() {
+  switch (state.view) {
+    case 'directory': return '#/workspaces';
+    case 'create': return '#/workspaces/new';
+    case 'detail': return `#/workspaces/${state.detail.id}/${tabPaths[state.detailTab] || 'features'}`;
+    case 'catalog': return '#/catalog';
+    case 'activity': return '#/activity';
+    case 'mfa': return '#/verify';
+    default: return '#/account';
+  }
+}
+function syncAddress() {
+  const path = routePath();
+  if (location.hash === path) return;
+  history[location.hash.startsWith('#/') ? 'pushState' : 'replaceState'](null, '', path);
+}
+
+// Loads whatever the address names. The server still decides what this account may see.
+async function openRoute() {
+  const [page, id, tab] = location.hash.slice(2).split('/');
+  const operator = state.account?.operator;
+  if (!state.account) return;
+  if (page === 'workspaces' && id && id !== 'new') {
+    await workspace(id);
+    state.detailTab = Object.keys(tabPaths).find(key => tabPaths[key] === tab) || (operator ? 'access' : 'team');
+  } else if (page === 'workspaces' && operator) {
+    if (id === 'new') state.view = 'create'; else await directory();
+  } else if (page === 'catalog' && operator) {
+    state.catalog = await api('catalog'); state.view = 'catalog';
+  } else if (page === 'activity' && operator) {
+    await directory(); state.view = 'activity';
+  } else if (page === 'verify') {
+    state.mfa = await api('auth/mfa/factors'); state.view = 'mfa';
+  } else state.view = 'account';
+}
+
 let shownScreen = '';
 function render() {
   if (!state.account) { root.innerHTML = authScreen(); return; }
   const views = { account: accountView, directory: directoryView, detail: detailView, create: createView, catalog: catalogView, mfa: mfaView,
     activity: activityView };
+  syncAddress();
   const screen = `${state.view}:${state.detailTab}:${state.detail?.id || ''}`;
   const entering = screen !== shownScreen;
   shownScreen = screen;
@@ -327,7 +367,7 @@ async function handleAction(input) {
   if (id !== 'copy-invite') state.inviteUrl = undefined;
   switch (id) {
     case 'change-email': authEmail = ''; break;
-    case 'logout': await api('auth/logout'); state.account = null; state.view = 'account'; authEmail = ''; break;
+    case 'logout': await api('auth/logout'); history.replaceState(null, '', location.pathname); state.account = null; state.view = 'account'; authEmail = ''; break;
     case 'account': state.view = 'account'; await loadAccount(); break;
     case 'directory': state.offset = 0; await directory(); break;
     case 'catalog': state.catalog = await api('catalog'); state.view = 'catalog'; break;
@@ -496,6 +536,18 @@ root.addEventListener('input', ({ target }) => {
 root.addEventListener('change', event => {
   if (event.target.dataset.change) run(event.target, () => handleChange(event.target), true);
 });
+// Back and Forward, or an address typed by hand. A request in flight finishes first.
+function followAddress() {
+  if (!state.account || !location.hash.startsWith('#/') || location.hash === routePath()) return;
+  if (busy) return void setTimeout(followAddress, 100);
+  void run(null, async () => {
+    try { await openRoute(); }
+    finally { render(); }
+  });
+}
+addEventListener('popstate', followAddress);
+addEventListener('hashchange', followAddress);
+
 // Razorpay's payment page opens in its own tab and does not send the buyer back, so the account is polled.
 let checkingPayment = false;
 async function checkPayment() {
@@ -519,7 +571,8 @@ async function checkPayment() {
 try {
   state.config = await api('config');
   if (state.config.configured) await loadAccount();
-  if (state.account?.operator && !invite && !location.hash) await directory();
+  if (location.hash.startsWith('#/')) await openRoute();
+  else if (state.account?.operator && !invite && !location.hash) await directory();
   render();
   if (state.account && sessionStorage.getItem('ns-checkout')) void checkPayment();
 } catch (error) {

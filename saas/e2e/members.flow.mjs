@@ -58,7 +58,9 @@ await step('per-member override affects only that member', async () => {
   await setOverride(op, 'Study Studio', 'false');
   await op.getByText('Workspace updated.').waitFor();
   const v = await state(staffExt.page); expect(!v.studio && v.player, 'staff ' + JSON.stringify(v));
-  await owner.reload(); await owner.locator('.access-grid').waitFor();
+  await owner.reload();
+  await owner.getByRole('button', { name: 'My workspace' }).click();
+  await owner.locator('.access-grid').waitFor();
   expect((await owner.locator('.access-grid').innerText()).includes('Study Studio'), 'owner lost Study Studio too');
   await setOverride(op, 'Study Studio', 'inherit');
   await sleep(1000);

@@ -92,7 +92,7 @@ try {
         ? "icons/notestream-128.png"
         : path === "/"
           ? "saas/public/index.html"
-          : ["/foundation.css", "/select.css", "/dialog.js", "/search.js"].includes(path)
+          : ["/foundation.css", "/select.css", "/select.js", "/dialog.js", "/search.js"].includes(path)
             ? `shared/design-system${path}`
             : `saas/public${path}`;
     try {
@@ -252,6 +252,20 @@ try {
       `Company form overflow at ${width}`,
     );
   }
+  // Each page has its own address, and Back, Forward and refresh follow it.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole("button", { name: "Product catalog", exact: true }).click();
+  await page.waitForURL("**/#/catalog");
+  await page.getByRole("button", { name: "Platform activity", exact: true }).click();
+  await page.waitForURL("**/#/activity");
+  await page.goBack();
+  await page.getByRole("heading", { name: "Product catalog", exact: true }).waitFor();
+  await page.goForward();
+  await page.getByRole("heading", { name: "Platform activity", exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole("heading", { name: "Platform activity", exact: true }).waitFor();
+  await page.goto("http://console.test/#/workspaces/workspace0/members");
+  await page.getByRole("heading", { name: "Members and invitations" }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
     `PASS: directory, empty state, filter reset, error recovery, focus, danger styling and responsive screens. Screenshots: ${shots}`,

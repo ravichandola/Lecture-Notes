@@ -37,6 +37,7 @@ const assets = new Map([
   ['/dialog.js', ['../../shared/design-system/dialog.js', 'text/javascript; charset=utf-8']],
   ['/search.js', ['../../shared/design-system/search.js', 'text/javascript; charset=utf-8']],
   ['/select.css', ['../../shared/design-system/select.css', 'text/css; charset=utf-8']],
+  ['/select.js', ['../../shared/design-system/select.js', 'text/javascript; charset=utf-8']],
   ['/app.css', ['app.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/brand.png', ['../../icons/notestream-128.png', 'image/png']],

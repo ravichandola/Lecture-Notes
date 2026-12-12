@@ -198,3 +198,6 @@ button, input, select { font: inherit; }
   .ns-button:active:not(:disabled), .ns-segmented button:active { transform:scale(.97); }
   @keyframes ns-rise { from { opacity:0; transform:translateY(8px); } }
 }
+
+/* A field's label is bold; what is typed or chosen inside it is not. */
+.ns-field .ns-input { font-weight:500; }
