@@ -139,7 +139,7 @@ test('resolveTranscriptionEngine selects whisper without Gemini key and gemini w
   delete globalThis.chrome;
 });
 
-test('local player messaging helpers read, seek, and capture frames', async () => {
+test('NoteStream Player messaging helpers read, seek, and capture frames', async () => {
   const calls = [];
   globalThis.chrome = {
     tabs: {

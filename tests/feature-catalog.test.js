@@ -55,3 +55,11 @@ test('every gated entry point uses a catalog feature', async () => {
   assert.ok(used.size > 0, 'no gated entry points found');
   assert.deepEqual([...used].filter(key => !known.has(key)), []);
 });
+
+test('every feature another one needs is in the catalog', async () => {
+  const sql = await read('supabase/migrations/202612150001_feature_requires.sql');
+  const known = new Set(await catalogKeys());
+  const needed = [...sql.matchAll(/set requires = '([a-z-]+)'/g)].map(match => match[1]);
+  assert.ok(needed.length > 0, 'no requirements found');
+  assert.deepEqual(needed.filter(key => !known.has(key)), []);
+});

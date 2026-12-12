@@ -1,5 +1,5 @@
 // Staff invites, per-member access, the global catalog, removal, the Free plan and managed company devices.
-import { EXT, consoleUser, createCompany, expect, finish, launchExtension, login, mail, openWorkspace, operator, panelSignIn, run, shots, sleep, sql, step, watch } from './harness.mjs';
+import { EXT, consoleUser, createCompany, expect, finish, launchExtension, login, mail, openWorkspace, operator, panelSignIn, run, shots, sleep, sql, step, watch, openCatalogGroup, setOverride, acceptDialog } from './harness.mjs';
 
 const company = 'Flow2 Co ' + run;
 async function extension(name, managedWorkspace) {
@@ -55,22 +55,25 @@ await step('staff signs in to the extension', async () => {
 await step('per-member override affects only that member', async () => {
   await openWorkspace(op, company, 'Members');
   await op.locator('select[data-change=member]').selectOption({ label: mail('staff') });
-  await op.getByLabel('Study Studio override').selectOption('false');
+  await setOverride(op, 'Study Studio', 'false');
   await op.getByText('Workspace updated.').waitFor();
   const v = await state(staffExt.page); expect(!v.studio && v.player, 'staff ' + JSON.stringify(v));
-  await owner.reload(); await owner.locator('.chips').waitFor();
-  expect((await owner.locator('.chips').innerText()).includes('Study Studio'), 'owner lost Study Studio too');
-  await op.getByLabel('Study Studio override').selectOption('inherit');
+  await owner.reload();
+  await owner.getByRole('button', { name: 'My workspace' }).click();
+  await owner.locator('.access-grid').waitFor();
+  expect((await owner.locator('.access-grid').innerText()).includes('Study Studio'), 'owner lost Study Studio too');
+  await setOverride(op, 'Study Studio', 'inherit');
   await sleep(1000);
   expect((await state(staffExt.page)).studio, 'not restored');
 });
 await step('global catalog switch removes a feature everywhere', async () => {
   try {
-    await op.getByRole('button', { name: 'Product catalog' }).click();
-    await op.getByLabel('Local Player availability').uncheck();
+    await openCatalogGroup(op, 'NoteStream Player');
+    await op.getByLabel('NoteStream Player availability').uncheck();
+    await acceptDialog(op);
     await op.getByText('Product catalog updated.').waitFor();
     const v = await state(staffExt.page); expect(v.studio && !v.player, JSON.stringify(v));
-    await op.getByLabel('Local Player availability').check();
+    await op.getByLabel('NoteStream Player availability').check();
     await sleep(1000);
     expect((await state(staffExt.page)).player, 'not restored');
   } finally { sql("update notestream.features set available = true where key = 'player'"); }
@@ -78,6 +81,7 @@ await step('global catalog switch removes a feature everywhere', async () => {
 await step('removing a member drops them to the Free plan', async () => {
   await openWorkspace(op, company, 'Members');
   await op.locator('.feature-row', { hasText: mail('staff') }).getByRole('button', { name: 'Remove' }).first().click();
+  await acceptDialog(op);
   await op.getByText('Workspace updated.').waitFor();
   const v = await state(staffExt.page); expect(v.studio && v.player && !v.blocked, JSON.stringify(v));
   const left = sql(`select count(*) from notestream.members m join auth.users u on u.id=m.user_id where m.workspace_id='${workspaceId}' and u.email='${mail('staff')}'`);
@@ -87,8 +91,8 @@ await step('personal Free workspace excludes paid features', async () => {
   const solo = await consoleUser('solo');
   await login(solo, mail('solo'));
   await solo.getByRole('button', { name: 'Create personal workspace' }).first().click();
-  await solo.locator('.chips').waitFor();
-  const chips = await solo.locator('.chips').innerText();
+  await solo.locator('.access-grid').waitFor();
+  const chips = await solo.locator('.access-grid').innerText();
   expect(chips.includes('Study Studio'), chips);
   for (const paid of ['Exam Planner', 'Hindi audio', 'Advanced export']) expect(!chips.includes(paid), 'Free includes ' + paid);
 });
@@ -110,11 +114,12 @@ await step('the operator’s Free plan reaches signed-out users', async () => {
   const anonymous = await extension('anonymous');
   try {
     expect((await state(anonymous.page)).player, 'player missing at start');
-    await op.getByRole('button', { name: 'Product catalog' }).click();
-    await op.getByLabel('Local Player in Free plan').uncheck();
+    await openCatalogGroup(op, 'NoteStream Player');
+    await op.getByLabel('NoteStream Player in Free plan').uncheck();
+    await acceptDialog(op);
     await op.getByText('Product catalog updated.').waitFor();
     const off = await state(anonymous.page); expect(off.studio && !off.player, JSON.stringify(off));
-    await op.getByLabel('Local Player in Free plan').check();
+    await op.getByLabel('NoteStream Player in Free plan').check();
     await sleep(1000);
     expect((await state(anonymous.page)).player, 'not restored');
   } finally {

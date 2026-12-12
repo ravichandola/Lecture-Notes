@@ -17,7 +17,7 @@ import {createHindiSpeech, listHindiVoices} from '../../platform/tts/hindi-speec
 import type {HindiSpeech, HindiVoiceOption} from '../../platform/tts/hindi-speech.ts';
 
 /**
- * Hindi audio (beta) for the local player: translates the captions a few lines ahead of the playhead and speaks
+ * Hindi audio (beta) for the NoteStream Player: translates the captions a few lines ahead of the playhead and speaks
  * each line at a natural pace while the original audio is ducked. When a line runs longer than its moment, the
  * video waits for it, like a dubbed video. Planning lives in domain/dubbing.ts,
  * translation and speech in platform/; this hook only wires them to the <video> element.

@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { filterAndSortLectures, formatBytes, totalTopics } from '../library/library-data.ts';
 import { timestamp } from '../../domain/transcript.ts';
 import { StudioIcon } from './studio-art.tsx';
+import { SEARCH_MAX, cleanQuery, resultLabel } from '../../../shared/design-system/search.js';
 import type { LectureSummary } from '../../platform/storage/history.ts';
 import type { Playlist, PlaylistEntry } from '../../domain/playlist.ts';
 import type { PlaylistsApi } from '../playlists/use-playlists.ts';
@@ -72,7 +73,7 @@ export function LectureSidebar({ lectures, openedAt, videoId, onSelect, onManage
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('recent');
   const [progress, setProgress] = useState<Progress>('all');
-  const searched = useMemo(() => filterAndSortLectures(lectures, query, sort, openedAt), [lectures, query, sort, openedAt]);
+  const searched = useMemo(() => filterAndSortLectures(lectures, cleanQuery(query), sort, openedAt), [lectures, query, sort, openedAt]);
   const counts = useMemo(() => {
     const result: Record<Progress, number> = { all: searched.length, progress: 0, new: 0, done: 0 };
     for (const { lecture } of searched) result[progressOf(lecture).state]++;
@@ -121,7 +122,7 @@ export function LectureSidebar({ lectures, openedAt, videoId, onSelect, onManage
         <label className="sr-only" htmlFor="studio-library-search">Search lectures, notes and terms</label>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"
           className="tw:pointer-events-none tw:absolute tw:top-1/2 tw:left-3.5 tw:-translate-y-1/2 tw:text-muted"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-        <input id="studio-library-search" type="search" value={query} placeholder="Search lectures & notes…" onChange={event => setQuery(event.currentTarget.value)}
+        <input id="studio-library-search" type="search" value={query} maxLength={SEARCH_MAX} placeholder="Search lectures & notes…" onChange={event => setQuery(event.currentTarget.value)}
           className="tw:h-11 tw:w-full tw:rounded-2xl tw:border-2 tw:border-line tw:bg-canvas tw:pr-10 tw:pl-10 tw:text-sm tw:text-ink tw:outline-none tw:transition tw:placeholder:text-muted tw:focus:border-accent tw:focus:bg-surface tw:focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--purple)_16%,transparent)] tw:[&::-webkit-search-cancel-button]:hidden" />
         {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}
           className="tw:absolute tw:top-1/2 tw:right-1.5 tw:grid tw:h-8 tw:w-8 tw:min-h-0 tw:-translate-y-1/2 tw:cursor-pointer tw:place-items-center tw:rounded-lg tw:border-0 tw:bg-transparent tw:p-0 tw:text-muted tw:transition tw:hover:bg-surface-subtle tw:hover:text-ink"><StudioIcon name="close" size={14} /></button>}
@@ -137,7 +138,7 @@ export function LectureSidebar({ lectures, openedAt, videoId, onSelect, onManage
         </button>)}
       </div>
       <div className="studio-library-sort tw:flex tw:shrink-0 tw:items-center tw:justify-between tw:gap-2 tw:text-xs tw:font-semibold tw:text-muted">
-        <span>{filtered.length} {filtered.length === 1 ? 'lecture' : 'lectures'}</span>
+        <span role="status">{resultLabel(filtered.length, 'lecture', cleanQuery(query) || progress !== 'all')}</span>
         <select aria-label="Sort lectures" value={sort} onChange={event => setSort(event.currentTarget.value)}
           className="tw:min-h-0 tw:cursor-pointer tw:rounded-lg tw:border tw:border-transparent tw:bg-transparent tw:py-1 tw:pr-6 tw:pl-2 tw:text-xs tw:font-semibold tw:text-muted tw:hover:border-line tw:focus:border-accent">
           <option value="recent">Recently opened</option><option value="title">Title A–Z</option><option value="notes">Most notes</option><option value="watched">Furthest watched</option><option value="size">Largest size</option>

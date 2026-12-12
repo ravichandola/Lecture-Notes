@@ -132,7 +132,7 @@ test('YouTube playlists import, sync and show the description in Study Studio an
     await page.keyboard.press('Escape');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'studio-playlists.png') });
 
-    // The local player shares the same playlists.
+    // The NoteStream Player shares the same playlists.
     const player = await context.newPage();
     player.on('pageerror', error => errors.push(error.message));
     await player.setViewportSize({ width: 1440, height: 1000 });
@@ -157,10 +157,11 @@ test('YouTube playlists import, sync and show the description in Study Studio an
     await player.getByRole('region', { name: 'Edit description' }).getByRole('button', { name: 'Save' }).click();
     await playerDescription.locator('.pl-time-link', { hasText: '0:01' }).click();
 
-    player.once('dialog', dialog => dialog.accept('Data structures (local)'));
     await player.locator('#player-drawer-toggle').click();
     await player.locator('#player-tab-playlist').click();
     await player.locator('#player-save-queue-btn').click();
+    await player.getByLabel('Playlist name').fill('Data structures (local)');
+    await player.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
     const drawerPanel = player.locator('#player-drawer .pl-panel');
     await drawerPanel.getByText('1 / 2').waitFor();
     assert.deepEqual(await drawerPanel.locator('.pl-entry-copy strong').allTextContents(), ['01 Arrays', '02 Linked lists']);

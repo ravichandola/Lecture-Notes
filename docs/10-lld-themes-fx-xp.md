@@ -2,7 +2,7 @@
 
 > Sounds have their own document: [13 Audio layer](13-lld-audio.md).
 
-Everything here is optional polish shared by the panel, Study Studio and the local player. Code: [src/ui/](../src/ui/) and [extension/styles/](../extension/styles/).
+Everything here is optional polish shared by the panel, Study Studio and the NoteStream Player. Code: [src/ui/](../src/ui/) and [extension/styles/](../extension/styles/).
 
 ## 10.1 Reading comfort & theme resolution
 
@@ -150,7 +150,7 @@ Everything is local; nothing is sent anywhere.
 ## 10.6 XP badge, progress card and Show XP
 
 One component, [xp-badge.tsx](../src/ui/xp-badge.tsx) (`XpBadge`), renders in the header of the side panel,
-Study Studio and the local player. Its styles are in [theme-fx.css](../extension/styles/theme-fx.css): the
+Study Studio and the NoteStream Player. Its styles are in [theme-fx.css](../extension/styles/theme-fx.css): the
 `.xp-badge*` rules and the `.xpc-*` block "XP progress card". The card's colours come from theme tokens
 (`--purple` accent, `--surface`, `--ink`, `--muted`, `--line`), so it follows every skin and the light,
 sepia and dark modes.
@@ -207,7 +207,7 @@ lives in its own layer: see [13 Audio](13-lld-audio.md).
 ## 10.7 Themed dropdowns
 
 Every `<select>` in the extension (notes language, scope, sort, sound style…) uses the theme instead of the
-OS menu. [select.css](../extension/styles/select.css) is loaded last on the panel, Study Studio and player
+OS menu. [select.css](../shared/design-system/select.css) is loaded last on the panel, Study Studio and player
 pages. It switches selects to Chrome's **customizable select** (`appearance: base-select`, Chrome 135+):
 
 | Part | Styled as |

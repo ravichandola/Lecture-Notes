@@ -17,7 +17,7 @@ Lecture Notes is a desktop Chrome extension for learning from YouTube and Udemy 
 - [Exam mode](#exam-mode)
 - [Saved Library and resume](#saved-library-and-resume)
 - [Export notes and flashcards](#export-notes-and-flashcards)
-- [Hindi audio in the local player (beta)](#hindi-audio-in-the-local-player-beta)
+- [Hindi audio in the NoteStream Player (beta)](#hindi-audio-in-the-notestream-player-beta)
 - [Reading Comfort](#reading-comfort)
 - [Progress, XP and sounds](#progress-xp-and-sounds)
 - [Self-check and troubleshooting](#self-check-and-troubleshooting)
@@ -288,7 +288,7 @@ The Library shows lecture and screenshot counts, estimated saved size, and brows
 
 For Anki import, pick the downloaded `.tsv` and use tab-separated fields. The file supplies **Front**, **Back**, **Source**, and **Tags**, with HTML enabled and source timestamps in the answer field. For Basic cards, map Front and Back to the matching fields. Map Source if your note type has a matching field. Select Anki’s Cloze note type for rows that contain cloze placeholders and map the prompt to its Text field. If an export mixes Basic and Cloze rows, import each group with its own note type. The TSV contains card content and references, while the extension’s review schedule is stored locally.
 
-## Hindi audio in the local player (beta)
+## Hindi audio in the NoteStream Player (beta)
 
 The local video player can read a lecture aloud in Hindi while it plays. The video needs captions first: load a subtitle file or transcribe it in the player.
 
@@ -325,7 +325,7 @@ sets your rank (Novice → Grandmaster). Everything stays on this device.
 
 ### The progress card
 
-Click the **Lv** chip in the header of the side panel, Study Studio or the local player.
+Click the **Lv** chip in the header of the side panel, Study Studio or the NoteStream Player.
 
 | Part | What it shows |
 | --- | --- |

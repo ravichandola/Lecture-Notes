@@ -1,5 +1,5 @@
 // Razorpay subscriptions end to end: checkout, webhooks, cancellation and the account page.
-import { BASE, cancels, consoleUser, created, expect, finish, login, mail, otp, realFetch, setSubscription, shots, step, run, webhook } from './harness.mjs';
+import { BASE, cancels, consoleUser, created, expect, finish, login, mail, otp, realFetch, setSubscription, shots, step, run, webhook, acceptDialog } from './harness.mjs';
 
 const email = mail('billing');
 let cookie = '';
@@ -51,6 +51,7 @@ await step('console UI: payment link, Pro appears by itself, cancel', async () =
   await page.getByText('Your Pro subscription is active.').waitFor();
   expect(await link.count() === 0, 'payment link still shown');
   await page.getByRole('button', { name: 'Cancel subscription' }).click();
+  await acceptDialog(page);
   await page.getByText('Subscription cancelled.').waitFor();
   await page.getByText(/Access ends/).waitFor();
   expect(await page.getByRole('button', { name: 'Cancel subscription' }).count() === 0, 'cancel still shown');

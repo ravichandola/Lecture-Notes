@@ -1,5 +1,5 @@
 /*
- * Themed dropdowns for every <select> in the extension.
+ * Themed dropdowns for every <select> in the extension and the admin console.
  *
  * Uses Chrome's customizable select (`appearance: base-select`, Chrome 135+): the element stays a real
  * <select>, so keyboard, screen readers, forms and tests behave exactly as before, but the closed button and
@@ -108,3 +108,62 @@
 @media (prefers-reduced-motion: reduce) {
   ::picker(select), select::picker-icon { transition: none !important; }
 }
+
+/*
+ * Fallback for Firefox, Safari and older Chrome: the closed control is restyled here and select.js draws the
+ * open list, so the dropdown looks the same everywhere.
+ */
+@supports not (appearance: base-select) {
+  select:not([multiple]):not([size]) {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-inline-end: 34px;
+    background-image:
+      linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+  select.ns-select-open {
+    border-color: var(--purple);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--purple) 22%, transparent);
+  }
+  .ns-select-menu {
+    position: fixed;
+    z-index: 2147483000;
+    box-sizing: border-box;
+    max-height: min(360px, 60vh);
+    padding: 6px;
+    overflow-y: auto;
+    border: 1px solid color-mix(in srgb, var(--purple) 28%, var(--line));
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 18px 42px rgb(0 0 0 / .28), 0 2px 8px rgb(0 0 0 / .12);
+    scrollbar-width: thin;
+    font: inherit;
+    animation: ns-select-in 150ms ease;
+  }
+  .ns-select-option {
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 7px 12px;
+    border-radius: 9px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .ns-select-option.active { background: color-mix(in srgb, var(--purple) 12%, transparent); }
+  .ns-select-option[aria-selected="true"] {
+    background: color-mix(in srgb, var(--purple) 18%, transparent);
+    color: var(--purple);
+    font-weight: 700;
+  }
+  .ns-select-option[aria-selected="true"]::after { content: "✓"; margin-inline-start: auto; padding-inline-start: 14px; }
+  .ns-select-option[aria-disabled="true"] { opacity: .45; cursor: default; }
+  @keyframes ns-select-in { from { opacity: 0; transform: translateY(-4px); } }
+}
+@media (prefers-reduced-motion: reduce) { .ns-select-menu { animation: none !important; } }
