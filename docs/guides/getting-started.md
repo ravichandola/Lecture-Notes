@@ -39,6 +39,7 @@ Then in Chrome:
 | Script | What it runs |
 | --- | --- |
 | `npm run dev` | Watches `src/` and rebuilds `dist/extension` on every change (you still click Reload in Chrome) |
+| `npm run dev:console` | Admin console with live reload on http://localhost:8787; opens it and the sign-in code inbox. Needs the local database (`npm run console` once) |
 | `npm run build` | Tailwind CLI → `dist/extension/extension/styles/tailwind.css`; esbuild → `dist/extension/build/*.js`, `extension/background.js`, `extension/theme-init.js`; copies the manifest, icons, pages, styles, design system and ONNX/ffmpeg files into `dist/extension/` |
 | `npm run typecheck` | `tsc --project tsconfig.json` (strict, `noEmit`) |
 | `npm test` | `node --test tests/unit/*.test.js` (fast, no browser) |

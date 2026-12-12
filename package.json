@@ -9,6 +9,7 @@
     "app": "node scripts/app.mjs",
     "console": "bash scripts/console.sh",
     "console:dev": "node --watch scripts/console-dev.mjs",
+    "dev:console": "npm run console:dev",
     "test": "node --test tests/unit/*.test.js",
     "test:saas": "node --test tests/backend/*.test.mjs",
     "test:saas:e2e": "node tests/console-e2e/run.mjs",

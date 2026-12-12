@@ -24,4 +24,5 @@ watch(new URL('../src/', import.meta.url), { recursive: true }, (_, file) => {
 });
 
 console.log('Watching src/ (extension and shared). Load dist/extension in Chrome, then edit.');
+console.log('This does not open a browser. For the admin console run: npm run dev:console');
 build();
