@@ -68,7 +68,7 @@ test('Theme Studio: a cached locked workspace theme wins and locks the theme con
     await player.reload();
     assert.equal(await player.evaluate(() => document.documentElement.dataset.skin), 'erdtree-gold', 'applied by the bootstrap after reload');
     await player.locator('#theme-studio-open').click();
-    assert.match(await player.locator('#theme-workspace-note').innerText(), /Your workspace set this theme: Erdtree Gold/);
+    assert.match(await player.locator('#theme-workspace-note').innerText(), /Your workspace set this theme: Golden Boughs/);
     await player.getByRole('button', {name: 'Preview Dark Prism', exact: true}).click();
     assert.equal(await player.locator('#theme-apply').isDisabled(), true, 'Apply is disabled');
     assert.equal(await player.getByRole('button', {name: /^Seasonal Auto/}).isDisabled(), true, 'Seasonal Auto is disabled');
