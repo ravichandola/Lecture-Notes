@@ -4,7 +4,7 @@
 //   npm run app                      start everything
 //   npm run app -- stop              stop the console and database (the data is kept)
 import {execFileSync} from 'node:child_process';
-import {existsSync, readFileSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -27,14 +27,20 @@ consoleScript(...(argument ? [argument] : []));
 const url = 'http://localhost:' + (setting('NOTESTREAM_PORT') || '8787');
 
 console.log('\n▶ Building the extension for the local console');
-run('node', ['scripts/build.mjs'], {NOTESTREAM_ACCOUNT_ORIGIN: url});
-// That build wrote the local address into dist/extension; put the normal build back.
-run('node', ['scripts/build.mjs'], {NOTESTREAM_ACCOUNT_ORIGIN: ''});
+// The test browser loads its own copy: Chrome derives the extension ID from the folder, so the path stays fixed.
+const extension = join(root, 'dist', 'app-extension');
+try {
+  run('node', ['scripts/build.mjs'], {NOTESTREAM_ACCOUNT_ORIGIN: url});
+  rmSync(extension, {recursive: true, force: true});
+  cpSync(join(root, 'dist', 'extension'), extension, {recursive: true});
+} finally {
+  // dist/extension is what your own Chrome loads; put the normal build back.
+  run('node', ['scripts/build.mjs'], {NOTESTREAM_ACCOUNT_ORIGIN: ''});
+}
 
 if (!existsSync(chromium.executablePath())) run('npx', ['playwright-core', 'install', 'chromium']);
 
 console.log('\n▶ Opening the app in a separate test browser (your own Chrome is not touched)');
-const extension = join(root, 'dist', 'extension');
 const context = await chromium.launchPersistentContext(join(homedir(), '.notestream', 'app-profile'), {
   channel: 'chromium',
   headless: false,
