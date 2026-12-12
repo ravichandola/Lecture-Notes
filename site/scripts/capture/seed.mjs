@@ -13,7 +13,7 @@ export const captionRows = [
 /** Five lectures; "bsearch" is the rich one (notes, quiz, flashcards). */
 export async function seedLibrary(page) {
   await page.evaluate(async rows => {
-    const { writeHistory } = await import('./build/history.js');
+    const { writeHistory } = await import('/build/history.js');
     await chrome.storage.local.set({ lectureNotesComfort: { theme: 'light' } });
     const day = 86_400_000, now = Date.now();
     const s0 = {

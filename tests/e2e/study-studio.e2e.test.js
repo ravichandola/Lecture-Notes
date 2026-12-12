@@ -4,12 +4,13 @@ import { chromium } from 'playwright-core';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
 test('Study Studio settings, question shortcuts, keyboard tabs and responsive themes', { timeout: 45000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'notestream-studio-'));
   const context = await chromium.launchPersistentContext(dir, {
     channel: 'chromium', headless: true,
-    args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox'],
+    args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox'],
   });
   try {
     const errors = [];
@@ -28,10 +29,10 @@ test('Study Studio settings, question shortcuts, keyboard tabs and responsive th
         found: true, segments: [{ text: 'Neural networks learn patterns from examples.', cues: [0] }],
       }) }] } }] } });
     });
-    const url = new URL('/study.html?video=studio-fixture&lang=hinglish&tab=ask', worker.url()).href;
+    const url = new URL('/extension/pages/study.html?video=studio-fixture&lang=hinglish&tab=ask', worker.url()).href;
     await page.goto(url);
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       await chrome.storage.local.set({ lectureNotesComfort: { theme: 'light' } });
       await chrome.storage.session.remove('geminiKey');
       await writeHistory('studio-fixture', [
@@ -120,7 +121,7 @@ test('Unified Studio preserves library search, notes exports, saved study state 
   const dir = mkdtempSync(join(tmpdir(), 'notestream-unified-'));
   const context = await chromium.launchPersistentContext(dir, {
     channel: 'chromium', headless: true,
-    args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox'],
+    args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox'],
   });
   try {
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
@@ -128,10 +129,10 @@ test('Unified Studio preserves library search, notes exports, saved study state 
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.setViewportSize({ width: 1440, height: 1000 });
-    const base = new URL('/study.html', worker.url()).href;
+    const base = new URL('/extension/pages/study.html', worker.url()).href;
     await page.goto(base);
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       await chrome.storage.local.set({ lectureNotesComfort: { theme: 'light' } });
       const notes = (heading, explanation) => ({ first: 0, last: 30, topics: [{ heading, explanation, caption: { start: 0 }, terms: [{ term: heading, meaning: explanation }] }] });
       for (const [id, title, heading] of [['neural', 'Introduction to Neural Networks — Stanford CME295 Transformers & LLMs | Autumn 2026 | Lecture 2 — Large Language Models', 'Neuron'], ['python', 'Python Functions and Scope', 'Closure']]) {
@@ -147,7 +148,11 @@ test('Unified Studio preserves library search, notes exports, saved study state 
       localStorage.removeItem('notestream-study-workspace');
     });
     await page.goto(base.replace('study.html', 'library.html') + '?video=neural&lang=hinglish');
-    await page.waitForURL('**/study.html?**');
+    await page.waitForURL('**/extension/pages/study.html?**');
+    await page.locator('.studio-note-list').waitFor();
+    // Old root address of a page (saved links, bookmarks) forwards to extension/pages/ and keeps the query.
+    await page.goto(base.replace('extension/pages/study.html', 'study.html') + '?video=neural&lang=hinglish&tab=notes');
+    await page.waitForURL('**/extension/pages/study.html?video=neural&lang=hinglish&tab=notes');
     await page.locator('.studio-note-list').waitFor();
     assert.equal(await page.locator('#study-lecture').evaluate(el => el.tagName), 'BUTTON');
     assert.equal(await page.getByRole('tab', { name: 'Notes', exact: true }).getAttribute('aria-selected'), 'true');

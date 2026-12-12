@@ -1,9 +1,9 @@
 // Admin console for development, on the local database only.
 //
-//   npm run console:dev
+//   npm run dev:console      (same as npm run console:dev)
 //
 // Saving a stylesheet swaps it in place, saving page code reloads the browser, and saving
-// saas/server.mjs restarts the server. First-time setup is still `npm run console -- you@example.com`.
+// backend/server.mjs restarts the server. First-time setup is still `npm run console -- you@example.com`.
 import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync, watch, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -27,10 +27,10 @@ const port = env.NOTESTREAM_PORT || '8787';
 Object.assign(process.env, env, {SUPABASE_URL: database.origin, PORT: port, NOTESTREAM_PUBLIC_ORIGIN: `http://localhost:${port}`});
 
 // The Docker console uses the same port. Using one address keeps sign-ins and the extension working.
-try { execFileSync('docker', ['compose', '--env-file', '.env.saas', 'stop', 'console'], {cwd: root, stdio: 'ignore'}); }
+try { execFileSync('docker', ['compose', '-f', 'deploy/compose.yaml', '--env-file', '.env.saas', 'stop', 'console'], {cwd: root, stdio: 'ignore'}); }
 catch { /* Docker is not running, so nothing holds the port. */ }
 
-const {server} = await import('../saas/server.mjs');
+const {server} = await import('../src/admin-console/backend/server.mjs');
 const [serve] = server.listeners('request');
 const clients = new Set();
 const version = {boot: Date.now(), page: 0, style: 0};
@@ -70,7 +70,7 @@ server.on('request', (request, response) => {
 
 let timer;
 const changed = new Set();
-for (const folder of ['saas/public', 'shared/design-system']) {
+for (const folder of ['src/admin-console/ui', 'src/shared/design-system']) {
   watch(join(root, folder), {recursive: true}, (_, file) => {
     changed.add(String(file).endsWith('.css') ? 'style' : 'page');
     clearTimeout(timer);
@@ -85,21 +85,26 @@ for (const folder of ['saas/public', 'shared/design-system']) {
 server.once('error', error => fail(error.code === 'EADDRINUSE' ? `Port ${port} is already in use.` : error.message));
 server.listen(Number(port), '127.0.0.1', () => {
   console.log(`▶ Console (dev) on http://localhost:${port}, database ${database.origin}`);
-  openInbox();
+  openPages();
 });
 
-// Sign-in codes are emailed to the local inbox (Inbucket), which Supabase serves three ports above its API.
-// Opened once per "npm run console:dev", not again each time the server restarts after a code change.
-async function openInbox() {
+// Opens the console and the local inbox (Inbucket, three ports above the Supabase API), where sign-in codes arrive.
+// Opened once per "npm run dev:console", not again each time the server restarts after a code change.
+async function openPages() {
   const inbox = `http://127.0.0.1:${Number(database.port) + 3}`;
   console.log(`▶ Local inbox (sign-in codes) at ${inbox}`);
-  if (process.env.NOTESTREAM_NO_OPEN) return;
-  const marker = join(tmpdir(), `notestream-dev-inbox-${process.ppid}`);
-  if (existsSync(marker)) return;
+  let databaseUp = true;
   try { await fetch(inbox, {signal: AbortSignal.timeout(1500)}); }
-  catch { return console.log('  (not reachable: run "npm run console" to start the local database and mail)'); }
+  catch {
+    databaseUp = false;
+    console.log('  (not reachable: run "npm run console" once to start the local database and mail)');
+  }
+  if (process.env.NOTESTREAM_NO_OPEN) return;
+  const marker = join(tmpdir(), `notestream-dev-opened-${process.ppid}`);
+  if (existsSync(marker)) return;
   writeFileSync(marker, '');
-  const opener = process.platform === 'darwin' ? ['open', [inbox]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', inbox]] : ['xdg-open', [inbox]];
-  try { execFileSync(opener[0], opener[1], {stdio: 'ignore'}); } catch { /* the address above still works */ }
+  for (const address of [`http://localhost:${port}`, ...(databaseUp ? [inbox] : [])]) {
+    const opener = process.platform === 'darwin' ? ['open', [address]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', address]] : ['xdg-open', [address]];
+    try { execFileSync(opener[0], opener[1], {stdio: 'ignore'}); } catch { /* the address above still works */ }
+  }
 }
-

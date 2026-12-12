@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decodePng } from './png.js';
-import { THEME_SKINS } from '../../src/ui/theme-skins.ts';
+import { THEME_SKINS } from '../../src/extension/ui/common/theme-skins.ts';
+import { EXT_DIR } from './ext-dir.js';
 
 /**
  * Contrast over the live, animated scene: for every theme at Full on all three surfaces, hide all text,
@@ -92,7 +93,7 @@ test('every theme keeps AA text contrast over its animated scene on player, pane
   mkdirSync('output', { recursive: true });
   const context = await chromium.launchPersistentContext(dir, {
     channel: 'chromium', headless: true, viewport: { width: 1280, height: 860 },
-    args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox'],
+    args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox'],
   });
   const failures = [];
   let measured = 0;
@@ -100,9 +101,9 @@ test('every theme keeps AA text contrast over its animated scene on player, pane
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const base = `chrome-extension://${new URL(worker.url()).host}`;
     const player = await context.newPage();
-    await player.goto(base + '/player.html');
+    await player.goto(base + '/extension/pages/player.html');
     await player.evaluate(async () => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       const rows = Array.from({ length: 12 }, (_, i) => ({ start: i * 10, duration: 10, text: 'Hash maps give constant average lookup ' + i }));
       const topic = (start, heading) => ({ heading, caption: { start }, explanation: '**Hash maps** store `key → value` pairs and give O(1) average lookup.',
         points: [{ text: 'Collisions are handled by chaining or probing.', evidence: { start } }], takeaway: 'Pick a good hash function.' });
@@ -117,9 +118,9 @@ test('every theme keeps AA text contrast over its animated scene on player, pane
     const study = await context.newPage();
     const panel = await context.newPage();
     await panel.setViewportSize({ width: 400, height: 860 });
-    await study.goto(base + '/study.html?video=contrast&lang=english&tab=notes');
+    await study.goto(base + '/extension/pages/study.html?video=contrast&lang=english&tab=notes');
     await study.getByText('Collisions').first().waitFor();
-    await panel.goto(base + '/panel.html');
+    await panel.goto(base + '/extension/pages/panel.html');
     const pages = [['player', player], ['study', study], ['panel', panel], ['panel settings', panel]];
     const setOpen = async (page, open) => {
       await page.evaluate(open => {

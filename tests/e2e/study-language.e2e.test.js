@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
 const HINDI = 'Array में हर item की एक position होती है। उस position को index कहते हैं और यह zero से शुरू होता है।';
 const HINGLISH = 'Array mein har item ki ek position hoti hai. Us position ko index kehte hain aur ye zero se start hota hai.';
@@ -12,7 +13,7 @@ test('switching language in Study Studio generates notes in that language', { ti
   const dir = mkdtempSync(join(tmpdir(), 'notestream-study-lang-'));
   const context = await chromium.launchPersistentContext(dir, {
     channel: 'chromium', headless: true,
-    args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox'],
+    args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox'],
   });
   try {
     const errors = [];
@@ -28,9 +29,9 @@ test('switching language in Study Studio generates notes in that language', { ti
         topics: [{ heading: 'Index', explanation: text, cue: 0, points: [{ text, cue: 0 }] }],
       }) }] } }] } });
     });
-    await page.goto(new URL('/study.html?video=langfix&lang=hinglish&tab=notes', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html?video=langfix&lang=hinglish&tab=notes', worker.url()).href);
     await page.evaluate(async ({ HINGLISH }) => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       await chrome.storage.session.set({ geminiKey: 'mock-key' });
       await chrome.storage.local.set({ aiMode: 'gemini' });
       const rows = Array.from({ length: 12 }, (_, i) => ({ start: i * 10, duration: 10, text: 'Every item in an array has an index ' + i }));
@@ -55,7 +56,7 @@ test('switching language in Study Studio generates notes in that language', { ti
     await page.locator('[data-language-notes="generating"]').waitFor({ state: 'detached' });
     assert.equal(requests.filter(body => /Output language: Hindi/.test(body)).length, 2, 'one request per studied section');
     const stored = await page.evaluate(async () => {
-      const { readHistory } = await import('./build/history.js');
+      const { readHistory } = await import('/build/history.js');
       return (await readHistory('langfix')).map(r => r.part).filter(p => p.startsWith('notes:hindi'));
     });
     assert.deepEqual(stored.sort(), ['notes:hindi:0', 'notes:hindi:60']);

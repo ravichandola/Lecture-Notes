@@ -13,9 +13,9 @@ test('daily quests are planned from the stored review load, and mastery is backf
     await context.route(/^https?:/, route => route.abort());
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const page = await context.newPage();
-    await page.goto(new URL('/study.html', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html', worker.url()).href);
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       const day = 86_400_000, now = Date.now();
       const card = (intervalDays, dueAt) => ({ intervalDays, ease: 2.5, reps: 2, lapses: 0, dueAt, lastReviewedAt: now - 3 * day, lastRating: 'good' });
       await writeHistory('lectureA', [
@@ -77,10 +77,10 @@ test('a Good recall of a lapsed card resolves its weak topic and earns the fix q
     await context.route(/^https?:/, route => route.abort());
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const page = await context.newPage();
-    const url = new URL('/study.html?video=weak&lang=english&tab=flashcards', worker.url()).href;
+    const url = new URL('/extension/pages/study.html?video=weak&lang=english&tab=flashcards', worker.url()).href;
     await page.goto(url);
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       const day = 86_400_000, now = Date.now(), missed = now - 2 * day;
       const notes = { first: 3, last: 3, topics: [{ heading: 'Maps', caption: { start: 3 }, terms: [{ term: 'Hash', meaning: 'Index' }] }] };
       await writeHistory('weak', [
@@ -129,9 +129,9 @@ test('a Good recall of a lapsed card resolves its weak topic and earns the fix q
 async function openDeck(context, video, seed, arg) {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
   const page = await context.newPage();
-  await page.goto(new URL(`/study.html?video=${video}&lang=english&tab=flashcards`, worker.url()).href);
+  await page.goto(new URL(`/extension/pages/study.html?video=${video}&lang=english&tab=flashcards`, worker.url()).href);
   await page.evaluate(async video => {
-    const { writeHistory } = await import('./build/history.js');
+    const { writeHistory } = await import('/build/history.js');
     const notes = { first: 3, last: 3, topics: [{ heading: 'Maps', caption: { start: 3 }, terms: [{ term: 'Hash', meaning: 'Index' }] }] };
     await writeHistory(video, [['notes:english:0', notes]]);
     await chrome.storage.local.remove('notestreamProgress2');

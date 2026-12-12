@@ -4,7 +4,7 @@
 import { seedPlaylist } from './seed.mjs';
 import { newPage } from './browser.mjs';
 
-const studio = (page, base, query) => page.goto(base + 'study.html?' + query);
+const studio = (page, base, query) => page.goto(base + 'extension/pages/study.html?' + query);
 const LECTURE = 'video=bsearch&lang=english';
 
 export const scenes = [
@@ -12,7 +12,7 @@ export const scenes = [
     name: 'panel',
     async run({ context, base, shot }) {
       const panel = await newPage(context, 440, 900);
-      await panel.goto(base + 'panel.html');
+      await panel.goto(base + 'extension/pages/panel.html');
       await shot(panel, 'panel-welcome');
       await panel.getByRole('button', { name: 'See a sample' }).first().click();
       await shot(panel, 'panel-notes', { wait: 1500 });
@@ -111,7 +111,7 @@ export const scenes = [
     name: 'player',
     async run({ context, base, shot }) {
       const player = await newPage(context);
-      await player.goto(base + 'player.html');
+      await player.goto(base + 'extension/pages/player.html');
       await shot(player, 'player', { wait: 1500 });
       await player.close();
     },

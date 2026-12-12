@@ -4,19 +4,20 @@ import {chromium} from 'playwright-core';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
 test('Theme Studio: Tailwind preview, three-surface sync, persistence, pin and seasonal skip', {timeout: 60000}, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'notestream-theme-'));
   let context;
   try {
     context = await chromium.launchPersistentContext(dir, {channel: 'chromium', headless: true,
-      args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox']});
+      args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox']});
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const base = `chrome-extension://${new URL(worker.url()).host}`;
     const player = await context.newPage();
     const panel = await context.newPage();
     const study = await context.newPage();
-    await Promise.all([player.goto(base + '/player.html'), panel.goto(base + '/panel.html'), study.goto(base + '/study.html')]);
+    await Promise.all([player.goto(base + '/extension/pages/player.html'), panel.goto(base + '/extension/pages/panel.html'), study.goto(base + '/extension/pages/study.html')]);
     await player.locator('#theme-studio-open').click();
     await player.getByRole('button', {name: 'Music & Audiophile', exact: true}).click();
     assert.equal(await player.locator('[data-theme-card]').count(), 3);

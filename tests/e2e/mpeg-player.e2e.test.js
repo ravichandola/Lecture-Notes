@@ -4,8 +4,8 @@ import { chromium } from 'playwright-core';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
-const EXT_DIR = process.cwd();
 
 // Builds a real MPEG-1 program stream with the bundled ffmpeg worker, so the
 // test needs no binary fixture and no system ffmpeg.
@@ -63,7 +63,7 @@ test('NoteStream Player converts an .mpeg lecture to MP4, plays it, and reuses t
     if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 15000 });
     const extId = new URL(sw.url()).host;
     const player = await context.newPage();
-    await player.goto(`chrome-extension://${extId}/player.html`, { waitUntil: 'domcontentloaded' });
+    await player.goto(`chrome-extension://${extId}/extension/pages/player.html`, { waitUntil: 'domcontentloaded' });
 
     await createSampleMpeg(player, videoPath);
     assert.equal(await player.evaluate(() => document.createElement('video').canPlayType('video/mpeg')), '',

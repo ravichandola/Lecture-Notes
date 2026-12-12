@@ -12,7 +12,7 @@ import { launchExtension } from './fixtures.js';
  */
 async function seed(page) {
   await page.evaluate(async () => {
-    const { writeHistory } = await import('./build/history.js');
+    const { writeHistory } = await import('/build/history.js');
     const day = 86_400_000, now = Date.now();
     const notes = (heading, start, term, meaning) => ({ first: start, last: start, topics: [{ heading, caption: { start }, terms: [{ term, meaning }] }] });
     await writeHistory('maps', [
@@ -42,9 +42,9 @@ test('Review all mixes lectures, saves each rating to its own lecture and retrie
     await context.route(/^https?:/, route => route.abort());
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const page = await context.newPage();
-    await page.goto(new URL('/study.html', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html', worker.url()).href);
     await seed(page);
-    await page.goto(new URL('/study.html?mode=review', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html?mode=review', worker.url()).href);
 
     await page.locator('#global-review-title').waitFor();
     await page.locator('[data-review-plan]', { hasText: '2 cards from 2 lectures' }).waitFor();
@@ -76,7 +76,7 @@ test('Review all mixes lectures, saves each rating to its own lecture and retrie
     assert.match(await done.innerText(), /Session complete\.\s*3 reviews saved · Missed 1 · Recalled on retry 1 · To review tomorrow 0/);
 
     const stored = await page.evaluate(async () => {
-      const { readHistory } = await import('./build/history.js');
+      const { readHistory } = await import('/build/history.js');
       const revision = async (video) => (await readHistory(video)).find(r => r.part === 'revision:english')?.value;
       const local = await chrome.storage.local.get(['notestreamReviewDay', 'notestreamProgress2']);
       return { maps: await revision('maps'), graphs: await revision('graphs'), day: local.notestreamReviewDay, progress: local.notestreamProgress2 };
@@ -105,9 +105,9 @@ test('Review all respects the new-card setting and drops cards rated in another 
     await context.route(/^https?:/, route => route.abort());
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const page = await context.newPage();
-    await page.goto(new URL('/study.html', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html', worker.url()).href);
     await seed(page);
-    await page.goto(new URL('/study.html?mode=review', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html?mode=review', worker.url()).href);
     await page.locator('[data-review-plan]', { hasText: '2 cards from 2 lectures' }).waitFor();
 
     // No new cards per day: only the due review remains.
@@ -120,7 +120,7 @@ test('Review all respects the new-card setting and drops cards rated in another 
 
     // The same card rated in the lecture's own Flashcards tab leaves this session.
     const other = await context.newPage();
-    await other.goto(new URL('/study.html?video=maps&lang=english&tab=flashcards', worker.url()).href);
+    await other.goto(new URL('/extension/pages/study.html?video=maps&lang=english&tab=flashcards', worker.url()).href);
     await answer(other, 'Index', '3');
     await other.locator('.flashcards-caught-up').waitFor();
     await page.locator('[data-review-done]', { hasText: 'All caught up' }).waitFor();
@@ -152,13 +152,13 @@ test('The toolbar badge shows the Review all count and follows ratings and the s
     }
 
     const page = await context.newPage();
-    await page.goto(new URL('/study.html', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html', worker.url()).href);
     await seed(page);
     // Pages announce saved study data with this message; seeding writes directly, so send it here.
     await page.evaluate(() => chrome.runtime.sendMessage({ type: 'review-changed' }).catch(() => {}));
     await waitForBadge('2', 'one due review and one new card');
 
-    await page.goto(new URL('/study.html?mode=review', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html?mode=review', worker.url()).href);
     await page.locator('.flashcard [data-lecture="maps"]').waitFor();
     await answer(page, 'Index', '3');
     await waitForBadge('1', 'a rating lowers the count');
@@ -190,7 +190,7 @@ test('Reminder settings schedule the daily alarm, and a run without the notifica
       }
     };
     const page = await context.newPage();
-    await page.goto(new URL('/study.html', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html', worker.url()).href);
     await seed(page);
 
     // Off by default: no alarm, and the time and day fields are disabled until it is turned on.

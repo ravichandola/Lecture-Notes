@@ -72,4 +72,4 @@ To deploy on every push instead:
 1. Connect GitHub to your Vercel account (Account Settings → Authentication).
 2. In the **notestream** project: Settings → Git → connect the repo, and set **Root Directory** to `site`.
 
-Vercel runs `npm run build` and serves `dist/`. Set `NOTESTREAM_ACCOUNT_ORIGIN` to the HTTPS account host to add the subscription link. [Console setup](../saas/README.md)
+Vercel runs `npm run build` and serves `dist/`. Set `NOTESTREAM_ACCOUNT_ORIGIN` to the HTTPS account host to add the subscription link. [Console setup](../src/admin-console/backend/README.md)

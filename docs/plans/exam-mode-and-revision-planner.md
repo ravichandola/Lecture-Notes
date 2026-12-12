@@ -32,13 +32,13 @@ Everything stays local, like the global review queue: no server, no account, no 
 | Revision rounds | 2 per lecture. Round 2 is the first thing dropped when time is short. | The classic "do baar revision" habit, made explicit. |
 | Final day | The last study day, if the exam was planned with ≥ 3 study days: weak topics + a mock test only | Matches how students actually prepare; the day before is for consolidation, not new material. |
 | Overload | The plan still places every task and reports the minutes per day needed | Hiding work makes the plan look fine until it fails. Telling the truth early lets the learner add time or drop lectures. |
-| Logic | Pure functions in [exam-plan.ts](../../src/domain/exam-plan.ts) | Tested in Node like the rest of `domain/`; the service worker can reuse it for reminders. |
+| Logic | Pure functions in [exam-plan.ts](../../src/extension/backend/domain/exam-plan.ts) | Tested in Node like the rest of `domain/`; the service worker can reuse it for reminders. |
 
 ---
 
 ## 3. Data
 
-`chrome.storage.local`, normalised defensively ([exams.ts](../../src/platform/storage/exams.ts), under a Web Lock):
+`chrome.storage.local`, normalised defensively ([exams.ts](../../src/extension/backend/database/exams.ts), under a Web Lock):
 
 ```json
 "notestreamExams": [{
@@ -87,18 +87,18 @@ flowchart LR
 | Phase | Scope | Estimate |
 | --- | --- | --- |
 | A ✅ | `exam-plan.ts` (settings, calendar, `planExam`, readiness, today's list, `capDueForExam`), `exams.ts` storage, 17 unit tests | 2 days |
-| B ✅ | Exam screen in Study Studio ([exam-mode.tsx](../../src/features/study/exam-mode.tsx), [exam-data.ts](../../src/features/study/exam-data.ts)): create/edit form, countdown, readiness, today's checklist, calendar; header **Exam** button with a days-left badge; "Plan an exam from this playlist" in the Library sidebar (Library lives in Study Studio); playlist durations used for unopened lectures; [e2e](../../tests/e2e/exam-mode.e2e.test.js) | 4–5 days |
+| B ✅ | Exam screen in Study Studio ([exam-mode.tsx](../../src/extension/ui/features/study/exam-mode.tsx), [exam-data.ts](../../src/extension/backend/study/exam-data.ts)): create/edit form, countdown, readiness, today's checklist, calendar; header **Exam** button with a days-left badge; "Plan an exam from this playlist" in the Library sidebar (Library lives in Study Studio); playlist durations used for unopened lectures; [e2e](../../tests/e2e/exam-mode.e2e.test.js) | 4–5 days |
 | — | **Release 1: Exam planner** | **~1 week** |
 | C ✅ | Review all: `capDueForExam` on every rating (Review all and the lecture's Flashcards tab, via `rateRevision`); syllabus cards first in an exam's last 7 days (`examFocusLectures` → `composeGlobalDeck` focus); "Only <exam>" / "Exam only" filter in Review all; revision-round tick when a lecture's cards for today are finished after opening it from the exam checklist | 2 days |
 | D ✅ | Reminder copy with the countdown and today's plan minutes (`loadExamReminder` in the service worker: same plan, frozen list and progress checks as the exam screen); the plan's open minutes keep the reminder even when the review goal is met; exam-day "All the best" note; "Today's plan" button and click open the exam (`reminderTarget`); badge unchanged | 1 day |
-| E ✅ | Exam pack format + import from file (§7): [exam-pack.ts](../../src/domain/exam-pack.ts) (`parseExamPack`, YouTube ids or URLs, ≤ 500 lectures, ≤ 1 MB, a sentence for every refusal), **Import exam pack…** in the exam form (fills name, lectures and study time; saved as a playlist on **Create plan**, reused on a repeat import), exam form reachable from the empty library; docs (README, [08-lld-study-studio.md](../08-lld-study-studio.md) §8.9, store text, PRIVACY), [sample pack](../examples/exam-pack.sample.json); [unit](../../tests/exam-pack.test.js) and e2e tests | 2 days |
+| E ✅ | Exam pack format + import from file (§7): [exam-pack.ts](../../src/extension/backend/domain/exam-pack.ts) (`parseExamPack`, YouTube ids or URLs, ≤ 500 lectures, ≤ 1 MB, a sentence for every refusal), **Import exam pack…** in the exam form (fills name, lectures and study time; saved as a playlist on **Create plan**, reused on a repeat import), exam form reachable from the empty library; docs (README, [study-studio.md](../extension/ui/study-studio.md) §8.9, store text, PRIVACY), [sample pack](../examples/exam-pack.sample.json); [unit](../../tests/unit/exam-pack.test.js) and e2e tests | 2 days |
 | — | **Release 2: Exam mode** | **~2 weeks total** |
 
 ---
 
 ## 6. Testing
 
-- **Unit** ([exam-plan.test.js](../../tests/exam-plan.test.js), done): defensive settings, weekday calendar, plan order, splitting with resume, round 2 dropped first, overload still places everything, missed days spread out, done rounds skipped, short runway, final day stays put, readiness order, frozen today's list and ticks, due-date cap, nearest exam.
+- **Unit** ([exam-plan.test.js](../../tests/unit/exam-plan.test.js), done): defensive settings, weekday calendar, plan order, splitting with resume, round 2 dropped first, overload still places everything, missed days spread out, done rounds skipped, short runway, final day stays put, readiness order, frozen today's list and ticks, due-date cap, nearest exam.
 - **E2E (Phase B, done):** seed a playlist of 3 lectures, create an exam from it, check the checklist; watch part of a lecture (set `watchedThrough`) and see the tick; reload next day (clock override) and see the plan shrink.
 - **Stress:** 200-lecture syllabus plans in < 50 ms (extend `stress-20-lectures.test.js`).
 

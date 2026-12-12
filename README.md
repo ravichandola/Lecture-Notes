@@ -2,7 +2,7 @@
 
 Lecture Notes is a desktop Chrome extension for learning from YouTube and Udemy lectures. Keep its side panel open while the video plays to collect captions, generate timestamped notes with Gemini, and capture useful frames. You can return to saved lectures, practice in Study Studio, and export what you have collected.
 
-[Developer handoff and architecture](docs/project-handoff.md) · [Full developer documentation (HLD + LLD with diagrams)](docs/README.md)
+[Developer handoff and architecture](docs/guides/project-handoff.md) · [Full developer documentation (HLD + LLD with diagrams)](docs/README.md)
 
 ## Contents
 
@@ -42,7 +42,7 @@ Use desktop Chrome 114 or newer. The extension appears as **Lecture Notes** on C
 
 1. Enter `chrome://extensions` in Chrome’s address bar.
 2. Turn on **Developer mode** in the upper-right corner.
-3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. From the source repository, select the project root. From a ZIP, select the extracted `LectureNotes` folder.
+3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. From the source repository, run `npm run build` and select `dist/extension`; while developing, run `npm run dev` and click **Reload** after each change. From a ZIP, select the extracted `LectureNotes` folder.
 4. Confirm that **Lecture Notes** appears and is enabled. Open the puzzle-piece **Extensions** menu and click the pin next to it for toolbar access. [Chrome’s unpacked installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 
 ### 3. Capture your first lecture
@@ -283,6 +283,7 @@ The Library shows lecture and screenshot counts, estimated saved size, and brows
 ### From Library and Study Studio
 
 - **Study Studio → Notes → Export notes** offers PDF, HTML, Markdown, Notion ZIP and Anki for the saved lecture. Set the language in the lecture header.
+- **Lecture Library → Manage library → Backup & restore** downloads everything this install has saved (lectures, screenshots, flashcards, playlists, progress and settings) and restores it in another install. Your Gemini key and sign-in are not in the file.
 - **Lecture Library → Manage library → Export library** lets you choose the entire library or selected lectures, choose languages, and download a **Library ZIP** or **Anki TSV**. The ZIP can include one Markdown file per available language, images, Anki cards, and a manifest listing the exported lectures. The export panel shows progress and offers **Cancel export**.
 - **Flashcards → Export Anki (.tsv)** exports the current lecture and language’s review deck, including archived quiz misses present in the deck. The lecture export and bulk export build cards from available notes and saved quiz or interview sets.
 
@@ -395,4 +396,4 @@ npm ci
 npm run build
 ```
 
-Load or reload the folder containing `manifest.json` in Chrome. `npm run package` creates an installable ZIP in `dist/`. `npm run verify` runs strict TypeScript checks, the build, local tests, Playwright Chromium tests and packaging in sequence. See the [developer handoff](docs/project-handoff.md) for file locations, the storage schema, and verification details.
+Run `npm run build`, then load or reload `dist/extension` (the folder containing `manifest.json`) in Chrome. `npm run package` creates an installable ZIP in `dist/`. `npm run verify` runs strict TypeScript checks, the build, local tests, Playwright Chromium tests and packaging in sequence. See the [developer handoff](docs/guides/project-handoff.md) for file locations, the storage schema, and verification details.

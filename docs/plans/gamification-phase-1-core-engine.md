@@ -17,7 +17,7 @@ Out of scope for Phase 1 (later phases): Knowledge Map, boss battles, recall com
 
 ## 1. Why: what is wrong today
 
-Code read: `ui/fx/xp.ts` (since moved and replaced by `domain/gamification/`), [xp-store.ts](../../src/ui/fx/xp-store.ts), [xp-badge.tsx](../../src/ui/xp-badge.tsx), [review-schedule.ts](../../src/domain/review-schedule.ts), [revision.ts](../../src/features/study/revision.ts), call sites in [study.tsx](../../src/features/study/study.tsx), [panel.tsx](../../src/features/panel/panel.tsx), [panel-store.ts](../../src/features/panel/panel-store.ts), [player.tsx](../../src/features/player/player.tsx).
+Code read: `ui/fx/xp.ts` (since moved and replaced by `domain/gamification/`), [xp-store.ts](../../src/extension/ui/common/fx/xp-store.ts), [xp-badge.tsx](../../src/extension/ui/common/xp-badge.tsx), [review-schedule.ts](../../src/extension/backend/domain/review-schedule.ts), [revision.ts](../../src/extension/backend/study/revision.ts), call sites in [study.tsx](../../src/extension/ui/features/study/study.tsx), [panel.tsx](../../src/extension/ui/features/panel/panel.tsx), [panel-store.ts](../../src/extension/ui/features/panel/panel-store.ts), [player.tsx](../../src/extension/ui/features/player/player.tsx).
 
 | Problem | Today | Effect |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Code read: `ui/fx/xp.ts` (since moved and replaced by `domain/gamification/`), [
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| Where the engine lives | **`src/domain/gamification/`**, pure functions, no `chrome.*`, no DOM | Same rule as the rest of `domain`: runs in `node --test`. `xp.ts` is already pure but sits in `src/ui/fx/` |
+| Where the engine lives | **`src/extension/backend/domain/gamification/`**, pure functions, no `chrome.*`, no DOM | Same rule as the rest of `domain`: runs in `node --test`. `xp.ts` is already pure but sits in `src/extension/ui/common/fx/` |
 | Old imports | Updated in place, **no shim** | Only four internal files imported `xp.ts` (`xp-store.ts`, `xp-badge.tsx`, `study.tsx`, its test); panel and player go through `xp-store.ts` |
 | Theme independence | The engine returns **semantic outcomes** (`level-up`, `quest-complete`…), never UI strings | Phase 3 theme packs only change how outcomes are named and shown |
 | Existing XP | **Kept.** New rates apply from the upgrade forward | Taking XP away from users feels like a punishment |
@@ -48,7 +48,7 @@ Code read: `ui/fx/xp.ts` (since moved and replaced by `domain/gamification/`), [
 ## 3. Module layout
 
 ```text
-src/domain/gamification/
+src/extension/backend/domain/gamification/
 ├── types.ts          # StudyEvent v2, ProgressState v2, Quest, Outcome
 ├── rules.ts          # constants: XP table, mastery table, caps, rank thresholds, goal, freeze rules
 ├── boxes.ts          # boxOf(intervalDays), transition(prev, rating) using scheduleCard()
@@ -60,14 +60,14 @@ src/domain/gamification/
 ├── migrate.ts        # normalizeProgress(raw): v1 → v2, defensive decoding
 └── index.ts          # public API
 
-src/platform/storage/history.ts
+src/extension/backend/database/history.ts
 └── reviewLoad(now)   # NEW: cross-lecture snapshot for quest planning + mastery backfill
 
-src/ui/fx/
+src/extension/ui/common/fx/
 ├── xp-store.ts       # recordStudy(event), ensureToday(), useProgress(); maps outcomes → moments
 └── outcome-copy.ts   # NEW: default English copy for each outcome (Phase 3 replaces with ThemePack.vocab)
 
-src/ui/xp-badge.tsx   # adds rank, freezes, today's goal and quests
+src/extension/ui/common/xp-badge.tsx   # adds rank, freezes, today's goal and quests
 ```
 
 Dependency direction stays legal: `ui → platform`, `ui → domain`, `domain → domain` (`gamification` imports `review-schedule.ts`).
@@ -163,7 +163,7 @@ When the first event of a new day arrives, `today` is rolled: the old log is pus
 
 ## 6. Rules
 
-All numbers live in [rules.ts](../../src/domain/gamification/rules.ts) so they can be tuned in one place.
+All numbers live in [rules.ts](../../src/extension/backend/domain/gamification/rules.ts) so they can be tuned in one place.
 
 ### 6.1 XP (effort)
 
@@ -263,7 +263,7 @@ Freezes are applied lazily when the next goal is met, because nothing runs on a 
 Quest planning needs the learner's real review load. A new platform function:
 
 ```ts
-// src/platform/storage/history.ts
+// src/extension/backend/database/history.ts
 export interface ReviewLoad {
   dueCards: number;          // stored card states with dueAt <= now and not reviewed today
   reviewedCards: number;     // cards with any stored state
@@ -439,11 +439,11 @@ Unit tests (`node --test`), replacing the old `tests/xp.test.js`:
 
 | File | Covers |
 | --- | --- |
-| `tests/gamification-award.test.js` | New XP table, card cap 150, dedupe for every event type, mastery by box, `Hard`/`Again` give no mastery, retry same day earns nothing, legacy `flashcard` event |
-| `tests/gamification-streak.test.js` | Goal conditions (10 reviews, due cleared, quiz, onboarding); watching alone does **not** meet the goal once cards exist; freeze earned at 7/14 and capped at 2; one- and two-day gaps with and without freezes; repair inside and outside the window; repair needs `broken.value ≥ 3` |
-| `tests/gamification-quests.test.js` | Every planning branch; fixed targets for the day; progress per kind; deduped events do not progress; chest once per day |
-| `tests/gamification-migrate.test.js` | v1 → v2 field mapping, grandfathered streak, junk input, newer version is not overwritten |
-| `tests/gamification-ranks.test.js` | Thresholds and backfill sum |
+| `tests/unit/gamification-award.test.js` | New XP table, card cap 150, dedupe for every event type, mastery by box, `Hard`/`Again` give no mastery, retry same day earns nothing, legacy `flashcard` event |
+| `tests/unit/gamification-streak.test.js` | Goal conditions (10 reviews, due cleared, quiz, onboarding); watching alone does **not** meet the goal once cards exist; freeze earned at 7/14 and capped at 2; one- and two-day gaps with and without freezes; repair inside and outside the window; repair needs `broken.value ≥ 3` |
+| `tests/unit/gamification-quests.test.js` | Every planning branch; fixed targets for the day; progress per kind; deduped events do not progress; chest once per day |
+| `tests/unit/gamification-migrate.test.js` | v1 → v2 field mapping, grandfathered streak, junk input, newer version is not overwritten |
+| `tests/unit/gamification-ranks.test.js` | Thresholds and backfill sum |
 
 E2E (Playwright), extending the existing XP badge coverage:
 
@@ -466,7 +466,7 @@ E2E (Playwright), extending the existing XP badge coverage:
 | 5 | ✅ Done: call-site fixes in `study.tsx` (`card` event after accepted rating, `weak-resolved`), see notes below | S |
 | 6 | ✅ Done: outcomes → moments (`presentOutcomes`, `outcome-copy.ts`), see notes below | S |
 | 7 | ✅ Done: badge + popover + Studio Today strip, see notes below | M |
-| 8 | ✅ Done: tests (§12), docs update in [10-lld-themes-fx-xp.md](../10-lld-themes-fx-xp.md) §10.5, see notes below | M |
+| 8 | ✅ Done: tests (§12), docs update in [themes-fx-xp.md](../extension/ui/themes-fx-xp.md) §10.5, see notes below | M |
 
 Each step is shippable on its own after step 2.
 
@@ -478,7 +478,7 @@ Each step is shippable on its own after step 2.
 - Achievements added now: `deep-memory`, `weak-slayer`, `rank-scholar`. The rest (`perfect-day`, `saved-by-freeze`, `comeback`, `streak-30`) come with steps 3 and 4.
 - Toasts for now: level-up and achievements only. A rank-up is recorded but not announced until step 6.
 - v1 fix carried over: the store now writes whenever the state changed. v1 skipped the write when card XP hit the cap, so those reviews were not counted.
-- [10-lld-themes-fx-xp.md](../10-lld-themes-fx-xp.md) §10.5 still lists the v1 numbers; it is rewritten in step 8.
+- [themes-fx-xp.md](../extension/ui/themes-fx-xp.md) §10.5 still lists the v1 numbers; it is rewritten in step 8.
 
 **Step 3 notes:**
 
@@ -517,7 +517,7 @@ Each step is shippable on its own after step 2.
 - Achievement titles and details moved out of `domain/gamification/achievements.ts`, which now only says when each is earned. The badge popover reads `DEFAULT_COPY`.
 - Toast priority, at most two per action: rank-up, level-up, chest, streak repaired, streak saved, **daily goal met** (with the streak count), achievements, quests. The daily goal was added to the §8 list because it is the core daily loop; a freeze save replaces it, since it already tells the streak story.
 - No toast for `xp`, `mastery`, `streak-broken` or `freeze-earned`. The badge animation for `xp` / `mastery` and the popover text for a broken streak are step 7.
-- Unit tests: `tests/outcome-copy.test.js` (copy coverage for every id, priority, cap, freeze-save wording, theme override).
+- Unit tests: `tests/unit/outcome-copy.test.js` (copy coverage for every id, priority, cap, freeze-save wording, theme override).
 
 **Step 7 notes:**
 
@@ -527,12 +527,12 @@ Each step is shippable on its own after step 2.
 - Popover: level and rank meters side by side, Today (goal, three quest bars, chest), streak with best and freezes, repair offer, achievements, Hide XP / Reset.
 - Studio Today strip (`features/study/today-strip.tsx`) above the tabs. Each quest is a button: `review-due` opens the Flashcards tab of the lecture and language with the most due cards, `resolve-weak` the one with the most open weak topics (new `ReviewLoad.mostDue` / `mostWeak`; `summarizeRevisions` now takes `{videoId, language, revision}` sources). Others open their tab in the current lecture (`quest-target.ts`, unit-tested).
 - Flashcards: under "Weak topics", a hint when motivation is on: "Rate a topic’s cards Good to fix it and earn XP. Mastered just hides it."
-- Tests: `tests/gamification-today.test.js`; the quests e2e also checks the badge rank, the strip and its shortcut, and the popover quests.
+- Tests: `tests/unit/gamification-today.test.js`; the quests e2e also checks the badge rank, the strip and its shortcut, and the popover quests.
 
 **Step 8 notes:**
 
 - The unit tests in §12 were written with each step; this step adds the three E2E cases in `tests/e2e/gamification.e2e.test.js`: chest toast on the third quest (level-up first, at most two toasts), a rating refused because another tab took the last daily slot (no XP, no quest progress; checked to fail if `recordStudy` runs before the rating is accepted), and `motivation: false` (nothing written to `notestreamProgress2`, no badge, strip or hint).
-- Docs: [10.5](../10-lld-themes-fx-xp.md) rewritten for the v2 engine; `notestreamProgress2` added to [storage](../06-lld-storage.md) and the [architecture](../03-architecture-hld.md) diagram; [testing](../11-testing.md) lists the new suites.
+- Docs: [10.5](../extension/ui/themes-fx-xp.md) rewritten for the v2 engine; `notestreamProgress2` added to [storage](../extension/backend/storage.md) and the [architecture](../extension/architecture.md) diagram; [testing](../guides/testing.md) lists the new suites.
 
 ---
 

@@ -27,13 +27,13 @@ const url = 'http://localhost:' + (setting('NOTESTREAM_PORT') || '8787');
 
 console.log('\n▶ Building the extension for the local console');
 run('node', ['scripts/build.mjs'], {NOTESTREAM_ACCOUNT_ORIGIN: url});
-// That build also wrote the local address into the tracked build/ files; put the normal build back.
+// That build wrote the local address into dist/extension; put the normal build back.
 run('node', ['scripts/build.mjs'], {NOTESTREAM_ACCOUNT_ORIGIN: ''});
 
 if (!existsSync(chromium.executablePath())) run('npx', ['playwright-core', 'install', 'chromium']);
 
 console.log('\n▶ Opening the app in a separate test browser (your own Chrome is not touched)');
-const extension = join(root, 'dist', 'NoteStream');
+const extension = join(root, 'dist', 'extension');
 const context = await chromium.launchPersistentContext(join(homedir(), '.notestream', 'app-profile'), {
   channel: 'chromium', headless: false, viewport: null,
   args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
@@ -46,10 +46,10 @@ if (!setting('NOTESTREAM_EXTENSION_ORIGINS').split(',').includes(origin)) {
   const origins = [...setting('NOTESTREAM_EXTENSION_ORIGINS').split(',').filter(Boolean), origin].join(',');
   const rest = readFileSync(envFile, 'utf8').split('\n').filter(line => line && !line.startsWith('NOTESTREAM_EXTENSION_ORIGINS='));
   writeFileSync(envFile, [...rest, 'NOTESTREAM_EXTENSION_ORIGINS=' + origins, ''].join('\n'));
-  run('docker', ['compose', '--env-file', '.env.saas', 'up', '-d', '--wait']);
+  run('docker', ['compose', '-f', 'deploy/compose.yaml', '--env-file', '.env.saas', 'up', '-d', '--wait']);
 }
 
-const pages = [origin + '/study.html', url, 'http://127.0.0.1:55324'];
+const pages = [origin + '/extension/pages/study.html', url, 'http://127.0.0.1:55324'];
 const first = context.pages()[0] ?? await context.newPage();
 await first.goto(pages[0]);
 for (const address of pages.slice(1)) await (await context.newPage()).goto(address);
