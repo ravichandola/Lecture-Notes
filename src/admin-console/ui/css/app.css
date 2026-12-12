@@ -1006,25 +1006,11 @@ input[type=checkbox] { width:18px; height:18px; }
 .theme-table td:last-child { width:80px; }
 
 /* Theme sales: one row per theme, on the product catalog (flags) and a workspace's add-on panel (access). */
-.theme-catalog, .theme-addons { margin-top:28px; }
-.theme-addons { margin-bottom:28px; }
 .theme-option--locked { opacity:.6; cursor:not-allowed; }
 .theme-option--locked input { cursor:not-allowed; }
 
-/* Theme cards in a sideways slider: the catalog card look, with a colour banner on top. */
-.theme-slider-section { display:grid; gap:14px; min-width:0; }
-.theme-slider-section .card-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
-.theme-slider-section .card-head p { margin:4px 0 0; color:var(--muted); }
-.slider-arrows { display:flex; gap:8px; flex:none; }
-.slider-arrows .ns-button { width:44px; padding:0; font-size:1.25rem; }
-.theme-slider { display:grid; grid-auto-flow:column; grid-auto-columns:min(300px, 86%); gap:16px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; list-style:none; margin:0; padding:4px 2px 14px; }
-.theme-slider:focus-visible { outline:2px solid var(--purple); outline-offset:4px; border-radius:var(--radius-sm); }
-.theme-slider > li { scroll-snap-align:start; }
-.catalog-card.theme-card { padding:0; overflow:hidden; display:flex; flex-direction:column; }
-.theme-banner { display:block; width:100%; height:84px; border-bottom:1px solid var(--line); }
-.theme-card-body { display:flex; flex-direction:column; flex:1; padding:18px 20px 6px; }
+/* Theme cards: the catalog card, with the theme's colour chip beside its name. */
+.theme-addons-groups { margin-bottom:24px; }
+.theme-card-title { display:flex; align-items:flex-start; gap:12px; min-width:0; }
 .theme-card header small { display:block; margin-top:2px; font-size:var(--text-sm); color:var(--muted); }
-.theme-card .catalog-access { min-height:0; margin:8px 0 12px; }
-.theme-card .catalog-settings { margin-top:auto; }
-.theme-card-field { display:grid; gap:6px; margin-top:auto; padding:12px 0 14px; border-top:1px solid var(--line); font-size:var(--text-sm); font-weight:650; color:var(--muted); }
-@media (max-width:520px) { .slider-arrows { display:none; } .theme-card-body { padding:16px; } }
+.theme-card-field { display:grid; gap:6px; padding:14px 0 4px; font-size:var(--text-sm); font-weight:650; color:var(--muted); }

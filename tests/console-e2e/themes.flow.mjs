@@ -106,23 +106,22 @@ const openThemes = async () => {
   await openWorkspace(op, company, 'Themes');
   await op.getByRole('heading', { name: 'Add-on themes' }).waitFor();
 };
+const openDrawer = async title => {
+  const drawer = op.locator('details.catalog-group', { has: op.getByRole('heading', { name: title, exact: true }) });
+  if (await drawer.getAttribute('open') === null) await drawer.locator('summary').click();
+};
 const addon = name => op.getByLabel(`Add-on access for ${name}`);
 const addonPill = name => op.locator('.theme-addons .theme-card', { hasText: name }).locator('.pill').innerText();
 resetSales();
 
 await step('the operator makes a theme Pro-only in the product catalog', async () => {
   await op.getByRole('button', { name: 'Product catalog' }).click();
-  await op.getByRole('heading', { name: 'Themes', exact: true }).waitFor();
-  await op.getByText('Turn Free off to make a theme Pro-only.').waitFor();
+  await op.getByRole('heading', { name: 'Exports', exact: true }).waitFor();
+  // Themes is one product section next to Exports, closed until opened.
+  expect(await op.locator('.catalog-groups > details.theme-catalog').count() === 1, 'Themes is not a catalog section');
+  expect(!await op.getByLabel('Golden Boughs in Free', { exact: true }).isVisible(), 'the Themes section starts open');
+  await openDrawer('Themes');
   expect(await op.locator('.theme-catalog .theme-card').count() === 16, 'not 16 sellable themes');
-  await op.locator('.theme-catalog').getByRole('button', { name: /^Gaming/ }).click();
-  await idle(op);
-  expect(await op.locator('.theme-catalog .theme-card').count() === 4, 'the Gaming filter does not show 4 themes');
-  await op.locator('.theme-catalog').getByRole('button', { name: /^All/ }).click();
-  await idle(op);
-  await op.locator('.theme-catalog .theme-slider').evaluate(el => { el.scrollLeft = 0; });
-  await op.getByRole('button', { name: 'Next themes' }).first().click();
-  await op.waitForFunction(() => document.querySelector('.theme-catalog .theme-slider').scrollLeft > 0);
   const free = op.getByLabel('Golden Boughs in Free', { exact: true });
   await free.click();
   await op.locator('dialog.ns-dialog').getByRole('button', { name: 'Cancel' }).click();
@@ -146,6 +145,7 @@ await step('withholding a theme locks it for the owner and the operator', async 
   await op.locator('.theme-option', { hasText: 'Golden Boughs' }).click();
   await op.locator('#notice', { hasText: 'Workspace default saved.' }).waitFor();
   await idle(op);
+  await openDrawer('Add-on themes');
   await addon('Golden Boughs').selectOption('false');
   await op.locator('#notice', { hasText: 'Theme access saved.' }).waitFor();
   await idle(op);
