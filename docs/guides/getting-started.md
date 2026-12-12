@@ -30,7 +30,12 @@ Then in Chrome:
 >
 > **Development loop:** run `npm run dev` (rebuilds `dist/extension` on every change under `src/`), edit, then click **Reload** on the extension in `chrome://extensions`. Without a rebuild, Reload keeps running the old code. `npm run test:e2e` builds first by itself.
 >
-> **Moving from an older checkout?** The repo root used to be the extension. If Chrome still points at the repo root it is missing its `build/` files and shows a broken extension. Chrome derives the extension ID, and with it the saved lectures, from the **folder path**, so a different folder starts with an empty library and there is no library import. Before switching, back up with **Lecture Library → Manage library → Export library**. To keep the old library in Chrome, keep the old checkout loaded for as long as you need it.
+> **Moving from an older checkout?** The repo root used to be the extension, and Chrome ties saved lectures to the folder path, so **do not click Remove** on that install. Move the data with [Backup & restore](../extension/backend/storage.md#66-backup-and-restore):
+>
+> 1. `npm run backup:old-install` writes a temporary `manifest.json` at the repo root.
+> 2. In `chrome://extensions`, **Reload** the old NoteStream, open **Details → Extension options**, and click **Download backup**.
+> 3. **Load unpacked** → `dist/extension`, then Study Studio → **Manage library → Backup & restore** and choose the file.
+> 4. `npm run backup:old-install -- --remove`
 
 > Keep the **same folder and Chrome profile** when you update. IndexedDB is tied to the extension origin; a new unpacked folder gets a new extension ID and an empty library.
 
@@ -40,6 +45,7 @@ Then in Chrome:
 | --- | --- |
 | `npm run dev` | Watches `src/` and rebuilds `dist/extension` on every change (you still click Reload in Chrome) |
 | `npm run dev:console` | Admin console with live reload on http://localhost:8787; opens it and the sign-in code inbox. Needs the local database (`npm run console` once) |
+| `npm run backup:old-install` | Temporary manifest so an install loaded from the repo root can download a backup |
 | `npm run build` | Tailwind CLI → `dist/extension/extension/styles/tailwind.css`; esbuild → `dist/extension/build/*.js`, `extension/background.js`, `extension/theme-init.js`; copies the manifest, icons, pages, styles, design system and ONNX/ffmpeg files into `dist/extension/` |
 | `npm run typecheck` | `tsc --project tsconfig.json` (strict, `noEmit`) |
 | `npm test` | `node --test tests/unit/*.test.js` (fast, no browser) |

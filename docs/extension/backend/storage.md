@@ -173,3 +173,28 @@ Playlists live in their own database so `lecture-notes` keeps its schema. A play
 2. Part key formats above are a public contract between panel, studio, player and exports.
 3. The extension ID (= unpacked folder for side-loaded installs) is the IndexedDB origin. Moving folders loses data.
 4. Pages live in `extension/pages/`. The old root addresses (`panel.html`, `study.html`, `player.html`, `library.html`) must stay as forwarding stubs, because saved notes and bookmarks link to them.
+
+## 6.6 Backup and restore
+
+Saved data belongs to one extension ID, so moving to another install needs a file. The page `extension/pages/backup.html` (Manage library → **Backup & restore**, on every plan) downloads and restores it. Code: [database/backup.ts](../../../src/extension/backend/database/backup.ts).
+
+```mermaid
+flowchart LR
+    subgraph Old["Old install"]
+        DB1[("lecture-notes<br/>notestream-playlists<br/>chrome.storage.local<br/>localStorage")]
+    end
+    F["backup .ndjson<br/>one JSON object per line"]
+    subgraph New["New install"]
+        CHK["check whole file"] --> WR["write, one transaction per lecture"]
+        WR --> DB2[("same stores")]
+    end
+    DB1 -- "createBackup" --> F -- "restoreBackup" --> CHK
+```
+
+| Included | Left out |
+| --- | --- |
+| Every `lectures` record (notes, screenshots, flashcards, progress), playlists and video descriptions | Gemini key, account sign-in tokens, cached Free plan |
+| Settings and XP in `SETTING_KEYS`, page preferences in `LOCAL_KEYS` | Local video file handles (re-open the file; its notes are matched by name, size and time) and unfinished print jobs |
+
+Restore rules: a damaged or cut-off file writes **nothing**; a lecture or playlist that is already saved is **left untouched**; settings and progress are taken **from the backup**. A new storage key that should survive a move must be added to `SETTING_KEYS` or `LOCAL_KEYS`.
+

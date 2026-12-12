@@ -329,6 +329,8 @@ export function LibraryManager({ onOpenLecture }: { onOpenLecture: (lecture: Lec
       <button type="button" hidden={!hasProductAccess('export-packages')} className={exportOpen ? 'primary' : undefined} disabled={!lectures.length}
         onClick={() => setExportOpen(value => !value)}>Export library</button>
       <button type="button" onClick={() => void refresh()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>
+      {/* Not tied to a plan: a learner can always take their own data with them. */}
+      <button type="button" onClick={() => window.open(new URL('backup.html', location.href), '_blank', 'noopener')}>Backup &amp; restore</button>
     </div>
     <div className="studio-manager-content">
         <section className="library-summary" aria-label="Storage overview">

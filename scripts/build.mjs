@@ -17,6 +17,7 @@ const entryPoints = {
   library: 'src/extension/ui/features/library/legacy-library.ts',
   study: 'src/extension/ui/features/study/study.tsx',
   history: 'src/extension/backend/database/history.ts',
+  backup: 'src/extension/ui/features/backup/backup.tsx',
 };
 const designSystem = ['foundation.css', 'themes.css', 'select.css', 'select.js'];
 const ortAssets = [

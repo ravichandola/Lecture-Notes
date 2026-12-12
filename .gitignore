@@ -12,3 +12,5 @@ src/admin-console/backend/database/supabase/.branches/
 src/admin-console/backend/database/supabase/.temp/
 
 # Generated extension build (load dist/extension in Chrome)
+# Temporary file written by `npm run backup:old-install`
+/manifest.json

@@ -7,6 +7,7 @@
     "build": "node scripts/build.mjs",
     "dev": "node scripts/dev.mjs",
     "app": "node scripts/app.mjs",
+    "backup:old-install": "node scripts/backup-old-install.mjs",
     "console": "bash scripts/console.sh",
     "console:dev": "node --watch scripts/console-dev.mjs",
     "dev:console": "npm run console:dev",

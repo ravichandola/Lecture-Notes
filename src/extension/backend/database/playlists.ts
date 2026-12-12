@@ -109,3 +109,30 @@ export function subscribePlaylists(onChange: (data: {type: string; id: string}) 
   };
   return () => channel.close();
 }
+
+/** Raw stored playlists and video descriptions, for a backup. */
+export async function readPlaylistStores() {
+  return {
+    playlists: asList(await run(PLAYLISTS, 'readonly', store => store.getAll())),
+    videos: asList(await run(VIDEOS, 'readonly', store => store.getAll())),
+  };
+}
+
+/** Restores a backup. A playlist or description that is already saved is kept as it is. */
+export async function addPlaylistStores(playlists: readonly unknown[], videos: readonly unknown[]) {
+  let added = 0;
+  for (const value of playlists) {
+    const playlist = readPlaylist(value);
+    if (!playlist || await run(PLAYLISTS, 'readonly', store => store.get(playlist.id))) continue;
+    await run(PLAYLISTS, 'readwrite', store => store.put(playlist));
+    notify('playlists-updated', playlist.id);
+    added += 1;
+  }
+  for (const value of videos) {
+    const video = readVideoMeta(value);
+    if (!video || await run(VIDEOS, 'readonly', store => store.get(video.videoId))) continue;
+    await run(VIDEOS, 'readwrite', store => store.put(video));
+    notify('video-meta-updated', video.videoId);
+  }
+  return added;
+}

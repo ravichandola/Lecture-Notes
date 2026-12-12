@@ -283,6 +283,7 @@ The Library shows lecture and screenshot counts, estimated saved size, and brows
 ### From Library and Study Studio
 
 - **Study Studio → Notes → Export notes** offers PDF, HTML, Markdown, Notion ZIP and Anki for the saved lecture. Set the language in the lecture header.
+- **Lecture Library → Manage library → Backup & restore** downloads everything this install has saved (lectures, screenshots, flashcards, playlists, progress and settings) and restores it in another install. Your Gemini key and sign-in are not in the file.
 - **Lecture Library → Manage library → Export library** lets you choose the entire library or selected lectures, choose languages, and download a **Library ZIP** or **Anki TSV**. The ZIP can include one Markdown file per available language, images, Anki cards, and a manifest listing the exported lectures. The export panel shows progress and offers **Cancel export**.
 - **Flashcards → Export Anki (.tsv)** exports the current lecture and language’s review deck, including archived quiz misses present in the deck. The lecture export and bulk export build cards from available notes and saved quiz or interview sets.
 

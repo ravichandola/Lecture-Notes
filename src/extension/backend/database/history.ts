@@ -120,6 +120,19 @@ async function transact(name: 'lectures' | 'prints', mode: IDBTransactionMode, a
   });
 }
 
+/** Every lecture id that has any saved record. Used by backup and restore. */
+export async function listVideoIds(): Promise<string[]> {
+  const keys: unknown = await transact('lectures', 'readonly', store => store.getAllKeys());
+  return [...new Set(asList(keys).map(key => asList(key)[0]).filter((id): id is string => typeof id === 'string'))];
+}
+
+/** Writes records exactly as given, in one transaction. Restoring a backup only; app code uses writeHistory. */
+export function putRecords(records: readonly HistoryRecord[]) {
+  return transact('lectures', 'readwrite', store => {
+    for (const {videoId, part, value} of records) store.put({videoId, part, value});
+  });
+}
+
 export async function readHistory(videoId: string): Promise<HistoryRecord[]> {
   const values: unknown = await transact('lectures', 'readonly', store => store.index('video').getAll(videoId));
   return asList(values).filter(isHistoryRecord);
