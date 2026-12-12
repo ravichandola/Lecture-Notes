@@ -1,5 +1,5 @@
 import {accountOrigin, hasProductAccess} from '../../../backend/platform/cloud/workspace.ts';
-import {WorkspaceAccount, WorkspaceGate, useWorkspaceAccess} from '../../common/workspace-access.tsx';
+import {SignInButton, WorkspaceAccount, WorkspaceGate, useWorkspaceAccess} from '../../common/workspace-access.tsx';
 import type {ProductFeature} from '../../../backend/platform/cloud/workspace.ts';
 import {ThemeGallery} from '../../common/theme-gallery.tsx';
 import {ThemeCycleButton} from '../../common/theme-cycle-button.tsx';
@@ -1326,6 +1326,7 @@ function StudyApp() {
         </div>
         <div className="header-actions">
           <XpBadge comfort={comfort} />
+          <SignInButton />
           {canReview && (
             <button
               type="button"

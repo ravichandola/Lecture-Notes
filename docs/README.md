@@ -45,7 +45,7 @@ flowchart TB
 | If you want to… | Read |
 | --- | --- |
 | See the whole system and how the two apps connect | [System architecture](architecture/system-overview.md) |
-| Set up, build and run | [Getting started](guides/getting-started.md) |
+| Set up, build and run | [Setup guide](../SETUP.md), [Getting started](guides/getting-started.md) |
 | Know the rules before changing code | [Contributing](guides/contributing.md) |
 | Understand what the product does and the repo map | [Overview](guides/overview.md) |
 

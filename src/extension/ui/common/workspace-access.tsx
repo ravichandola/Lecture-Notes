@@ -1,4 +1,4 @@
-import {useState, useSyncExternalStore} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import type {FormEvent, ReactNode} from 'react';
 import {
   accountOrigin,
@@ -156,6 +156,43 @@ export function WorkspaceAccount() {
       </p>
       {message && <p role="alert">{message}</p>}
     </div>
+  );
+}
+
+// A visible header shortcut to the same form that lives in settings. Shown only while signed out.
+export function SignInButton() {
+  const {status} = useWorkspaceAccess();
+  const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+  }, [open]);
+  if (!accountOrigin) return null;
+  return (
+    <>
+      {status === 'local' && (
+        <button type="button" className="export-button sign-in-button" onClick={() => setOpen(true)}>
+          Sign in
+        </button>
+      )}
+      {/* Stays open after signing in, so the user can pick or create a workspace. */}
+      {open && (
+        <dialog
+          ref={dialog}
+          className="ns-dialog sign-in-dialog"
+          aria-labelledby="sign-in-title"
+          onClose={() => setOpen(false)}
+        >
+          <h2 id="sign-in-title">{status === 'signed-in' ? 'Your NoteStream account' : 'Sign in to NoteStream'}</h2>
+          <WorkspaceAccount />
+          <div className="ns-dialog__actions">
+            <button type="button" className="ns-button ns-button--quiet" onClick={() => dialog.current?.close()}>
+              Close
+            </button>
+          </div>
+        </dialog>
+      )}
+    </>
   );
 }
 
