@@ -11,7 +11,7 @@ const DAY = 86_400_000;
 /** Three 10-minute lectures, none watched, in a playlist "Operating Systems" (id os-pl). */
 async function seed(page) {
   await page.evaluate(async () => {
-    const { writeHistory } = await import('./build/history.js');
+    const { writeHistory } = await import('/build/history.js');
     const lectures = [['osa', 'Processes'], ['osb', 'Threads'], ['osc', 'Scheduling']];
     for (const [id, title] of lectures) {
       await writeHistory(id, [
@@ -59,11 +59,11 @@ test('Exam mode: plan from a playlist, tick from real progress, and a shorter pl
     const page = await context.newPage();
     const start = Date.now();
     await page.clock.setFixedTime(start);
-    await page.goto(new URL('/study.html', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html', worker.url()).href);
     await seed(page);
 
     // Library → playlist → "Plan an exam from this playlist".
-    await page.goto(new URL('/study.html?playlist=os-pl', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html?playlist=os-pl', worker.url()).href);
     await page.locator('#studio-plan-exam').click();
     await page.locator('#exam-form-title', { hasText: 'Plan an exam' }).waitFor();
     assert.equal(await page.locator('#exam-title').inputValue(), 'Operating Systems', 'the playlist names the exam');
@@ -109,7 +109,7 @@ test('Exam mode: plan from a playlist, tick from real progress, and a shorter pl
 
     // Watching the first lecture ticks its task; the frozen list keeps it on today's checklist.
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       await writeHistory('osa', [['progress', { title: 'Processes', duration: 600, watchedThrough: 600, chapters: [] }]]);
     });
     await page.reload();
@@ -152,7 +152,7 @@ test('Exam mode: plan from a playlist, tick from real progress, and a shorter pl
  */
 async function seedReview(page) {
   return page.evaluate(async () => {
-    const { writeHistory } = await import('./build/history.js');
+    const { writeHistory } = await import('/build/history.js');
     const day = 86_400_000, now = Date.now();
     const notes = (heading, start, term, meaning) => ({ first: start, last: start, topics: [{ heading, caption: { start }, terms: [{ term, meaning }] }] });
     const due = { intervalDays: 7, ease: 2.5, reps: 3, lapses: 0, dueAt: now - 1000, lastReviewedAt: now - 7 * day, lastRating: 'good' };
@@ -193,11 +193,11 @@ test('Exam mode in Review all: revision round from the deck, exam-only filter, d
     await context.route(/^https?:/, route => route.abort());
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const page = await context.newPage();
-    await page.goto(new URL('/study.html', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html', worker.url()).href);
     const eve = await seedReview(page);
 
     // Revision round 1 of "graphs", opened from today's checklist: finishing its cards ticks the round.
-    await page.goto(new URL('/study.html?mode=exam', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html?mode=exam', worker.url()).href);
     const revise = page.locator('[data-exam-today] li[data-task="revise:graphs:1"]');
     assert.equal(await revise.getAttribute('data-done'), 'false');
     await revise.locator('[data-open-revision="graphs"]').click();
@@ -209,7 +209,7 @@ test('Exam mode in Review all: revision round from the deck, exam-only filter, d
     await page.locator('[data-exam-today] li[data-task="revise:graphs:1"][data-done="true"]').waitFor();
 
     // Review all: the exam filter narrows to the syllabus, and back.
-    await page.goto(new URL('/study.html?mode=review', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html?mode=review', worker.url()).href);
     await page.locator('[data-review-plan]', { hasText: '2 cards from 2 lectures' }).waitFor();
     const filter = page.locator('#review-exam-only');
     assert.match(await filter.innerText(), /Only DS exam/);
@@ -225,7 +225,7 @@ test('Exam mode in Review all: revision round from the deck, exam-only filter, d
     await answer(page, 'Index', '3');
     await page.locator('[data-review-done]', { hasText: '1 review saved' }).waitFor();
     const state = await page.evaluate(async () => {
-      const { readHistory } = await import('./build/history.js');
+      const { readHistory } = await import('/build/history.js');
       return (await readHistory('maps')).find(r => r.part === 'revision:english').value.cards['term:hash:3'];
     });
     assert.equal(state.dueAt, eve, 'due on the exam eve');
@@ -245,10 +245,10 @@ test('Daily reminder: an exam plan for today is reason enough to remind, even wi
     await context.route(/^https?:/, route => route.abort());
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const page = await context.newPage();
-    await page.goto(new URL('/study.html', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html', worker.url()).href);
     // One lecture, never watched and without notes: nothing to review.
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       await writeHistory('osa', [['progress', { title: 'Processes', duration: 600, watchedThrough: 0, chapters: [] }]]);
       await chrome.storage.local.remove(['notestreamExams', 'notestreamExamDay', 'notestreamReminderLog']);
       await chrome.storage.local.set({ notestreamReminders: { enabled: true, time: '07:15', days: [0, 1, 2, 3, 4, 5, 6] } });
@@ -288,7 +288,7 @@ test('Exam pack: import from a file with an empty library, plan from it, and reu
     await context.route(/^https?:/, route => route.abort());
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const page = await context.newPage();
-    await page.goto(new URL('/study.html', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html', worker.url()).href);
 
     // A new learner: no saved lectures, but the empty screen leads to the exam form.
     await page.locator('#studio-empty-exam').click();

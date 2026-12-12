@@ -439,11 +439,11 @@ Unit tests (`node --test`), replacing the old `tests/xp.test.js`:
 
 | File | Covers |
 | --- | --- |
-| `tests/gamification-award.test.js` | New XP table, card cap 150, dedupe for every event type, mastery by box, `Hard`/`Again` give no mastery, retry same day earns nothing, legacy `flashcard` event |
-| `tests/gamification-streak.test.js` | Goal conditions (10 reviews, due cleared, quiz, onboarding); watching alone does **not** meet the goal once cards exist; freeze earned at 7/14 and capped at 2; one- and two-day gaps with and without freezes; repair inside and outside the window; repair needs `broken.value ≥ 3` |
-| `tests/gamification-quests.test.js` | Every planning branch; fixed targets for the day; progress per kind; deduped events do not progress; chest once per day |
-| `tests/gamification-migrate.test.js` | v1 → v2 field mapping, grandfathered streak, junk input, newer version is not overwritten |
-| `tests/gamification-ranks.test.js` | Thresholds and backfill sum |
+| `tests/unit/gamification-award.test.js` | New XP table, card cap 150, dedupe for every event type, mastery by box, `Hard`/`Again` give no mastery, retry same day earns nothing, legacy `flashcard` event |
+| `tests/unit/gamification-streak.test.js` | Goal conditions (10 reviews, due cleared, quiz, onboarding); watching alone does **not** meet the goal once cards exist; freeze earned at 7/14 and capped at 2; one- and two-day gaps with and without freezes; repair inside and outside the window; repair needs `broken.value ≥ 3` |
+| `tests/unit/gamification-quests.test.js` | Every planning branch; fixed targets for the day; progress per kind; deduped events do not progress; chest once per day |
+| `tests/unit/gamification-migrate.test.js` | v1 → v2 field mapping, grandfathered streak, junk input, newer version is not overwritten |
+| `tests/unit/gamification-ranks.test.js` | Thresholds and backfill sum |
 
 E2E (Playwright), extending the existing XP badge coverage:
 
@@ -517,7 +517,7 @@ Each step is shippable on its own after step 2.
 - Achievement titles and details moved out of `domain/gamification/achievements.ts`, which now only says when each is earned. The badge popover reads `DEFAULT_COPY`.
 - Toast priority, at most two per action: rank-up, level-up, chest, streak repaired, streak saved, **daily goal met** (with the streak count), achievements, quests. The daily goal was added to the §8 list because it is the core daily loop; a freeze save replaces it, since it already tells the streak story.
 - No toast for `xp`, `mastery`, `streak-broken` or `freeze-earned`. The badge animation for `xp` / `mastery` and the popover text for a broken streak are step 7.
-- Unit tests: `tests/outcome-copy.test.js` (copy coverage for every id, priority, cap, freeze-save wording, theme override).
+- Unit tests: `tests/unit/outcome-copy.test.js` (copy coverage for every id, priority, cap, freeze-save wording, theme override).
 
 **Step 7 notes:**
 
@@ -527,7 +527,7 @@ Each step is shippable on its own after step 2.
 - Popover: level and rank meters side by side, Today (goal, three quest bars, chest), streak with best and freezes, repair offer, achievements, Hide XP / Reset.
 - Studio Today strip (`features/study/today-strip.tsx`) above the tabs. Each quest is a button: `review-due` opens the Flashcards tab of the lecture and language with the most due cards, `resolve-weak` the one with the most open weak topics (new `ReviewLoad.mostDue` / `mostWeak`; `summarizeRevisions` now takes `{videoId, language, revision}` sources). Others open their tab in the current lecture (`quest-target.ts`, unit-tested).
 - Flashcards: under "Weak topics", a hint when motivation is on: "Rate a topic’s cards Good to fix it and earn XP. Mastered just hides it."
-- Tests: `tests/gamification-today.test.js`; the quests e2e also checks the badge rank, the strip and its shortcut, and the popover quests.
+- Tests: `tests/unit/gamification-today.test.js`; the quests e2e also checks the badge rank, the strip and its shortcut, and the popover quests.
 
 **Step 8 notes:**
 

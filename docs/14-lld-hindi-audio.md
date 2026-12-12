@@ -311,7 +311,7 @@ preference is never ducked.
 
 ## 14.8 Testing
 
-[tests/dubbing.test.js](../tests/dubbing.test.js) runs in Node (`npm test`):
+[tests/unit/dubbing.test.js](../tests/unit/dubbing.test.js) runs in Node (`npm test`):
 
 | Test | Covers |
 | --- | --- |

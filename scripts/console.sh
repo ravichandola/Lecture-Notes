@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the NoteStream admin console locally. See saas/README.md.
+# Runs the NoteStream admin console locally. See backend/README.md.
 #
 #   npm run console -- you@example.com   start everything and make that account the platform operator
 #   npm run console                      start everything
@@ -19,7 +19,7 @@ if ! command -v supabase >/dev/null; then
   brew install supabase/tap/supabase
 fi
 
-[ -f .env.saas ] || cp .env.saas.example .env.saas
+[ -f .env.saas ] || cp deploy/.env.saas.example .env.saas
 # This script writes local keys into .env.saas, so it must never touch a staging or production file.
 current_url=$(sed -n 's/^SUPABASE_URL=//p' .env.saas)
 case "$current_url" in
@@ -28,7 +28,7 @@ case "$current_url" in
 esac
 
 if [ "${1:-}" = stop ]; then
-  docker compose --env-file .env.saas down
+  docker compose -f deploy/compose.yaml --env-file .env.saas down
   supabase stop
   exit 0
 fi
@@ -63,7 +63,7 @@ set_env SUPABASE_PUBLISHABLE_KEY "$publishable"
 set_env SUPABASE_SERVICE_ROLE_KEY "$secret"
 
 say 'Starting the console'
-docker compose --env-file .env.saas up --build -d
+docker compose -f deploy/compose.yaml --env-file .env.saas up --build -d
 
 port=$(sed -n 's/^NOTESTREAM_PORT=//p' .env.saas)
 url="http://localhost:${port:-8787}"
@@ -71,7 +71,7 @@ for _ in $(seq 1 60); do
   curl -fsS "$url/healthz" >/dev/null 2>&1 && break
   sleep 1
 done
-curl -fsS "$url/healthz" >/dev/null 2>&1 || die 'The console did not start. See: docker compose --env-file .env.saas logs console'
+curl -fsS "$url/healthz" >/dev/null 2>&1 || die 'The console did not start. See: docker compose -f deploy/compose.yaml --env-file .env.saas logs console'
 
 if [ -n "$email" ]; then
   say "Making $email the platform operator"

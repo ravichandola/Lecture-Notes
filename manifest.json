@@ -28,7 +28,7 @@
     "service_worker": "extension/background.js"
   },
   "side_panel": {
-    "default_path": "panel.html"
+    "default_path": "extension/pages/panel.html"
   },
   "optional_permissions": [
     "notifications"

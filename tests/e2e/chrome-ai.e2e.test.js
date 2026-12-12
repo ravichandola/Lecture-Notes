@@ -147,7 +147,7 @@ test('Chrome Built-in AI E2E: generates notes, explains slide, switches modes, a
     await ytPage.waitForFunction(() => window.__videoReady === true, undefined, {timeout: 10000});
 
     const panelPage = await context.newPage();
-    await panelPage.goto(`chrome-extension://${extId}/panel.html`, {waitUntil: 'domcontentloaded'});
+    await panelPage.goto(`chrome-extension://${extId}/extension/pages/panel.html`, {waitUntil: 'domcontentloaded'});
     await ytPage.bringToFront();
 
     // Without any Gemini key, notes generate automatically via Chrome Built-in AI.
@@ -191,7 +191,7 @@ test('Chrome Built-in AI E2E: generates notes, explains slide, switches modes, a
 
     // Open Study Studio without Gemini key -> Ask & Quiz run on Chrome Built-in AI.
     const studyPage = await context.newPage();
-    await studyPage.goto(`chrome-extension://${extId}/study.html?video=chromeAiVid1&lang=hinglish&tab=ask`, {waitUntil: 'domcontentloaded'});
+    await studyPage.goto(`chrome-extension://${extId}/extension/pages/study.html?video=chromeAiVid1&lang=hinglish&tab=ask`, {waitUntil: 'domcontentloaded'});
     await studyPage.waitForSelector('#ask-input', {timeout: 10000});
     await studyPage.fill('#ask-input', 'How do binary trees organize data?');
     await studyPage.click('.ask-form button[type="submit"]');

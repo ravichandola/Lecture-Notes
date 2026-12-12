@@ -134,7 +134,7 @@ export function videoLink(id: string, start: number) {
   if (path) return 'https://www.udemy.com' + path;
   const localId = localLectureId(id);
   if (localId) {
-    const base = (globalThis as {chrome?: {runtime?: {getURL?: (path: string) => string}}}).chrome?.runtime?.getURL?.('player.html') || 'player.html';
+    const base = (globalThis as {chrome?: {runtime?: {getURL?: (path: string) => string}}}).chrome?.runtime?.getURL?.('extension/pages/player.html') || 'extension/pages/player.html';
     const seconds = Math.max(0, Math.floor(start));
     return base + '?video=' + encodeURIComponent(localId) + (seconds > 0 ? '&t=' + seconds : '');
   }

@@ -46,7 +46,7 @@ export function StudyNotes({ notes, focusSection, onExplain, onPractice, onRefre
         downloadFile(renderHtmlExport(lecture, cleanEntries, await readExportStyles()), 'text/html;charset=utf-8', 'html', filename);
       } else {
         const job = await preparePrint({ lecture, entries: cleanEntries, filename });
-        const url = (extensionApi()?.runtime?.getURL?.('pdf-preview.html') ?? 'pdf-preview.html') + '?job=' + job;
+        const url = (extensionApi()?.runtime?.getURL?.('extension/pages/pdf-preview.html') ?? 'extension/pages/pdf-preview.html') + '?job=' + job;
         if (extensionApi()?.tabs?.create) await extensionApi()!.tabs!.create!({ url });
         else window.open(url, '_blank', 'noopener');
       }

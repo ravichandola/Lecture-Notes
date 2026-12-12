@@ -107,7 +107,7 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
     });
 
     const panelPage = await context.newPage();
-    await panelPage.goto(`chrome-extension://${extId}/panel.html`, { waitUntil: 'domcontentloaded' });
+    await panelPage.goto(`chrome-extension://${extId}/extension/pages/panel.html`, { waitUntil: 'domcontentloaded' });
     await panelPage.waitForSelector('#open-local-video-hero', { timeout: 10000 });
 
     const [playerPage] = await Promise.all([
@@ -115,7 +115,7 @@ test('Local video player E2E: opens from panel, plays video, uploads VTT, switch
       panelPage.click('#open-local-video-hero'),
     ]);
     await playerPage.waitForLoadState('domcontentloaded');
-    assert.ok(playerPage.url().startsWith(`chrome-extension://${extId}/player.html`));
+    assert.ok(playerPage.url().startsWith(`chrome-extension://${extId}/extension/pages/player.html`));
 
     await createSampleWebm(playerPage, videoPath);
     await playerPage.setInputFiles('#local-video-input', videoPath);

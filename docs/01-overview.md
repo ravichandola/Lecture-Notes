@@ -41,19 +41,17 @@ Two AI engines are supported and chosen automatically:
 | Tests | `node --test` + **Playwright (`playwright-core`)** driving real Chromium with the unpacked extension |
 | CI | GitHub Actions → `npm run verify` |
 
-There is **no backend server**. The only network calls are: the Gemini API (when the user connects a key), Hugging Face model download for Whisper (first local transcription without a key), and the lecture websites themselves.
+The extension itself needs **no backend server**. Its only network calls are: the Gemini API (when the user connects a key), Hugging Face model download for Whisper (first local transcription without a key), and the lecture websites themselves.
 
 ## Repository map
 
 ```text
 LectureNotes/
 ├── manifest.json            # MV3 manifest (name, permissions, side panel, worker)
-├── panel.html               # Side panel entry  → build/panel.js
-├── study.html               # Study Studio      → build/study.js
-├── player.html              # Local video player→ build/player.js
-├── pdf-preview.html         # PDF print preview → build/print.js
-├── library.html             # Legacy URL: redirects to study.html
+├── panel.html, study.html,  # Tiny legacy stubs: forward old saved links to extension/pages/
+│   player.html, library.html
 ├── extension/
+│   ├── pages/               # HTML entry points: panel (→ build/panel.js), study, player, library (legacy redirect), pdf-preview
 │   ├── background.js        # (built) service worker: side panel on toolbar click, review badge, daily reminder
 │   ├── theme-init.js        # (built) runs before paint to avoid theme flash
 │   └── styles/              # panel.css, study.css, player.css, theme-fx.css, tailwind.css (built)
@@ -80,9 +78,14 @@ LectureNotes/
 │   ├── ui/                  # Theme, reading prefs, skins, FX engine, XP
 │   └── extension/           # Sources for background.js and theme-init.js
 ├── scripts/build.mjs        # Build + package script
-├── tests/                   # Node unit tests + tests/e2e Playwright tests + fixtures
-├── docs/                    # Developer docs (HLD, LLD, testing, handoff)
-├── icons/, store-assets/    # Icons and Chrome Web Store images
+├── tests/                   # unit/ (node --test), e2e/ (Playwright), backend/, console-e2e/, database/
+├── docs/                    # Developer docs (HLD, LLD, testing, handoff) + store-assets/
+├── icons/                   # Extension icons
+├── backend/                 # Account/billing/console HTTP server (server.mjs) + setup README
+├── console/                 # Console web UI: index.html, css/, js/
+├── supabase/                # Database: migrations, config, email templates
+├── deploy/                  # Dockerfile, compose.yaml, .env.saas.example
+├── shared/design-system/    # CSS/JS shared by the extension and the console
 ├── README.md, PRIVACY.md    # User guide and privacy policy
 ├── output/                  # (git-ignored) screenshots/reports from e2e runs
 └── dist/                    # (git-ignored) release ZIP from `npm run package`

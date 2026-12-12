@@ -41,7 +41,7 @@ async function recordClip(page) {
 test('a captioned video on any other site becomes a lecture once the extension has page access', { timeout: 60000 }, async () => {
   const profile = mkdtempSync(join(tmpdir(), 'ln-web-'));
   const extension = mkdtempSync(join(tmpdir(), 'ln-web-ext-'));
-  for (const name of ['manifest.json', 'build', 'extension', 'icons', 'panel.html', 'study.html']) {
+  for (const name of ['manifest.json', 'build', 'extension', 'icons', 'shared']) {
     cpSync(name, join(extension, name), { recursive: true });
   }
   // A test cannot click the toolbar icon, which is what grants `activeTab`. Grant the fixture origin instead.
@@ -72,7 +72,7 @@ test('a captioned video on any other site becomes a lecture once the extension h
     await lecture.waitForFunction(() => document.querySelector('video').readyState >= 1);
 
     const panel = await context.newPage();
-    await panel.goto(base + '/panel.html');
+    await panel.goto(base + '/extension/pages/panel.html');
     await lecture.bringToFront();
     // Highlights cover only what has been watched, so play it. The track starts disabled: the adapter loads it.
     await lecture.evaluate(() => document.querySelector('video').play());
@@ -90,7 +90,7 @@ test('a captioned video on any other site becomes a lecture once the extension h
       return rows.length > 0;
     }, 'web:' + PAGE, { timeout: 15000 });
     const study = await context.newPage();
-    await study.goto(base + '/study.html?video=' + encodeURIComponent('web:' + PAGE));
+    await study.goto(base + '/extension/pages/study.html?video=' + encodeURIComponent('web:' + PAGE));
     await study.getByRole('link', { name: /Open video|Resume at/ }).first().waitFor();
     assert.equal(await study.getByRole('link', { name: /Open video|Resume at/ }).first().getAttribute('href'), PAGE);
   } finally {

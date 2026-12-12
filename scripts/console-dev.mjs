@@ -3,7 +3,7 @@
 //   npm run console:dev
 //
 // Saving a stylesheet swaps it in place, saving page code reloads the browser, and saving
-// saas/server.mjs restarts the server. First-time setup is still `npm run console -- you@example.com`.
+// backend/server.mjs restarts the server. First-time setup is still `npm run console -- you@example.com`.
 import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync, watch, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -27,10 +27,10 @@ const port = env.NOTESTREAM_PORT || '8787';
 Object.assign(process.env, env, {SUPABASE_URL: database.origin, PORT: port, NOTESTREAM_PUBLIC_ORIGIN: `http://localhost:${port}`});
 
 // The Docker console uses the same port. Using one address keeps sign-ins and the extension working.
-try { execFileSync('docker', ['compose', '--env-file', '.env.saas', 'stop', 'console'], {cwd: root, stdio: 'ignore'}); }
+try { execFileSync('docker', ['compose', '-f', 'deploy/compose.yaml', '--env-file', '.env.saas', 'stop', 'console'], {cwd: root, stdio: 'ignore'}); }
 catch { /* Docker is not running, so nothing holds the port. */ }
 
-const {server} = await import('../saas/server.mjs');
+const {server} = await import('../backend/server.mjs');
 const [serve] = server.listeners('request');
 const clients = new Set();
 const version = {boot: Date.now(), page: 0, style: 0};
@@ -70,7 +70,7 @@ server.on('request', (request, response) => {
 
 let timer;
 const changed = new Set();
-for (const folder of ['saas/public', 'shared/design-system']) {
+for (const folder of ['console', 'shared/design-system']) {
   watch(join(root, folder), {recursive: true}, (_, file) => {
     changed.add(String(file).endsWith('.css') ? 'style' : 'page');
     clearTimeout(timer);

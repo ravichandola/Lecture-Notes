@@ -188,7 +188,7 @@ Full schema: [Storage & sync](06-lld-storage.md).
 | **Append-only, part-keyed records** | Each piece of a lecture is its own IndexedDB record, so writes are small and concurrent pages rarely conflict. Progress writes merge `watchedThrough` with `max`. |
 | **Model output is never trusted** | JSON schema in the request + decoder/validator on the response + cue-ID check + language check. |
 | **Graceful degradation** | No key → Chrome AI; no Chrome AI → captions/screenshots/flashcards still work. No transcript → rolling captions. No canvas readback → `captureVisibleTab`. |
-| **Stable page URLs** | `panel.html`, `study.html`, `player.html`, `pdf-preview.html` stay at the extension root because saved notes link to them; `library.html` redirects old bookmarks to `study.html`. |
+| **Stable page URLs** | Pages live in `extension/pages/`. Older saved notes and bookmarks point at the former root addresses, so `panel.html`, `study.html`, `player.html` and `library.html` remain at the extension root as tiny stubs that forward (keeping `?query` and `#hash`) via `extension/pages/legacy-redirect.js`; `library.html` then redirects on to `study.html`. |
 
 ## 3.8 Deployment
 

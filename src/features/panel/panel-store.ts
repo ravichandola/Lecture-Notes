@@ -1510,7 +1510,7 @@ export async function openStudy(studyTab = 'notes') {
   if (!hasProductAccess('studio')) return;
   const api = globalThis.chrome;
   if (!api?.runtime?.getURL || !api?.tabs?.create) return;
-  const baseUrl = api.runtime.getURL('study.html');
+  const baseUrl = api.runtime.getURL('extension/pages/study.html');
   const params = new URLSearchParams();
   if (session?.videoId) params.set('video', session.videoId);
   if (session?.language) params.set('lang', session.language);

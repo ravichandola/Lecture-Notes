@@ -63,7 +63,7 @@ test('NoteStream Player converts an .mpeg lecture to MP4, plays it, and reuses t
     if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 15000 });
     const extId = new URL(sw.url()).host;
     const player = await context.newPage();
-    await player.goto(`chrome-extension://${extId}/player.html`, { waitUntil: 'domcontentloaded' });
+    await player.goto(`chrome-extension://${extId}/extension/pages/player.html`, { waitUntil: 'domcontentloaded' });
 
     await createSampleMpeg(player, videoPath);
     assert.equal(await player.evaluate(() => document.createElement('video').canPlayType('video/mpeg')), '',

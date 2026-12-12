@@ -105,7 +105,7 @@ test('REL-3C Playwright E2E: all 10 scenarios with mocked YouTube DOM & mocked G
         chrome.permissions.contains = async () => true;
       }
     });
-    await panelPage.goto(`chrome-extension://${extId}/panel.html`, { waitUntil: 'domcontentloaded' });
+    await panelPage.goto(`chrome-extension://${extId}/extension/pages/panel.html`, { waitUntil: 'domcontentloaded' });
 
     // Scenario 1: Captions arrive and highlights appear without Gemini key
     await ytPage.bringToFront();
@@ -181,7 +181,7 @@ test('REL-3C Playwright E2E: all 10 scenarios with mocked YouTube DOM & mocked G
 
     // Scenario 6: Study Studio quiz generates, grades, and persists score after reload
     const studyPage = await context.newPage();
-    await studyPage.goto(`chrome-extension://${extId}/study.html?video=e2eVid1&lang=english&tab=quiz`, { waitUntil: 'domcontentloaded' });
+    await studyPage.goto(`chrome-extension://${extId}/extension/pages/study.html?video=e2eVid1&lang=english&tab=quiz`, { waitUntil: 'domcontentloaded' });
     await studyPage.waitForFunction(() => document.querySelector('#study-lecture'), undefined, { timeout: 8000 });
     const genBtn = studyPage.getByRole('button', { name: /Generate quiz/i });
     await genBtn.click();
@@ -220,7 +220,7 @@ test('REL-3C Playwright E2E: all 10 scenarios with mocked YouTube DOM & mocked G
         Object.defineProperty(chrome.storage, 'session', { get: () => undefined, configurable: true });
       }
     });
-    await noSessionPage.goto(`chrome-extension://${extId}/panel.html`, { waitUntil: 'domcontentloaded' });
+    await noSessionPage.goto(`chrome-extension://${extId}/extension/pages/panel.html`, { waitUntil: 'domcontentloaded' });
     assert.ok(await noSessionPage.locator('.app-header').isVisible(), 'Scenario 9: panel renders gracefully without chrome.storage.session');
   } finally {
     await context.close();
@@ -238,7 +238,7 @@ test('REL-3C & CMF-3 AC8: Reduced Motion emulation turns off animations and show
 
     const page = await context.newPage();
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(`chrome-extension://${extId}/panel.html`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`chrome-extension://${extId}/extension/pages/panel.html`, { waitUntil: 'domcontentloaded' });
 
     const rmState = await page.evaluate(() => {
       const rootReduced = document.documentElement.dataset.reducedMotion;
@@ -263,10 +263,10 @@ test('FC5 and FC7 offline keyboard review, mastery, TSV download and language-is
     });
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const page = await context.newPage();
-    const url = new URL('/study.html?video=offline&lang=english&tab=flashcards', worker.url()).href;
+    const url = new URL('/extension/pages/study.html?video=offline&lang=english&tab=flashcards', worker.url()).href;
     await page.goto(url);
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       const notes = { first: 3, last: 3, topics: [{ heading: 'Maps', caption: { start: 3 }, terms: [{ term: 'Hash', meaning: 'Index' }] }] };
       await writeHistory('offline', [['notes:english:0', notes], ['notes:hinglish:0', notes]]);
     });
@@ -311,10 +311,10 @@ test('flashcards keep a missed quiz after Retake, show its visual and retry with
     await context.route(/^https?:/, route => route.abort());
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const page = await context.newPage();
-    const url = new URL('/study.html?video=retry&lang=english&tab=quiz', worker.url()).href;
+    const url = new URL('/extension/pages/study.html?video=retry&lang=english&tab=quiz', worker.url()).href;
     await page.goto(url);
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       await writeHistory('retry', [
         ['notes:english:0', {
           first: 4, last: 4, topics: [{
@@ -371,9 +371,9 @@ test('notes scroll to the cited topic during playback and resume after manual sc
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const panel = await context.newPage();
     await panel.setViewportSize({ width: 380, height: 540 });
-    await panel.goto(new URL('/panel.html', worker.url()).href);
+    await panel.goto(new URL('/extension/pages/panel.html', worker.url()).href);
     await panel.evaluate(async () => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       const topic = (heading, start) => ({
         heading, caption: { start, text: heading }, points: [],
         explanation: Array(50).fill('A detailed discussion of the concept.').join(' ')

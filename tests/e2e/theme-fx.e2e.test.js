@@ -34,7 +34,7 @@ test('ThemeFX: scene mounts per surface, animates, crossfades, Off unmounts, red
     const player = await context.newPage();
     const study = await context.newPage();
     const panel = await context.newPage();
-    await Promise.all([player.goto(base + '/player.html'), study.goto(base + '/study.html'), panel.goto(base + '/panel.html')]);
+    await Promise.all([player.goto(base + '/extension/pages/player.html'), study.goto(base + '/extension/pages/study.html'), panel.goto(base + '/extension/pages/panel.html')]);
 
     // Classic themes have no scene layer at all.
     assert.equal(await player.locator('.theme-fx-layer').count(), 0);

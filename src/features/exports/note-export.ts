@@ -83,7 +83,7 @@ export async function exportLectureNotes(request: ExportRequest, chapterOnly: bo
     const job = await preparePrint({ lecture, entries, filename });
     const api = extensionApi();
     if (!api?.tabs?.create || !api.runtime?.getURL) throw new Error('Open the PDF preview in the Chrome extension.');
-    await api.tabs.create({ url: api.runtime.getURL('pdf-preview.html') + '?job=' + job });
+    await api.tabs.create({ url: api.runtime.getURL('extension/pages/pdf-preview.html') + '?job=' + job });
   }
   return '';
 }

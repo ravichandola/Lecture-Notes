@@ -17,8 +17,8 @@ const entryPoints = {
   history: 'src/platform/storage/history.ts',
 };
 const runtimeAssets = [
-  'manifest.json', 'shared/design-system/foundation.css', 'shared/design-system/themes.css', 'shared/design-system/select.css', 'shared/design-system/select.js', 'extension/styles', 'panel.html', 'player.html', 'pdf-preview.html',
-  'library.html', 'study.html', 'README.md', 'PRIVACY.md', 'icons',
+  'manifest.json', 'shared/design-system/foundation.css', 'shared/design-system/themes.css', 'shared/design-system/select.css', 'shared/design-system/select.js', 'extension/styles', 'extension/pages', 'panel.html', 'player.html', 'study.html', 'library.html',
+  'README.md', 'PRIVACY.md', 'icons',
 ];
 const ortAssets = [
   {

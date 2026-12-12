@@ -33,7 +33,7 @@ test('notes created in one page appear live in the other page without a refresh'
     await panel.addInitScript(() => {
       if (globalThis.chrome?.permissions) { chrome.permissions.request = async () => true; chrome.permissions.contains = async () => true; }
     });
-    await panel.goto(`chrome-extension://${extId}/panel.html`, { waitUntil: 'domcontentloaded' });
+    await panel.goto(`chrome-extension://${extId}/extension/pages/panel.html`, { waitUntil: 'domcontentloaded' });
     await youtube.bringToFront();
     await panel.waitForFunction(() => document.querySelectorAll('#notes .note-section').length > 0, { timeout: 10000 });
     await panel.bringToFront();
@@ -44,7 +44,7 @@ test('notes created in one page appear live in the other page without a refresh'
     await panel.getByText('Hash Maps Hinglish').first().waitFor({ timeout: 15000 });
 
     const study = await context.newPage();
-    await study.goto(`chrome-extension://${extId}/study.html?video=crossVid&lang=hinglish&tab=notes`);
+    await study.goto(`chrome-extension://${extId}/extension/pages/study.html?video=crossVid&lang=hinglish&tab=notes`);
     await study.getByText('Hash Maps Hinglish').first().waitFor();
 
     // Switch in Study Studio: Hindi notes render there without a refresh…

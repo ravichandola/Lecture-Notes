@@ -16,7 +16,7 @@ test('Theme Studio: Tailwind preview, three-surface sync, persistence, pin and s
     const player = await context.newPage();
     const panel = await context.newPage();
     const study = await context.newPage();
-    await Promise.all([player.goto(base + '/player.html'), panel.goto(base + '/panel.html'), study.goto(base + '/study.html')]);
+    await Promise.all([player.goto(base + '/extension/pages/player.html'), panel.goto(base + '/extension/pages/panel.html'), study.goto(base + '/extension/pages/study.html')]);
     await player.locator('#theme-studio-open').click();
     await player.getByRole('button', {name: 'Music & Audiophile', exact: true}).click();
     assert.equal(await player.locator('[data-theme-card]').count(), 3);

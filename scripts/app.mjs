@@ -46,10 +46,10 @@ if (!setting('NOTESTREAM_EXTENSION_ORIGINS').split(',').includes(origin)) {
   const origins = [...setting('NOTESTREAM_EXTENSION_ORIGINS').split(',').filter(Boolean), origin].join(',');
   const rest = readFileSync(envFile, 'utf8').split('\n').filter(line => line && !line.startsWith('NOTESTREAM_EXTENSION_ORIGINS='));
   writeFileSync(envFile, [...rest, 'NOTESTREAM_EXTENSION_ORIGINS=' + origins, ''].join('\n'));
-  run('docker', ['compose', '--env-file', '.env.saas', 'up', '-d', '--wait']);
+  run('docker', ['compose', '-f', 'deploy/compose.yaml', '--env-file', '.env.saas', 'up', '-d', '--wait']);
 }
 
-const pages = [origin + '/study.html', url, 'http://127.0.0.1:55324'];
+const pages = [origin + '/extension/pages/study.html', url, 'http://127.0.0.1:55324'];
 const first = context.pages()[0] ?? await context.newPage();
 await first.goto(pages[0]);
 for (const address of pages.slice(1)) await (await context.newPage()).goto(address);

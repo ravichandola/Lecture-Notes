@@ -91,14 +91,14 @@ flowchart LR
 | — | **Release 1: Exam planner** | **~1 week** |
 | C ✅ | Review all: `capDueForExam` on every rating (Review all and the lecture's Flashcards tab, via `rateRevision`); syllabus cards first in an exam's last 7 days (`examFocusLectures` → `composeGlobalDeck` focus); "Only <exam>" / "Exam only" filter in Review all; revision-round tick when a lecture's cards for today are finished after opening it from the exam checklist | 2 days |
 | D ✅ | Reminder copy with the countdown and today's plan minutes (`loadExamReminder` in the service worker: same plan, frozen list and progress checks as the exam screen); the plan's open minutes keep the reminder even when the review goal is met; exam-day "All the best" note; "Today's plan" button and click open the exam (`reminderTarget`); badge unchanged | 1 day |
-| E ✅ | Exam pack format + import from file (§7): [exam-pack.ts](../../src/domain/exam-pack.ts) (`parseExamPack`, YouTube ids or URLs, ≤ 500 lectures, ≤ 1 MB, a sentence for every refusal), **Import exam pack…** in the exam form (fills name, lectures and study time; saved as a playlist on **Create plan**, reused on a repeat import), exam form reachable from the empty library; docs (README, [08-lld-study-studio.md](../08-lld-study-studio.md) §8.9, store text, PRIVACY), [sample pack](../examples/exam-pack.sample.json); [unit](../../tests/exam-pack.test.js) and e2e tests | 2 days |
+| E ✅ | Exam pack format + import from file (§7): [exam-pack.ts](../../src/domain/exam-pack.ts) (`parseExamPack`, YouTube ids or URLs, ≤ 500 lectures, ≤ 1 MB, a sentence for every refusal), **Import exam pack…** in the exam form (fills name, lectures and study time; saved as a playlist on **Create plan**, reused on a repeat import), exam form reachable from the empty library; docs (README, [08-lld-study-studio.md](../08-lld-study-studio.md) §8.9, store text, PRIVACY), [sample pack](../examples/exam-pack.sample.json); [unit](../../tests/unit/exam-pack.test.js) and e2e tests | 2 days |
 | — | **Release 2: Exam mode** | **~2 weeks total** |
 
 ---
 
 ## 6. Testing
 
-- **Unit** ([exam-plan.test.js](../../tests/exam-plan.test.js), done): defensive settings, weekday calendar, plan order, splitting with resume, round 2 dropped first, overload still places everything, missed days spread out, done rounds skipped, short runway, final day stays put, readiness order, frozen today's list and ticks, due-date cap, nearest exam.
+- **Unit** ([exam-plan.test.js](../../tests/unit/exam-plan.test.js), done): defensive settings, weekday calendar, plan order, splitting with resume, round 2 dropped first, overload still places everything, missed days spread out, done rounds skipped, short runway, final day stays put, readiness order, frozen today's list and ticks, due-date cap, nearest exam.
 - **E2E (Phase B, done):** seed a playlist of 3 lectures, create an exam from it, check the checklist; watch part of a lecture (set `watchedThrough`) and see the tick; reload next day (clock override) and see the plan shrink.
 - **Stress:** 200-lecture syllabus plans in < 50 ms (extend `stress-20-lectures.test.js`).
 

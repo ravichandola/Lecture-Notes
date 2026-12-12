@@ -86,9 +86,9 @@ test('YouTube playlists import, sync and show the description in Study Studio an
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(new URL('/study.html?video=aaaaaaaaaaa&tab=notes', worker.url()).href);
+    await page.goto(new URL('/extension/pages/study.html?video=aaaaaaaaaaa&tab=notes', worker.url()).href);
     await page.evaluate(async () => {
-      const { writeHistory } = await import('./build/history.js');
+      const { writeHistory } = await import('/build/history.js');
       await chrome.storage.local.set({ lectureNotesComfort: { theme: 'light' } });
       await writeHistory('aaaaaaaaaaa', [['progress', { title: 'Breadth-first search', duration: 1800, watchedThrough: 1700 }]]);
     });
@@ -136,7 +136,7 @@ test('YouTube playlists import, sync and show the description in Study Studio an
     const player = await context.newPage();
     player.on('pageerror', error => errors.push(error.message));
     await player.setViewportSize({ width: 1440, height: 1000 });
-    await player.goto(new URL('/player.html', worker.url()).href);
+    await player.goto(new URL('/extension/pages/player.html', worker.url()).href);
     // The player plays files from this computer: no YouTube import, and YouTube-only playlists stay in Study Studio.
     await player.locator('.player-playlists-section .pl-empty').waitFor();
     assert.equal(await player.getByLabel('YouTube playlist link').count(), 0);

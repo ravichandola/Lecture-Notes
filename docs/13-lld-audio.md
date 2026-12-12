@@ -74,7 +74,7 @@ flowchart TB
     E -.-> WA["Web Audio API"]
 ```
 
-**Rules.** [tests/audio.test.js](../tests/audio.test.js) enforces both of them:
+**Rules.** [tests/unit/audio.test.js](../tests/unit/audio.test.js) enforces both of them:
 
 1. **In:** code outside `src/audio/` imports only `src/audio/index.ts` or `src/audio/sound-settings.tsx`.
    The other files are private, so they can be renamed or split freely.
@@ -432,12 +432,12 @@ every ▶ button has an `aria-label` ("Play Rewards sound").
 
 | Test | Checks |
 | --- | --- |
-| [tests/audio.test.js](../tests/audio.test.js) | Every cue in every pack: 1–7 notes, ≤ 2.6 s, 80–4200 Hz, notes in time order. Cues have distinct shapes; xp < reward < complete in length. Every pack has a label. Mixer: off by default, master scales linearly, clicks quieter than big moments, event switch silences only its event, preview ignores switches but not volume 0, every event has a cue. Pack override. Settings: defaults, 5% rounding, fallbacks, unknown pack, legacy keys, new keys win over legacy. **Boundary rules** in both directions. |
-| [tests/theme-moments.test.js](../tests/theme-moments.test.js) | Every theme names a pack that exists; `prefs.sound` defaults and legacy loading through `normalizePrefs` |
+| [tests/unit/audio.test.js](../tests/unit/audio.test.js) | Every cue in every pack: 1–7 notes, ≤ 2.6 s, 80–4200 Hz, notes in time order. Cues have distinct shapes; xp < reward < complete in length. Every pack has a label. Mixer: off by default, master scales linearly, clicks quieter than big moments, event switch silences only its event, preview ignores switches but not volume 0, every event has a cue. Pack override. Settings: defaults, 5% rounding, fallbacks, unknown pack, legacy keys, new keys win over legacy. **Boundary rules** in both directions. |
+| [tests/unit/theme-moments.test.js](../tests/unit/theme-moments.test.js) | Every theme names a pack that exists; `prefs.sound` defaults and legacy loading through `normalizePrefs` |
 | [tests/e2e/theme-moments.e2e.test.js](../tests/e2e/theme-moments.e2e.test.js) | In a real browser: turn sounds on → 5 event rows → switch XP off and pick Taiko → stored `lectureNotesComfort.sound` reflects it. Writes `output/theme-sound-settings.png` |
 
 ```sh
-node --test tests/audio.test.js                      # the audio layer alone (fast)
+node --test tests/unit/audio.test.js                      # the audio layer alone (fast)
 node --test tests/e2e/theme-moments.e2e.test.js      # settings UI in Chromium
 ```
 
@@ -452,7 +452,7 @@ one like `taiko` and a harsh one like `synth`).
 ### Change how a moment sounds
 
 Edit its `case` in [cues.ts](../src/audio/cues.ts). Keep it within the test limits. Make sure it still
-sounds different from the other cues, and run `node --test tests/audio.test.js`.
+sounds different from the other cues, and run `node --test tests/unit/audio.test.js`.
 
 ### Change how a theme sounds
 
@@ -476,7 +476,7 @@ flowchart LR
     C --> D["settings.ts<br/>SOUND_EVENTS order + DEFAULT_SOUND_EVENTS"]
     D --> E["sound-settings.tsx<br/>EVENT_COPY + EVENT_PREVIEW"]
     E --> F["App: playThemeSound('streak')<br/>where the moment happens"]
-    F --> G["tests/audio.test.js<br/>add to CUES; update e2e row count"]
+    F --> G["tests/unit/audio.test.js<br/>add to CUES; update e2e row count"]
 ```
 
 TypeScript flags every `Record<SoundCue, …>` or `Record<SoundEvent, …>` you forget to update.

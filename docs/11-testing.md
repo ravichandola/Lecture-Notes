@@ -5,7 +5,7 @@
 ```mermaid
 flowchart TB
     E2E["Playwright e2e — tests/e2e/*.e2e.test.js<br/>real Chromium + unpacked extension,<br/>YouTube and Gemini routed to fixtures"]
-    UNIT["Node unit/integration — tests/*.test.js<br/>node --test, imports src/*.ts directly,<br/>mock chrome / IndexedDB / BroadcastChannel"]
+    UNIT["Node unit/integration — tests/unit/*.test.js<br/>node --test, imports src/*.ts directly,<br/>mock chrome / IndexedDB / BroadcastChannel"]
     TYPES["tsc strict — npm run typecheck"]
     E2E --- UNIT --- TYPES
 ```
@@ -16,7 +16,7 @@ No test needs a real Gemini key or network access.
 
 ```sh
 npm test                                   # all Node tests (seconds)
-node --test tests/flashcards.test.js       # one file
+node --test tests/unit/flashcards.test.js       # one file
 npx playwright-core install chromium       # once
 npm run test:e2e                           # browser tests (needs a display or headless Chromium)
 npm run verify                             # everything, same as CI

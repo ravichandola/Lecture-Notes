@@ -63,7 +63,7 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
     const player = await context.newPage();
     const errors = [];
     player.on('pageerror', error => errors.push(error.message));
-    await player.goto(base + '/player.html');
+    await player.goto(base + '/extension/pages/player.html');
     await makeVideo(player, videoPath);
 
     await applyTheme(player, 'Cinema & Fandom', 'Galactic Saber');

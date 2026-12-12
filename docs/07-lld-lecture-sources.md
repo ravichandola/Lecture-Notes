@@ -32,7 +32,7 @@ flowchart LR
 - State that must survive between polls is stored on the page's `globalThis` (`lectureNotesCapture`, `lectureNotesUdemyCaption`). The isolated world keeps it between injections on the same document.
 - Results must be structured-cloneable (plain objects, arrays, numbers, strings).
 
-Tests in [tests/fixtures.test.js](../tests/fixtures.test.js) run injected functions in isolation to enforce this.
+Tests in [tests/unit/fixtures.test.js](../tests/unit/fixtures.test.js) run injected functions in isolation to enforce this.
 
 ## 7.2 YouTube — [youtube/player.ts](../src/platform/youtube/player.ts)
 

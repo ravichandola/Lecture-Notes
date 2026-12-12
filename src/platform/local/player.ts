@@ -80,7 +80,7 @@ export async function openLocalPlayerTab(videoId?: string, start?: number, playl
   }).chrome;
   if (!api?.runtime?.getURL || !api.tabs?.create) return;
 
-  const baseUrl = api.runtime.getURL('player.html');
+  const baseUrl = api.runtime.getURL('extension/pages/player.html');
   const params = new URLSearchParams();
   if (videoId && localLectureId(videoId)) params.set('video', videoId);
   if (typeof start === 'number' && Number.isFinite(start) && start > 0) params.set('t', String(Math.floor(start)));

@@ -31,7 +31,7 @@ async function shot(page, name, { wait = 900 } = {}) {
 const { context, base, close } = await openExtension(EXTENSION_DIR);
 try {
   const page = await newPage(context);
-  await page.goto(base + 'study.html');
+  await page.goto(base + 'extension/pages/study.html');
   await seedLibrary(page);
   for (const scene of scenes) {
     if (only.length && !only.includes(scene.name)) continue;

@@ -19,7 +19,7 @@ The extension runs as a Chrome side panel plus dedicated Study Studio, Library a
 | [src/ui](../src/ui/) | Reading Comfort defaults, theme resolution, theme persistence and React hooks. |
 | [src/extension](../src/extension/) | TypeScript sources for the classic Chrome toolbar worker and pre-render theme initializer. |
 | [scripts/build.mjs](../scripts/build.mjs) | Bundles the application and runtime scripts, stages replacement files, and packages installable assets. |
-| `manifest.json`, `panel.html`, `study.html`, `library.html`, `pdf-preview.html` | Chrome runtime entry points and stable extension URLs. |
+| `manifest.json`, `extension/pages/*.html`, root stubs `panel/study/player/library.html` | Chrome runtime entry points; the stubs keep old saved links working. |
 
 Application source lives in `src/` and uses strict TypeScript. Chrome loads the compiled JavaScript. The worker and theme initializer are built as classic scripts under `extension/`. React entry bundles live in `build/`. Keep the existing extension URLs and install folder when updating an unpacked installation so its IndexedDB origin stays accessible.
 
@@ -147,12 +147,12 @@ The [CI workflow](../.github/workflows/ci.yml) installs Chromium and its platfor
 
 | Area | Regression coverage |
 | --- | --- |
-| Caption ingestion, chapter discovery, injected function isolation | [tests/fixtures.test.js](../tests/fixtures.test.js) and [transcript-and-export tests](../tests/transcript-and-export.test.js) |
-| Udemy URL matching, lecture identity, source links, mocked text tracks, overlay capture and seeking | [tests/udemy.test.js](../tests/udemy.test.js) |
-| Note, practice and Ask validation, retry and diagnostics | [tests/gemini-and-e2e.test.js](../tests/gemini-and-e2e.test.js) and [transcript-and-export tests](../tests/transcript-and-export.test.js) |
-| Flashcard prompts, IDs, missed-quiz history, DST, quota, retries, mastery and TSV | [tests/flashcards.test.js](../tests/flashcards.test.js) |
-| Legacy records, reading settings and auto-follow selection | [tests/history-and-comfort.test.js](../tests/history-and-comfort.test.js) and [tests/playback-notes.test.js](../tests/playback-notes.test.js) |
-| Cross-lecture export and fixture stress | [tests/stress-20-lectures.test.js](../tests/stress-20-lectures.test.js) |
+| Caption ingestion, chapter discovery, injected function isolation | [tests/unit/fixtures.test.js](../tests/unit/fixtures.test.js) and [transcript-and-export tests](../tests/unit/transcript-and-export.test.js) |
+| Udemy URL matching, lecture identity, source links, mocked text tracks, overlay capture and seeking | [tests/unit/udemy.test.js](../tests/unit/udemy.test.js) |
+| Note, practice and Ask validation, retry and diagnostics | [tests/unit/gemini-and-e2e.test.js](../tests/unit/gemini-and-e2e.test.js) and [transcript-and-export tests](../tests/unit/transcript-and-export.test.js) |
+| Flashcard prompts, IDs, missed-quiz history, DST, quota, retries, mastery and TSV | [tests/unit/flashcards.test.js](../tests/unit/flashcards.test.js) |
+| Legacy records, reading settings and auto-follow selection | [tests/unit/history-and-comfort.test.js](../tests/unit/history-and-comfort.test.js) and [tests/unit/playback-notes.test.js](../tests/unit/playback-notes.test.js) |
+| Cross-lecture export and fixture stress | [tests/unit/stress-20-lectures.test.js](../tests/unit/stress-20-lectures.test.js) |
 | Real browser UI, recall keyboard shortcuts, history reload, screenshot capture, auto-scroll, reduced motion and narrow layout | [tests/e2e/extension.e2e.test.js](../tests/e2e/extension.e2e.test.js) using mocked YouTube and Gemini responses |
 
 ### Manual release checks

@@ -12,11 +12,11 @@
 | 6 | Async work in the panel checks `tabRevision` / `target === session` before writing | No cross-tab contamination | `update()`, jobs |
 | 7 | Screenshots, quiz picks, flashcard drafts never sent to an AI (only explicit "Explain screenshot") | Privacy promise | panel-store, [PRIVACY.md](../PRIVACY.md) |
 | 8 | Gemini key only in `chrome.storage.session` / memory | Privacy | `saveSessionKey`, `readGeminiSessionKey` |
-| 9 | Page URLs `panel.html`, `study.html`, `player.html`, `pdf-preview.html`, `library.html` stay at the root | Saved notes and bookmarks link to them | root files, [build.mjs](../scripts/build.mjs) `runtimeAssets` |
+| 9 | Root stubs `panel.html`, `study.html`, `player.html`, `library.html` keep forwarding to `extension/pages/` | Saved notes and bookmarks link to the old addresses | root stubs, `extension/pages/legacy-redirect.js`, [build.mjs](../scripts/build.mjs) `runtimeAssets` |
 | 10 | `src/domain` stays pure | Node tests import it directly | — |
 | 11 | Locked sections (Helpful / personal note) are never auto-regenerated | User trust | `needsNotes` |
 | 12 | Imports end in `.ts`/`.tsx`; only erasable TS syntax | Node runs sources via type stripping | [tsconfig.json](../tsconfig.json) |
-| 13 | Outside `src/audio/`, import only `src/audio/index.ts` (and `sound-settings.tsx` for the panel); `src/audio/` imports nothing from the app | One person can own and change audio safely | [13 Audio](13-lld-audio.md#131-module-map-and-boundaries), enforced by `tests/audio.test.js` |
+| 13 | Outside `src/audio/`, import only `src/audio/index.ts` (and `sound-settings.tsx` for the panel); `src/audio/` imports nothing from the app | One person can own and change audio safely | [13 Audio](13-lld-audio.md#131-module-map-and-boundaries), enforced by `tests/unit/audio.test.js` |
 | 14 | Sound stays opt-in, and no copyrighted audio ships (synth only, or CC0/self-made files with the licence recorded) | Learner trust; legal | [13.13](13-lld-audio.md#1313-invariants) |
 
 ## 12.2 Recipes
@@ -68,7 +68,7 @@ flowchart LR
 
 Work only inside [src/audio/](../src/audio/index.ts). The recipes for changing a moment's sound, adding a
 pack, adding a cue and switching to recorded CC0 files are in [13.11](13-lld-audio.md#1311-recipes). Run
-`node --test tests/audio.test.js`, then **listen** with the ▶ buttons in Themes → 🔊 Theme sounds.
+`node --test tests/unit/audio.test.js`, then **listen** with the ▶ buttons in Themes → 🔊 Theme sounds.
 4. Run `theme-*.test.js` and `theme-contrast.e2e.test.js` (AA contrast).
 
 ## 12.3 Gotchas

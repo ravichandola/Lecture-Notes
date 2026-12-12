@@ -11,7 +11,7 @@ export function lectureId(url: URL | null) {
   if (url?.origin === 'https://www.udemy.com' && udemyPath.test(url.pathname)) {
     return udemyPrefix + url.pathname.replace(/\/$/, '');
   }
-  if (url?.protocol === 'chrome-extension:' && url.pathname === '/player.html') {
+  if (url?.protocol === 'chrome-extension:' && (url.pathname === '/extension/pages/player.html' || url.pathname === '/player.html')) {
     const extId = (globalThis as {chrome?: {runtime?: {id?: string}}}).chrome?.runtime?.id;
     if (extId && url.hostname !== extId) return null;
     return localLectureId(url.searchParams.get('video') ?? '');

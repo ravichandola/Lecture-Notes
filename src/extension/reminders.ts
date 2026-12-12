@@ -25,8 +25,8 @@ const PROGRESS_KEY = 'notestreamProgress2';
 const LEGACY_PROGRESS_KEY = 'notestreamProgress';
 const COMFORT_KEY = 'lectureNotesComfort';
 
-export const REVIEW_PATH = 'study.html?mode=review';
-export const EXAM_PATH = 'study.html?mode=exam';
+export const REVIEW_PATH = 'extension/pages/study.html?mode=review';
+export const EXAM_PATH = 'extension/pages/study.html?mode=exam';
 
 // ---------------------------------------------------------------------------------------------------------
 // Gathering the decision's input
@@ -175,7 +175,7 @@ export async function scheduleReminders(keepPending = false, now = Date.now()) {
 
 /** Focuses an open Review all tab (or, with `examId`, that exam's plan), or opens one. */
 export async function openReview(source: string, examId?: string) {
-  const base = chrome.runtime.getURL('study.html');
+  const base = chrome.runtime.getURL('extension/pages/study.html');
   const tabs = await chrome.tabs.query({url: base + '*'}).catch(() => []);
   const open = tabs.find(tab => {
     try {

@@ -5,4 +5,4 @@ switch and volume for each moment (XP, rewards, lecture complete, milestones, cl
 
 - Public API: [index.ts](index.ts). Settings UI: [sound-settings.tsx](sound-settings.tsx). Import nothing else from outside.
 - Design, file map, cue table and recipes: [docs/13-lld-audio.md](../../docs/13-lld-audio.md).
-- Tests: `node --test tests/audio.test.js`.
+- Tests: `node --test tests/unit/audio.test.js`.

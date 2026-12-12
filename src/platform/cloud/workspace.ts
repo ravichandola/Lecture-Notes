@@ -4,7 +4,7 @@ export const accountOrigin = typeof __NOTESTREAM_ACCOUNT_ORIGIN__ === 'string' ?
 export type ProductFeature = 'capture' | 'screenshots' | 'studio' | 'ask' | 'practice' | 'flashcards' | 'exams' | 'player' | 'hindi-audio' | 'exports' | 'export-packages';
 
 // The account catalog decides the Free plan. This copy of its seed applies until the first answer arrives;
-// tests/feature-catalog.test.js keeps the two equal.
+// tests/unit/feature-catalog.test.js keeps the two equal.
 const FREE_FEATURES: ProductFeature[] = ['capture', 'screenshots', 'studio', 'ask', 'practice', 'flashcards', 'player', 'exports'];
 
 type Workspace = { id: string; name: string; plan: string; kind: 'company' | 'personal'; features: ProductFeature[] };
