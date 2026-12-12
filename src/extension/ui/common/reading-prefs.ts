@@ -1,6 +1,7 @@
 import {resolveActiveSkin} from './seasonal-calendar.ts';
 import type {ThemeAssignment} from './seasonal-calendar.ts';
 import {THEME_ASSIGNMENT_MIRROR_KEY} from '../../backend/platform/cloud/theme-assignment.ts';
+import {THEME_LOCKS_MIRROR_KEY, lockedThemesIn} from '../../backend/platform/cloud/theme-locks.ts';
 import {THEME_SKINS, applySkin, getThemeSkin} from './theme-skins.ts';
 import type {SkinId} from './theme-skins.ts';
 import {asRecord} from '../../backend/domain/validation.ts';
@@ -91,6 +92,16 @@ export function readAssignmentMirror(): ThemeAssignment | null {
   }
 }
 
+/** Locked (not bought) themes from the synchronous localStorage copy. */
+export function readLocksMirror(): string[] {
+  try {
+    const raw = globalThis.localStorage?.getItem(THEME_LOCKS_MIRROR_KEY);
+    return lockedThemesIn(raw ? JSON.parse(raw) : null);
+  } catch {
+    return [];
+  }
+}
+
 export function resolveTheme(theme: Theme, autoMethod: AutoMethod = 'time', date = new Date()) {
   if (theme === 'light' || theme === 'sepia' || theme === 'dark' || theme === 'ember') return theme;
   if (autoMethod === 'system') {
@@ -102,8 +113,8 @@ export function resolveTheme(theme: Theme, autoMethod: AutoMethod = 'time', date
   return 'dark';
 }
 
-export function resolveReadingAppearance(prefs: ReadingPrefs, root: HTMLElement, assignment: ThemeAssignment | null = null): void {
-  const skin = resolveActiveSkin(prefs, assignment);
+export function resolveReadingAppearance(prefs: ReadingPrefs, root: HTMLElement, assignment: ThemeAssignment | null = null, locked: readonly string[] = []): void {
+  const skin = resolveActiveSkin(prefs, assignment, undefined, undefined, locked);
   applySkin(root, skin);
   root.style.setProperty('--reader-font-size', prefs.fontSize + 'px');
   root.style.setProperty('--reader-line-height', String(prefs.lineHeight));

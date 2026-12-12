@@ -10,6 +10,12 @@ Everything here is optional polish shared by the panel, Study Studio and the Not
 
 The catalog entries with `franchise: true` (Gotham Noir, Web-Verse, Leviathan Frost, Dark Prism) are **off by default**. Build with `NOTESTREAM_FRANCHISE_THEMES=1` to offer them. Without it they are left out of Theme Studio, a stored preference or workspace assignment naming one is ignored (the stored value is kept), and seasonal auto uses Sunrise Sprint in April and Indigo Surge in October. The admin console needs the same variable ([Admin console](../../admin-console/README.md)).
 
+## Pro themes
+
+Operators can sell the non-franchise themes one by one. The extension asks `POST /api/account/themes` for the active workspace, or `GET /api/plans/themes` when signed out, and caches the locked ids in `notestreamThemeLocks` with a `localStorage` copy for first paint ([theme-locks.ts](../../../src/extension/backend/platform/cloud/theme-locks.ts)). The cache is cleared on sign-out and workspace switch, like the assigned theme.
+
+A locked theme shows a **Pro** badge in Theme Studio and can be previewed, but not applied or pinned. It is never applied from a stored preference (the value is kept, so it returns after purchase), a workspace assignment (ignored) or seasonal auto (which takes the next unlocked month's theme). Builds without an account service, and users the service has not answered yet, have nothing locked; after that the cached answer applies offline.
+
 ## 10.1 Reading comfort & theme resolution
 
 Preferences type: `ReadingPrefs` in [reading-prefs.ts](../../../src/extension/ui/common/reading-prefs.ts).

@@ -3,7 +3,8 @@ import type {CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {OFFERED_SKINS, THEME_CATEGORIES, getThemeSkin, skinTokens} from './theme-skins.ts';
 import type {SkinId} from './theme-skins.ts';
-import {manualSkin, monthKey, resolveActiveSkin, seasonalTheme} from './seasonal-calendar.ts';
+import {manualSkin, monthKey, resolveActiveSkin, seasonalTheme, usableSkin} from './seasonal-calendar.ts';
+import {accountOrigin} from '../../backend/platform/cloud/workspace.ts';
 import {useReadingComfort} from './theme.ts';
 import {EFFECTS_MODES} from './reading-prefs.ts';
 import {SoundSettingsPanel} from '../audio/sound-settings.tsx';
@@ -16,7 +17,9 @@ export const themeButton = buttonShape + ' tw:border-line tw:bg-surface tw:text-
 const primaryButton = buttonShape + ' tw:border-accent tw:bg-accent tw:text-on-accent tw:hover:opacity-90';
 
 export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingComfort>}) {
-  const {prefs, updatePrefs, assignment} = comfort;
+  const {prefs, updatePrefs, lockedThemes} = comfort;
+  // A workspace theme the user has not bought is ignored altogether.
+  const assignment = comfort.assignment && !lockedThemes.includes(comfort.assignment.skin) ? comfort.assignment : null;
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState<SkinId | null>(null);
@@ -24,15 +27,16 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
   const [category, setCategory] = useState('All');
   const [previewId, setPreviewId] = useState<SkinId>('scholar-ascent');
   const [today, setToday] = useState(() => new Date());
-  const active = resolveActiveSkin(prefs, assignment, today);
+  const active = resolveActiveSkin(prefs, assignment, today, undefined, lockedThemes);
   // A locked workspace theme cannot be changed here; previews stay browsable.
   const locked = Boolean(assignment?.locked);
   const assignedName = getThemeSkin(assignment?.skin)?.name;
-  const followingWorkspace = Boolean(assignment) && active === assignment?.skin && (locked || (!manualSkin(prefs) && !prefs.classic));
+  const followingWorkspace = Boolean(assignment) && active === assignment?.skin && (locked || (!manualSkin(prefs, undefined, lockedThemes) && !prefs.classic));
   const preview = getThemeSkin(previewId)!;
+  const previewNeedsPro = lockedThemes.includes(preview.id);
   const season = seasonalTheme(today, prefs.seasonalSkip);
-  // A pin on a skin this build hides does not count.
-  const pinned = prefs.seasonalPinned && Boolean(getThemeSkin(prefs.skin));
+  // A pin on a skin this build hides, or the user has not bought, does not count.
+  const pinned = prefs.seasonalPinned && Boolean(usableSkin(prefs.skin, lockedThemes));
   useEffect(() => {
     if (!open) return;
     const timer = setInterval(() => setToday(new Date()), 60_000);
@@ -57,7 +61,7 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
       </div>
       <div className="tw:my-4 tw:flex tw:flex-wrap tw:items-center tw:gap-2" aria-label="Theme mode">
         <button type="button" className={themeButton} disabled={locked} aria-pressed={prefs.seasonal} onClick={() => updatePrefs({seasonal: !prefs.seasonal, seasonalPinned: false, seasonalSkip: null})}>Seasonal Auto {prefs.seasonal ? '✓' : ''}</button>
-        <button type="button" className={themeButton} disabled={locked || !active} aria-pressed={pinned}
+        <button type="button" className={themeButton} disabled={locked || !active || (previewNeedsPro && !pinned)} aria-pressed={pinned}
           onClick={() => updatePrefs({skin: active, seasonalPinned: !pinned})}>{pinned ? 'Unpin theme' : 'Pin current theme'}</button>
         {prefs.seasonal && !pinned && !locked && <button type="button" className={themeButton} onClick={() => updatePrefs({seasonalSkip: prefs.seasonalSkip === monthKey(today) ? null : monthKey(today)})}>{prefs.seasonalSkip === monthKey(today) ? 'Undo month skip' : 'Skip this month'}</button>}
         <span className="tw:text-sm tw:text-muted" role="status">{followingWorkspace ? 'Workspace · ' : pinned ? 'Pinned · ' : prefs.seasonal ? 'Seasonal · ' : 'Current · '}{getThemeSkin(active)?.name ?? comfort.resolvedTheme}</span>
@@ -74,7 +78,7 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
       <div className="tw:grid tw:gap-4 tw:md:grid-cols-[1fr_380px]">
         <div className="tw:grid tw:grid-cols-2 tw:content-start tw:gap-2 tw:sm:grid-cols-3" aria-label="Theme gallery">
           {OFFERED_SKINS.filter(skin => category === 'All' || skin.category === category).map(skin => <button
-            type="button" key={skin.id} data-theme-card={skin.id} aria-label={`Preview ${skin.name}`} aria-pressed={previewId === skin.id}
+            type="button" key={skin.id} data-theme-card={skin.id} aria-label={`Preview ${skin.name}${lockedThemes.includes(skin.id) ? ', Pro theme' : ''}`} aria-pressed={previewId === skin.id}
             className={themeButton + ' tw:min-w-0 tw:p-3 tw:text-left tw:aria-pressed:border-accent tw:aria-pressed:outline-1 tw:aria-pressed:outline-accent'}
             onMouseEnter={() => setHovered(skin.id)} onMouseLeave={() => setHovered(null)}
             onFocus={() => setHovered(skin.id)} onBlur={() => setHovered(null)}
@@ -83,6 +87,8 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
               {open && <ThemeArtwork skin={skin.id} animated={hovered === skin.id && prefs.effects !== 'off' && !comfort.motionReduced} />}
             </span>
             <span className="tw:block tw:text-xs tw:font-bold">{skin.name}{active === skin.id ? ' ✓' : ''}</span>
+            {lockedThemes.includes(skin.id) && <span data-theme-pro className="tw:mt-1 tw:inline-flex tw:items-center tw:gap-1 tw:rounded-full tw:border tw:border-solid tw:border-line tw:px-2 tw:text-xs tw:text-muted">
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="10" height="10" fill="currentColor"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7zm1.5 0h3V5a1.5 1.5 0 0 0-3 0z" /></svg>Pro</span>}
           </button>)}
         </div>
         <section aria-label="Live theme preview" data-theme="dark" style={skinTokens(preview) as CSSProperties}
@@ -101,7 +107,9 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
             <p className="tw:mb-0 tw:text-sm tw:text-muted">A clear space for your next breakthrough.</p>
             <div className="tw:mt-3 tw:h-1 tw:rounded-full tw:bg-accent" />
           </div>
-          <button id="theme-apply" type="button" className={primaryButton} disabled={locked}
+          {previewNeedsPro && <p id="theme-pro-note" className="tw:m-0 tw:text-sm tw:text-ink">{preview.name} is part of Pro.
+            {accountOrigin && <> <a href={accountOrigin} target="_blank" rel="noopener noreferrer" className="tw:text-accent">Manage account and subscription ↗</a></>}</p>}
+          <button id="theme-apply" type="button" className={primaryButton} disabled={locked || previewNeedsPro}
             onClick={() => updatePrefs({skin: preview.id, seasonal: false, seasonalPinned: false}, {message: `${preview.name} applied`})}>Apply {preview.name}</button>
         </section>
       </div>
