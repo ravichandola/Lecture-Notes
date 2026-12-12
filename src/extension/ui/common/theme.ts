@@ -1,10 +1,12 @@
-import {resolveSkin} from './seasonal-calendar.ts';
+import {resolveActiveSkin} from './seasonal-calendar.ts';
+import type {ThemeAssignment} from './seasonal-calendar.ts';
+import {THEME_ASSIGNMENT_KEY, THEME_ASSIGNMENT_MIRROR_KEY} from '../../backend/platform/cloud/theme-assignment.ts';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {extensionApi} from '../../backend/platform/extension-api.ts';
 import type {StorageListener} from '../../backend/platform/extension-api.ts';
 
-import {DEFAULT_READING_PREFS, FONT_SIZES, normalizePrefs, resolveReadingAppearance, resolveTheme} from './reading-prefs.ts';
+import {DEFAULT_READING_PREFS, FONT_SIZES, normalizePrefs, parseThemeAssignment, readAssignmentMirror, resolveReadingAppearance, resolveTheme} from './reading-prefs.ts';
 import type {AutoMethod, ReadingPrefs, Theme} from './reading-prefs.ts';
 export {DEFAULT_READING_PREFS, THEME_OPTIONS, AUTO_METHODS, FONT_SIZES, LINE_HEIGHTS, normalizePrefs, resolveTheme} from './reading-prefs.ts';
 
@@ -61,11 +63,33 @@ async function persistPrefs(prefs: ReadingPrefs) {
   }
 }
 
+// The workspace module writes the assignment to chrome.storage.local; every page keeps the
+// localStorage copy in step so theme-init can apply it before first paint.
+function mirrorAssignment(raw: unknown) {
+  try {
+    if (raw) globalThis.localStorage?.setItem(THEME_ASSIGNMENT_MIRROR_KEY, JSON.stringify(raw));
+    else globalThis.localStorage?.removeItem(THEME_ASSIGNMENT_MIRROR_KEY);
+  } catch {
+    // Ignore storage access restrictions.
+  }
+  return parseThemeAssignment(raw);
+}
+
+async function readStoredAssignment() {
+  try {
+    const local = extensionApi()?.storage?.local;
+    if (local?.get) return mirrorAssignment((await local.get(THEME_ASSIGNMENT_KEY))?.[THEME_ASSIGNMENT_KEY]);
+  } catch {
+    // Fallback to the mirror.
+  }
+  return readAssignmentMirror();
+}
+
 let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function applyReadingPrefs(prefs: ReadingPrefs, {animateTheme = false} = {}) {
+export function applyReadingPrefs(prefs: ReadingPrefs, {animateTheme = false, assignment = null as ThemeAssignment | null} = {}) {
   const root = document.documentElement;
-  const resolved = resolveSkin(prefs) ? 'dark' : resolveTheme(prefs.theme, prefs.autoMethod);
+  const resolved = resolveActiveSkin(prefs, assignment) ? 'dark' : resolveTheme(prefs.theme, prefs.autoMethod);
   const reduced = Boolean(prefs.reduceMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   if (animateTheme && !reduced && root.dataset.theme && root.dataset.theme !== resolved) {
     root.dataset.themeAnimate = 'true';
@@ -75,7 +99,7 @@ export function applyReadingPrefs(prefs: ReadingPrefs, {animateTheme = false} = 
     }, 380);
   }
   root.dataset.theme = resolved;
-  resolveReadingAppearance(prefs, root);
+  resolveReadingAppearance(prefs, root, assignment);
   return root.dataset.theme as Exclude<Theme, 'auto'>;
 }
 
@@ -110,6 +134,9 @@ export function applyTheme(theme: Exclude<Theme, 'auto'>) {
 
 export function useReadingComfort() {
   const [prefs, setPrefs] = useState(readMirrorPrefs);
+  const [assignment, setAssignment] = useState(readAssignmentMirror);
+  const assignmentRef = useRef(assignment);
+  assignmentRef.current = assignment;
   const [resolvedTheme, setResolvedTheme] = useState(() => resolveTheme(prefs.theme, prefs.autoMethod));
   const [announcement, setAnnouncement] = useState('');
   const mounted = useRef(false);
@@ -120,27 +147,30 @@ export function useReadingComfort() {
       if (!active) return;
       setPrefs(stored);
       writeMirrorPrefs(stored);
-      setResolvedTheme(applyReadingPrefs(stored));
+      setResolvedTheme(applyReadingPrefs(stored, {assignment: assignmentRef.current}));
+    });
+    void readStoredAssignment().then(stored => {
+      if (active) setAssignment(stored);
     });
     return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    const resolved = applyReadingPrefs(prefs, {animateTheme: mounted.current});
+    const resolved = applyReadingPrefs(prefs, {animateTheme: mounted.current, assignment});
     mounted.current = true;
     setResolvedTheme(resolved);
-  }, [prefs]);
+  }, [prefs, assignment]);
 
   useEffect(() => {
     if (prefs.theme !== 'auto' && !prefs.seasonal) return;
     if (prefs.autoMethod === 'system' && !prefs.seasonal) {
       const mq = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
       if (!mq?.addEventListener) return;
-      const onChange = () => setResolvedTheme(applyReadingPrefs(prefs, {animateTheme: true}));
+      const onChange = () => setResolvedTheme(applyReadingPrefs(prefs, {animateTheme: true, assignment}));
       mq.addEventListener('change', onChange);
       return () => mq.removeEventListener('change', onChange);
     }
-    const refresh = () => setResolvedTheme(applyReadingPrefs(prefs, {animateTheme: true}));
+    const refresh = () => setResolvedTheme(applyReadingPrefs(prefs, {animateTheme: true, assignment}));
     const timer = setInterval(refresh, 60 * 1000);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
@@ -149,15 +179,15 @@ export function useReadingComfort() {
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [prefs]);
+  }, [prefs, assignment]);
 
   useEffect(() => {
     const mq = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
     if (!mq?.addEventListener) return;
-    const onMotionChange = () => applyReadingPrefs(prefs);
+    const onMotionChange = () => applyReadingPrefs(prefs, {assignment});
     mq.addEventListener('change', onMotionChange);
     return () => mq.removeEventListener('change', onMotionChange);
-  }, [prefs]);
+  }, [prefs, assignment]);
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
@@ -168,6 +198,7 @@ export function useReadingComfort() {
           // Ignore malformed mirror entries.
         }
       }
+      if (event.key === THEME_ASSIGNMENT_MIRROR_KEY) setAssignment(readAssignmentMirror());
     };
     const chromeStorage = extensionApi()?.storage?.onChanged;
     const onChromeChange: StorageListener = (changes, area) => {
@@ -176,6 +207,7 @@ export function useReadingComfort() {
         writeMirrorPrefs(next);
         setPrefs(next);
       }
+      if (area === 'local' && changes[THEME_ASSIGNMENT_KEY]) setAssignment(mirrorAssignment(changes[THEME_ASSIGNMENT_KEY].newValue));
     };
     window.addEventListener('storage', onStorage);
     chromeStorage?.addListener(onChromeChange);
@@ -200,12 +232,12 @@ export function useReadingComfort() {
 
   const setThemeMode = useCallback((theme: Theme) => {
     const label = theme === 'auto' ? 'Auto' : theme[0].toUpperCase() + theme.slice(1);
-    updatePrefs(prev => ({...prev, theme, skin: null, seasonal: false, seasonalPinned: false}), {message: 'Theme changed to ' + label});
+    updatePrefs(prev => ({...prev, theme, skin: null, classic: true, seasonal: false, seasonalPinned: false}), {message: 'Theme changed to ' + label});
   }, [updatePrefs]);
 
   const setAutoMethod = useCallback((autoMethod: AutoMethod) => {
     const label = autoMethod === 'system' ? 'System appearance' : 'Time of day';
-    updatePrefs(prev => ({...prev, theme: 'auto', autoMethod, skin: null, seasonal: false, seasonalPinned: false}), {message: 'Auto theme set to ' + label});
+    updatePrefs(prev => ({...prev, theme: 'auto', autoMethod, skin: null, classic: true, seasonal: false, seasonalPinned: false}), {message: 'Auto theme set to ' + label});
   }, [updatePrefs]);
 
   const stepFontSize = useCallback((delta: number) => {
@@ -240,7 +272,7 @@ export function useReadingComfort() {
       const resolved = resolveTheme(prev.theme, prev.autoMethod);
       const next = resolved === 'light' ? 'sepia' : resolved === 'sepia' ? 'dark' : resolved === 'dark' ? 'ember' : 'light';
       setAnnouncement('Theme changed to ' + next[0].toUpperCase() + next.slice(1));
-      return {...prev, theme: next, skin: null, seasonal: false, seasonalPinned: false};
+      return {...prev, theme: next, skin: null, classic: true, seasonal: false, seasonalPinned: false};
     });
   }, [updatePrefs]);
 
@@ -248,6 +280,8 @@ export function useReadingComfort() {
 
   return {
     prefs,
+    /** The workspace's assigned theme, or null (no account, signed out, personal workspace, none set). */
+    assignment,
     motionReduced,
     updatePrefs,
     resolvedTheme,

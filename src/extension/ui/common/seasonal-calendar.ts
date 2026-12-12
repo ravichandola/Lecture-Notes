@@ -26,8 +26,35 @@ export interface SeasonalSelection {
   seasonal: boolean;
   seasonalPinned: boolean;
   seasonalSkip: string | null;
+  classic?: boolean;
 }
 export function resolveSkin(prefs: SeasonalSelection, date = new Date()): SkinId | null {
   if (!prefs.seasonal || (prefs.seasonalPinned && prefs.skin)) return prefs.skin;
   return seasonalTheme(date, prefs.seasonalSkip).skin;
+}
+
+/** A theme a company workspace's admin assigned. Locked means the member cannot change it. */
+export interface ThemeAssignment {
+  skin: SkinId;
+  locked: boolean;
+}
+/**
+ * The skin the user explicitly chose in Theme Studio, or null. A manual choice is a stored skin that
+ * seasonal auto does not override: Apply (skin set, seasonal off) or Pin (skin set, seasonal pinned).
+ * A Classic appearance is also the user's own choice; `prefs.classic` records it.
+ */
+export function manualSkin(prefs: SeasonalSelection): SkinId | null {
+  return prefs.skin && (!prefs.seasonal || prefs.seasonalPinned) ? prefs.skin : null;
+}
+/**
+ * The active skin. Precedence: locked assignment > manual choice (a skin or a Classic appearance) > unlocked assignment > seasonal auto.
+ * Used by the early bootstrap and the React pipeline alike, so the two never disagree.
+ */
+export function resolveActiveSkin(prefs: SeasonalSelection, assignment: ThemeAssignment | null = null, date = new Date()): SkinId | null {
+  if (assignment?.locked) return assignment.skin;
+  const manual = manualSkin(prefs);
+  if (manual) return manual;
+  if (prefs.classic) return null;
+  if (assignment) return assignment.skin;
+  return resolveSkin(prefs, date);
 }

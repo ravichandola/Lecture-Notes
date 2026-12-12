@@ -3,7 +3,7 @@ import type {CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {THEME_CATEGORIES, THEME_SKINS, getThemeSkin, skinTokens} from './theme-skins.ts';
 import type {SkinId} from './theme-skins.ts';
-import {monthKey, resolveSkin, seasonalTheme} from './seasonal-calendar.ts';
+import {manualSkin, monthKey, resolveActiveSkin, seasonalTheme} from './seasonal-calendar.ts';
 import {useReadingComfort} from './theme.ts';
 import {EFFECTS_MODES} from './reading-prefs.ts';
 import {SoundSettingsPanel} from '../audio/sound-settings.tsx';
@@ -16,7 +16,7 @@ export const themeButton = buttonShape + ' tw:border-line tw:bg-surface tw:text-
 const primaryButton = buttonShape + ' tw:border-accent tw:bg-accent tw:text-on-accent tw:hover:opacity-90';
 
 export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingComfort>}) {
-  const {prefs, updatePrefs} = comfort;
+  const {prefs, updatePrefs, assignment} = comfort;
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState<SkinId | null>(null);
@@ -24,7 +24,11 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
   const [category, setCategory] = useState('All');
   const [previewId, setPreviewId] = useState<SkinId>('scholar-ascent');
   const [today, setToday] = useState(() => new Date());
-  const active = resolveSkin(prefs, today);
+  const active = resolveActiveSkin(prefs, assignment, today);
+  // A locked workspace theme cannot be changed here; previews stay browsable.
+  const locked = Boolean(assignment?.locked);
+  const assignedName = getThemeSkin(assignment?.skin)?.name;
+  const followingWorkspace = Boolean(assignment) && active === assignment?.skin && (locked || (!manualSkin(prefs) && !prefs.classic));
   const preview = getThemeSkin(previewId)!;
   const season = seasonalTheme(today, prefs.seasonalSkip);
   useEffect(() => {
@@ -50,13 +54,18 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
         <button type="button" className={themeButton} aria-label="Close Theme Studio" onClick={() => dialog.current?.close()}>✕</button>
       </div>
       <div className="tw:my-4 tw:flex tw:flex-wrap tw:items-center tw:gap-2" aria-label="Theme mode">
-        <button type="button" className={themeButton} aria-pressed={prefs.seasonal} onClick={() => updatePrefs({seasonal: !prefs.seasonal, seasonalPinned: false, seasonalSkip: null})}>Seasonal Auto {prefs.seasonal ? '✓' : ''}</button>
-        <button type="button" className={themeButton} disabled={!active} aria-pressed={prefs.seasonalPinned}
+        <button type="button" className={themeButton} disabled={locked} aria-pressed={prefs.seasonal} onClick={() => updatePrefs({seasonal: !prefs.seasonal, seasonalPinned: false, seasonalSkip: null})}>Seasonal Auto {prefs.seasonal ? '✓' : ''}</button>
+        <button type="button" className={themeButton} disabled={locked || !active} aria-pressed={prefs.seasonalPinned}
           onClick={() => updatePrefs({skin: active, seasonalPinned: !prefs.seasonalPinned})}>{prefs.seasonalPinned ? 'Unpin theme' : 'Pin current theme'}</button>
-        {prefs.seasonal && !prefs.seasonalPinned && <button type="button" className={themeButton} onClick={() => updatePrefs({seasonalSkip: prefs.seasonalSkip === monthKey(today) ? null : monthKey(today)})}>{prefs.seasonalSkip === monthKey(today) ? 'Undo month skip' : 'Skip this month'}</button>}
-        <span className="tw:text-sm tw:text-muted" role="status">{prefs.seasonalPinned ? 'Pinned · ' : prefs.seasonal ? 'Seasonal · ' : 'Current · '}{getThemeSkin(active)?.name ?? comfort.resolvedTheme}</span>
+        {prefs.seasonal && !prefs.seasonalPinned && !locked && <button type="button" className={themeButton} onClick={() => updatePrefs({seasonalSkip: prefs.seasonalSkip === monthKey(today) ? null : monthKey(today)})}>{prefs.seasonalSkip === monthKey(today) ? 'Undo month skip' : 'Skip this month'}</button>}
+        <span className="tw:text-sm tw:text-muted" role="status">{followingWorkspace ? 'Workspace · ' : prefs.seasonalPinned ? 'Pinned · ' : prefs.seasonal ? 'Seasonal · ' : 'Current · '}{getThemeSkin(active)?.name ?? comfort.resolvedTheme}</span>
       </div>
-      {prefs.seasonal && <p className="tw:text-sm tw:text-accent">{today.toLocaleString(undefined, {month: 'long'})} · {season.spirit}</p>}
+      {assignment && assignedName && (locked
+        ? <p id="theme-workspace-note" className="tw:text-sm tw:text-ink">Your workspace set this theme: {assignedName}. Reading comfort settings below still apply.</p>
+        : <p id="theme-workspace-note" className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-sm tw:text-muted">Your workspace suggests {assignedName}.
+          {!followingWorkspace && <button type="button" className={themeButton}
+            onClick={() => updatePrefs({skin: null, classic: false, seasonal: false, seasonalPinned: false, seasonalSkip: null}, {message: `${assignedName} applied`})}>Use {assignedName}</button>}</p>)}
+      {prefs.seasonal && !followingWorkspace && <p className="tw:text-sm tw:text-accent">{today.toLocaleString(undefined, {month: 'long'})} · {season.spirit}</p>}
       <div className="tw:mb-4 tw:flex tw:flex-wrap tw:gap-2" role="group" aria-label="Theme categories">
         {['All', ...THEME_CATEGORIES].map(item => <button type="button" key={item} className={themeButton + ' tw:aria-pressed:border-accent tw:aria-pressed:text-accent'} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}
       </div>
@@ -90,13 +99,13 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
             <p className="tw:mb-0 tw:text-sm tw:text-muted">A clear space for your next breakthrough.</p>
             <div className="tw:mt-3 tw:h-1 tw:rounded-full tw:bg-accent" />
           </div>
-          <button id="theme-apply" type="button" className={primaryButton}
+          <button id="theme-apply" type="button" className={primaryButton} disabled={locked}
             onClick={() => updatePrefs({skin: preview.id, seasonal: false, seasonalPinned: false}, {message: `${preview.name} applied`})}>Apply {preview.name}</button>
         </section>
       </div>
       <div className="tw:mt-5 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         <span className="tw:text-sm tw:text-muted">Classic appearance</span>
-        {(['auto', 'light', 'sepia', 'dark', 'ember'] as const).map(mode => <button key={mode} type="button" className={themeButton} aria-pressed={!active && prefs.theme === mode} onClick={() => comfort.setThemeMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}
+        {(['auto', 'light', 'sepia', 'dark', 'ember'] as const).map(mode => <button key={mode} type="button" className={themeButton} disabled={locked} aria-pressed={!active && prefs.theme === mode} onClick={() => comfort.setThemeMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}
         <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-ink"><input type="checkbox" checked={prefs.reduceMotion} onChange={e => comfort.setReduceMotion(e.target.checked)} />Reduce motion</label>
       </div>
       <div className="tw:mt-3 tw:flex tw:flex-wrap tw:items-center tw:gap-2" role="group" aria-labelledby="theme-effects-label">

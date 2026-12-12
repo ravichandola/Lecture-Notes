@@ -1,4 +1,6 @@
-import {resolveSkin} from './seasonal-calendar.ts';
+import {resolveActiveSkin} from './seasonal-calendar.ts';
+import type {ThemeAssignment} from './seasonal-calendar.ts';
+import {THEME_ASSIGNMENT_MIRROR_KEY} from '../../backend/platform/cloud/theme-assignment.ts';
 import {applySkin, getThemeSkin} from './theme-skins.ts';
 import type {SkinId} from './theme-skins.ts';
 import {asRecord} from '../../backend/domain/validation.ts';
@@ -14,6 +16,8 @@ export interface ReadingPrefs {
   seasonal: boolean;
   seasonalPinned: boolean;
   seasonalSkip: string | null;
+  /** The user picked a Classic appearance. It outranks an unlocked workspace theme. */
+  classic: boolean;
   theme: Theme;
   autoMethod: AutoMethod;
   fontSize: number;
@@ -37,6 +41,7 @@ export const DEFAULT_READING_PREFS = Object.freeze<ReadingPrefs>({
   seasonal: false,
   seasonalPinned: false,
   seasonalSkip: null,
+  classic: false,
   theme: 'auto',
   autoMethod: 'time',
   fontSize: 16,
@@ -60,9 +65,28 @@ export function normalizePrefs(value: unknown): ReadingPrefs {
   // Older versions stored flat `sounds` / `soundVolume`; the audio layer migrates them.
   const sound = normalizeSoundSettings(raw.sound, {sounds: raw.sounds, soundVolume: raw.soundVolume});
   return {skin: getThemeSkin(raw.skin)?.id ?? null, theme, autoMethod, fontSize, lineHeight, reduceMotion, effects, motivation, sound,
+    // Applying a skin or turning seasonal auto on ends the Classic choice.
+    classic: raw.classic === true && !getThemeSkin(raw.skin) && raw.seasonal !== true,
     seasonal: raw.seasonal === true, seasonalPinned: raw.seasonalPinned === true,
     seasonalSkip: typeof raw.seasonalSkip === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.seasonalSkip) ? raw.seasonalSkip : null,
   };
+}
+
+/** Validates a cached workspace assignment ({skin, locked}); unknown skins are ignored. */
+export function parseThemeAssignment(value: unknown): ThemeAssignment | null {
+  const raw = asRecord(value);
+  const skin = getThemeSkin(raw?.skin)?.id;
+  return skin ? {skin, locked: raw?.locked === true} : null;
+}
+
+/** The workspace assignment from the synchronous localStorage copy, for use before first paint. */
+export function readAssignmentMirror(): ThemeAssignment | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(THEME_ASSIGNMENT_MIRROR_KEY);
+    return parseThemeAssignment(raw ? JSON.parse(raw) : null);
+  } catch {
+    return null;
+  }
 }
 
 export function resolveTheme(theme: Theme, autoMethod: AutoMethod = 'time', date = new Date()) {
@@ -76,8 +100,8 @@ export function resolveTheme(theme: Theme, autoMethod: AutoMethod = 'time', date
   return 'dark';
 }
 
-export function resolveReadingAppearance(prefs: ReadingPrefs, root: HTMLElement): void {
-  const skin = resolveSkin(prefs);
+export function resolveReadingAppearance(prefs: ReadingPrefs, root: HTMLElement, assignment: ThemeAssignment | null = null): void {
+  const skin = resolveActiveSkin(prefs, assignment);
   applySkin(root, skin);
   root.style.setProperty('--reader-font-size', prefs.fontSize + 'px');
   root.style.setProperty('--reader-line-height', String(prefs.lineHeight));

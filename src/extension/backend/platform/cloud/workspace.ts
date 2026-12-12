@@ -1,3 +1,6 @@
+import { THEME_ASSIGNMENT_KEY, THEME_ASSIGNMENT_MIRROR_KEY, cachedAssignmentFor, themeAssignmentEntry } from './theme-assignment.ts';
+import type { CachedThemeAssignment } from './theme-assignment.ts';
+
 declare const __NOTESTREAM_ACCOUNT_ORIGIN__: string;
 
 export const accountOrigin = typeof __NOTESTREAM_ACCOUNT_ORIGIN__ === 'string' ? __NOTESTREAM_ACCOUNT_ORIGIN__ : '';
@@ -55,8 +58,8 @@ async function request<T>(path: string, data: object = {}, tokens?: Tokens): Pro
   return result;
 }
 
-async function signedRequest<T>(session: LocalSession, path: string): Promise<T> {
-  try { return await request<T>(path, {}, session.tokens); }
+async function signedRequest<T>(session: LocalSession, path: string, data: object = {}): Promise<T> {
+  try { return await request<T>(path, data, session.tokens); }
   catch (error) { if ((error as { status?: number }).status !== 401) throw error; }
   return navigator.locks.request(key, async () => {
     const current = await readSession();
@@ -64,9 +67,9 @@ async function signedRequest<T>(session: LocalSession, path: string): Promise<T>
     if (current.tokens.accessToken === session.tokens.accessToken) {
       const tokens = await request<Tokens>('auth/refresh', { refreshToken: current.tokens.refreshToken });
       await chrome.storage.local.set({ [key]: { ...current, tokens } });
-      return request<T>(path, {}, tokens);
+      return request<T>(path, data, tokens);
     }
-    return request<T>(path, {}, current.tokens);
+    return request<T>(path, data, current.tokens);
   });
 }
 
@@ -83,6 +86,34 @@ async function loadFreePlan() {
   } catch { return false; }
 }
 
+// The admin-assigned theme is cached like the Free plan: chrome.storage.local for every page,
+// plus a localStorage copy the theme bootstrap reads before first paint.
+async function writeThemeAssignment(entry: CachedThemeAssignment | null) {
+  try {
+    if (entry) globalThis.localStorage?.setItem(THEME_ASSIGNMENT_MIRROR_KEY, JSON.stringify(entry));
+    else globalThis.localStorage?.removeItem(THEME_ASSIGNMENT_MIRROR_KEY);
+  } catch { /* Storage access can be blocked. */ }
+  const cached = (await chrome.storage.local.get(THEME_ASSIGNMENT_KEY))[THEME_ASSIGNMENT_KEY];
+  if (JSON.stringify(cached ?? null) === JSON.stringify(entry)) return;
+  if (entry) await chrome.storage.local.set({ [THEME_ASSIGNMENT_KEY]: entry });
+  else await chrome.storage.local.remove(THEME_ASSIGNMENT_KEY);
+}
+
+// Asks for this workspace's theme. Only company workspaces have one. A failed request keeps the
+// cached answer for the same workspace, so an offline start still shows the assigned theme.
+async function loadThemeAssignment(session: LocalSession, workspace: Workspace | undefined) {
+  const cached = cachedAssignmentFor((await chrome.storage.local.get(THEME_ASSIGNMENT_KEY))[THEME_ASSIGNMENT_KEY], workspace);
+  if (!workspace || workspace.kind !== 'company') return writeThemeAssignment(null);
+  try {
+    const answer = await signedRequest<unknown>(session, 'account/theme', { workspace: workspace.id });
+    // A sign-out or switch while this was in flight starts another refresh; never cache the old answer.
+    if (repeatRefresh) return;
+    await writeThemeAssignment(themeAssignmentEntry(workspace.id, answer));
+  } catch {
+    if (!repeatRefresh) await writeThemeAssignment(cached);
+  }
+}
+
 async function load() {
   const cached = (await chrome.storage.local.get(freeKey))[freeKey];
   if (Array.isArray(cached)) freeFeatures = cached;
@@ -92,6 +123,7 @@ async function load() {
   if (!session) {
     // Show the cached plan at once, so a slow server never delays opening.
     publish({ status: 'local', managed: Boolean(company) });
+    await writeThemeAssignment(null);
     if (await loadFreePlan()) publish({ status: 'local', managed: Boolean(company) });
     return;
   }
@@ -105,6 +137,7 @@ async function load() {
     : account.workspaces[0];
   latestVerified = Date.now();
   publish({ status: 'signed-in', account, workspace, managed: Boolean(company) });
+  await loadThemeAssignment(current, workspace);
 }
 
 export function refreshWorkspace() {
@@ -131,6 +164,7 @@ export function refreshWorkspace() {
 function onStorageChanged(changes: Record<string, chrome.storage.StorageChange>, area: string) {
   if (area === 'managed' && Object.hasOwn(changes, 'companyWorkspaceId')) {
     publish({ status: 'loading', managed: snapshot.managed });
+    void writeThemeAssignment(null);
     void refreshWorkspace();
     return;
   }
@@ -140,6 +174,7 @@ function onStorageChanged(changes: Record<string, chrome.storage.StorageChange>,
   const nextSession = changes[key].newValue as LocalSession | undefined;
   if (Boolean(oldSession) !== Boolean(nextSession) || oldSession?.workspaceId !== nextSession?.workspaceId) {
     publish({ status: 'loading', managed: snapshot.managed });
+    void writeThemeAssignment(null);
   }
   void refreshWorkspace();
 }
@@ -202,6 +237,7 @@ export async function signOutOfWorkspace() {
     const session = await readSession();
     await chrome.storage.local.remove(key);
     publish({ status: 'local', managed: snapshot.managed });
+    await writeThemeAssignment(null);
     if (session) await request('auth/logout', {}, session.tokens).catch(() => undefined);
   });
 }

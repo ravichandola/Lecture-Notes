@@ -48,3 +48,36 @@ test('Theme Studio: Tailwind preview, three-surface sync, persistence, pin and s
     rmSync(dir, {recursive: true, force: true});
   }
 });
+
+test('Theme Studio: a cached locked workspace theme wins and locks the theme controls', {timeout: 60000}, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'notestream-theme-lock-'));
+  let context;
+  try {
+    context = await chromium.launchPersistentContext(dir, {channel: 'chromium', headless: true,
+      args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox']});
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const base = `chrome-extension://${new URL(worker.url()).host}`;
+    // The user had applied Dark Prism; the workspace locks Erdtree Gold. No network: the cache is seeded.
+    await worker.evaluate(() => chrome.storage.local.set({
+      lectureNotesComfort: {skin: 'dark-prism', seasonal: false},
+      notestreamThemeAssignment: {workspaceId: 'w1', skin: 'erdtree-gold', locked: true},
+    }));
+    const player = await context.newPage();
+    await player.goto(base + '/extension/pages/player.html');
+    await player.waitForFunction(() => document.documentElement.dataset.skin === 'erdtree-gold');
+    await player.reload();
+    assert.equal(await player.evaluate(() => document.documentElement.dataset.skin), 'erdtree-gold', 'applied by the bootstrap after reload');
+    await player.locator('#theme-studio-open').click();
+    assert.match(await player.locator('#theme-workspace-note').innerText(), /Your workspace set this theme: Erdtree Gold/);
+    await player.getByRole('button', {name: 'Preview Dark Prism', exact: true}).click();
+    assert.equal(await player.locator('#theme-apply').isDisabled(), true, 'Apply is disabled');
+    assert.equal(await player.getByRole('button', {name: /^Seasonal Auto/}).isDisabled(), true, 'Seasonal Auto is disabled');
+    assert.equal(await player.getByRole('button', {name: /current theme$/}).isDisabled(), true, 'Pin is disabled');
+    assert.equal(await player.locator('[data-effects="off"]').isDisabled(), false, 'comfort controls stay usable');
+    await player.locator('[data-effects="off"]').click();
+    assert.equal(await player.evaluate(() => document.documentElement.dataset.skin), 'erdtree-gold');
+  } finally {
+    await context?.close();
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
