@@ -4281,3 +4281,20 @@ figcaption,
     transform: none;
   }
 }
+
+/* Header sign-in shortcut and its dialog. */
+.sign-in-dialog form {
+  display: grid;
+  gap: 12px;
+}
+
+/* The narrowest side panel has no room for both the wordmark and Sign in. */
+@media (max-width: 360px) {
+  .app-header:has(.sign-in-button) .ns-wordmark {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

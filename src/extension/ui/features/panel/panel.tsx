@@ -1,5 +1,5 @@
 import {accountOrigin, hasProductAccess} from '../../../backend/platform/cloud/workspace.ts';
-import {WorkspaceAccount, WorkspaceGate, useWorkspaceAccess} from '../../common/workspace-access.tsx';
+import {SignInButton, WorkspaceAccount, WorkspaceGate, useWorkspaceAccess} from '../../common/workspace-access.tsx';
 import {ThemeGallery} from '../../common/theme-gallery.tsx';
 import {HeroHeadline, HeroTicker} from './panel-hero.tsx';
 import {ThemeCycleButton} from '../../common/theme-cycle-button.tsx';
@@ -1525,6 +1525,7 @@ function Panel() {
         </div>
         <div className="header-actions">
           <XpBadge comfort={comfort} />
+          <SignInButton />
           {hasProductAccess('studio') && (
             <button
               id="open-study"
