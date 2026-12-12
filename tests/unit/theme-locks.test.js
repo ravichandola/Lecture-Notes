@@ -131,7 +131,8 @@ test('the workspace module caches the lock list, keeps it offline and clears it 
   globalThis.setInterval = () => 0;
   // Web Locks exist in the browser and in Node 24+, but not in Node 22 (CI). Tests run one caller at a time.
   const hadLocks = 'locks' in navigator;
-  if (!hadLocks) Object.defineProperty(navigator, 'locks', {configurable: true, value: {request: async (_name, run) => run()}});
+  if (!hadLocks)
+    Object.defineProperty(navigator, 'locks', {configurable: true, value: {request: async (_name, run) => run()}});
   try {
     const access = await import('../../src/extension/backend/platform/cloud/workspace.ts?locks');
     const unsubscribe = access.subscribeWorkspace(() => {});

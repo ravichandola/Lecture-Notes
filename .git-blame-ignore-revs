@@ -1,3 +1,4 @@
-# Bulk formatting commits. Use: git config blame.ignoreRevsFile .git-blame-ignore-revs
+# Bulk formatting commits, skipped by git blame. `npm install` sets this up (see "prepare" in package.json),
+# and GitHub reads this file by itself.
 # Format the codebase with Prettier
 5d3d4d1e112fd63f9bd483b6906dc5c6cc3ce7ac

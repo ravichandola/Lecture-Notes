@@ -41,7 +41,7 @@ export default tseslint.config(
     // stay off: this app does not use the compiler, and they flag deliberate patterns such as latest-value refs.
     files: ['src/**/*.tsx', 'src/**/*.ts'],
     plugins: {'react-hooks': reactHooks},
-    rules: {'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn'},
+    rules: {'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error'},
   },
   {
     // Classic scripts loaded with a plain <script> tag before the app (no modules), written for older browsers.

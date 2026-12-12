@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState, useEffectEvent} from 'react';
 import type {ReactNode} from 'react';
 import {FormattedText, TimeLink} from '../notes/note-content.tsx';
 import {showAnswerReaction} from './answer-feedback.tsx';
@@ -170,8 +170,9 @@ export function FlashcardCard({
   const frame = card.frame ?? loadedFrame;
   const cardVideo = card.videoId || videoId;
 
+  const focusAfterReveal = useEffectEvent(() => (handsFree ? nextRef.current : answerRef.current)?.focus());
   useEffect(() => {
-    if (answerVisible) (handsFree ? nextRef.current : answerRef.current)?.focus();
+    if (answerVisible) focusAfterReveal();
   }, [answerVisible]);
 
   useEffect(() => {
@@ -608,14 +609,13 @@ function useAiQuestions(source: readonly Flashcard[]) {
       controller.abort();
     };
   }, [identity]);
-  const cards = useMemo(
-    () =>
-      source.map(card => {
-        const ai = triedCards.get(triedKey(card));
-        return ai && ai.template === card.front ? {...card, front: ai.front} : card;
-      }),
-    [source, version],
-  ); // `version` stands for `triedCards`, which lives outside React.
+  const cards = useMemo(() => {
+    void version; // Stands for `triedCards`, which lives outside React.
+    return source.map(card => {
+      const ai = triedCards.get(triedKey(card));
+      return ai && ai.template === card.front ? {...card, front: ai.front} : card;
+    });
+  }, [source, version]);
   return {cards, ready, progress};
 }
 

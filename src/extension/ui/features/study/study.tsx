@@ -3,7 +3,7 @@ import {WorkspaceAccount, WorkspaceGate, useWorkspaceAccess} from '../../common/
 import type {ProductFeature} from '../../../backend/platform/cloud/workspace.ts';
 import {ThemeGallery} from '../../common/theme-gallery.tsx';
 import {ThemeCycleButton} from '../../common/theme-cycle-button.tsx';
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState, useEffectEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import {GEMINI_ORIGIN} from '../../../backend/platform/gemini.ts';
 import {
@@ -547,6 +547,8 @@ function StudyApp() {
     void loadLecturesAndActive(initialVideo, initialLang);
   }, [loadKey, loadLecturesAndActive, initialVideo, initialLang]);
 
+  const refreshFromOutside = useEffectEvent(() => void refreshSavedData());
+
   useEffect(() => {
     const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(HISTORY_CHANNEL) : null;
     if (!channel) return;
@@ -555,7 +557,7 @@ function StudyApp() {
       if (data.type === 'deleted') {
         void loadLecturesAndActive(data.videoId === videoId ? '' : videoId, language);
       } else {
-        void refreshSavedData();
+        refreshFromOutside();
       }
     };
     return () => channel.close();
@@ -666,10 +668,10 @@ function StudyApp() {
   }
 
   useEffect(() => {
-    const onFocus = () => void refreshSavedData();
+    const onFocus = () => refreshFromOutside();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, [loadLecturesAndActive]);
+  }, []);
 
   useEffect(() => {
     askAbortRef.current?.abort();

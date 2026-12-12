@@ -1270,20 +1270,21 @@ function Panel() {
   useThemeMoments(comfort.prefs);
   const milestones = useRef(new MilestoneTracker());
   const playback = view.lecture;
+  const {time, duration, paused, ended, ad} = playback ?? {};
   useEffect(() => {
     // The panel polls the YouTube tab about once a second, so it celebrates the lecture's milestones too.
-    if (!playback || playback.ad || !view.videoId) return;
+    if (time === undefined || duration === undefined || ad || !view.videoId) return;
     if (milestones.current.lectureId !== view.videoId) milestones.current = new MilestoneTracker(view.videoId);
-    const milestone = milestones.current.update(playback.time, playback.duration, {
-      playing: !playback.paused,
+    const milestone = milestones.current.update(time, duration, {
+      playing: !paused,
       rate: 2,
-      ended: playback.ended,
+      ended,
     });
     if (milestone) {
       celebrateMilestone(milestone, null);
       void recordStudy({type: 'milestone', videoId: view.videoId, milestone});
     }
-  }, [view.videoId, playback?.time, playback?.duration, playback?.paused, playback?.ended, playback?.ad]);
+  }, [view.videoId, time, duration, paused, ended, ad]);
   const [justConnected, setJustConnected] = useState(0);
   const settings = useRef<HTMLDetailsElement>(null);
   const exportMenu = useRef<HTMLDetailsElement>(null);
@@ -1408,7 +1409,7 @@ function Panel() {
       setPresented({...latestSceneRef.current, leaving: false});
     }, 120);
     return () => clearTimeout(timer);
-  }, [scene, view.sessionId, presented.scene, presented.sessionId]);
+  }, [scene, view.sessionId, presented.scene, presented.sessionId, comfort.prefs.reduceMotion]);
 
   const activeScene = presented.scene === scene ? latestSceneRef.current : presented;
   const settledSceneRef = useRef('');
@@ -1430,8 +1431,9 @@ function Panel() {
   const canFollow = showFollow && view.selectedChapter === undefined && !pausedFollow;
   const notesCovered = Boolean(request || onboardOpen || selfCheckOpen);
 
+  const hasEntries = activeScene.entries.length > 0;
   useEffect(() => {
-    if (!canFollow || !activeScene.entries.length || notesCovered) return;
+    if (!canFollow || !hasEntries || notesCovered) return;
     function pauseForScroll(event: WheelEvent | TouchEvent | KeyboardEvent) {
       if (isManualNoteScroll(event)) setPausedSession(view.sessionId ?? null);
     }
@@ -1440,7 +1442,7 @@ function Panel() {
     return () => {
       for (const type of causes) window.removeEventListener(type, pauseForScroll);
     };
-  }, [canFollow, view.sessionId, activeScene.entries.length > 0, notesCovered]);
+  }, [canFollow, view.sessionId, hasEntries, notesCovered]);
 
   useLayoutEffect(() => {
     if (

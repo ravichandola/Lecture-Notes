@@ -4,7 +4,7 @@ import {ThemeGallery} from '../../common/theme-gallery.tsx';
 import {ThemeCycleButton} from '../../common/theme-cycle-button.tsx';
 import {XpBadge} from '../../common/xp-badge.tsx';
 import {recordStudy} from '../../common/fx/xp-store.ts';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState, useEffectEvent} from 'react';
 import type {CSSProperties} from 'react';
 import {createRoot} from 'react-dom/client';
 import {
@@ -331,9 +331,10 @@ function LocalPlayerApp() {
     voiceName: dubVoice,
     duckLevel: dubDuck,
   });
+  const stopDub = hindiDub.stop;
   useEffect(() => {
-    if (!canDub) hindiDub.stop();
-  }, [canDub, hindiDub.stop]);
+    if (!canDub) stopDub();
+  }, [canDub, stopDub]);
   // While the Hindi dub speaks, the lecture's own audio is ducked under it.
   useEffect(() => {
     if (videoRef.current) videoRef.current.volume = volume * hindiDub.duckFactor;
@@ -363,6 +364,7 @@ function LocalPlayerApp() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawerOpen, gearOpen, videoUrl]);
 
+  const playNext = useEffectEvent((item: PlaylistItem) => playQueueItem(item, false));
   useEffect(() => {
     if (endState !== 'countdown') return;
     if (nextCountdown <= 0) {
@@ -370,7 +372,7 @@ function LocalPlayerApp() {
       if (idx >= 0 && idx < playlist.length - 1) {
         setEndState('none');
         pendingSeekRef.current = 0;
-        void playQueueItem(playlist[idx + 1], false).then(ok => {
+        void playNext(playlist[idx + 1]).then(ok => {
           if (!ok) setEndState('suggestions');
         });
       } else {
@@ -669,6 +671,10 @@ function LocalPlayerApp() {
     return () => api?.runtime?.onMessage?.removeListener(onMessage);
   }, []);
 
+  // openFile is created once; the ref gives it the current transcription function.
+  const transcribeRef = useRef(startAiTranscription);
+  transcribeRef.current = startAiTranscription;
+
   const openFile = useCallback(async (selected: File, handle?: FileSystemFileHandle) => {
     abortRef.current?.abort();
     convertAbortRef.current?.abort();
@@ -766,7 +772,7 @@ function LocalPlayerApp() {
     });
 
     if (!cleaned.length) {
-      void startAiTranscription({
+      void transcribeRef.current({
         targetFile: playable,
         targetId: nextId,
         targetTitle: restoredTitle,

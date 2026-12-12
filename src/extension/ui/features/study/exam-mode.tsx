@@ -2,7 +2,7 @@
  * Exam mode in Study Studio: create an exam from a playlist or picked lectures, then see the countdown, readiness,
  * today's checklist and the plan to the exam. See docs/plans/exam-mode-and-revision-planner.md §1.
  */
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState, useEffectEvent} from 'react';
 import type {ChangeEvent, FormEvent, ReactNode} from 'react';
 import {
   DAILY_MINUTES_OPTIONS,
@@ -558,8 +558,11 @@ export function ExamMode({
     };
   }, []);
 
+  // The exam object changes on every revision tick; only its syllabus matters below.
   const syllabusKey = exam ? exam.id + '|' + exam.lectureIds.join(',') : '';
+  const currentExam = useEffectEvent(() => exam);
   useEffect(() => {
+    const exam = currentExam();
     if (!exam) return;
     let live = true;
     void loadSyllabus(exam, lectures, playlists)
@@ -572,7 +575,6 @@ export function ExamMode({
     return () => {
       live = false;
     };
-    // The exam object changes on every revision tick; only its syllabus matters here.
   }, [syllabusKey, lectures, playlists, dataVersion]);
 
   const plan = useMemo(() => (exam && syllabus ? planExam(exam, syllabus) : null), [exam, syllabus]);

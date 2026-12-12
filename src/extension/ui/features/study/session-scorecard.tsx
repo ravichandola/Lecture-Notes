@@ -3,7 +3,7 @@
  * request; the scorecard then shows accuracy, counts and each question with its feedback. Without AI, or when
  * the request fails, it uses the learner's own ratings. Used by Today's review and a lecture's Flashcards tab.
  */
-import {useEffect, useState} from 'react';
+import {useEffect, useState, useEffectEvent} from 'react';
 import {answersToGrade, applyGrades, buildScorecard} from '../../../backend/domain/recall-grade.ts';
 import type {CardOutcome, RecallGrade, Scorecard} from '../../../backend/domain/recall-grade.ts';
 import {gradeRecallAnswers} from '../../../backend/platform/ai/client.ts';
@@ -42,7 +42,10 @@ export function SessionScorecard({
   const [attempt, setAttempt] = useState(0);
   const pending = answersToGrade(outcomes);
 
+  const finishedSession = useEffectEvent(() => ({outcomes, onGraded}));
+  // Scored once per mount and per "Try again": the session is over, so its outcomes are final.
   useEffect(() => {
+    const {outcomes, onGraded} = finishedSession();
     const answers = answersToGrade(outcomes);
     if (!answers.length) {
       setState('done');
@@ -78,7 +81,6 @@ export function SessionScorecard({
       controller.abort();
       clearTimeout(timer);
     };
-    // Scored once per mount and per "Try again": the session is over, so its outcomes are final.
   }, [attempt]);
 
   if (!outcomes.length) return null;
