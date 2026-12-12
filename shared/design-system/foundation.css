@@ -130,7 +130,7 @@ button, input, select { font: inherit; }
 /* Confirm and prompt dialog, built by dialog.js. */
 .ns-dialog { width:min(420px, calc(100vw - 32px)); margin:auto; padding:24px; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); box-shadow:0 24px 60px rgba(26,19,43,.28); box-sizing:border-box; }
 .ns-dialog::backdrop { background:rgba(26,19,43,.45); backdrop-filter:blur(3px); }
-.ns-dialog h2 { margin:0; font-size:1.15rem; line-height:1.4; overflow-wrap:anywhere; }
+.ns-dialog h2 { margin:0; font-size:1.0625rem; font-weight:650; line-height:1.4; overflow-wrap:anywhere; }
 .ns-dialog p { margin:8px 0 0; font-size:var(--text-md); line-height:1.6; color:var(--muted); overflow-wrap:anywhere; }
 .ns-dialog .ns-field { margin-top:16px; }
 .ns-dialog__actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:24px; }
@@ -171,7 +171,7 @@ button, input, select { font: inherit; }
 .ns-accordion { padding:0 20px; min-width:0; }
 .ns-accordion > summary { display:flex; flex-wrap:wrap; align-items:center; gap:12px; min-height:64px; padding:12px 0; cursor:pointer; list-style:none; }
 .ns-accordion > summary::-webkit-details-marker { display:none; }
-.ns-accordion > summary h3 { margin:0; font-size:1.1rem; }
+.ns-accordion > summary h3 { margin:0; font-size:1rem; }
 .ns-accordion > summary::after { content:''; flex:none; width:7px; height:7px; margin-left:auto; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(45deg); }
 .ns-accordion[open] > summary::after { transform:rotate(225deg); }
 
@@ -180,23 +180,41 @@ button, input, select { font: inherit; }
 .ns-identity > :last-child { min-width:0; overflow-wrap:anywhere; }
 .ns-avatar { display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:50%; background:var(--lavender); color:var(--purple); font-size:var(--text-md); font-weight:800; }
 
+/* Page title block, shared by every screen that opens with a heading and a one-line description. */
+.ns-page-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; }
+.ns-page-heading h1 { font-size:1.5rem; font-weight:700; letter-spacing:-.02em; line-height:1.2; overflow-wrap:anywhere; }
+.ns-page-heading h1:focus { outline:none; }
+.ns-page-heading p { margin:0; max-width:64ch; font-size:var(--text-md,.9375rem); line-height:1.5; color:var(--muted); }
+
+/* Summary card that opens a screen: mark, title and one line, with chips or a primary action on the right. */
+.ns-hero { display:flex; align-items:center; gap:18px; padding:20px 24px; margin-bottom:16px; background:linear-gradient(120deg,var(--lavender),var(--surface) 70%); }
+.ns-hero-mark { flex:none; width:56px; height:56px; display:grid; place-items:center; border-radius:50%; background:linear-gradient(135deg,var(--purple),var(--purple-hover,var(--purple))); color:#fff; font-size:24px; font-weight:700; box-shadow:0 6px 16px color-mix(in srgb,var(--purple) 35%,transparent); }
+.ns-hero-meta { min-width:0; display:grid; gap:3px; flex:1; }
+.ns-hero-meta strong { font-size:1.0625rem; overflow-wrap:anywhere; }
+.ns-hero-meta span { color:var(--muted); font-size:.875rem; }
+.ns-hero-side { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; align-items:center; }
+@media (max-width:620px) { .ns-hero { flex-wrap:wrap; padding:16px; } .ns-hero-side { justify-content:flex-start; } }
+
 /* Motion: a screen arriving, cards in sequence, and lift on hover. Off when the system asks for less motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .ns-enter > :not(.skip-link) { animation:ns-rise .32s cubic-bezier(.22,1,.36,1) backwards; }
-  .ns-enter > :nth-child(2) { animation-delay:.04s; }
-  .ns-enter > :nth-child(3) { animation-delay:.08s; }
-  .ns-enter > :nth-child(n+4) { animation-delay:.12s; }
-  .ns-enter .ns-stagger > * { animation:ns-rise .36s cubic-bezier(.22,1,.36,1) backwards; }
-  .ns-enter .ns-stagger > :nth-child(2) { animation-delay:.05s; }
-  .ns-enter .ns-stagger > :nth-child(3) { animation-delay:.1s; }
-  .ns-enter .ns-stagger > :nth-child(n+4) { animation-delay:.15s; }
+  .ns-enter > :not(.skip-link) { animation:ns-rise .5s cubic-bezier(.22,1,.36,1) backwards; }
+  .ns-enter > :nth-child(2) { animation-delay:.06s; }
+  .ns-enter > :nth-child(3) { animation-delay:.12s; }
+  .ns-enter > :nth-child(4) { animation-delay:.18s; }
+  .ns-enter > :nth-child(5) { animation-delay:.24s; }
+  .ns-enter > :nth-child(n+6) { animation-delay:.3s; }
+  .ns-enter .ns-stagger > * { animation:ns-rise .5s cubic-bezier(.22,1,.36,1) backwards; }
+  .ns-enter .ns-stagger > :nth-child(2) { animation-delay:.08s; }
+  .ns-enter .ns-stagger > :nth-child(3) { animation-delay:.16s; }
+  .ns-enter .ns-stagger > :nth-child(4) { animation-delay:.24s; }
+  .ns-enter .ns-stagger > :nth-child(n+5) { animation-delay:.32s; }
   .ns-lift { transition:transform .18s ease, box-shadow .18s ease; }
   .ns-lift:hover { transform:translateY(-2px); box-shadow:0 10px 24px rgba(26,19,43,.1); }
   .ns-accordion[open] > summary ~ * { animation:ns-rise .24s ease-out; }
   .ns-accordion > summary::after, .ns-switch-track, .ns-switch-thumb { transition:transform .18s ease, background-color .18s ease; }
   .ns-segmented button, .ns-button, tbody tr { transition:background-color .15s ease, color .15s ease, transform .1s ease; }
   .ns-button:active:not(:disabled), .ns-segmented button:active { transform:scale(.97); }
-  @keyframes ns-rise { from { opacity:0; transform:translateY(8px); } }
+  @keyframes ns-rise { from { opacity:0; transform:translateY(16px); } }
 }
 
 /* A field's label is bold; what is typed or chosen inside it is not. */
@@ -212,9 +230,10 @@ button, input, select { font: inherit; }
 .ns-cols { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:4px; margin:0; padding:0; list-style:none; }
 .ns-col { position:relative; display:flex; flex-direction:column; justify-content:flex-end; min-width:0; height:100%; border-radius:6px 6px 0 0; outline:none; }
 .ns-col:focus-visible { box-shadow:0 0 0 2px var(--purple); }
-.ns-stack { display:flex; flex-direction:column-reverse; height:var(--fill, 0%); min-height:0; border-radius:6px 6px 2px 2px; overflow:hidden; transform-origin:bottom; animation:ns-grow .6s var(--ease-out) both; transition:filter .15s ease; }
+.ns-stack { display:flex; flex-direction:column-reverse; height:var(--fill, 0%); min-height:0; border-radius:6px 6px 2px 2px; overflow:hidden; transform-origin:bottom; transition:filter .15s ease; }
+.ns-chart.is-drawing .ns-stack { animation:ns-grow .7s var(--ease-out) both; animation-delay:calc(var(--i, 0) * 14ms); }
 .ns-col:hover .ns-stack, .ns-col:focus-visible .ns-stack { filter:brightness(1.08) saturate(1.1); }
-.ns-seg { flex:var(--grow, 1) 0 0; min-height:0; background:var(--kind-tone, var(--muted)); }
+.ns-seg { flex:var(--grow, 1) 0 0; min-height:0; background:linear-gradient(180deg, color-mix(in srgb, var(--kind-tone, var(--muted)) 72%, #fff), var(--kind-tone, var(--muted))); }
 .ns-col[data-fill="0"]::after { content:""; position:absolute; left:0; right:0; bottom:0; height:2px; border-radius:2px; background:var(--line-strong); }
 .ns-tip { position:absolute; z-index:2; left:50%; bottom:calc(var(--fill, 0%) + 10px); transform:translateX(-50%); min-width:168px; padding:10px 12px; border-radius:12px; background:var(--ink); color:var(--surface); box-shadow:var(--shadow-lg); font-size:var(--text-xs); display:none; pointer-events:none; }
 .ns-col:hover .ns-tip, .ns-col:focus-visible .ns-tip { display:block; animation:ns-tip-in .15s ease both; }
@@ -240,15 +259,27 @@ button, input, select { font: inherit; }
 .ns-chart-legend li { display:inline-flex; align-items:center; gap:6px; }
 .ns-chart-legend i { width:10px; height:10px; border-radius:3px; background:var(--kind-tone); }
 .ns-chart-legend b { color:var(--ink); font-variant-numeric:tabular-nums; }
-.ns-seg[data-kind=Availability], .ns-tip-row[data-kind=Availability], .ns-chart-legend [data-kind=Availability], .ns-tip-row i[data-kind=Availability] { --kind-tone:var(--purple); }
-.ns-seg[data-kind="Free plan"], .ns-tip-row i[data-kind="Free plan"], .ns-chart-legend [data-kind="Free plan"] { --kind-tone:var(--teal-ink); }
-.ns-seg[data-kind=Access], .ns-tip-row i[data-kind=Access], .ns-chart-legend [data-kind=Access] { --kind-tone:var(--amber-ink); }
-.ns-seg[data-kind=Workspace], .ns-tip-row i[data-kind=Workspace], .ns-chart-legend [data-kind=Workspace] { --kind-tone:var(--nav-accent); }
-.ns-seg[data-kind=Members], .ns-tip-row i[data-kind=Members], .ns-chart-legend [data-kind=Members] { --kind-tone:color-mix(in srgb, var(--ink) 40%, transparent); }
-.ns-seg[data-kind=Contract], .ns-tip-row i[data-kind=Contract], .ns-chart-legend [data-kind=Contract] { --kind-tone:var(--muted); }
-.ns-seg[data-kind=Billing], .ns-tip-row i[data-kind=Billing], .ns-chart-legend [data-kind=Billing] { --kind-tone:var(--rose-ink); }
-.ns-seg[data-kind=Other], .ns-tip-row i[data-kind=Other], .ns-chart-legend [data-kind=Other] { --kind-tone:var(--line-strong); }
-.ns-seg[data-kind=workspaces], .ns-tip-row i[data-kind=workspaces] { --kind-tone:var(--purple); }
-.ns-seg[data-kind=pro], .ns-tip-row i[data-kind=pro] { --kind-tone:var(--teal-ink); }
+/* Chart colours: one hue per kind of change, so a stacked bar reads at a glance. */
+:root {
+  --c-green: #10b981;
+  --c-amber: #f59e0b;
+  --c-blue: #3b82f6;
+  --c-violet: #8b5cf6;
+  --c-cyan: #06b6d4;
+  --c-pink: #ec4899;
+  --c-red: #ef4444;
+  --c-slate: #94a3b8;
+}
+.ns-seg[data-kind=Availability], .ns-tip-row i[data-kind=Availability], .ns-chart-legend [data-kind=Availability] { --kind-tone:var(--c-green); }
+.ns-seg[data-kind="Free plan"], .ns-tip-row i[data-kind="Free plan"], .ns-chart-legend [data-kind="Free plan"] { --kind-tone:var(--c-amber); }
+.ns-seg[data-kind=Access], .ns-tip-row i[data-kind=Access], .ns-chart-legend [data-kind=Access] { --kind-tone:var(--c-blue); }
+.ns-seg[data-kind=Workspace], .ns-tip-row i[data-kind=Workspace], .ns-chart-legend [data-kind=Workspace] { --kind-tone:var(--c-violet); }
+.ns-seg[data-kind=Members], .ns-tip-row i[data-kind=Members], .ns-chart-legend [data-kind=Members] { --kind-tone:var(--c-cyan); }
+.ns-seg[data-kind=Contract], .ns-tip-row i[data-kind=Contract], .ns-chart-legend [data-kind=Contract] { --kind-tone:var(--c-pink); }
+.ns-seg[data-kind=Billing], .ns-tip-row i[data-kind=Billing], .ns-chart-legend [data-kind=Billing] { --kind-tone:var(--c-red); }
+.ns-seg[data-kind=Other], .ns-tip-row i[data-kind=Other], .ns-chart-legend [data-kind=Other] { --kind-tone:var(--c-slate); }
+.ns-seg[data-kind=workspaces], .ns-tip-row i[data-kind=workspaces] { --kind-tone:var(--c-green); }
+.ns-seg[data-kind=pro], .ns-tip-row i[data-kind=pro] { --kind-tone:var(--c-amber); }
+.ns-seg[data-kind=total], .ns-tip-row i[data-kind=total] { --kind-tone:var(--c-blue); }
 @keyframes ns-grow { from { transform:scaleY(0); } to { transform:scaleY(1); } }
-@media (prefers-reduced-motion: reduce) { .ns-stack, .ns-col .ns-tip { animation:none !important; } }
+@media (prefers-reduced-motion: reduce) { .ns-chart .ns-stack, .ns-col .ns-tip { animation:none !important; } }

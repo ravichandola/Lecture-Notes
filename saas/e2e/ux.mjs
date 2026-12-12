@@ -62,7 +62,7 @@ try {
         "/api/account": {
           operator: true,
           email: "admin@example.test",
-          workspaces: [],
+          workspaces: [{ id: "me-1", name: "Admin personal", kind: "personal", role: "owner", plan: "pro", status: "active", features: ["feature1", "feature2"], periodEnd: "2027-01-10T00:00:00Z", cancelAtPeriodEnd: false, hasBilling: true }],
         },
         "/api/catalog": catalog,
         "/api/admin/activity-feed": (() => {
@@ -117,7 +117,7 @@ try {
         ? "icons/notestream-128.png"
         : path === "/"
           ? "saas/public/index.html"
-          : ["/foundation.css", "/select.css", "/select.js", "/chart.js", "/dialog.js", "/search.js"].includes(path)
+          : ["/foundation.css", "/themes.css", "/select.css", "/select.js", "/chart.js", "/dialog.js", "/search.js"].includes(path)
             ? `shared/design-system${path}`
             : `saas/public${path}`;
     try {
@@ -139,6 +139,7 @@ try {
   await page
     .getByRole("heading", { name: "Workspaces", exact: true })
     .waitFor();
+  await page.waitForTimeout(900);
   await page.screenshot({
     path: `${shots}/desktop-directory.png`,
     fullPage: true,
@@ -164,6 +165,7 @@ try {
     .getByRole("button", { name: "+ New company", exact: true })
     .click();
   assert.equal(await page.evaluate(() => document.activeElement.tagName), "H1");
+  await page.waitForTimeout(900);
   await page.screenshot({
     path: `${shots}/desktop-company.png`,
     fullPage: true,
@@ -198,6 +200,7 @@ try {
   await page
     .getByRole("heading", { name: "Product catalog", exact: true })
     .waitFor();
+  await page.waitForTimeout(900);
   await page.screenshot({
     path: `${shots}/desktop-catalog.png`,
     fullPage: true,
@@ -248,10 +251,12 @@ try {
   await page.waitForTimeout(600);
   // Overview: four KPIs choose the chart, and the numbers match the data (31 changes, 12 new, 42 Pro, 132 total).
   const kpi = (n) => page.locator(".kpi").nth(n);
-  assert.equal(await kpi(0).locator(".kpi-value").innerText(), "31");
-  assert.equal(await kpi(1).locator(".kpi-value").innerText(), "12");
-  assert.equal(await kpi(2).locator(".kpi-value").innerText(), "42");
-  assert.equal(await kpi(3).locator(".kpi-value").innerText(), "132");
+  // The numbers count up when they first appear, so wait for the final value.
+  const kpiIs = (n, text) => page.waitForFunction(([i, expected]) => document.querySelectorAll(".kpi-value")[i]?.textContent === expected, [n, text]);
+  await kpiIs(0, "31");
+  await kpiIs(1, "12");
+  await kpiIs(2, "42");
+  await kpiIs(3, "132");
   assert.equal(await kpi(0).getAttribute("aria-pressed"), "true");
   await kpi(2).click();
   assert.equal(await kpi(2).getAttribute("aria-pressed"), "true");
@@ -279,6 +284,48 @@ try {
   await page.getByRole("dialog").waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached" });
+  // Themes: light by default, dark and ember from the sidebar. The choice is remembered and the colours follow it.
+  // My workspace: profile summary, numbers, then active workspace and subscription side by side.
+  await page.getByRole("button", { name: "My workspace" }).click();
+  await page.getByRole("heading", { name: "My workspace", exact: true }).waitFor();
+  await page.locator(".ns-hero").waitFor();
+  assert.equal(await page.locator(".account-grid > *").count(), 2);
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${shots}/desktop-account.png`, fullPage: true });
+  await page.getByRole("button", { name: "Platform activity" }).click();
+  await page.getByRole("heading", { name: "Platform activity", exact: true }).waitFor();
+  // Sidebar toggle: collapses with a transition, remembers the choice, and the page keeps working.
+  const shellClass = () => page.locator(".shell").getAttribute("class");
+  assert.doesNotMatch(await shellClass(), /nav-collapsed/);
+  await page.locator(".nav-toggle").click();
+  assert.match(await shellClass(), /nav-collapsed/);
+  assert.equal(await page.locator(".nav-toggle").getAttribute("aria-expanded"), "false");
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator(".sidebar").isVisible(), false);
+  assert.equal(await page.evaluate(() => localStorage.getItem("notestream-console-nav")), "collapsed");
+  await page.screenshot({ path: `${shots}/desktop-nav-collapsed.png` });
+  await page.locator(".nav-toggle").click();
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator(".sidebar").isVisible(), true);
+  const themeOf = () => page.evaluate(() => document.documentElement.dataset.theme);
+  const purple = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--purple").trim());
+  assert.equal(await themeOf(), "light");
+  await page.locator(".topbar .theme-toggle").click();
+  assert.equal(await themeOf(), "dark");
+  assert.equal(await purple(), "#a88bfa");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${shots}/desktop-activity-dark.png`, fullPage: true });
+  await page.locator(".topbar .theme-toggle").click();
+  assert.equal(await themeOf(), "ember");
+  assert.equal(await purple(), "#ff7a45");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${shots}/desktop-activity-ember.png`, fullPage: true });
+  assert.equal(await page.evaluate(() => localStorage.getItem("notestream-console-theme")), "ember");
+  await page.reload();
+  await page.getByRole("heading", { name: "Platform activity", exact: true }).waitFor();
+  assert.equal(await themeOf(), "ember");
+  await page.locator(".topbar .theme-toggle").click();
+  assert.equal(await themeOf(), "light");
   await page.waitForTimeout(1200);
   await page.screenshot({ path: `${shots}/desktop-activity.png`, fullPage: true });
   await page.locator(".main-chart .ns-col").nth(26).hover();
@@ -346,6 +393,60 @@ try {
   await page.getByRole("heading", { name: "Platform activity", exact: true }).waitFor();
   await page.goto("http://console.test/#/workspaces/workspace0/members");
   await page.getByRole("heading", { name: "Members and invitations" }).waitFor();
+  // Sign in: the screen animates in once per step, has its own theme switch, and keeps the animation quiet on a theme change.
+  const signIn = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await signIn.route("http://console.test/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/config") return route.fulfill({ json: { configured: true } });
+    if (path.startsWith("/api/")) return route.fulfill({ status: 401, json: { error: "Sign in required." } });
+    const file =
+      path === "/brand.png"
+        ? "icons/notestream-128.png"
+        : path === "/"
+          ? "saas/public/index.html"
+          : ["/foundation.css", "/themes.css", "/select.css", "/select.js", "/chart.js", "/dialog.js", "/search.js"].includes(path)
+            ? `shared/design-system${path}`
+            : `saas/public${path}`;
+    try {
+      await route.fulfill({
+        body: await readFile(file),
+        contentType: path.endsWith(".png") ? "image/png" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html",
+      });
+    } catch {
+      await route.fulfill({ status: 404, body: "" });
+    }
+  });
+  await signIn.goto("http://console.test/");
+  await signIn.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+  assert.match(await signIn.locator(".sign-in").getAttribute("class"), /ns-auth-enter/);
+  assert.notEqual(await signIn.locator(".sign-copy h1").evaluate((el) => getComputedStyle(el).animationName), "none");
+  await signIn.waitForTimeout(1200);
+  await signIn.screenshot({ path: `${shots}/login-light.png` });
+  await signIn.locator(".auth-theme .theme-toggle").click();
+  await signIn.locator(".auth-theme .theme-toggle").click();
+  assert.equal(await signIn.evaluate(() => document.documentElement.dataset.theme), "ember");
+  assert.equal(await signIn.locator(".auth-theme .theme-toggle").getAttribute("data-pos"), "2");
+  await signIn.waitForTimeout(600);
+  await signIn.screenshot({ path: `${shots}/login-ember.png` });
+  await signIn.locator(".auth-theme .theme-toggle").click();
+  await signIn.locator(".auth-theme .theme-toggle").click();
+  await signIn.waitForTimeout(600);
+  await signIn.screenshot({ path: `${shots}/login-dark.png` });
+  // Reduced motion: no entrance animation at all.
+  const calm = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  await calm.route("http://console.test/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/config") return route.fulfill({ json: { configured: true } });
+    if (path.startsWith("/api/")) return route.fulfill({ status: 401, json: { error: "Sign in required." } });
+    return readFile(path === "/" ? "saas/public/index.html" : path === "/brand.png" ? "icons/notestream-128.png" : ["/foundation.css", "/themes.css", "/select.css", "/select.js", "/chart.js", "/dialog.js", "/search.js"].includes(path) ? `shared/design-system${path}` : `saas/public${path}`)
+      .then((body) => route.fulfill({ body, contentType: path.endsWith(".png") ? "image/png" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html" }))
+      .catch(() => route.fulfill({ status: 404, body: "" }));
+  });
+  await calm.goto("http://console.test/");
+  await calm.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+  assert.equal(await calm.locator(".sign-copy h1").evaluate((el) => getComputedStyle(el).animationName), "none");
+  await calm.close();
+  await signIn.close();
   assert.deepEqual(errors, []);
   console.log(
     `PASS: directory, empty state, filter reset, error recovery, focus, danger styling and responsive screens. Screenshots: ${shots}`,

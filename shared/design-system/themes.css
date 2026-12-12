@@ -1,0 +1,165 @@
+/*
+ * Every theme except the light defaults, shared by the extension and the admin console. Each block sets the same tokens as the light defaults
+ * in foundation.css; a page switches theme with <html data-theme="sepia|dark|ember">. The --nav-* tokens are used by the
+ * console sidebar only. Loaded after foundation.css and the page's own styles.
+ */
+[data-theme="sepia"] {
+  color-scheme: light;
+  --canvas: #f3ecdc;
+  --surface: #faf5e9;
+  --surface-raised: #fdf9f0;
+  --surface-subtle: #efe6d3;
+  --header-bg: rgba(250, 245, 233, 0.9);
+  --line: #dcd0b8;
+  --line-strong: #c6b596;
+  --ink: #2c2115;
+  --body: #413322;
+  --muted: #65523d;
+  --purple: #5b32cf;
+  --purple-hover: #4722b0;
+  --lavender: #ebe0cb;
+  --tab-track: #e6dac3;
+  --highlight-bg: #e7dbc3;
+  --code-inline-bg: #ebe1ce;
+  --code-inline-border: #d2c3a7;
+  --code-inline-ink: #4722b0;
+  --code-bg: #241c14;
+  --code-bar: #30261b;
+  --code-ink: #f6eedf;
+  --teal: #0b7d5e;
+  --teal-bg: #e4f2eb;
+  --teal-border: #a7d4c0;
+  --teal-ink: #0a543f;
+  --amber: #a85507;
+  --amber-bg: #f6ead4;
+  --amber-border: #dec18d;
+  --amber-ink: #6e3704;
+  --term-bg: #f0e8d7;
+  --term-border: #7c4dff;
+  --card-shadow: 0 2px 10px rgba(56, 38, 18, 0.06), 0 1px 2px rgba(56, 38, 18, 0.04);
+  --rose: #a8243c;
+  --rose-bg: #f6e2dd;
+  --rose-border: #e0b1a9;
+  --rose-ink: #7e2635;
+  --shadow-sm: 0 1px 3px rgba(56, 38, 18, 0.1);
+  --shadow-lg: 0 12px 30px rgba(56, 38, 18, 0.2);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #121118;
+  --surface: #1b1924;
+  --surface-raised: #22202d;
+  --surface-subtle: #201e2b;
+  --header-bg: rgba(23, 21, 31, 0.88);
+  --line: #312d42;
+  --line-strong: #464060;
+  --ink: #eeebf7;
+  --body: #d3cee3;
+  --muted: #a7a0bc;
+  --purple: #a88bfa;
+  --purple-hover: #bc9fff;
+  --lavender: rgba(168, 139, 250, 0.17);
+  --tab-track: #22202d;
+  --highlight-bg: rgba(168, 139, 250, 0.25);
+  --code-inline-bg: rgba(168, 139, 250, 0.15);
+  --code-inline-border: rgba(168, 139, 250, 0.34);
+  --code-inline-ink: #ddd0ff;
+  --code-bg: #0c0b12;
+  --code-bar: #161420;
+  --code-ink: #ede9f9;
+  --teal: #34d399;
+  --teal-bg: rgba(16, 185, 129, 0.14);
+  --teal-border: rgba(52, 211, 153, 0.32);
+  --teal-ink: #7ae9bf;
+  --amber: #fbbf24;
+  --amber-bg: rgba(245, 158, 11, 0.14);
+  --amber-border: rgba(251, 191, 36, 0.32);
+  --amber-ink: #fdd872;
+  --term-bg: rgba(168, 139, 250, 0.09);
+  --term-border: #8b5cf6;
+  --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --rose: #f87171;
+  --rose-bg: rgba(244, 63, 94, 0.16);
+  --rose-border: rgba(251, 113, 133, 0.45);
+  --rose-ink: #fda4af;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.45);
+  /* Console sidebar */
+  --nav-bg: #0d0c13;
+  --nav-ink: #eeebf7;
+  --nav-muted: #a7a0bc;
+  --nav-item-ink: #cfc9e3;
+  --nav-accent: #bca6ff;
+  --nav-accent-strong: #d4c4ff;
+  --nav-selected-bg: #262238;
+  --nav-selected-border: #3d3657;
+  --nav-divider: #2b2740;
+}
+
+/* Ember: charcoal surfaces with a red-orange gradient accent. */
+[data-theme="ember"] {
+  color-scheme: dark;
+  --canvas: #141416;
+  --surface: #1d1d20;
+  --surface-raised: #252528;
+  --surface-subtle: #212124;
+  --header-bg: rgba(24, 24, 27, 0.9);
+  --line: #323236;
+  --line-strong: #4a4a50;
+  --ink: #f4f1ee;
+  --body: #dad5d0;
+  --muted: #a9a39d;
+  --purple: #ff7a45;
+  --purple-hover: #ff5236;
+  --lavender: rgba(255, 106, 61, 0.15);
+  --tab-track: #252528;
+  --highlight-bg: rgba(255, 106, 61, 0.24);
+  --code-inline-bg: rgba(255, 106, 61, 0.13);
+  --code-inline-border: rgba(255, 122, 69, 0.34);
+  --code-inline-ink: #ffc2a3;
+  --code-bg: #0e0e10;
+  --code-bar: #18181b;
+  --code-ink: #f2eeea;
+  --teal: #34d399;
+  --teal-bg: rgba(16, 185, 129, 0.14);
+  --teal-border: rgba(52, 211, 153, 0.32);
+  --teal-ink: #7ae9bf;
+  --amber: #fbbf24;
+  --amber-bg: rgba(245, 158, 11, 0.14);
+  --amber-border: rgba(251, 191, 36, 0.32);
+  --amber-ink: #fdd872;
+  --term-bg: rgba(255, 106, 61, 0.08);
+  --term-border: #ff6a3d;
+  --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --rose: #f87171;
+  --rose-bg: rgba(244, 63, 94, 0.16);
+  --rose-border: rgba(251, 113, 133, 0.45);
+  --rose-ink: #fda4af;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.5);
+  --primary-bg: linear-gradient(135deg, #e5362b, #f26a1b);
+  --primary-bg-hover: linear-gradient(135deg, #cc2a22, #dc5810);
+  --primary-shadow: 0 4px 14px rgba(240, 90, 40, 0.3);
+  /* Console sidebar */
+  --nav-bg: #0e0e10;
+  --nav-ink: #f4f1ee;
+  --nav-muted: #a9a39d;
+  --nav-item-ink: #d8d2cc;
+  --nav-accent: #ff9a6c;
+  --nav-accent-strong: #ffb48f;
+  --nav-selected-bg: #2a1d18;
+  --nav-selected-border: #5a3326;
+  --nav-divider: #2e2a28;
+}
+/* Brand mark colours (src/ui/brand-icon.tsx reads these, falling back to the purple brand). */
+[data-theme="ember"] {
+  --brand-bg-1: #b91c1c;
+  --brand-bg-2: #ea3f1f;
+  --brand-bg-3: #fb923c;
+  --brand-card: #fff1e8;
+  --brand-play-1: #dc2626;
+  --brand-play-2: #f97316;
+  --brand-line: #ea580c;
+  --brand-line-soft: #fb923c;
+  --brand-badge: #9a1f12;
+}
