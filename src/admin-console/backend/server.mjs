@@ -23,6 +23,11 @@ const secure = PUBLIC_ORIGIN.startsWith('https:');
 const accessCookie = secure ? '__Host-ns-access' : 'ns-access';
 const refreshCookie = secure ? '__Host-ns-refresh' : 'ns-refresh';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+// Must match the check constraint on notestream.theme_assignments.
+const themeSkins = new Set(['scholar-ascent', 'sunrise-sprint', 'cosmic-desk', 'gotham-noir', 'web-verse',
+  'wizarding-hall', 'galactic-saber', 'winterfell-frost', 'neon-edgerunner', 'nichirin-ember', 'cursed-indigo',
+  'matcha-sanctuary', 'dualsense-pulse', 'erdtree-gold', 'leviathan-frost', 'vice-horizon', 'sunset-heist',
+  'dark-prism', 'heavy-chrome', 'midnight-lofi']);
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -172,6 +177,11 @@ function decodeJson(raw) {
   throw new RequestError(400, 'A JSON object is required.');
 }
 
+function uuidOf(value, message) {
+  if (typeof value !== 'string' || !uuid.test(value)) throw new RequestError(400, message);
+  return value;
+}
+
 function inviteLink(token) {
   return `${PUBLIC_ORIGIN}/#invite=${token}`;
 }
@@ -256,6 +266,10 @@ async function api(req, res, path, isExtension) {
   if (!token) throw new RequestError(401, 'Sign in to continue.');
   if (path === '/api/account') return rpc('account', {}, token);
   if (path === '/api/account/personal') return { id: await rpc('personal_workspace', {}, token) };
+  if (path === '/api/account/theme') {
+    const workspace = uuidOf(data.workspace, 'Choose a valid workspace.');
+    return rpc('assigned_theme', { p_workspace: workspace }, token);
+  }
   if (isExtension) throw new RequestError(404, 'Endpoint not found.');
   if (path === '/api/auth/mfa/factors') {
     const user = await supabase('/auth/v1/user', { token, method: 'GET' });
@@ -292,6 +306,19 @@ async function api(req, res, path, isExtension) {
   if (path === '/api/admin/company') {
     const result = await rpc('create_company', { p_name: data.name, p_email: data.email, p_contract: data.contract }, token);
     return { id: result.id, inviteUrl: inviteLink(result.token) };
+  }
+  if (path === '/api/admin/theme') {
+    const workspace = uuidOf(data.workspace, 'Choose a valid workspace.');
+    // A null user sets the workspace default. A null skin clears the row it targets.
+    const user = data.user === null ? null : uuidOf(data.user, 'Choose a valid member.');
+    if (data.skin !== null && !themeSkins.has(data.skin)) throw new RequestError(400, 'Choose a valid theme.');
+    const locked = data.locked ?? false;
+    if (typeof locked !== 'boolean') throw new RequestError(400, 'Locked must be true or false.');
+    await rpc('theme_assign', { p_workspace: workspace, p_user: user, p_skin: data.skin, p_locked: locked }, token);
+    return { saved: true };
+  }
+  if (path === '/api/admin/themes') {
+    return rpc('theme_assignments', { p_workspace: uuidOf(data.workspace, 'Choose a valid workspace.') }, token);
   }
   if (Object.hasOwn(consoleOperations, path)) {
     const [name, toParams] = consoleOperations[path];
