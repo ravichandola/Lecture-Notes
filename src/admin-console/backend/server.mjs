@@ -49,6 +49,7 @@ const assets = new Map([
   ['/app.css', ['src/admin-console/ui/css/app.css', 'text/css; charset=utf-8']],
   ['/app.js', ['src/admin-console/ui/js/app.js', 'text/javascript; charset=utf-8']],
   ['/brand.png', ['src/shared/icons/notestream-128.png', 'image/png']],
+  ['/theme-catalog.json', ['src/shared/theme-catalog.json', 'application/json']],
 ]);
 
 async function upstream(url, { headers, body, method = 'POST' }) {

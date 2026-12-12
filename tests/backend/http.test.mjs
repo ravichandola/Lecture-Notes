@@ -32,6 +32,10 @@ test('the console serves static assets and guards its mutation endpoints', async
   assert.match(await foundation.text(), /--canvas:/);
   assert.match(index.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.equal((await fetch(`${origin}/brand.png`)).status, 200);
+  const themes = await fetch(`${origin}/theme-catalog.json`);
+  assert.equal(themes.status, 200);
+  assert.match(themes.headers.get('content-type'), /application\/json/);
+  assert.equal((await themes.json()).length, 20);
   assert.equal((await fetch(`${origin}/src/admin-console/backend/server.mjs`)).status, 404);
   assert.equal((await fetch(`${origin}/api/admin/company`, { method: 'POST', body: '{}' })).status, 403);
   assert.equal((await fetch(`${origin}/api/account`, {

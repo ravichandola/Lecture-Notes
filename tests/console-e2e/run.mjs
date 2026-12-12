@@ -23,7 +23,7 @@ try {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   manifest.host_permissions = [...manifest.host_permissions || [], 'http://localhost/*'];
   await writeFile(manifestPath, JSON.stringify(manifest));
-  const flows = process.argv.slice(2).length ? process.argv.slice(2) : ['console', 'members', 'billing'];
+  const flows = process.argv.slice(2).length ? process.argv.slice(2) : ['console', 'members', 'billing', 'themes'];
   for (const flow of flows) {
     console.log(`\n# ${flow}`);
     const result = spawnSync(process.execPath, [join(root, `tests/console-e2e/${flow}.flow.mjs`)], {
