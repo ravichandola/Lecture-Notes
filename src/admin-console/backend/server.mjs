@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import themeCatalog from '../../shared/theme-catalog.json' with { type: 'json' };
 
 const PORT = Number(process.env.PORT || 8787);
 const PUBLIC_ORIGIN = new URL(process.env.NOTESTREAM_PUBLIC_ORIGIN || `http://localhost:${PORT}`).origin;
@@ -23,6 +24,22 @@ const secure = PUBLIC_ORIGIN.startsWith('https:');
 const accessCookie = secure ? '__Host-ns-access' : 'ns-access';
 const refreshCookie = secure ? '__Host-ns-refresh' : 'ns-refresh';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+// Must match the check constraint on notestream.theme_assignments.
+const themeSkins = new Set(['scholar-ascent', 'sunrise-sprint', 'cosmic-desk', 'gotham-noir', 'web-verse',
+  'wizarding-hall', 'galactic-saber', 'winterfell-frost', 'neon-edgerunner', 'nichirin-ember', 'cursed-indigo',
+  'matcha-sanctuary', 'dualsense-pulse', 'erdtree-gold', 'leviathan-frost', 'vice-horizon', 'sunset-heist',
+  'dark-prism', 'heavy-chrome', 'midnight-lofi']);
+// Franchise-themed skins are neither listed nor assignable unless the server opts in.
+const offeredThemes = process.env.NOTESTREAM_FRANCHISE_THEMES === '1' ? themeCatalog : themeCatalog.filter(theme => !theme.franchise);
+for (const theme of themeCatalog) if (!offeredThemes.includes(theme)) themeSkins.delete(theme.id);
+
+// Franchise themes are never sold or granted. The database enforces the same rule on notestream.themes.
+const franchiseThemes = new Set(['gotham-noir', 'web-verse', 'leviathan-frost', 'dark-prism']);
+
+function sellableThemeOf(value) {
+  if (!themeSkins.has(value) || franchiseThemes.has(value)) throw new RequestError(400, 'Choose a theme that can be sold.');
+  return value;
+}
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -172,6 +189,11 @@ function decodeJson(raw) {
   throw new RequestError(400, 'A JSON object is required.');
 }
 
+function uuidOf(value, message) {
+  if (typeof value !== 'string' || !uuid.test(value)) throw new RequestError(400, message);
+  return value;
+}
+
 function inviteLink(token) {
   return `${PUBLIC_ORIGIN}/#invite=${token}`;
 }
@@ -256,6 +278,13 @@ async function api(req, res, path, isExtension) {
   if (!token) throw new RequestError(401, 'Sign in to continue.');
   if (path === '/api/account') return rpc('account', {}, token);
   if (path === '/api/account/personal') return { id: await rpc('personal_workspace', {}, token) };
+  if (path === '/api/account/theme') {
+    const workspace = uuidOf(data.workspace, 'Choose a valid workspace.');
+    return rpc('assigned_theme', { p_workspace: workspace }, token);
+  }
+  if (path === '/api/account/themes') {
+    return rpc('workspace_themes', { p_workspace: uuidOf(data.workspace, 'Choose a valid workspace.') }, token);
+  }
   if (isExtension) throw new RequestError(404, 'Endpoint not found.');
   if (path === '/api/auth/mfa/factors') {
     const user = await supabase('/auth/v1/user', { token, method: 'GET' });
@@ -293,6 +322,37 @@ async function api(req, res, path, isExtension) {
     const result = await rpc('create_company', { p_name: data.name, p_email: data.email, p_contract: data.contract }, token);
     return { id: result.id, inviteUrl: inviteLink(result.token) };
   }
+  if (path === '/api/admin/theme') {
+    const workspace = uuidOf(data.workspace, 'Choose a valid workspace.');
+    // A null user sets the workspace default. A null skin clears the row it targets.
+    const user = data.user === null ? null : uuidOf(data.user, 'Choose a valid member.');
+    if (data.skin !== null && !themeSkins.has(data.skin)) throw new RequestError(400, 'Choose a valid theme.');
+    const locked = data.locked ?? false;
+    if (typeof locked !== 'boolean') throw new RequestError(400, 'Locked must be true or false.');
+    await rpc('theme_assign', { p_workspace: workspace, p_user: user, p_skin: data.skin, p_locked: locked }, token);
+    return { saved: true };
+  }
+  if (path === '/api/admin/theme-catalog') return rpc('theme_catalog', {}, token);
+  if (path === '/api/admin/theme-plan') {
+    const theme = sellableThemeOf(data.theme);
+    const { available, free, pro } = data;
+    if ([available, free, pro].some(flag => typeof flag !== 'boolean')) {
+      throw new RequestError(400, 'Available, Free and Pro must be true or false.');
+    }
+    await rpc('theme_plan', { p_theme: theme, p_available: available, p_free: free, p_pro: pro }, token);
+    return { saved: true };
+  }
+  if (path === '/api/admin/theme-grant') {
+    const workspace = uuidOf(data.workspace, 'Choose a valid workspace.');
+    const theme = sellableThemeOf(data.theme);
+    // Null removes the override, so the workspace follows its plan again.
+    if (data.granted !== null && typeof data.granted !== 'boolean') throw new RequestError(400, 'Granted must be true, false or null.');
+    await rpc('theme_grant', { p_workspace: workspace, p_theme: theme, p_granted: data.granted }, token);
+    return { saved: true };
+  }
+  if (path === '/api/admin/themes') {
+    return rpc('theme_assignments', { p_workspace: uuidOf(data.workspace, 'Choose a valid workspace.') }, token);
+  }
   if (Object.hasOwn(consoleOperations, path)) {
     const [name, toParams] = consoleOperations[path];
     return rpc(name, toParams(data), token);
@@ -322,6 +382,10 @@ const server = createServer(async (req, res) => {
       res.setHeader('access-control-allow-origin', '*');
       return json(res, 200, { features: await rpc('free_features', {}) });
     }
+    if (path === '/api/plans/themes' && req.method === 'GET') {
+      res.setHeader('access-control-allow-origin', '*');
+      return json(res, 200, { themes: await rpc('free_themes', {}) });
+    }
     if (path === '/api/billing/webhook' && req.method === 'POST') return json(res, 200, await webhook(req));
     if (path.startsWith('/api/')) {
       if (isExtension) {
@@ -334,6 +398,7 @@ const server = createServer(async (req, res) => {
       if (req.method === 'POST' && origin !== PUBLIC_ORIGIN && !isExtension) throw new RequestError(403, 'Origin not authorized.');
       return json(res, 200, await api(req, res, path, isExtension));
     }
+    if (path === '/theme-catalog.json' && req.method === 'GET') return json(res, 200, offeredThemes);
     const asset = assets.get(path);
     if (!asset || req.method !== 'GET') throw new RequestError(404, 'Page not found.');
     const content = await readFile(new URL(`../../../${asset[0]}`, import.meta.url));

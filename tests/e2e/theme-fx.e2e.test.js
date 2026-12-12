@@ -40,19 +40,19 @@ test('ThemeFX: scene mounts per surface, animates, crossfades, Off unmounts, red
     // Classic themes have no scene layer at all.
     assert.equal(await player.locator('.theme-fx-layer').count(), 0);
 
-    await applyTheme(player, 'Cinema & Fandom', 'Gotham Noir');
+    await applyTheme(player, 'Cinema & Fandom', 'Candlelit Hall');
     for (const [page, surface] of [[player, 'player'], [study, 'study'], [panel, 'panel']]) {
-      await page.waitForSelector(`.theme-fx-layer[data-surface="${surface}"][data-skin="gotham-noir"] canvas`);
+      await page.waitForSelector(`.theme-fx-layer[data-surface="${surface}"][data-skin="wizarding-hall"] canvas`);
       assert.equal(await page.locator('html').getAttribute('data-fx'), 'low', 'default effects level is Low');
     }
-    assert.equal(await player.locator('html').getAttribute('data-scrubber'), 'steel');
+    assert.equal(await player.locator('html').getAttribute('data-scrubber'), 'gold');
     // Each page body must be see-through while a scene runs, or the scene is painted over.
     // The body background eases out, so wait for the transition to settle.
     for (const page of [player, study, panel]) {
       await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgba(0, 0, 0, 0)', null, {timeout: 5000});
     }
     // Study Studio follows the skin's tokens instead of its own warm palette.
-    assert.equal(await study.evaluate(() => getComputedStyle(document.body).getPropertyValue('--purple').trim()), '#fde68a');
+    assert.equal(await study.evaluate(() => getComputedStyle(document.body).getPropertyValue('--purple').trim()), '#fcd38c');
     const layer = player.locator('.theme-fx-layer');
     assert.equal(await layer.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
     assert.equal(await layer.evaluate(el => getComputedStyle(el).zIndex), '-1');
@@ -73,7 +73,7 @@ test('ThemeFX: scene mounts per surface, animates, crossfades, Off unmounts, red
     await player.keyboard.press('Escape');
     await study.waitForFunction(() => document.documentElement.dataset.fx === 'full');
     const layerId = await player.evaluate(() => { const el = document.querySelector('.theme-fx-layer'); el.dataset.probe = '1'; return 1; });
-    await applyTheme(player, 'Cinema & Fandom', 'Winterfell Frost');
+    await applyTheme(player, 'Cinema & Fandom', 'Frostbound Keep');
     await player.waitForSelector('.theme-fx-layer[data-skin="winterfell-frost"]');
     assert.equal(await player.locator('.theme-fx-layer[data-probe]').count(), layerId, 'same layer element survives the theme switch');
     assert.equal(await player.locator('.theme-fx-canvas').count(), 1, 'one canvas per surface');

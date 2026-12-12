@@ -9,6 +9,7 @@ COPY --chown=node:node src/shared/design-system/select.js ./src/shared/design-sy
 COPY --chown=node:node src/shared/design-system/chart.js ./src/shared/design-system/chart.js
 COPY --chown=node:node src/admin-console/backend/server.mjs ./src/admin-console/backend/server.mjs
 COPY --chown=node:node src/admin-console/ui/ ./src/admin-console/ui/
+COPY --chown=node:node src/shared/theme-catalog.json ./src/shared/theme-catalog.json
 COPY --chown=node:node src/shared/icons/notestream-128.png ./src/shared/icons/notestream-128.png
 USER node
 ENV NODE_ENV=production PORT=8787

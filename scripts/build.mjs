@@ -53,10 +53,12 @@ if (accountUrl) {
   manifest.optional_host_permissions.push(`${accountUrl.protocol}//${accountUrl.hostname}/*`);
   manifest.storage = { managed_schema: 'extension/workspace-policy.json' };
 }
+// Franchise-themed skins are off unless the build asks for them.
+const franchiseDefine = { __NOTESTREAM_FRANCHISE_THEMES__: JSON.stringify(process.env.NOTESTREAM_FRANCHISE_THEMES === '1') };
 const result = await build({
   absWorkingDir: root,
   entryPoints,
-  define: { __NOTESTREAM_ACCOUNT_ORIGIN__: JSON.stringify(accountUrl?.origin || '') },
+  define: { __NOTESTREAM_ACCOUNT_ORIGIN__: JSON.stringify(accountUrl?.origin || ''), ...franchiseDefine },
   outdir,
   chunkNames: 'shared/[name]-[hash]',
   bundle: true,
@@ -75,6 +77,7 @@ const bootstrap = await build({
     'theme-init': 'src/extension/ui/theme-init.ts',
   },
   outdir: join(out, 'extension'),
+  define: franchiseDefine,
   bundle: true,
   format: 'iife',
   minify: true,

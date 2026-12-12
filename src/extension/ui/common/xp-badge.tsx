@@ -77,7 +77,7 @@ export function XpBadge({comfort}: {comfort: ReturnType<typeof useReadingComfort
   const [confirmReset, setConfirmReset] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
-  const [anchor, setAnchor] = useState<{top: number; right: number} | null>(null);
+  const [anchor, setAnchor] = useState<{top: number; left: number; width: number} | null>(null);
   const gain = useGain(xp.xp + xp.mastery);
   // Every page shows the badge, so this is where today's quests get planned (a no-op once planned).
   useEffect(() => { if (comfort.prefs.motivation) void ensureToday(); }, [comfort.prefs.motivation]);
@@ -86,7 +86,12 @@ export function XpBadge({comfort}: {comfort: ReturnType<typeof useReadingComfort
     // The card is portalled to <body> so headers with their own stacking context cannot clip it.
     const place = () => {
       const rect = wrap.current?.getBoundingClientRect();
-      if (rect) setAnchor({top: rect.bottom + 8, right: Math.max(8, innerWidth - rect.right)});
+      // Keep the whole card inside the viewport: start from the badge's right edge, then clamp on both sides.
+      // On a narrow window a fixed 22rem card anchored only by `right` ran off the left edge.
+      if (!rect) return;
+      const width = Math.min(352, innerWidth - 16);
+      const left = Math.max(8, Math.min(rect.right - width, innerWidth - width - 8));
+      setAnchor({top: rect.bottom + 8, left, width});
     };
     place();
     addEventListener('resize', place);
@@ -133,8 +138,8 @@ export function XpBadge({comfort}: {comfort: ReturnType<typeof useReadingComfort
       {streak.freezes > 0 && <span className="xp-badge-freeze tw:text-muted"><span aria-hidden="true">❄</span>{streak.freezes}</span>}
     </button>
     {open && anchor && createPortal(<div ref={card} id="xp-card" role="dialog" aria-label="Study progress"
-      style={{top: anchor.top, right: anchor.right}}
-      className="xp-card tw:fixed tw:z-[2147482000] tw:w-[22rem] tw:max-w-[calc(100vw-16px)] tw:max-h-[calc(100vh-80px)] tw:overflow-y-auto tw:text-left tw:text-ink">
+      style={{top: anchor.top, left: anchor.left, width: anchor.width}}
+      className="xp-card tw:fixed tw:z-[2147482000] tw:max-w-[calc(100vw-16px)] tw:max-h-[calc(100vh-80px)] tw:overflow-y-auto tw:text-left tw:text-ink">
       <section className="xpc-hero" aria-label="Level and rank">
         <div className="xpc-ring" style={{'--p': Math.round(ratio * 100)} as CSSProperties}
           role="progressbar" aria-label="Progress to next level" aria-valuemin={0} aria-valuemax={span} aria-valuenow={into}>

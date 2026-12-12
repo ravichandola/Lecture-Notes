@@ -985,3 +985,32 @@ input[type=checkbox] { width:18px; height:18px; }
 .page-heading:not(:has(p)) > div { display: none; }
 .page-heading { margin-bottom: 16px; align-items: center; }
 @media (prefers-reduced-motion: no-preference) { .shell-enter .topbar { animation: ns-fade .4s ease both; } .topbar-title { animation: ns-rise .35s cubic-bezier(.22,1,.36,1) backwards; } }
+
+/* Themes tab: a grid of swatch tiles for the workspace default, and a member table. */
+.theme-picker { border:0; padding:0; margin:0 0 12px; }
+.theme-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:8px; }
+.theme-option { position:relative; display:flex; align-items:center; gap:10px; min-height:56px; padding:9px 12px; border:1px solid var(--line); border-radius:var(--radius-sm); cursor:pointer; }
+.theme-option:hover { border-color:var(--line-strong); }
+.theme-option:has(input:checked) { border-color:var(--purple); box-shadow:inset 0 0 0 1px var(--purple); background:var(--surface-subtle); }
+.theme-option:has(input:focus-visible) { outline:2px solid var(--purple); outline-offset:2px; }
+.theme-option input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+.theme-option-text { display:grid; min-width:0; flex:1; }
+.theme-option-text strong { font-size:var(--text-md); font-weight:650; }
+.theme-option-text small { color:var(--muted); font-size:var(--text-sm); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.theme-option .pill { flex:none; font-size:var(--text-xs); white-space:nowrap; }
+.theme-swatch { flex:none; width:28px; height:28px; border-radius:var(--radius-xs); border:1px solid var(--line-strong); overflow:hidden; }
+.theme-swatch--none { background:repeating-linear-gradient(135deg,var(--surface) 0 4px,var(--line) 4px 6px); }
+.theme-lock-row { padding:12px 0 0; border-top:1px solid var(--line); }
+.theme-choice { display:flex; align-items:center; gap:10px; }
+.theme-choice select { min-width:200px; font-size:var(--text-sm); }
+.theme-table td:last-child { width:80px; }
+
+/* Theme sales: one row per theme, on the product catalog (flags) and a workspace's add-on panel (access). */
+.theme-option--locked { opacity:.6; cursor:not-allowed; }
+.theme-option--locked input { cursor:not-allowed; }
+
+/* Theme cards: the catalog card, with the theme's colour chip beside its name. */
+.theme-addons-groups { margin-bottom:24px; }
+.theme-card-title { display:flex; align-items:flex-start; gap:12px; min-width:0; }
+.theme-card header small { display:block; margin-top:2px; font-size:var(--text-sm); color:var(--muted); }
+.theme-card-field { display:grid; gap:6px; padding:14px 0 4px; font-size:var(--text-sm); font-weight:650; color:var(--muted); }

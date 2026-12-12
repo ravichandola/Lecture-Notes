@@ -46,6 +46,10 @@ flowchart LR
 | **Operations** | [backend/README.md](../../src/admin-console/backend/README.md) | Local setup, Docker, operator access, Razorpay settings. | — |
 | **Plan** | [plans/notestream-saas.md](../plans/notestream-saas.md) | Product intent: contracts, subscriptions, workspace access. | — |
 
+## Franchise themes
+
+The franchise-linked themes (`franchise: true` in the [theme catalog](../../src/shared/theme-catalog.json)) are **off by default**: the console does not list them and rejects them when assigning. Set `NOTESTREAM_FRANCHISE_THEMES=1` in the server environment to offer them, and build the extension with the same variable, or members' copies will ignore the assignment. A stored assignment to a hidden theme shows as unset.
+
 ## Who uses it
 
 ```mermaid

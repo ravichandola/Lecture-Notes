@@ -6,6 +6,16 @@ _Docs › Extension › UI_
 
 Everything here is optional polish shared by the panel, Study Studio and the NoteStream Player. Code: [src/extension/ui/common/](../../../src/extension/ui/common) and [src/extension/ui/styles/](../../../src/extension/ui/styles).
 
+## Franchise themes
+
+The catalog entries with `franchise: true` (Gotham Noir, Web-Verse, Leviathan Frost, Dark Prism) are **off by default**. Build with `NOTESTREAM_FRANCHISE_THEMES=1` to offer them. Without it they are left out of Theme Studio, a stored preference or workspace assignment naming one is ignored (the stored value is kept), and seasonal auto uses Sunrise Sprint in April and Indigo Surge in October. The admin console needs the same variable ([Admin console](../../admin-console/README.md)).
+
+## Pro themes
+
+Operators can sell the non-franchise themes one by one. The extension asks `POST /api/account/themes` for the active workspace, or `GET /api/plans/themes` when signed out, and caches the locked ids in `notestreamThemeLocks` with a `localStorage` copy for first paint ([theme-locks.ts](../../../src/extension/backend/platform/cloud/theme-locks.ts)). The cache is cleared on sign-out and workspace switch, like the assigned theme.
+
+A locked theme shows a **Pro** badge in Theme Studio and can be previewed, but not applied or pinned. It is never applied from a stored preference (the value is kept, so it returns after purchase), a workspace assignment (ignored) or seasonal auto (which takes the next unlocked month's theme). Builds without an account service, and users the service has not answered yet, have nothing locked; after that the cached answer applies offline.
+
 ## 10.1 Reading comfort & theme resolution
 
 Preferences type: `ReadingPrefs` in [reading-prefs.ts](../../../src/extension/ui/common/reading-prefs.ts).
@@ -17,7 +27,7 @@ Preferences type: `ReadingPrefs` in [reading-prefs.ts](../../../src/extension/ui
 | `fontSize` | 14 · 15 · 16 · 18 · 20 | 16 |
 | `lineHeight` | 1.5 · 1.7 · 1.9 (Devanagari min 1.7) | 1.7 |
 | `reduceMotion` | bool (OS preference also respected) | false |
-| `skin` | one of 20 skins or null | null |
+| `skin` | one of 20 skins (16 offered by default) or null | null |
 | `seasonal`, `seasonalPinned`, `seasonalSkip` | monthly rotating skin | off |
 | `effects` | off · low · full (ThemeFX) | low |
 | `motivation` | celebrations + XP | true |
@@ -42,9 +52,9 @@ sequenceDiagram
 
 ## 10.2 Skins
 
-[theme-skins.ts](../../../src/extension/ui/common/theme-skins.ts) defines 20 skins in 5 categories (*Focus & Motivation, Cinema & Fandom, Anime, PS5 & Gaming, Music & Audiophile*). Each is a tuple of colours (`canvas`, `surface`, `accent`, `secondary`) turned into CSS custom properties by `skinTokens()` / `applySkin()`, plus a scrubber style and optional surface texture (`SKIN_APPEARANCE`). [seasonal-calendar.ts](../../../src/extension/ui/common/seasonal-calendar.ts) maps months to skins; `resolveSkin()` honours pin and "skip this month". The picker UI is [theme-gallery.tsx](../../../src/extension/ui/common/theme-gallery.tsx).
+[theme-skins.ts](../../../src/extension/ui/common/theme-skins.ts) defines 20 skins in 5 categories (*Focus & Motivation, Cinema & Fandom, Anime, Gaming, Music & Audiophile*). Each is a tuple of colours (`canvas`, `surface`, `accent`, `secondary`) turned into CSS custom properties by `skinTokens()` / `applySkin()`, plus a scrubber style and optional surface texture (`SKIN_APPEARANCE`). [seasonal-calendar.ts](../../../src/extension/ui/common/seasonal-calendar.ts) maps months to skins; `resolveSkin()` honours pin and "skip this month". The picker UI is [theme-gallery.tsx](../../../src/extension/ui/common/theme-gallery.tsx).
 
-> Skin names reference popular franchises as mood labels. No official artwork or assets are bundled; the illustrations are drawn in-house, but several evoke motifs from those works (see below), so review them for trademark risk before a public store release.
+> Each entry in [theme-catalog.json](../../../src/shared/theme-catalog.json) has a `franchise` flag. Four skins are flagged: `gotham-noir` and `web-verse` keep their Batman and Spider-Man links by choice; `leviathan-frost` and `dark-prism` are awaiting a decision on their artwork. The other 16 use neutral names, descriptions and original artwork, and a unit test keeps franchise names out of them. Skin ids are internal and never change (saved preferences use them), so some still reflect older names. No official artwork or assets are bundled.
 
 ## 10.3 ThemeFX ambient engine
 
@@ -82,7 +92,7 @@ Contrast is protected by e2e test [theme-contrast.e2e.test.js](../../../tests/e2
 
 `theme-artwork.tsx` supplies a distinct SVG subject for all 20 skins, shared by Theme Studio thumbnails,
 the live preview, and the applied background. Examples include the Leviathan axe and frost-recall trail,
-the enchanted hall and book, a controller, a prism, a forest cottage, and a vinyl desk. These are original
+the candlelit hall and book, a gamepad, a prism, a forest cottage, and a vinyl desk. These are original
 vector illustrations bundled with the extension; there are no image downloads or external assets.
 
 Theme Studio previews a skin without saving it. **Apply** saves the selection; **Replay animation** restarts

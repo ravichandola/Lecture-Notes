@@ -240,8 +240,8 @@ test('effects preference: defaults to Low, rejects junk, and drives data-fx (sta
   assert.equal(normalizePrefs({effects: 'full'}).effects, 'full');
   const root = () => ({dataset: {}, style: {setProperty() {}, removeProperty() {}}});
   const apply = prefs => { const r = root(); resolveReadingAppearance(normalizePrefs(prefs), r); return r.dataset.fx; };
-  assert.equal(apply({skin: 'gotham-noir', effects: 'full'}), 'full');
-  assert.equal(apply({skin: 'gotham-noir', effects: 'off'}), undefined, 'Off mounts nothing');
-  assert.equal(apply({skin: 'gotham-noir', effects: 'full', reduceMotion: true}), 'static');
+  assert.equal(apply({skin: 'heavy-chrome', effects: 'full'}), 'full');
+  assert.equal(apply({skin: 'heavy-chrome', effects: 'off'}), undefined, 'Off mounts nothing');
+  assert.equal(apply({skin: 'heavy-chrome', effects: 'full', reduceMotion: true}), 'static');
   assert.equal(apply({theme: 'dark', effects: 'full'}), undefined, 'classic themes have no scene');
 });

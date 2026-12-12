@@ -1,5 +1,5 @@
 import type {SkinId, ThemeSkin} from '../theme-skins.ts';
-import {getThemeSkin} from '../theme-skins.ts';
+import {THEME_SKINS} from '../theme-skins.ts';
 import type {Palette, SceneConfig, SceneLayer, Surface} from './types.ts';
 import {rgba} from './util.ts';
 
@@ -140,7 +140,7 @@ export const SCENES: Record<SkinId, SceneConfig> = {
       glow('#f8fafc', 0.05, '30% 22%', '22% 8%'), glow('#f8fafc', 0.04, '72% 18%', '18% 6%')),
   },
 
-  // ── PS5 & Gaming ──────────────────────────────────────────────────────────────────────────────
+  // ── Gaming ──────────────────────────────────────────────────────────────────────────────
   'dualsense-pulse': {
     layers: [
       layer('particles', I(0.9, 0.3, 0.35), {density: 0.35, speed: 0.5, params: {shape: 'geo', minSize: 4, maxSize: 9, minAlpha: 0.2, maxAlpha: 0.45, spin: 0.3, mix: 0.4}}),
@@ -231,6 +231,6 @@ export function paletteFor(skin: ThemeSkin): Palette {
 }
 
 export function sceneFor(id: unknown): SceneConfig | null {
-  const skin = getThemeSkin(id);
+  const skin = THEME_SKINS.find(item => item.id === id);
   return skin ? SCENES[skin.id] : null;
 }
