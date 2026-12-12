@@ -1,11 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cleanRows, makeSections, parseTime, rowsFromCaptionPayload, sectionAt, timestamp,
+  cleanRows,
+  makeSections,
+  parseTime,
+  rowsFromCaptionPayload,
+  sectionAt,
+  timestamp,
 } from '../../src/extension/backend/domain/transcript.ts';
 import {filterExportEntries, markdownNotes} from '../../src/extension/ui/features/exports/notes-export.ts';
 import {
-  buildAnkiCards, buildFlashcards, exportAnkiTsv, recordQuizWeakTopics, scheduleCard, updateWeakTopicOnReview,
+  buildAnkiCards,
+  buildFlashcards,
+  exportAnkiTsv,
+  recordQuizWeakTopics,
+  scheduleCard,
+  updateWeakTopicOnReview,
 } from '../../src/extension/backend/study/revision.ts';
 import {buildLibraryZipBlob, buildNotionZipBlob} from '../../src/extension/ui/features/exports/export-packages.ts';
 import {buildSuggestedQuestions, retrieveLectureContext} from '../../src/extension/ui/features/study/ask-retrieval.ts';
@@ -15,7 +25,8 @@ test('transcript parsing supports Devanagari digits, XML srv, and JSON captions'
   assert.equal(parseTime('12:04'), 724);
   assert.equal(timestamp(3930), '1:05:30');
 
-  const xml = '<transcript><text start="1.5" dur="2">Hello world.</text><text start="2.0" dur="3">[Music]</text><text start="6.0" dur="3">Binary &amp; Linear Search</text></transcript>';
+  const xml =
+    '<transcript><text start="1.5" dur="2">Hello world.</text><text start="2.0" dur="3">[Music]</text><text start="6.0" dur="3">Binary &amp; Linear Search</text></transcript>';
   const fromXml = rowsFromCaptionPayload(xml);
   assert.equal(fromXml.length, 2);
   assert.equal(fromXml[1].text, 'Binary & Linear Search');
@@ -52,18 +63,24 @@ test('makeSections and sectionAt bucket captions along chapter boundaries (30s f
     {start: 155, text: 'D'},
   ]);
   const secs = makeSections(rows, Infinity, chapters);
-  assert.deepEqual(secs.map(s => s.start), [0, 30, 90, 150]);
+  assert.deepEqual(
+    secs.map(s => s.start),
+    [0, 30, 90, 150],
+  );
 });
 
 test('export filters, Markdown, Anki TSV, and ZIP packages work end-to-end', async () => {
   const entries = [
     {
-      id: 0, start: 0, end: 25, state: 'ready',
+      id: 0,
+      start: 0,
+      end: 25,
+      state: 'ready',
       chapter: {start: 0, end: 60, title: 'Basics'},
       frames: [],
       edits: {
         userLines: [{id: 'u1', afterTopic: 0, text: 'Remember O(1) lookup'}],
-        ratings: {'0': {rating: 'good'}, '1': {rating: 'bad', reason: 'unclear'}},
+        ratings: {0: {rating: 'good'}, 1: {rating: 'bad', reason: 'unclear'}},
         locked: true,
       },
       topics: [
@@ -93,9 +110,17 @@ test('export filters, Markdown, Anki TSV, and ZIP packages work end-to-end', asy
   const quizResult = {
     graded: true,
     answers: [1],
-    questions: [{question: 'Lookup time?', options: ['O(1)', 'O(n)', 'O(log n)', 'O(n^2)'], correctIndex: 0, explanation: 'Hash bucket', start: 5}],
+    questions: [
+      {
+        question: 'Lookup time?',
+        options: ['O(1)', 'O(n)', 'O(log n)', 'O(n^2)'],
+        correctIndex: 0,
+        explanation: 'Hash bucket',
+        start: 5,
+      },
+    ],
   };
-  let revision = {cards: {}, weakTopics: recordQuizWeakTopics({}, entries, quizResult)};
+  const revision = {cards: {}, weakTopics: recordQuizWeakTopics({}, entries, quizResult)};
   assert.equal(Object.keys(revision.weakTopics).length, 1);
 
   const deck = buildFlashcards({videoId: 'vid1', entries, quizResult, revision, language: 'english'});
@@ -104,11 +129,21 @@ test('export filters, Markdown, Anki TSV, and ZIP packages work end-to-end', asy
   assert.ok(reviewed.dueAt > 1000);
   revision.weakTopics = updateWeakTopicOnReview(revision.weakTopics, deck[0], 'easy', 2000);
 
-  const ankiCards = buildAnkiCards({videoId: 'vid1', lectureTitle: 'DSA', entries, quizResult, revision, language: 'english', quizStyle: 'cloze'});
+  const ankiCards = buildAnkiCards({
+    videoId: 'vid1',
+    lectureTitle: 'DSA',
+    entries,
+    quizResult,
+    revision,
+    language: 'english',
+    quizStyle: 'cloze',
+  });
   const tsv = exportAnkiTsv(ankiCards);
   assert.ok(tsv.includes('{{c1::O(1)}}'));
 
-  const entriesWithShot = filtered.map((e, i) => i === 0 ? {...e, frames: [{start: 12, image: 'data:image/jpeg;base64,/9j/4AAQ'}]} : e);
+  const entriesWithShot = filtered.map((e, i) =>
+    i === 0 ? {...e, frames: [{start: 12, image: 'data:image/jpeg;base64,/9j/4AAQ'}]} : e,
+  );
   const notionZip = buildNotionZipBlob({id: 'vid1', title: 'DSA Lecture'}, entriesWithShot);
   assert.ok(notionZip.size > 100);
   const zipText = Buffer.from(await notionZip.arrayBuffer()).toString('latin1');
@@ -116,7 +151,9 @@ test('export filters, Markdown, Anki TSV, and ZIP packages work end-to-end', asy
   const libZip = await buildLibraryZipBlob({
     lectures: [{videoId: 'vid1', title: 'DSA Lecture', watchedThrough: 25, chapters: []}],
     languages: ['english'],
-    readLectureRecords: async () => [{part: 'notes:english:0', value: {topics: filtered[0].topics, first: 0, last: 25}}],
+    readLectureRecords: async () => [
+      {part: 'notes:english:0', value: {topics: filtered[0].topics, first: 0, last: 25}},
+    ],
   });
   assert.ok(libZip.blob.size > 100);
   assert.equal(libZip.count, 1);
@@ -148,9 +185,11 @@ test('Ask retrieval enforces spoiler boundary up to watchedThrough in follow sco
   });
   assert.equal(allowed.spoilerBlocked, false);
   assert.equal(allowed.rows.length, 1);
-  assert.ok(buildSuggestedQuestions({
-    chapter: {title: 'Trees'},
-    entries: [{topics: [{heading: 'AVL', terms: [{term: 'Rotation'}]}]}],
-    language: 'hinglish',
-  }).length >= 3);
+  assert.ok(
+    buildSuggestedQuestions({
+      chapter: {title: 'Trees'},
+      entries: [{topics: [{heading: 'AVL', terms: [{term: 'Rotation'}]}]}],
+      language: 'hinglish',
+    }).length >= 3,
+  );
 });
