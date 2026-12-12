@@ -4,7 +4,7 @@ import { columnChart, sizeCharts } from '/chart.js';
 
 const root = document.querySelector('#app');
 const notice = document.querySelector('#notice');
-const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', openGroups: new Set(), activityFilter: 'All', activityLimit: 10, activityOffset: 0, feed: null, series: null, activityMetric: 'changes', activityRange: 30, activityDay: '', chartView: 'chart', chartExpanded: false, activityEvent: null };
+const state = { account: null, catalog: [], view: 'account', search: '', kind: '', offset: 0, config: {}, detailTab: 'access', openGroups: new Set(), themeCategory: {}, activityFilter: 'All', activityLimit: 10, activityOffset: 0, feed: null, series: null, activityMetric: 'changes', activityRange: 30, activityDay: '', chartView: 'chart', chartExpanded: false, activityEvent: null };
 let authEmail = '';
 let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 const subscribeEntry = location.hash === '#subscribe';
@@ -214,18 +214,21 @@ function moduleGroups(scope, summary, body) {
 
 // A collapsible section that stays open across re-renders. Summary and body are trusted markup.
 const drawer = (key, title, summary, body, extra = '') => `<details class="ns-surface ns-accordion catalog-group ${extra}" data-group="${escapeHtml(key)}" ${state.openGroups.has(key) ? 'open' : ''}><summary><h3>${escapeHtml(title)}</h3>${summary}</summary>${body}</details>`;
-// Themes as one drawer per category, under a heading: the same shape as the feature groups.
-function themeDrawers({ scope, id, title, note, themes, marks, row, extra }) {
-  const groups = new Map();
-  for (const theme of themes) {
-    if (!groups.has(theme.category)) groups.set(theme.category, []);
-    groups.get(theme.category).push(theme);
-  }
-  return `<section class="${extra}" aria-labelledby="${id}"><div class="card-head"><div><h2 id="${id}">${title}</h2><p>${note}</p></div></div>
-    <div class="catalog-groups">${[...groups].map(([category, list]) => drawer(`${scope}:${category}`, category,
-      `<span class="ns-badge">${list.length} ${list.length === 1 ? 'theme' : 'themes'}</span>${marks(list)}`,
-      `<ul class="theme-sales">${list.map(row).join('')}</ul>`)).join('')}</div></section>`;
+// Themes as cards in a row that scrolls sideways, narrowed by category. The catalog and the add-on panel share it.
+function themeSlider({ scope, title, note, themes, card, extra }) {
+  const categories = [...new Set(themes.map(theme => theme.category))];
+  const current = categories.includes(state.themeCategory[scope]) ? state.themeCategory[scope] : 'All';
+  const shown = current === 'All' ? themes : themes.filter(theme => theme.category === current);
+  const count = name => name === 'All' ? themes.length : themes.filter(theme => theme.category === name).length;
+  const id = `${scope}-themes-title`;
+  return `<section class="theme-slider-section ${extra}" aria-labelledby="${id}"><div class="card-head"><div><h2 id="${id}">${title}</h2><p>${note}</p></div>
+    <div class="slider-arrows">${[[-1, 'Previous', '‹'], [1, 'Next', '›']].map(([step, label, mark]) => `<button type="button" class="ns-button ns-button--secondary" data-slide="${step}" aria-label="${label} themes"><span aria-hidden="true">${mark}</span></button>`).join('')}</div></div>
+    <div class="ns-segmented" role="group" aria-label="${title} category">${['All', ...categories].map(name => `<button type="button" aria-pressed="${current === name}" data-action="theme-category:${scope}:${escapeHtml(name)}">${escapeHtml(name)} <span>${count(name)}</span></button>`).join('')}</div>
+    <ul class="theme-slider" data-slider="${scope}" tabindex="0" aria-label="${title}">${shown.map(card).join('')}</ul></section>`;
 }
+// A wide preview of the theme's colours for the top of its card.
+const themeBanner = theme => `<svg class="theme-banner" viewBox="0 0 300 84" preserveAspectRatio="none" aria-hidden="true"><rect width="300" height="84" fill="${hex(theme.canvas)}"/><path d="M0 62C70 44 130 74 196 56S270 40 300 46V84H0Z" fill="${hex(theme.surface)}"/><circle cx="252" cy="28" r="15" fill="${hex(theme.accent)}"/><circle cx="220" cy="22" r="5" fill="${hex(theme.secondary)}"/></svg>`;
+const themeCardHead = (theme, badge) => `${themeBanner(theme)}<div class="theme-card-body"><header><div><h3>${escapeHtml(theme.name)}</h3><small>${escapeHtml(theme.category)}</small></div>${badge}</header>`;
 
 // Says at once whether the search matched anything, and how much.
 function resultCount() {
@@ -338,22 +341,21 @@ function themeSection(detail) {
 // Operators sell single themes to a workspace here. "Plan default" removes the override.
 function themeAddons() {
   const { usable, overrides } = state.themes;
-  return themeDrawers({
-    scope: 'themes:addons', id: 'theme-addons-title', title: 'Add-on themes', extra: 'theme-addons',
+  return themeSlider({
+    scope: 'addons', title: 'Add-on themes', extra: 'theme-addons',
     note: 'Grant or withhold one theme for this workspace. Plan default follows the Product catalog. An unavailable theme or an inactive workspace stays locked.',
     themes: state.themeCatalog.filter(theme => usable.has(theme.id) || state.themes.locked.has(theme.id)),
-    marks: list => {
-      const locked = list.filter(theme => !usable.has(theme.id)).length;
-      return locked ? pill(`${locked} locked`, 'rose') : '';
-    },
-    row: theme => {
+    card: theme => {
       const value = typeof overrides[theme.id] === 'boolean' ? String(overrides[theme.id]) : 'default';
-      return `<li class="theme-sale-row">${themeSwatch(theme)}<strong>${escapeHtml(theme.name)}</strong>${usable.has(theme.id) ? pill('Has it', 'mint') : pill('Locked', 'rose')}<select class="ns-input" aria-label="Add-on access for ${escapeHtml(theme.name)}" data-change="theme-grant" data-target="${escapeHtml(theme.id)}">${[['default', 'Plan default'], ['true', 'Granted'], ['false', 'Withheld']].map(([option, label]) => `<option value="${option}" ${value === option ? 'selected' : ''}>${label}</option>`).join('')}</select></li>`;
+      const has = usable.has(theme.id);
+      return `<li class="ns-surface catalog-card theme-card">${themeCardHead(theme, has ? pill('Has it', 'mint') : pill('Locked', 'rose'))}
+        <p class="catalog-access">${has ? 'This workspace can use this theme.' : 'Members cannot use this theme.'}</p>
+        <label class="theme-card-field"><span>Access</span><select class="ns-input" aria-label="Add-on access for ${escapeHtml(theme.name)}" data-change="theme-grant" data-target="${escapeHtml(theme.id)}">${[['default', 'Plan default'], ['true', 'Granted'], ['false', 'Withheld']].map(([option, label]) => `<option value="${option}" ${value === option ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div></li>`;
     },
   });
 }
 
-const THEME_FLAGS = [['available', 'Available', 'available'], ['free', 'Free', 'in Free'], ['pro', 'Pro', 'in Pro']];
+const THEME_FLAGS = [['available', 'Theme availability', 'available', 'Offer this theme anywhere'], ['free', 'Include in Free', 'in Free', 'Free and signed-out users'], ['pro', 'Include in Pro', 'in Pro', 'Pro and company workspaces']];
 // What to ask before a flag is turned off.
 const THEME_OFF = {
   available: { title: 'Disable this theme?', message: 'No workspace can use it until you make it available again, including those it was granted to.', confirmLabel: 'Disable' },
@@ -363,18 +365,19 @@ const THEME_OFF = {
 
 function themeSales() {
   const rows = new Map(state.themeSales.map(row => [row.id, row]));
-  return themeDrawers({
-    scope: 'catalog:themes', id: 'theme-sales-title', title: 'Themes', extra: 'theme-catalog',
+  const status = row => !row.available ? ['Disabled', 'rose', 'No workspace can use it.']
+    : row.free ? ['Free', 'mint', 'Included in Free and Pro plans.']
+    : row.pro ? ['Pro-only', 'mint', 'Pro and company workspaces only.']
+    : ['Granted only', '', 'Only workspaces it is granted to.'];
+  return themeSlider({
+    scope: 'catalog', title: 'Themes', extra: 'theme-catalog',
     note: 'Turn Free off to make a theme Pro-only. Company workspaces follow the Pro setting.',
     themes: state.themeCatalog.filter(theme => rows.has(theme.id)),
-    marks: list => {
-      const off = list.filter(theme => !rows.get(theme.id).available).length;
-      const proOnly = list.filter(theme => { const row = rows.get(theme.id); return row.available && !row.free && row.pro; }).length;
-      return (proOnly ? pill(`${proOnly} Pro-only`, 'mint') : '') + (off ? pill(`${off} disabled`, 'rose') : '');
-    },
-    row: theme => {
+    card: theme => {
       const row = rows.get(theme.id);
-      return `<li class="theme-sale-row" data-theme-id="${escapeHtml(theme.id)}">${themeSwatch(theme)}<strong>${escapeHtml(theme.name)}</strong>${THEME_FLAGS.map(([flag, label, spoken]) => `<label class="theme-flag"><span>${label}</span><span class="ns-switch"><input type="checkbox" aria-label="${escapeHtml(theme.name)} ${spoken}" data-change="theme-flag" data-feature="${flag}" data-target="${escapeHtml(theme.id)}" ${row[flag] ? 'checked' : ''}><span class="ns-switch-track" aria-hidden="true"><span class="ns-switch-thumb"></span></span></span></label>`).join('')}</li>`;
+      const [label, tone, access] = status(row);
+      return `<li class="ns-surface catalog-card theme-card" data-theme-id="${escapeHtml(theme.id)}">${themeCardHead(theme, pill(label, tone))}
+        <p class="catalog-access">${access}</p><div class="catalog-settings">${THEME_FLAGS.map(([flag, title, spoken, hint]) => `<label class="ns-setting-row"><span><strong>${title}</strong><small>${hint}</small></span><span class="ns-switch"><input type="checkbox" aria-label="${escapeHtml(theme.name)} ${spoken}" data-change="theme-flag" data-feature="${flag}" data-target="${escapeHtml(theme.id)}" ${row[flag] ? 'checked' : ''}><span class="ns-switch-track" aria-hidden="true"><span class="ns-switch-thumb"></span></span></span></label>`).join('')}</div></div></li>`;
     },
   });
 }
@@ -759,8 +762,10 @@ function render() {
   const entering = screen !== shownScreen;
   shownScreen = screen;
   const body = views[state.view]();
+  const slid = new Map([...root.querySelectorAll('.theme-slider')].map(el => [el.dataset.slider, el.scrollLeft]));
   root.innerHTML = `<a class="skip-link" href="#main-content">Skip to content</a><div class="shell${firstShell ? ' shell-enter' : ''}${navCollapsed ? ' nav-collapsed' : ''}">${sidebar()}<div class="stage">${topbar()}<main class="workspace${entering ? ' ns-enter' : ''}" id="main-content">${body}${state.inviteUrl ? `<section class="callout ns-surface invite-url"><div><strong>Invitation ready</strong><p>Share this link securely with the invited person.</p><input class="ns-input" readonly aria-label="Invitation link" value="${escapeHtml(state.inviteUrl)}"></div>${action('Copy link', 'copy-invite', 'primary')}${action('Dismiss', 'dismiss-invite', 'quiet')}</section>` : ''}</main></div></div>`;
   sizeCharts(root);
+  for (const el of root.querySelectorAll('.theme-slider')) if (slid.has(el.dataset.slider)) el.scrollLeft = slid.get(el.dataset.slider);
   if (state.view === 'activity') {
     if (pendingChartKey !== shownChartKey) countUp(root);
     shownChartKey = pendingChartKey;
@@ -790,6 +795,7 @@ async function handleAction(input) {
     case 'account': state.view = 'account'; await loadAccount(); break;
     case 'directory': state.offset = 0; await directory(); break;
     case 'catalog': await productCatalog(); break;
+    case 'theme-category': state.themeCategory[arg] = extra; break;
     case 'activity-filter': state.activityFilter = arg; state.activityOffset = 0; await activityFeed(); break;
     case 'metric': state.activityMetric = arg; break;
     case 'range': state.activityRange = Number(arg); await activitySeries(); break;
@@ -963,6 +969,12 @@ async function run(control, operation, restore) {
 
 // Sidebar and theme controls change the page in place (no re-render), so their animations are not cut short.
 root.addEventListener('click', event => {
+  const slide = event.target.closest('[data-slide]');
+  if (slide) {
+    const track = slide.closest('.theme-slider-section')?.querySelector('.theme-slider');
+    track?.scrollBy({ left: Number(slide.dataset.slide) * track.clientWidth * 0.9, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    return;
+  }
   const theme = event.target.closest('.theme-toggle');
   if (theme) {
     window.nsTheme.set(themeNext(document.documentElement.dataset.theme));
