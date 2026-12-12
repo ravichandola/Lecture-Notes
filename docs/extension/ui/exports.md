@@ -1,17 +1,19 @@
-# 9. LLD — Exports
+# Exports
 
-All exports are built **locally in the browser**. Code: [src/extension/ui/features/exports/](../src/extension/ui/features/exports/).
+_Docs › Extension › UI_
+
+All exports are built **locally in the browser**. Code: [src/extension/ui/features/exports/](../../../src/extension/ui/features/exports).
 
 | File | Role |
 | --- | --- |
-| [note-export.ts](../src/extension/ui/features/exports/note-export.ts) | `exportLectureNotes(request, chapterOnly, options)` — single-lecture dispatcher |
-| [notes-export.ts](../src/extension/ui/features/exports/notes-export.ts) | `filterExportEntries`, `chapterGroups`, `markdownNotes` |
-| [html-export.tsx](../src/extension/ui/features/exports/html-export.tsx) | `renderHtmlExport` (standalone HTML with inlined CSS), legacy `exportVisualNotes` |
-| [print.tsx](../src/extension/ui/features/exports/print.tsx) | PDF preview page |
-| [export-packages.ts](../src/extension/ui/features/exports/export-packages.ts) | `buildNotionZipBlob`, `buildLibraryZipBlob` |
-| [zip.ts](../src/extension/ui/features/exports/zip.ts) | Tiny dependency-free ZIP writer (stored entries, CRC-32, DOS timestamps) |
-| [revision.ts](../src/extension/ui/features/study/revision.ts) | `buildAnkiCards`, `exportAnkiTsv` |
-| [download.ts](../src/extension/backend/platform/download.ts) | Blob → `<a download>` click, URL revoked after 30 s |
+| [note-export.ts](../../../src/extension/ui/features/exports/note-export.ts) | `exportLectureNotes(request, chapterOnly, options)` — single-lecture dispatcher |
+| [notes-export.ts](../../../src/extension/ui/features/exports/notes-export.ts) | `filterExportEntries`, `chapterGroups`, `markdownNotes` |
+| [html-export.tsx](../../../src/extension/ui/features/exports/html-export.tsx) | `renderHtmlExport` (standalone HTML with inlined CSS), legacy `exportVisualNotes` |
+| [print.tsx](../../../src/extension/ui/features/exports/print.tsx) | PDF preview page |
+| [export-packages.ts](../../../src/extension/ui/features/exports/export-packages.ts) | `buildNotionZipBlob`, `buildLibraryZipBlob` |
+| [zip.ts](../../../src/extension/ui/features/exports/zip.ts) | Tiny dependency-free ZIP writer (stored entries, CRC-32, DOS timestamps) |
+| [revision.ts](../../../src/extension/backend/study/revision.ts) | `buildAnkiCards`, `exportAnkiTsv` |
+| [download.ts](../../../src/extension/backend/platform/download.ts) | Blob → `<a download>` click, URL revoked after 30 s |
 
 ## 9.1 Single-lecture export flow
 

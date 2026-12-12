@@ -4,8 +4,8 @@
  */
 import type {Revision} from '../../../backend/domain/lecture.ts';
 import type {Rating} from '../../../backend/domain/review-schedule.ts';
-import type {GlobalFlashcard} from './global-deck.ts';
-import {isRetryDue, refreshCard} from './revision.ts';
+import type {GlobalFlashcard} from '../../../backend/study/global-deck.ts';
+import {isRetryDue, refreshCard} from '../../../backend/study/revision.ts';
 
 export type Outcome = 'pending' | 'recalled';
 

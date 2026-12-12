@@ -4,7 +4,7 @@ import {asList} from '../domain/validation.ts';
 
 /**
  * Playlists and video descriptions live in their own database, so the `lecture-notes` schema stays untouched
- * (see docs/06-lld-storage.md §6.5). A playlist only references lecture ids; it never owns lecture data.
+ * (see docs/extension/backend/storage.md §6.5). A playlist only references lecture ids; it never owns lecture data.
  */
 const DB_NAME = 'notestream-playlists';
 const PLAYLISTS = 'playlists';

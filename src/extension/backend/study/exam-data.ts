@@ -3,16 +3,16 @@
  * notes, weak topics), the playlist entry for lectures never opened, and each lecture's flashcard deck.
  * See docs/plans/exam-mode-and-revision-planner.md §3.
  */
-import {checkToday, planExam, todaysTasks} from '../../../backend/domain/exam-plan.ts';
-import type {Exam, SyllabusLecture} from '../../../backend/domain/exam-plan.ts';
-import {dayKey, daysBetween} from '../../../backend/domain/gamification/days.ts';
-import type {ExamReminder} from '../../../backend/domain/reminders.ts';
-import type {Language} from '../../../backend/domain/languages.ts';
-import type {Playlist, PlaylistEntry} from '../../../backend/domain/playlist.ts';
-import {listLectures, readLectureParts} from '../../../backend/database/history.ts';
-import {loadExamDay, loadExams} from '../../../backend/database/exams.ts';
-import {listPlaylists} from '../../../backend/database/playlists.ts';
-import type {HistoryRecord, LectureSummary} from '../../../backend/database/history.ts';
+import {checkToday, planExam, todaysTasks} from '../domain/exam-plan.ts';
+import type {Exam, SyllabusLecture} from '../domain/exam-plan.ts';
+import {dayKey, daysBetween} from '../domain/gamification/days.ts';
+import type {ExamReminder} from '../domain/reminders.ts';
+import type {Language} from '../domain/languages.ts';
+import type {Playlist, PlaylistEntry} from '../domain/playlist.ts';
+import {listLectures, readLectureParts} from '../database/history.ts';
+import {loadExamDay, loadExams} from '../database/exams.ts';
+import {listPlaylists} from '../database/playlists.ts';
+import type {HistoryRecord, LectureSummary} from '../database/history.ts';
 import {deckFromRecords} from './global-deck.ts';
 
 /** A card in box 4 or later (next review 8+ days out) counts as in long-term memory. */

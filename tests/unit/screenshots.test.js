@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { captureFrame, usefulFrame } from '../../src/extension/backend/platform/youtube/frames.ts';
 import { lectureId } from '../../src/extension/backend/domain/lecture-source.ts';
-import { buildLectureNotes } from '../../src/extension/ui/features/library/library-data.ts';
+import { buildLectureNotes } from '../../src/extension/backend/study/library-data.ts';
 import { installMockEnv } from './helpers/mock-env.js';
 
 function captureEnvironment({ platform = 'udemy', blocked = false, blank = false, onCapture, onDecode } = {}) {

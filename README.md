@@ -2,7 +2,7 @@
 
 Lecture Notes is a desktop Chrome extension for learning from YouTube and Udemy lectures. Keep its side panel open while the video plays to collect captions, generate timestamped notes with Gemini, and capture useful frames. You can return to saved lectures, practice in Study Studio, and export what you have collected.
 
-[Developer handoff and architecture](docs/project-handoff.md) · [Full developer documentation (HLD + LLD with diagrams)](docs/README.md)
+[Developer handoff and architecture](docs/guides/project-handoff.md) · [Full developer documentation (HLD + LLD with diagrams)](docs/README.md)
 
 ## Contents
 
@@ -42,7 +42,7 @@ Use desktop Chrome 114 or newer. The extension appears as **Lecture Notes** on C
 
 1. Enter `chrome://extensions` in Chrome’s address bar.
 2. Turn on **Developer mode** in the upper-right corner.
-3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. From the source repository, run `npm run build` and select `dist/extension`. From a ZIP, select the extracted `LectureNotes` folder.
+3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. From the source repository, run `npm run build` and select `dist/extension`; while developing, run `npm run dev` and click **Reload** after each change. From a ZIP, select the extracted `LectureNotes` folder.
 4. Confirm that **Lecture Notes** appears and is enabled. Open the puzzle-piece **Extensions** menu and click the pin next to it for toolbar access. [Chrome’s unpacked installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 
 ### 3. Capture your first lecture
@@ -395,4 +395,4 @@ npm ci
 npm run build
 ```
 
-Run `npm run build`, then load or reload `dist/extension` (the folder containing `manifest.json`) in Chrome. `npm run package` creates an installable ZIP in `dist/`. `npm run verify` runs strict TypeScript checks, the build, local tests, Playwright Chromium tests and packaging in sequence. See the [developer handoff](docs/project-handoff.md) for file locations, the storage schema, and verification details.
+Run `npm run build`, then load or reload `dist/extension` (the folder containing `manifest.json`) in Chrome. `npm run package` creates an installable ZIP in `dist/`. `npm run verify` runs strict TypeScript checks, the build, local tests, Playwright Chromium tests and packaging in sequence. See the [developer handoff](docs/guides/project-handoff.md) for file locations, the storage schema, and verification details.

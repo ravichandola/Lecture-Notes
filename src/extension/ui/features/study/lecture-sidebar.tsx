@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { filterAndSortLectures, formatBytes, totalTopics } from '../library/library-data.ts';
+import { filterAndSortLectures, formatBytes, totalTopics } from '../../../backend/study/library-data.ts';
 import { timestamp } from '../../../backend/domain/transcript.ts';
 import { StudioIcon } from './studio-art.tsx';
 import { SEARCH_MAX, cleanQuery, resultLabel } from '../../../../shared/design-system/search.js';

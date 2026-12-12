@@ -18,7 +18,7 @@ import { openLocalPlayerTab } from '../../../backend/platform/local/player.ts';
 import { AskLecture } from './ask.tsx';
 import { buildSuggestedQuestions, retrieveLectureContext } from './ask-retrieval.ts';
 import { FlashcardsDeck, useReviewClock } from './flashcards.tsx';
-import { buildLectureNotes } from '../library/library-data.ts';
+import { buildLectureNotes } from '../../../backend/study/library-data.ts';
 import { LibraryManager } from '../library/library.tsx';
 import { LectureSidebar } from './lecture-sidebar.tsx';
 import type { SidebarView } from './lecture-sidebar.tsx';
@@ -31,7 +31,7 @@ import { InterviewQuestions, Quiz } from './practice.tsx';
 import {
   buildFlashcards, exportAnkiTsv, dailyDeck, reviewedToday, listWeakTopics, quizMissParts, recordQuizWeakTopics, rateRevision, sortReviewDeck,
   resolveTopic, newlyResolvedTopics,
-} from './revision.ts';
+} from '../../../backend/study/revision.ts';
 import { useReadingComfort } from '../../common/theme.ts';
 import {useThemeFx} from '../../common/fx/use-theme-fx.ts';
 import {useThemeMoments} from '../../common/fx/moments.ts';
@@ -61,7 +61,7 @@ import { asList, asRecord } from '../../../backend/domain/validation.ts';
 import { extensionApi } from '../../../backend/platform/extension-api.ts';
 import type { HistoryRecord, LectureSummary } from '../../../backend/database/history.ts';
 import { readCaption, readChapters } from '../../../backend/database/record-values.ts';
-import type { Flashcard } from './revision.ts';
+import type { Flashcard } from '../../../backend/study/revision.ts';
 
 type StudyTab = 'notes' | 'ask' | 'interview' | 'quiz' | 'flashcards';
 type PracticeTab = Extract<StudyTab, 'interview' | 'quiz'>;

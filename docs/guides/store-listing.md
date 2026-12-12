@@ -1,6 +1,6 @@
 # Chrome Web Store listing text
 
-Text to paste into the Chrome Web Store developer dashboard. Keep it in step with [manifest.json](../manifest.json) and [PRIVACY.md](../PRIVACY.md): when a permission is added or its use changes, update this file in the same change.
+Text to paste into the Chrome Web Store developer dashboard. Keep it in step with [manifest.json](../../src/extension/manifest.json) and [PRIVACY.md](../../PRIVACY.md): when a permission is added or its use changes, update this file in the same change.
 
 ## Single purpose
 

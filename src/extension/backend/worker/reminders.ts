@@ -16,8 +16,8 @@ import {
 import type {ReminderDecision, ReminderInput, ReminderKind, ReminderLog, ReminderSettings, ReminderTrigger} from '../domain/reminders.ts';
 import {dayKey} from '../domain/gamification/days.ts';
 import type {Language} from '../domain/languages.ts';
-import {loadGlobalDeck} from '../../ui/features/study/global-deck.ts';
-import {loadExamReminder} from '../../ui/features/study/exam-data.ts';
+import {loadGlobalDeck} from '../study/global-deck.ts';
+import {loadExamReminder} from '../study/exam-data.ts';
 import {readLectureParts, scanReviewSources} from '../database/history.ts';
 import {loadReminderSettings, loadReviewDay, loadReviewSettings} from '../database/review-day.ts';
 

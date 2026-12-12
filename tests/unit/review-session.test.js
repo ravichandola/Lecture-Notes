@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {RETRY_GAP, applyRating, cardKey, deferCard, dropLecture, parkCard, sessionStats, settleParked, startSession, syncLecture} from '../../src/extension/ui/features/study/review-session.ts';
-import {rateRevision, refreshCard} from '../../src/extension/ui/features/study/revision.ts';
+import {rateRevision, refreshCard} from '../../src/extension/backend/study/revision.ts';
 import {defaultCardState, localMidnight} from '../../src/extension/backend/domain/review-schedule.ts';
 
 const NOW = new Date(2026, 11, 8, 12).getTime();

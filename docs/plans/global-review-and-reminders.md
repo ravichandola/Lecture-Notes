@@ -15,7 +15,7 @@ Everything stays local. No server, no account, no IndexedDB schema change. This 
 
 | Today | Problem |
 | --- | --- |
-| The deck is built per lecture and language (`buildFlashcards` in [revision.ts](../../src/extension/ui/features/study/revision.ts)) | A learner with 15 lectures must open 15 decks to clear their due cards. Most won't. |
+| The deck is built per lecture and language (`buildFlashcards` in [revision.ts](../../src/extension/backend/study/revision.ts)) | A learner with 15 lectures must open 15 decks to clear their due cards. Most won't. |
 | `DAILY_LIMIT = 20` is per lecture and language ([review-schedule.ts](../../src/extension/backend/domain/review-schedule.ts)) | No limit applies across lectures, so the real daily workload is unknown and can't be controlled. |
 | New cards have `dueAt = 0`, so `isCardDue` treats every new card as due | Up to 20 new cards per lecture count as due. Summed across lectures, the number is too large to present. |
 | The "recall" quest jumps to `mostDue` ([quest-target.ts](../../src/extension/ui/features/study/quest-target.ts)) | It sends the learner to one lecture, and the other lectures' due cards stay hidden. |
@@ -29,7 +29,7 @@ The pieces already exist. `reviewLoad()` in [history.ts](../../src/extension/bac
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| Storage | **No change to the `lecture-notes` DB.** Review state stays in `revision:{lang}` per lecture. New settings go in `chrome.storage.local`. | Compatibility rule 1 in [06-lld-storage.md](../06-lld-storage.md). The per-lecture deck and the global deck read and write the same records, so they always agree. |
+| Storage | **No change to the `lecture-notes` DB.** Review state stays in `revision:{lang}` per lecture. New settings go in `chrome.storage.local`. | Compatibility rule 1 in [storage.md](../extension/backend/storage.md). The per-lecture deck and the global deck read and write the same records, so they always agree. |
 | Per-lecture limit | **Keep `DAILY_LIMIT = 20` per lecture and language.** Add a separate global cap on top of it. | `rateRevision → canRateCard` enforces the per-lecture limit at write time. The global deck must respect it, or ratings would be refused silently. |
 | New cards | Introduced through a **global "new per day" quota** (default 10), not counted as due | Keeps "due" meaningful and the session short. |
 | Deck logic | A **pure** function in `src/domain/` | It can be tested in Node like the rest of `domain/`, and the service worker can reuse it later. |
@@ -266,7 +266,7 @@ Update the Chrome Web Store permission justifications and [PRIVACY.md](../../PRI
 | — | **Release 1: Review all** | **~1 week** |
 | C | Badge + `review-refresh` alarm + `review-changed` message | 1 day |
 | D | Notifications: settings UI, optional permission, `decideReminder`, streak saver, fatigue, copy in 3 languages | 2–3 days |
-| E | Docs (README "Flashcards", [08-lld-study-studio.md](../08-lld-study-studio.md), PRIVACY), store listing text | 1 day |
+| E | Docs (README "Flashcards", [study-studio.md](../extension/ui/study-studio.md), PRIVACY), store listing text | 1 day |
 | — | **Release 2: Reminders** | **~2 weeks total** |
 
 Ship A+B first. That release alone fixes the core problem, and it lets the badge count be checked against a real deck before any notification is sent.

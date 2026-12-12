@@ -6,7 +6,7 @@ import {
 import {filterExportEntries, markdownNotes} from '../../src/extension/ui/features/exports/notes-export.ts';
 import {
   buildAnkiCards, buildFlashcards, exportAnkiTsv, recordQuizWeakTopics, scheduleCard, updateWeakTopicOnReview,
-} from '../../src/extension/ui/features/study/revision.ts';
+} from '../../src/extension/backend/study/revision.ts';
 import {buildLibraryZipBlob, buildNotionZipBlob} from '../../src/extension/ui/features/exports/export-packages.ts';
 import {buildSuggestedQuestions, retrieveLectureContext} from '../../src/extension/ui/features/study/ask-retrieval.ts';
 

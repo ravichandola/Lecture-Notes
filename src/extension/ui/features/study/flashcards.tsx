@@ -6,12 +6,12 @@ import {contentSignature, verdictForRating} from '../../../backend/domain/recall
 import {withAiQuestions} from './ai-questions.ts';
 import {SessionScorecard} from './session-scorecard.tsx';
 import type {CardOutcome} from '../../../backend/domain/recall-grade.ts';
-import {DAILY_LIMIT, canRateCard, dailyDeck, formatIntervalLabel, isRetryDue, localMidnight, reviewedToday} from './revision.ts';
+import {DAILY_LIMIT, canRateCard, dailyDeck, formatIntervalLabel, isRetryDue, localMidnight, reviewedToday} from '../../../backend/study/revision.ts';
 
 import type {Screenshot, WeakTopic} from '../../../backend/domain/lecture.ts';
 import type {CardSchedule, Rating} from '../../../backend/domain/review-schedule.ts';
 import type {TimeLinkProps} from '../notes/note-content.tsx';
-import type {Flashcard} from './revision.ts';
+import type {Flashcard} from '../../../backend/study/revision.ts';
 
 interface DeckProps {
   cards?: Flashcard[];

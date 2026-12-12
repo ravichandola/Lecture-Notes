@@ -7,7 +7,7 @@ import { downloadFile } from '../../../backend/platform/download.ts';
 import { extensionApi } from '../../../backend/platform/extension-api.ts';
 import { getLanguage } from '../../../backend/domain/languages.ts';
 import { StudioIcon } from './studio-art.tsx';
-import type { buildLectureNotes } from '../library/library-data.ts';
+import type { buildLectureNotes } from '../../../backend/study/library-data.ts';
 
 type Notes = ReturnType<typeof buildLectureNotes>;
 

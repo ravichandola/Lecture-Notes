@@ -21,7 +21,7 @@ Both need the same base: **accounts, a backend and entitlements**. That comes fi
 | Unit the user sees               | **Lecture minutes** (credits internally)                                                  | "40 hours of lectures a month" is clear. Tokens are not.                                                                                                                         |
 | Sync conflict model              | **Per-record merge**, last-write-wins by default, custom merges where the data needs them | The store is already `{videoId, part, value}` records, which is the right grain for sync.                                                                                        |
 | Encryption                       | TLS + encrypted at rest. **No end-to-end encryption for now**                             | E2EE blocks future server features (course-level Ask, institute dashboards). Revisit as a "Private vault" add-on.                                                                |
-| Touch `lecture-notes` IndexedDB? | **No.** Sync metadata goes in a new DB, `notestream-sync`                                 | Compatibility rule 1 ([06-lld-storage.md §6.5](../06-lld-storage.md#65-compatibility-rules-do-not-break)): no schema bump and no migration risk for existing users.              |
+| Touch `lecture-notes` IndexedDB? | **No.** Sync metadata goes in a new DB, `notestream-sync`                                 | Compatibility rule 1 ([storage.md §6.5](../extension/backend/storage.md#65-compatibility-rules-do-not-break)): no schema bump and no migration risk for existing users.              |
 
 ---
 
@@ -283,7 +283,7 @@ sequenceDiagram
 ```
 
 - **Optimistic concurrency:** a push sends `baseSeq` (the server seq it last saw). If the server row has moved on, it returns `conflict` and the client merges. Nothing is overwritten silently.
-- **Pages update for free:** the engine sends the **existing** cross-page events ([06-lld-storage.md §6.3](../06-lld-storage.md#63-cross-page-change-events)), so the panel and Studio refresh with no new code.
+- **Pages update for free:** the engine sends the **existing** cross-page events ([storage.md §6.3](../extension/backend/storage.md#63-cross-page-change-events)), so the panel and Studio refresh with no new code.
 - **Why the service worker:** one sync engine per profile, not one per open page. It needs the `alarms` permission (no install warning). The MV3 worker can be stopped at any time, so every step must be resumable from `notestream-sync` state.
 - **First sync on an existing library:** a "Back up my library" progress dialog that queues everything and pushes in batches. On a new device: pull text first, then frames lazily.
 

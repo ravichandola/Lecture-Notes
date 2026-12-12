@@ -2,7 +2,7 @@ import { hasProductAccess } from '../../../backend/platform/cloud/workspace.ts';
 import { preparePrint } from '../../../backend/database/history.ts';
 import { filterExportEntries, markdownNotes } from './notes-export.ts';
 import { buildNotionZipBlob } from './export-packages.ts';
-import { buildAnkiCards, exportAnkiTsv } from '../study/revision.ts';
+import { buildAnkiCards, exportAnkiTsv } from '../../../backend/study/revision.ts';
 import { extensionApi } from '../../../backend/platform/extension-api.ts';
 import { downloadFile } from '../../../backend/platform/download.ts';
 import type { ExportFilters } from './notes-export.ts';

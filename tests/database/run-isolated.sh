@@ -20,7 +20,7 @@ create function auth.uid() returns uuid language sql stable as $$ select (auth.j
 grant usage on schema auth to anon, authenticated, service_role;
 SQL
 # Apply every migration in filename order, exactly as a fresh project receives them.
-for migration in /workspace/supabase/migrations/*.sql; do
+for migration in /workspace/src/admin-console/backend/database/supabase/migrations/*.sql; do
   psql -X -v ON_ERROR_STOP=1 -U postgres -f "$migration"
 done
 psql -X -v ON_ERROR_STOP=1 -U postgres -f /workspace/tests/database/workspace.sql

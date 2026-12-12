@@ -8,7 +8,7 @@ import type {QuestionSource} from '../../../backend/domain/recall-grade.ts';
 import {hasStudyAi, writeReviewQuestions} from '../../../backend/platform/ai/client.ts';
 import {cardQuestionKey, loadCardQuestions, saveCardQuestions} from '../../../backend/database/card-questions.ts';
 import type {CachedQuestion} from '../../../backend/database/card-questions.ts';
-import type {Flashcard} from './revision.ts';
+import type {Flashcard} from '../../../backend/study/revision.ts';
 
 /** Cards per model request. */
 const BATCH = 12;

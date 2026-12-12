@@ -1,4 +1,6 @@
-# 14. LLD — Hindi audio (beta)
+# Hindi audio (beta)
+
+_Docs › Extension › Backend_
 
 The NoteStream Player can **read a lecture aloud in Hindi** while the video plays. It translates the lecture's
 captions into Hindi a few lines ahead of the playhead, speaks each line at a calm, natural pace when its moment
@@ -94,7 +96,7 @@ flowchart TB
 
 | Rule | Why |
 | --- | --- |
-| `dubbing.ts` has no DOM, no `chrome.*`, no network. | It follows the domain layer rule ([3.3](03-architecture-hld.md#33-layered-architecture)) and runs in Node tests. |
+| `dubbing.ts` has no DOM, no `chrome.*`, no network. | It follows the domain layer rule ([3.3](../architecture.md#33-layered-architecture)) and runs in Node tests. |
 | Only `hindi-translator.ts` knows which translation engine runs. | The hook calls `translate(lines)` and nothing else. Adding an engine touches one file. |
 | Only `hindi-speech.ts` touches `speechSynthesis`. | Voice selection and Chrome's cancel quirks stay in one place, and the speech engine can be swapped. |
 | The settings menu gets a plain `HindiAudioMenuState` prop. | The UI never imports the hook or the platform. It only renders a phase and a message. |
@@ -147,7 +149,7 @@ sequenceDiagram
 
 ## 14.4 Domain planning
 
-All in [src/extension/backend/domain/dubbing.ts](../src/extension/backend/domain/dubbing.ts).
+All in [src/extension/backend/domain/dubbing.ts](../../../src/extension/backend/domain/dubbing.ts).
 
 ### Lines (`buildDubCues`)
 
@@ -214,7 +216,7 @@ accepts `[n]`, `n.` and `n)` and returns `null` unless every number from 1 to n 
 
 ## 14.5 Translation
 
-[src/extension/backend/platform/translate/hindi-translator.ts](../src/extension/backend/platform/translate/hindi-translator.ts)
+[src/extension/backend/platform/translate/hindi-translator.ts](../../../src/extension/backend/platform/translate/hindi-translator.ts)
 
 ```ts
 interface HindiTranslator {
@@ -228,22 +230,22 @@ createHindiTranslator(sample: string, signal?: AbortSignal): Promise<HindiTransl
 `createHindiTranslator` picks the engine:
 
 1. **Detect the source language** from the first lines with `detectLanguageWithChrome`
-   ([chrome-ai/language.ts](../src/extension/backend/platform/chrome-ai/language.ts)). If it is Hindi (confidence ≥ 0.6), return
+   ([chrome-ai/language.ts](../../../src/extension/backend/platform/chrome-ai/language.ts)). If it is Hindi (confidence ≥ 0.6), return
    **passthrough**: the captions are read as they are. Otherwise the source is the detected language, or `en`.
 2. **Chrome Translator** (`source → hi`), if `availability()` is not `unavailable`. One `translate` call per
    line, all lines of a batch in flight together. `create()` is started from the toggle click on purpose: Chrome downloads a missing language pack only
    with a fresh user gesture.
 3. **Gemini**, if a key is in `chrome.storage.session`. Uses `translateTextWithGemini`
-   ([gemini.ts](../src/extension/backend/platform/gemini.ts)) with a numbered batch. If the reply does not unpack cleanly, it
+   ([gemini.ts](../../../src/extension/backend/platform/gemini.ts)) with a numbered batch. If the reply does not unpack cleanly, it
    translates line by line.
 4. Otherwise it throws `HindiTranslatorUnavailableError`, which becomes the `error` note.
 
-Captions are untrusted input ([3.1](03-architecture-hld.md#31-system-context)). Here the only output is spoken
+Captions are untrusted input ([3.1](../architecture.md#31-system-context)). Here the only output is spoken
 text, but keep that in mind before using translations anywhere else.
 
 ## 14.6 Speech
 
-[src/extension/backend/platform/tts/hindi-speech.ts](../src/extension/backend/platform/tts/hindi-speech.ts)
+[src/extension/backend/platform/tts/hindi-speech.ts](../../../src/extension/backend/platform/tts/hindi-speech.ts)
 
 ```ts
 interface HindiSpeech {
@@ -271,7 +273,7 @@ is used depends on what `pickHindiVoice` finds.
 
 ## 14.7 Player integration
 
-[src/extension/ui/features/player/use-hindi-dub.ts](../src/extension/ui/features/player/use-hindi-dub.ts)
+[src/extension/ui/features/player/use-hindi-dub.ts](../../../src/extension/ui/features/player/use-hindi-dub.ts)
 
 ```ts
 useHindiDub({videoRef, videoUrl, rows, duration, volume, muted, voiceName, duckLevel}): {
@@ -305,13 +307,13 @@ useHindiDub({videoRef, videoUrl, rows, duration, volume, muted, voiceName, duckL
 - **A translation error** stops the dub and shows the error. An aborted batch (turning off, changing video) is
   ignored.
 
-In [player.tsx](../src/extension/ui/features/player/player.tsx) the video's volume is `volume * hindiDub.duckFactor` in three
+In [player.tsx](../../../src/extension/ui/features/player/player.tsx) the video's volume is `volume * hindiDub.duckFactor` in three
 places: the effect that reacts to the duck factor, `applyVolume`, and `onLoadedMetadata`. The saved volume
 preference is never ducked.
 
 ## 14.8 Testing
 
-[tests/unit/dubbing.test.js](../tests/unit/dubbing.test.js) runs in Node (`npm test`):
+[tests/unit/dubbing.test.js](../../../tests/unit/dubbing.test.js) runs in Node (`npm test`):
 
 | Test | Covers |
 | --- | --- |
@@ -341,12 +343,12 @@ Write a function returning `HindiTranslator` in `hindi-translator.ts` and add it
 `@huggingface/transformers` is already a dependency (Whisper uses it). A fully offline path could be:
 
 - Translation: an NLLB or OPUS-MT ONNX model in a web worker, like
-  [whisper-worker.ts](../src/extension/backend/platform/local/whisper-worker.ts), behind `HindiTranslator`.
+  [whisper-worker.ts](../../../src/extension/backend/platform/local/whisper-worker.ts), behind `HindiTranslator`.
 - Speech: an MMS-TTS model in a worker that returns PCM, played with Web Audio, behind `HindiSpeech`.
 
 Before shipping either, check: `facebook/nllb-200-*` and `facebook/mms-tts-*` are **CC-BY-NC 4.0**
 (non-commercial). They are also large (hundreds of MB) to download on first use. Add the worker entry to
-[scripts/build.mjs](../scripts/build.mjs) like `whisper-worker`.
+[scripts/build.mjs](../../../scripts/build.mjs) like `whisper-worker`.
 
 ### Another target language
 

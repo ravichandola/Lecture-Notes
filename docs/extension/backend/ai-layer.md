@@ -1,6 +1,8 @@
-# 5. LLD — AI layer
+# AI layer
 
-All AI calls go through one façade, [src/extension/backend/platform/ai/client.ts](../src/extension/backend/platform/ai/client.ts). Features never call Gemini or Chrome AI directly.
+_Docs › Extension › Backend_
+
+All AI calls go through one façade, [src/extension/backend/platform/ai/client.ts](../../../src/extension/backend/platform/ai/client.ts). Features never call Gemini or Chrome AI directly.
 
 ```mermaid
 flowchart LR
@@ -33,7 +35,7 @@ flowchart LR
 
 ## 5.1 Engine selection
 
-[capabilities.ts](../src/extension/backend/platform/ai/capabilities.ts) + [router.ts](../src/extension/backend/platform/ai/router.ts).
+[capabilities.ts](../../../src/extension/backend/platform/ai/capabilities.ts) + [router.ts](../../../src/extension/backend/platform/ai/router.ts).
 
 ```mermaid
 flowchart TD
@@ -53,7 +55,7 @@ flowchart TD
 - `needsDownload` = supported but `downloadable`/`downloading`. The panel shows a button that calls `enableChromeBuiltInAi()`, which creates and destroys a session with a `downloadprogress` monitor.
 - The panel only starts note jobs when `hasReadyAi()`: Gemini with a key, or Chrome with `chromeReady`.
 
-## 5.2 Gemini client — [platform/gemini.ts](../src/extension/backend/platform/gemini.ts)
+## 5.2 Gemini client — [platform/gemini.ts](../../../src/extension/backend/platform/gemini.ts)
 
 ### Request shape
 
@@ -98,7 +100,7 @@ flowchart TD
     Q & AU & BLK --> THROW
 ```
 
-There are **two retry levels**: `requestJson` retries once immediately for transient errors; the panel's job queue (see [§4.7](04-lld-live-notes-pipeline.md#47-ai-job-queue--summarizeready--runaijob)) does delayed retries using `retryAfter`.
+There are **two retry levels**: `requestJson` retries once immediately for transient errors; the panel's job queue (see [§4.7](../ui/live-notes-panel.md#47-ai-job-queue--summarizeready--runaijob)) does delayed retries using `retryAfter`.
 
 ### Tasks and their contracts
 
@@ -117,9 +119,9 @@ There are **two retry levels**: `requestJson` retries once immediately for trans
 
 ### Review questions and session scoring
 
-Both live in [domain/recall-grade.ts](../src/extension/backend/domain/recall-grade.ts) (prompts, schemas, validation, scorecard) and run through `writeReviewQuestions` / `gradeRecallAnswers` in the façade, which use the session's Gemini key, else Chrome built-in AI when ready, else nothing.
+Both live in [domain/recall-grade.ts](../../../src/extension/backend/domain/recall-grade.ts) (prompts, schemas, validation, scorecard) and run through `writeReviewQuestions` / `gradeRecallAnswers` in the façade, which use the session's Gemini key, else Chrome built-in AI when ready, else nothing.
 
-- **Questions.** [ai-questions.ts](../src/extension/ui/features/study/ai-questions.ts) replaces the template question of term, concept and diagram cards while Today's review loads. Card ids and schedules never change. Results are cached in `chrome.storage.local` (`aiCardQuestions`, keyed by lecture, language and card id, with a signature of the card's notes; at most 3,000 entries). The rewrite gives up after 15 s and keeps the templates it has not replaced.
+- **Questions.** [ai-questions.ts](../../../src/extension/ui/features/study/ai-questions.ts) replaces the template question of term, concept and diagram cards while Today's review loads. Card ids and schedules never change. Results are cached in `chrome.storage.local` (`aiCardQuestions`, keyed by lecture, language and card id, with a signature of the card's notes; at most 3,000 entries). The rewrite gives up after 15 s and keeps the templates it has not replaced.
 - **Scoring.** With AI ready, Today's review is hands-free: no rating buttons. After an answer shows, "Next card" saves a known rating at once (multiple choice by its key, "I don't remember" as Again) and *parks* a typed answer unrated. When the queue empties, every typed answer goes to the model in **one** request; each parked card is then saved with the rating its score implies (correct → Good, partial → Hard, incorrect → Again) and is not retried in the session. Unscored cards (failed request) stay due. Without AI the learner rates each card (Again/Hard/Good/Easy), and the Flashcards tab always does. After each answer the mascot shows a random reaction that never says right or wrong.
 - **How an answer is scored.** For each item the model first lists the 1–4 key points the *question* asks for (the reference is often a whole paragraph, and the learner must not lose marks for parts the question did not ask), then marks each covered or not. `normalizeRecallGrade` computes the score from that share; the model's verdict can only lower it. The scorecard counts each card once (first attempt), with partial as ½.
 
@@ -147,18 +149,18 @@ sequenceDiagram
     end
 ```
 
-`detectNoteLanguage` ([languages.ts](../src/extension/backend/domain/languages.ts)) ignores code spans and URLs, calls it **Hindi** if ≥30% of letters are Devanagari, otherwise **Hinglish** if ≥4 (or ≥8%) common Roman-Hindi function words (*hai, ka, ki, mein, kaise…*), else **English**. Too little text → `unknown` (never rejected).
+`detectNoteLanguage` ([languages.ts](../../../src/extension/backend/domain/languages.ts)) ignores code spans and URLs, calls it **Hindi** if ≥30% of letters are Devanagari, otherwise **Hinglish** if ≥4 (or ≥8%) common Roman-Hindi function words (*hai, ka, ki, mein, kaise…*), else **English**. Too little text → `unknown` (never rejected).
 
-## 5.3 Chrome built-in AI — [src/extension/backend/platform/chrome-ai/](../src/extension/backend/platform/chrome-ai/)
+## 5.3 Chrome built-in AI — [src/extension/backend/platform/chrome-ai/](../../../src/extension/backend/platform/chrome-ai)
 
 | File | Chrome API | Used for |
 | --- | --- | --- |
-| [prompt.ts](../src/extension/backend/platform/chrome-ai/prompt.ts) | `LanguageModel` | Notes, Ask, practice, chapters (JSON via `responseConstraint`). Input capped at 12,000 chars. |
-| [vision.ts](../src/extension/backend/platform/chrome-ai/vision.ts) | `LanguageModel` with image input | Explain a screenshot |
-| [summarizer.ts](../src/extension/backend/platform/chrome-ai/summarizer.ts) | `Summarizer` | Key-point summaries |
-| [writing-tools.ts](../src/extension/backend/platform/chrome-ai/writing-tools.ts) | `Writer`, `Rewriter`, `Proofreader` | Expand / rewrite / proofread personal notes and topics |
-| [language.ts](../src/extension/backend/platform/chrome-ai/language.ts) | `Translator`, `LanguageDetector` | Translate notes/captions, detect spoken language |
-| [types.ts](../src/extension/backend/platform/chrome-ai/types.ts) | — | Type declarations for these still-evolving globals |
+| [prompt.ts](../../../src/extension/backend/platform/chrome-ai/prompt.ts) | `LanguageModel` | Notes, Ask, practice, chapters (JSON via `responseConstraint`). Input capped at 12,000 chars. |
+| [vision.ts](../../../src/extension/backend/platform/chrome-ai/vision.ts) | `LanguageModel` with image input | Explain a screenshot |
+| [summarizer.ts](../../../src/extension/backend/platform/chrome-ai/summarizer.ts) | `Summarizer` | Key-point summaries |
+| [writing-tools.ts](../../../src/extension/backend/platform/chrome-ai/writing-tools.ts) | `Writer`, `Rewriter`, `Proofreader` | Expand / rewrite / proofread personal notes and topics |
+| [language.ts](../../../src/extension/backend/platform/chrome-ai/language.ts) | `Translator`, `LanguageDetector` | Translate notes/captions, detect spoken language |
+| [types.ts](../../../src/extension/backend/platform/chrome-ai/types.ts) | — | Type declarations for these still-evolving globals |
 
 ### How Nano writes each language
 

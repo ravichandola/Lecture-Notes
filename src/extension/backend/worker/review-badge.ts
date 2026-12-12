@@ -4,7 +4,7 @@
  * docs/plans/global-review-and-reminders.md §4.1.
  */
 import {REVIEW_REFRESH_ALARM, badgeText, nextBadgeRefresh} from '../domain/reminders.ts';
-import {loadTodaysDeck} from '../../ui/features/study/global-deck.ts';
+import {loadTodaysDeck} from '../study/global-deck.ts';
 import {loadReminderSettings} from '../database/review-day.ts';
 
 /** The NoteStream brand purple, quiet next to Chrome's default red. */

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildFlashcards, dailyDeck, defaultCardState, exportAnkiTsv, listWeakTopics, rateRevision,
-  quizMissParts, recordQuizWeakTopics, reviewedToday, scheduleCard, resolveTopic, newlyResolvedTopics} from '../../src/extension/ui/features/study/revision.ts';
+  quizMissParts, recordQuizWeakTopics, reviewedToday, scheduleCard, resolveTopic, newlyResolvedTopics} from '../../src/extension/backend/study/revision.ts';
 
 const empty = {cards: {}, weakTopics: {}};
 const card = {id: 'term:hash:3', topicKey: 'maps:3', topic: 'Maps', start: 3};
@@ -94,7 +94,7 @@ test('FC7 offline history round trip keeps language and lecture records independ
   const replacement = {graded: false, questions: []};
   await writeHistory('lecture', [...quizMissParts('english', entries, quiz, {}, now, true),
     ['practice:english:quiz', replacement]]);
-  const {buildLectureNotes} = await import('../../src/extension/ui/features/library/library-data.ts');
+  const {buildLectureNotes} = await import('../../src/extension/backend/study/library-data.ts');
   const saved = buildLectureNotes('lecture', await readHistory('lecture'), 'english');
   assert.deepEqual(saved.quizResult, replacement);
   const [missedCard] = buildFlashcards(saved);
@@ -166,7 +166,7 @@ test('archived quiz options survive replacement and mastery waits for all missed
 });
 
 test('saved quiz archive is loaded for the selected language after quiz replacement', async () => {
-  const {buildLectureNotes} = await import('../../src/extension/ui/features/library/library-data.ts');
+  const {buildLectureNotes} = await import('../../src/extension/backend/study/library-data.ts');
   const parts = [
     ...quizMissParts('english', entries, quiz),
     ['practice:english:quiz', {graded: false, questions: []}],

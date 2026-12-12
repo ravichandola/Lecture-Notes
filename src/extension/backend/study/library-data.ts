@@ -1,13 +1,13 @@
-import {DEFAULT_LANGUAGE, LANGUAGE_IDS, createLanguageMap, isSupportedLanguage} from '../../../backend/domain/languages.ts';
-import {cleanRows, makeSections, sectionAt} from '../../../backend/domain/transcript.ts';
-import type {Language} from '../../../backend/domain/languages.ts';
-import type {Chapter, InterviewQuestion, NoteEdits, NoteSection, NoteTopic, QuizResult, Revision, Screenshot} from '../../../backend/domain/lecture.ts';
-import type {CaptionRow} from '../../../backend/domain/timeline.ts';
-import {asList, asRecord} from '../../../backend/domain/validation.ts';
-import {readRevision} from '../../../backend/database/history.ts';
-import type {HistoryRecord, LectureSummary} from '../../../backend/database/history.ts';
-import {readCaption, readChapters, readScreenshot, readStoredEdits, readStoredSummary} from '../../../backend/database/record-values.ts';
-import type {QuizArchive} from '../study/revision.ts';
+import {DEFAULT_LANGUAGE, LANGUAGE_IDS, createLanguageMap, isSupportedLanguage} from '../domain/languages.ts';
+import {cleanRows, makeSections, sectionAt} from '../domain/transcript.ts';
+import type {Language} from '../domain/languages.ts';
+import type {Chapter, InterviewQuestion, NoteEdits, NoteSection, NoteTopic, QuizResult, Revision, Screenshot} from '../domain/lecture.ts';
+import type {CaptionRow} from '../domain/timeline.ts';
+import {asList, asRecord} from '../domain/validation.ts';
+import {readRevision} from '../database/history.ts';
+import type {HistoryRecord, LectureSummary} from '../database/history.ts';
+import {readCaption, readChapters, readScreenshot, readStoredEdits, readStoredSummary} from '../database/record-values.ts';
+import type {QuizArchive} from './revision.ts';
 
 type SearchMatch = {kind: 'chapter'; title: string; start: number} |
   {kind: 'term'; language: Language; term: string; meaning: string; start: number} |

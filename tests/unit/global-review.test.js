@@ -10,9 +10,9 @@ import {defaultCardState, localMidnight} from '../../src/extension/backend/domai
 installFakeIndexedDB();
 globalThis.BroadcastChannel ??= class { postMessage() {} close() {} };
 const history = await import('../../src/extension/backend/database/history.ts');
-const {deckFromRecords, loadGlobalDeck} = await import('../../src/extension/ui/features/study/global-deck.ts');
-const {buildLectureNotes} = await import('../../src/extension/ui/features/library/library-data.ts');
-const {buildFlashcards} = await import('../../src/extension/ui/features/study/revision.ts');
+const {deckFromRecords, loadGlobalDeck} = await import('../../src/extension/backend/study/global-deck.ts');
+const {buildLectureNotes} = await import('../../src/extension/backend/study/library-data.ts');
+const {buildFlashcards} = await import('../../src/extension/backend/study/revision.ts');
 
 const DAY = 86_400_000;
 const NOW = new Date(2026, 11, 8, 12).getTime();

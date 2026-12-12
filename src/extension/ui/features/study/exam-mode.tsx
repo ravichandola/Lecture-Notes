@@ -19,7 +19,7 @@ import type {StorageListener} from '../../../backend/platform/extension-api.ts';
 import {HISTORY_CHANNEL} from '../../../backend/database/history.ts';
 import type {LectureSummary} from '../../../backend/database/history.ts';
 import {deleteExam, loadExamDay, loadExams, saveExam, saveExamDay} from '../../../backend/database/exams.ts';
-import {loadSyllabus} from './exam-data.ts';
+import {loadSyllabus} from '../../../backend/study/exam-data.ts';
 import {StudioIcon} from './studio-art.tsx';
 import { confirmDialog } from '../../../../shared/design-system/dialog.js';
 

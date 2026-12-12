@@ -1,4 +1,4 @@
-# 2. Getting started
+# Getting started
 
 ## Prerequisites
 
@@ -26,12 +26,19 @@ Then in Chrome:
 3. Pin **NoteStream**, open any YouTube lecture, press **CC**, click the toolbar icon. The side panel opens.
 4. Optional: paste a Gemini key from <https://aistudio.google.com/apikey> in **Settings → Gemini**, or enable **Chrome built-in AI**.
 
+> **The extension is built, not committed.** Chrome loads `dist/extension`, a generated folder that is git-ignored. A fresh clone has nothing to load until you run `npm run build`.
+>
+> **Development loop:** run `npm run dev` (rebuilds `dist/extension` on every change under `src/`), edit, then click **Reload** on the extension in `chrome://extensions`. Without a rebuild, Reload keeps running the old code. `npm run test:e2e` builds first by itself.
+>
+> **Moving from an older checkout?** The repo root used to be the extension. If Chrome still points at the repo root it is missing its `build/` files and shows a broken extension. Chrome derives the extension ID, and with it the saved lectures, from the **folder path**, so a different folder starts with an empty library and there is no library import. Before switching, back up with **Lecture Library → Manage library → Export library**. To keep the old library in Chrome, keep the old checkout loaded for as long as you need it.
+
 > Keep the **same folder and Chrome profile** when you update. IndexedDB is tied to the extension origin; a new unpacked folder gets a new extension ID and an empty library.
 
 ## npm scripts
 
 | Script | What it runs |
 | --- | --- |
+| `npm run dev` | Watches `src/` and rebuilds `dist/extension` on every change (you still click Reload in Chrome) |
 | `npm run build` | Tailwind CLI → `dist/extension/extension/styles/tailwind.css`; esbuild → `dist/extension/build/*.js`, `extension/background.js`, `extension/theme-init.js`; copies the manifest, icons, pages, styles, design system and ONNX/ffmpeg files into `dist/extension/` |
 | `npm run typecheck` | `tsc --project tsconfig.json` (strict, `noEmit`) |
 | `npm test` | `node --test tests/unit/*.test.js` (fast, no browser) |
@@ -61,7 +68,7 @@ flowchart LR
     STAGE -. "--package" .-> ZIP["dist/NoteStream-Chrome-x.y.z.zip"]
 ```
 
-Key points in [scripts/build.mjs](../scripts/build.mjs):
+Key points in [scripts/build.mjs](../../scripts/build.mjs):
 
 - **Why chunks are published first:** if Chrome reloads a page mid-build, the stable entry file (e.g. `build/panel.js`) must never point at a chunk that doesn't exist yet.
 - **Why two esbuild passes:** the service worker and `theme-init.js` are loaded as classic `<script>` / worker scripts, so they are IIFE bundles without imports.
@@ -93,7 +100,7 @@ flowchart LR
 | Environment problems | Panel **Settings → Self-check** runs read-only probes (tab, player, transcript, text track, rolling captions, chapters, Gemini, storage, screenshot access). |
 | Gemini errors | Network tab in the panel DevTools: `generativelanguage.googleapis.com/.../gemini-3.1-flash-lite:generateContent`. |
 
-## Permissions (from [manifest.json](../manifest.json))
+## Permissions (from [manifest.json](../../src/extension/manifest.json))
 
 | Permission | Used for |
 | --- | --- |

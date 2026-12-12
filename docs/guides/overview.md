@@ -1,4 +1,4 @@
-# 1. Overview
+# Overview
 
 ## What the product does
 
@@ -41,7 +41,7 @@ Two AI engines are supported and chosen automatically:
 | Tests | `node --test` + **Playwright (`playwright-core`)** driving real Chromium with the unpacked extension |
 | CI | GitHub Actions → `npm run verify` |
 
-The extension itself needs **no backend server**. Its only network calls are: the Gemini API (when the user connects a key), Hugging Face model download for Whisper (first local transcription without a key), and the lecture websites themselves.
+The extension itself needs **no backend server** (the separate [admin console](../admin-console/README.md) only decides which features a signed-in account may use; see the [system architecture](../architecture/system-overview.md)). Its only network calls are: the Gemini API (when the user connects a key), Hugging Face model download for Whisper (first local transcription without a key), and the lecture websites themselves.
 
 ## Repository map
 
@@ -61,6 +61,7 @@ LectureNotes/
 │   │       ├── domain/           # Pure logic + types. No chrome.*, no DOM.
 │   │       ├── platform/         # Chrome APIs, YouTube/Udemy/web readers, Gemini, Chrome AI, Whisper, TTS
 │   │       ├── database/         # IndexedDB access + record decoders
+│   │       ├── study/            # Study data builders: library notes, flashcards, global review deck, exam data
 │   │       └── worker/           # service worker: side panel, review badge, daily reminder
 │   ├── admin-console/            # Account, billing and operator console
 │   │   ├── ui/                   # index.html, css/, js/
@@ -91,7 +92,7 @@ flowchart TD
     ext --> domain
 ```
 
-The worker also imports `features/study/global-deck.ts` so the badge counts exactly what Review all shows. That module and what it imports must stay free of React and the DOM. Never import `ui/fx/xp-store.ts` into the worker.
+The worker also imports `backend/study/global-deck.ts` so the badge counts exactly what Review all shows. That module and what it imports must stay free of React and the DOM. Never import `ui/common/fx/xp-store.ts` (or anything under `ui/`) into the worker; `tests/unit/architecture.test.js` fails if backend code imports UI.
 
 `domain` must never import from `platform`, `features` or `ui`. That keeps it runnable in Node tests without a browser.
 
@@ -99,10 +100,10 @@ The worker also imports `features/study/global-deck.ts` so the badge counts exac
 
 | Term | Meaning |
 | --- | --- |
-| **Lecture ID / videoId** | Storage key of a lecture. YouTube: `dQw4w9WgXcQ`. Udemy: `udemy:/course/<slug>/learn/lecture/<n>`. Local: `local:<slug>-<size36>-<mtime36>`. See [lecture-source.ts](../src/extension/backend/domain/lecture-source.ts). |
+| **Lecture ID / videoId** | Storage key of a lecture. YouTube: `dQw4w9WgXcQ`. Udemy: `udemy:/course/<slug>/learn/lecture/<n>`. Local: `local:<slug>-<size36>-<mtime36>`. See [lecture-source.ts](../../src/extension/backend/domain/lecture-source.ts). |
 | **CaptionRow** | `{start: seconds, text}` — the universal caption unit. |
 | **Transcript / cues / captions** | Three caption sources on YouTube: rendered *transcript panel* rows, *text-track cues*, and *rolling on-screen captions*. Merged into `rows`. |
-| **Section** | A time bucket of captions that gets one AI call. 30 s without chapters; inside a chapter: first 30 s, then 60 s buckets. See [timeline.ts](../src/extension/backend/domain/timeline.ts). |
+| **Section** | A time bucket of captions that gets one AI call. 30 s without chapters; inside a chapter: first 30 s, then 60 s buckets. See [timeline.ts](../../src/extension/backend/domain/timeline.ts). |
 | **Topic** | One note (heading, explanation, cited points, optional terms/takeaway/code/example/diagram). |
 | **Cue ID** | Index into the caption rows sent to the model. The model must cite cue IDs; the validator maps them back to real timestamps. |
 | **Scope** | `follow` (= "Up to playback") or `all` (= "Full lecture"). |
@@ -110,6 +111,6 @@ The worker also imports `features/study/global-deck.ts` so the badge counts exac
 | **Part** | Second half of the IndexedDB compound key, e.g. `notes:hindi:120`. |
 | **Lock** | A section marked *Helpful* or with personal notes is never auto-regenerated. |
 | **Skin** | One of 19 decorative theme packs (optional, on top of Light/Sepia/Dark). |
-| **Sound pack** | A synth timbre (bell, koto, taiko, synthwave…) that a skin uses for its sounds. The learner can override it. See [13 Audio](13-lld-audio.md). |
+| **Sound pack** | A synth timbre (bell, koto, taiko, synthwave…) that a skin uses for its sounds. The learner can override it. See [13 Audio](../extension/ui/audio.md). |
 | **Cue / sound event** | A *cue* is a sound the code asks for (`xp`, `reward`, `complete`, `milestone`, `click`). An *event* is the settings row that switches a cue on or off and sets its volume. |
 | **ThemeFX** | Canvas ambient animation engine behind the UI. |

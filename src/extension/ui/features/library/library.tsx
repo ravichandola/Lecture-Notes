@@ -11,16 +11,16 @@ import { openLocalPlayerTab } from '../../../backend/platform/local/player.ts';
 import { SEARCH_MAX, cleanQuery, resultLabel } from '../../../../shared/design-system/search.js';
 import { buildLibraryZipBlob } from '../exports/export-packages.ts';
 import { TimeLink } from '../notes/note-content.tsx';
-import { buildLectureNotes, filterAndSortLectures, formatBytes, totalTerms, totalTopics } from './library-data.ts';
+import { buildLectureNotes, filterAndSortLectures, formatBytes, totalTerms, totalTopics } from '../../../backend/study/library-data.ts';
 import {
   buildAnkiCards, exportAnkiTsv,
-} from '../study/revision.ts';
+} from '../../../backend/study/revision.ts';
 import { downloadFile } from '../../../backend/platform/download.ts';
 import type { FormEvent } from 'react';
 import type { Language } from '../../../backend/domain/languages.ts';
 import { extensionApi } from '../../../backend/platform/extension-api.ts';
 import type { LectureSummary } from '../../../backend/database/history.ts';
-import type { AnkiCard } from '../study/revision.ts';
+import type { AnkiCard } from '../../../backend/study/revision.ts';
 
 type LibraryItem = ReturnType<typeof filterAndSortLectures>[number];
 function LanguageBadge({ language }: { language: Language }) {

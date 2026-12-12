@@ -2,15 +2,15 @@
  * Loads today's global review session: scan → read only the lectures with work → build each lecture's deck with
  * the same code as the per-lecture Flashcards tab → compose. See docs/plans/global-review-and-reminders.md §3.
  */
-import {composeGlobalDeck, isNewCard, planDeckLoads} from '../../../backend/domain/global-review.ts';
-import type {GlobalCard, LectureDeck, ReviewSettings, ReviewSource} from '../../../backend/domain/global-review.ts';
-import type {Language} from '../../../backend/domain/languages.ts';
-import {readLectureParts, scanReviewSources} from '../../../backend/database/history.ts';
-import {loadReviewDay, loadReviewSettings} from '../../../backend/database/review-day.ts';
-import {loadExams} from '../../../backend/database/exams.ts';
-import {examFocusLectures, upcomingSyllabus} from '../../../backend/domain/exam-plan.ts';
-import type {HistoryRecord} from '../../../backend/database/history.ts';
-import {buildLectureNotes} from '../library/library-data.ts';
+import {composeGlobalDeck, isNewCard, planDeckLoads} from '../domain/global-review.ts';
+import type {GlobalCard, LectureDeck, ReviewSettings, ReviewSource} from '../domain/global-review.ts';
+import type {Language} from '../domain/languages.ts';
+import {readLectureParts, scanReviewSources} from '../database/history.ts';
+import {loadReviewDay, loadReviewSettings} from '../database/review-day.ts';
+import {loadExams} from '../database/exams.ts';
+import {examFocusLectures, upcomingSyllabus} from '../domain/exam-plan.ts';
+import type {HistoryRecord} from '../database/history.ts';
+import {buildLectureNotes} from './library-data.ts';
 import {buildFlashcards, reviewedToday} from './revision.ts';
 import type {Flashcard} from './revision.ts';
 

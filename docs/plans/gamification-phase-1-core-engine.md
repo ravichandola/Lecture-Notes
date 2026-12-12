@@ -17,7 +17,7 @@ Out of scope for Phase 1 (later phases): Knowledge Map, boss battles, recall com
 
 ## 1. Why: what is wrong today
 
-Code read: `ui/fx/xp.ts` (since moved and replaced by `domain/gamification/`), [xp-store.ts](../../src/extension/ui/common/fx/xp-store.ts), [xp-badge.tsx](../../src/extension/ui/common/xp-badge.tsx), [review-schedule.ts](../../src/extension/backend/domain/review-schedule.ts), [revision.ts](../../src/extension/ui/features/study/revision.ts), call sites in [study.tsx](../../src/extension/ui/features/study/study.tsx), [panel.tsx](../../src/extension/ui/features/panel/panel.tsx), [panel-store.ts](../../src/extension/ui/features/panel/panel-store.ts), [player.tsx](../../src/extension/ui/features/player/player.tsx).
+Code read: `ui/fx/xp.ts` (since moved and replaced by `domain/gamification/`), [xp-store.ts](../../src/extension/ui/common/fx/xp-store.ts), [xp-badge.tsx](../../src/extension/ui/common/xp-badge.tsx), [review-schedule.ts](../../src/extension/backend/domain/review-schedule.ts), [revision.ts](../../src/extension/backend/study/revision.ts), call sites in [study.tsx](../../src/extension/ui/features/study/study.tsx), [panel.tsx](../../src/extension/ui/features/panel/panel.tsx), [panel-store.ts](../../src/extension/ui/features/panel/panel-store.ts), [player.tsx](../../src/extension/ui/features/player/player.tsx).
 
 | Problem | Today | Effect |
 | --- | --- | --- |
@@ -466,7 +466,7 @@ E2E (Playwright), extending the existing XP badge coverage:
 | 5 | ✅ Done: call-site fixes in `study.tsx` (`card` event after accepted rating, `weak-resolved`), see notes below | S |
 | 6 | ✅ Done: outcomes → moments (`presentOutcomes`, `outcome-copy.ts`), see notes below | S |
 | 7 | ✅ Done: badge + popover + Studio Today strip, see notes below | M |
-| 8 | ✅ Done: tests (§12), docs update in [10-lld-themes-fx-xp.md](../10-lld-themes-fx-xp.md) §10.5, see notes below | M |
+| 8 | ✅ Done: tests (§12), docs update in [themes-fx-xp.md](../extension/ui/themes-fx-xp.md) §10.5, see notes below | M |
 
 Each step is shippable on its own after step 2.
 
@@ -478,7 +478,7 @@ Each step is shippable on its own after step 2.
 - Achievements added now: `deep-memory`, `weak-slayer`, `rank-scholar`. The rest (`perfect-day`, `saved-by-freeze`, `comeback`, `streak-30`) come with steps 3 and 4.
 - Toasts for now: level-up and achievements only. A rank-up is recorded but not announced until step 6.
 - v1 fix carried over: the store now writes whenever the state changed. v1 skipped the write when card XP hit the cap, so those reviews were not counted.
-- [10-lld-themes-fx-xp.md](../10-lld-themes-fx-xp.md) §10.5 still lists the v1 numbers; it is rewritten in step 8.
+- [themes-fx-xp.md](../extension/ui/themes-fx-xp.md) §10.5 still lists the v1 numbers; it is rewritten in step 8.
 
 **Step 3 notes:**
 
@@ -532,7 +532,7 @@ Each step is shippable on its own after step 2.
 **Step 8 notes:**
 
 - The unit tests in §12 were written with each step; this step adds the three E2E cases in `tests/e2e/gamification.e2e.test.js`: chest toast on the third quest (level-up first, at most two toasts), a rating refused because another tab took the last daily slot (no XP, no quest progress; checked to fail if `recordStudy` runs before the rating is accepted), and `motivation: false` (nothing written to `notestreamProgress2`, no badge, strip or hint).
-- Docs: [10.5](../10-lld-themes-fx-xp.md) rewritten for the v2 engine; `notestreamProgress2` added to [storage](../06-lld-storage.md) and the [architecture](../03-architecture-hld.md) diagram; [testing](../11-testing.md) lists the new suites.
+- Docs: [10.5](../extension/ui/themes-fx-xp.md) rewritten for the v2 engine; `notestreamProgress2` added to [storage](../extension/backend/storage.md) and the [architecture](../extension/architecture.md) diagram; [testing](../guides/testing.md) lists the new suites.
 
 ---
 

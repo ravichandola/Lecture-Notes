@@ -1,8 +1,12 @@
-# 3. Architecture — High-Level Design (HLD)
+# Extension architecture (high-level design)
+
+_Docs › Extension_
+
+> This document covers the **extension** only. For how it relates to the admin console and the shared layer, see the [system architecture](../architecture/system-overview.md); for the UI and backend split inside the extension, see the [extension hub](README.md).
 
 ## 3.1 System context
 
-NoteStream runs entirely inside the user's Chrome profile. It has no server of its own.
+NoteStream runs entirely inside the user's Chrome profile. The extension has no server of its own: its only optional contact with NoteStream's cloud is the account check described in [account integration](backend/account-integration.md).
 
 ```mermaid
 flowchart TB
@@ -78,13 +82,13 @@ flowchart LR
 
 | Surface | Entry source | Responsibility |
 | --- | --- | --- |
-| **Service worker** | [src/extension/backend/worker/background.ts](../src/extension/backend/worker/background.ts) | Makes the toolbar icon open the side panel. Keeps the review badge current ([review-badge.ts](../src/extension/backend/worker/review-badge.ts)) and runs the opt-in daily reminder ([reminders.ts](../src/extension/backend/worker/reminders.ts)). See [8.8](08-lld-study-studio.md#88-review-badge-and-reminders). |
-| **Side panel** | [panel.tsx](../src/extension/ui/features/panel/panel.tsx) + [panel-store.ts](../src/extension/ui/features/panel/panel-store.ts) | The live engine: polls the active tab every second, merges captions, queues AI jobs, captures frames, saves history. |
-| **Study Studio** | [study.tsx](../src/extension/ui/features/study/study.tsx) | Library sidebar, Notes reader, Ask, Interview, Quiz, Flashcards for any saved lecture. Also backfills notes in another language. |
-| **NoteStream Player** | [player.tsx](../src/extension/ui/features/player/player.tsx) | Plays local files, loads/creates subtitles, transcribes, answers the panel's `local-read/seek/frame` messages. |
-| **PDF preview** | [print.tsx](../src/extension/ui/features/exports/print.tsx) | Reads a print job from IndexedDB and opens the print dialog. |
-| **Whisper worker** | [whisper-worker.ts](../src/extension/backend/platform/local/whisper-worker.ts) | Speech-to-text off the main thread. |
-| **theme-init** | [theme-init.ts](../src/extension/ui/theme-init.ts) | Synchronous script in every page `<head>`: applies theme from a `localStorage` mirror before first paint. |
+| **Service worker** | [src/extension/backend/worker/background.ts](../../src/extension/backend/worker/background.ts) | Makes the toolbar icon open the side panel. Keeps the review badge current ([review-badge.ts](../../src/extension/backend/worker/review-badge.ts)) and runs the opt-in daily reminder ([reminders.ts](../../src/extension/backend/worker/reminders.ts)). See [8.8](ui/study-studio.md#88-review-badge-and-reminders). |
+| **Side panel** | [panel.tsx](../../src/extension/ui/features/panel/panel.tsx) + [panel-store.ts](../../src/extension/ui/features/panel/panel-store.ts) | The live engine: polls the active tab every second, merges captions, queues AI jobs, captures frames, saves history. |
+| **Study Studio** | [study.tsx](../../src/extension/ui/features/study/study.tsx) | Library sidebar, Notes reader, Ask, Interview, Quiz, Flashcards for any saved lecture. Also backfills notes in another language. |
+| **NoteStream Player** | [player.tsx](../../src/extension/ui/features/player/player.tsx) | Plays local files, loads/creates subtitles, transcribes, answers the panel's `local-read/seek/frame` messages. |
+| **PDF preview** | [print.tsx](../../src/extension/ui/features/exports/print.tsx) | Reads a print job from IndexedDB and opens the print dialog. |
+| **Whisper worker** | [whisper-worker.ts](../../src/extension/backend/platform/local/whisper-worker.ts) | Speech-to-text off the main thread. |
+| **theme-init** | [theme-init.ts](../../src/extension/ui/theme-init.ts) | Synchronous script in every page `<head>`: applies theme from a `localStorage` mirror before first paint. |
 
 ## 3.3 Layered architecture
 
@@ -111,7 +115,7 @@ flowchart TB
 | --- | --- |
 | **Domain** | No `chrome.*`, no DOM, no network. Deterministic functions + types. Imported by Node tests directly. |
 | **Platform** | The only place that knows about Chrome APIs, site DOM selectors, Gemini HTTP, IndexedDB. Each function is small and returns domain types. |
-| **UI** | Theme/FX/XP shared by all pages. Audio is its own module in `src/extension/ui/audio/` with one public entry ([13 Audio](13-lld-audio.md)). |
+| **UI** | Theme/FX/XP shared by all pages. Audio is its own module in `src/extension/ui/audio/` with one public entry ([13 Audio](ui/audio.md)). |
 | **Features** | Screens and their state. May call platform + domain + ui. |
 
 ## 3.4 Key end-to-end flow: watching a lecture
@@ -166,7 +170,7 @@ flowchart LR
     LSM["localStorage:<br/>lecture-notes-comfort (mirror),<br/>notestream-player-prefs"]
 ```
 
-Full schema: [Storage & sync](06-lld-storage.md).
+Full schema: [Storage & sync](backend/storage.md).
 
 ## 3.6 Cross-page communication
 
@@ -201,4 +205,4 @@ flowchart LR
     ZIP -- "unzip + Load unpacked" --> Users["Side-loaded users"]
 ```
 
-Version lives in **both** `manifest.json` and `package.json` — bump both.
+Version lives in **both** [`src/extension/manifest.json`](../../src/extension/manifest.json) and `package.json` — bump both. `npm run build` produces the unpacked extension in `dist/extension/`.

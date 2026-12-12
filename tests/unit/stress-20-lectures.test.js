@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateNotes} from '../../src/extension/backend/platform/gemini.ts';
 import {cleanRows, makeSections, rowsFromCaptionPayload, timestamp} from '../../src/extension/backend/domain/transcript.ts';
-import {buildFlashcards, buildAnkiCards, exportAnkiTsv} from '../../src/extension/ui/features/study/revision.ts';
+import {buildFlashcards, buildAnkiCards, exportAnkiTsv} from '../../src/extension/backend/study/revision.ts';
 import {buildNotionZipBlob} from '../../src/extension/ui/features/exports/export-packages.ts';
 import {filterExportEntries, markdownNotes} from '../../src/extension/ui/features/exports/notes-export.ts';
 import {retrieveLectureContext} from '../../src/extension/ui/features/study/ask-retrieval.ts';

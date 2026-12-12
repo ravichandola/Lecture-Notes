@@ -18,7 +18,7 @@ import { deleteLectureNotes, deleteSectionRecords, HISTORY_CHANNEL, isOwnHistory
 import {
   DEFAULT_LANGUAGE, LANGUAGE_IDS, createLanguageMap, isSupportedLanguage, languageLabel,
 } from '../../../backend/domain/languages.ts';
-import { buildFlashcards, dailyDeck, reviewedToday } from '../study/revision.ts';
+import { buildFlashcards, dailyDeck, reviewedToday } from '../../../backend/study/revision.ts';
 import { exportLectureNotes } from '../exports/note-export.ts';
 import { checkLectureEnvironment } from '../diagnostics/self-check.ts';
 import type { Language } from '../../../backend/domain/languages.ts';
@@ -28,7 +28,7 @@ import { asList, asRecord } from '../../../backend/domain/validation.ts';
 import type { CapturedFrame } from '../../../backend/platform/youtube/frames.ts';
 import { readRevision } from '../../../backend/database/history.ts';
 import { readCaption, readChapters as readStoredChapters, readScreenshot, readStoredEdits, readStoredSummary } from '../../../backend/database/record-values.ts';
-import type { QuizArchive } from '../study/revision.ts';
+import type { QuizArchive } from '../../../backend/study/revision.ts';
 import type { ExportOptions, ExportRequest } from '../exports/note-export.ts';
 
 type Scope = 'follow' | 'all';

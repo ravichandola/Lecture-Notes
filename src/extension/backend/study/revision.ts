@@ -1,8 +1,8 @@
-import {timestamp, videoLink} from '../../../backend/domain/transcript.ts';
-import {canRateCard, defaultCardState, reviewedToday, scheduleCard, wasRecalled} from '../../../backend/domain/review-schedule.ts';
-import {capDueForExam} from '../../../backend/domain/exam-plan.ts';
-import type {Rating, CardSchedule} from '../../../backend/domain/review-schedule.ts';
-import type {InterviewQuestion, NoteSection, QuizResult, Revision, Screenshot, WeakTopic} from '../../../backend/domain/lecture.ts';
+import {timestamp, videoLink} from '../domain/transcript.ts';
+import {canRateCard, defaultCardState, reviewedToday, scheduleCard, wasRecalled} from '../domain/review-schedule.ts';
+import {capDueForExam} from '../domain/exam-plan.ts';
+import type {Rating, CardSchedule} from '../domain/review-schedule.ts';
+import type {InterviewQuestion, NoteSection, QuizResult, Revision, Screenshot, WeakTopic} from '../domain/lecture.ts';
 
 type NoteCardType = 'term' | 'concept' | 'diagram';
 
@@ -75,7 +75,7 @@ export type AnkiCard = Flashcard & {lectureTitle?: string};
 export {
   DAILY_LIMIT, canRateCard, dailyDeck, defaultCardState, formatIntervalLabel, isCardDue, isRetryDue, localMidnight,
   reviewedToday, scheduleCard, sortReviewDeck, wasReviewedToday,
-} from '../../../backend/domain/review-schedule.ts';
+} from '../domain/review-schedule.ts';
 
 /**
  * Saves a rating. With `examDay` (the nearest exam whose syllabus has this lecture), the next due date is pulled in

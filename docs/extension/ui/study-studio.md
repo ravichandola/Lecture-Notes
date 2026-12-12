@@ -1,7 +1,9 @@
-# 8. LLD — Study Studio
+# Study Studio
 
-Entry: [study.html](../study.html) → [src/extension/ui/features/study/study.tsx](../src/extension/ui/features/study/study.tsx) (`StudyApp`).
-The old Library page ([library.html](../library.html)) now just redirects here via [legacy-library.ts](../src/extension/ui/features/library/legacy-library.ts), preserving its query string.
+_Docs › Extension › UI_
+
+Entry: [study.html](../../../src/extension/ui/pages/study.html) → [src/extension/ui/features/study/study.tsx](../../../src/extension/ui/features/study/study.tsx) (`StudyApp`).
+The old Library page ([library.html](../../../src/extension/ui/pages/legacy/library.html)) now just redirects here via [legacy-library.ts](../../../src/extension/ui/features/library/legacy-library.ts), preserving its query string.
 
 ## 8.1 Screen structure
 
@@ -25,7 +27,7 @@ flowchart LR
 
 - The sidebar has two views: **Lectures** and **Playlists** (create, import/sync a YouTube playlist, reorder, remove). Opening a playlist shows a YouTube-style list with progress; the lecture header gets a Save-to-playlist button, a previous/next stepper and a collapsible description (timestamps seek the video). Entries not studied yet open on YouTube inside the playlist (`watch?v=…&list=…`); local entries open `player.html?video=…&playlist=…`.
 - URL params `video`, `lang`, `tab`, `playlist` are the source of truth for what is selected (bookmarkable). Each lecture remembers its last tab and language.
-- Layout ([study.css](../src/extension/ui/styles/study.css)): above 980px the library is a column beside the lecture; at 980px and below it is an overlay drawer (backdrop click or Escape closes it, and so does picking a lecture, opening Review all, Exam or Manage library). `DRAWER_QUERY` in study.tsx must match the CSS breakpoint. At 640px and below the header buttons go icon-only and the tool tabs scroll sideways.
+- Layout ([study.css](../../../src/extension/ui/styles/study.css)): above 980px the library is a column beside the lecture; at 980px and below it is an overlay drawer (backdrop click or Escape closes it, and so does picking a lecture, opening Review all, Exam or Manage library). `DRAWER_QUERY` in study.tsx must match the CSS breakpoint. At 640px and below the header buttons go icon-only and the tool tabs scroll sideways.
 - Data comes from `listLectures()` (sidebar) and `readHistory(videoId)` → `parseStudyRecords()` (selected lecture).
 - Studio listens on `lecture-notes-library` and re-reads when another page changes the lecture.
 
@@ -86,13 +88,13 @@ flowchart TD
 | Input | Completed topics in selected language, **excluding topics rated Incorrect** | same |
 | AI | `generateStudyPractice({kind: 'quiz'})` → ≤10 Qs × 4 options | `kind: 'interview'` → ≤6 Qs with sample answers |
 | Storage | `practice:{lang}:quiz` with `answers`, `graded`, `sectionCount` | `practice:{lang}:interview` |
-| Grading | Local only — `getQuizProgress()` in [practice.ts](../src/extension/backend/domain/practice.ts) | Self-assessed |
+| Grading | Local only — `getQuizProgress()` in [practice.ts](../../../src/extension/backend/domain/practice.ts) | Self-assessed |
 | Side effects | Misses → `miss:{lang}:{key}` archive + weak topics (`changeRevision`); XP `quiz` event (100% on ≥5 Qs unlocks *Quiz ace*) | — |
 | Stale flag | When new sections are generated after the set, the set is marked stale and the user can regenerate | same |
 
 ## 8.5 Flashcards
 
-Code: [revision.ts](../src/extension/ui/features/study/revision.ts) (deck building, weak topics, Anki), [review-schedule.ts](../src/extension/backend/domain/review-schedule.ts) (scheduler), [flashcards.tsx](../src/extension/ui/features/study/flashcards.tsx) (UI).
+Code: [revision.ts](../../../src/extension/backend/study/revision.ts) (deck building, weak topics, Anki), [review-schedule.ts](../../../src/extension/backend/domain/review-schedule.ts) (scheduler), [flashcards.tsx](../../../src/extension/ui/features/study/flashcards.tsx) (UI).
 
 ### Where cards come from
 
@@ -173,7 +175,7 @@ All writes go through `changeRevision()` (one IndexedDB transaction) so the pane
 
 ## 8.6 Library manager
 
-[library.tsx](../src/extension/ui/features/library/library.tsx) + [library-data.ts](../src/extension/ui/features/library/library-data.ts):
+[library.tsx](../../../src/extension/ui/features/library/library.tsx) + [library-data.ts](../../../src/extension/backend/study/library-data.ts):
 
 | Feature | Implementation |
 | --- | --- |
@@ -183,11 +185,11 @@ All writes go through `changeRevision()` (one IndexedDB transaction) so the pane
 | Open notes | `buildLectureNotes()` projects stored records into `NoteSection[]` |
 | Resume | `videoLink(id, watchedThrough)`; local lectures use `openLocalPlayerTab` |
 | Clear screenshots / Delete lecture | `deleteLectureFrames` / `deleteLecture` (+ local file handle) then broadcast |
-| Export library | See [Exports](09-lld-exports.md#96-library-zip) |
+| Export library | See [Exports](exports.md#96-library-zip) |
 
 ## 8.7 Review all (global queue)
 
-`study.html?mode=review` opens one flashcard session across every lecture and language ([global-review.tsx](../src/extension/ui/features/study/global-review.tsx)). The full design and its reasons are in [plans/global-review-and-reminders.md](plans/global-review-and-reminders.md).
+`study.html?mode=review` opens one flashcard session across every lecture and language ([global-review.tsx](../../../src/extension/ui/features/study/global-review.tsx)). The full design and its reasons are in [plans/global-review-and-reminders.md](../../plans/global-review-and-reminders.md).
 
 ```mermaid
 flowchart TD
@@ -199,13 +201,13 @@ flowchart TD
     F -- rate --> G["changeRevision(videoId, lang, rateRevision)"]
 ```
 
-- `loadTodaysDeck()` in [global-deck.ts](../src/extension/ui/features/study/global-deck.ts) is the single source of today's count. The header button, the sidebar row and the toolbar badge all call it.
+- `loadTodaysDeck()` in [global-deck.ts](../../../src/extension/backend/study/global-deck.ts) is the single source of today's count. The header button, the sidebar row and the toolbar badge all call it.
 - Ratings go through the same `changeRevision` + `rateRevision` as the per-lecture deck, so the 20-per-lecture limit, weak topics, XP and quests behave the same. After each rating the session takes the stored revision back, so a retry is not refused as stale.
 - New cards are counted in `notestreamReviewDay` by `noteReviewed()` from both decks.
 
 ## 8.8 Review badge and reminders
 
-Both run in the service worker. The decisions are pure functions in [domain/reminders.ts](../src/extension/backend/domain/reminders.ts); [extension/review-badge.ts](../src/extension/backend/worker/review-badge.ts) and [extension/reminders.ts](../src/extension/backend/worker/reminders.ts) gather input and call Chrome.
+Both run in the service worker. The decisions are pure functions in [domain/reminders.ts](../../../src/extension/backend/domain/reminders.ts); [extension/review-badge.ts](../../../src/extension/backend/worker/review-badge.ts) and [extension/reminders.ts](../../../src/extension/backend/worker/reminders.ts) gather input and call Chrome.
 
 | Alarm | Set | Does |
 | --- | --- | --- |
@@ -240,11 +242,11 @@ A shown day counts as ignored once it is over without a click or a review (`sett
 
 **Copy** is in Hinglish, English and Hindi, chosen from the lecture rated most recently (`reminderLanguage`; Hinglish when nothing has been rated). Lecture titles appear only with `showTitles`. A click on the notification or **Review now** focuses an open `study.html?mode=review` tab or opens one with `&src=reminder`.
 
-**Permission:** `notifications` is in `optional_permissions`. [reminder-settings.tsx](../src/extension/ui/features/study/reminder-settings.tsx) calls `chrome.permissions.request` inside the click, before any `await`, and saves `enabled: true` only if it is granted. The `chrome.notifications` namespace exists only after the grant, so the worker registers its click listeners at the top level when it can, and otherwise on `permissions.onAdded`.
+**Permission:** `notifications` is in `optional_permissions`. [reminder-settings.tsx](../../../src/extension/ui/features/study/reminder-settings.tsx) calls `chrome.permissions.request` inside the click, before any `await`, and saves `enabled: true` only if it is granted. The `chrome.notifications` namespace exists only after the grant, so the worker registers its click listeners at the top level when it can, and otherwise on `permissions.onAdded`.
 
 ## 8.9 Exam mode and exam packs
 
-`study.html?mode=exam&id=…` opens the exam screen ([exam-mode.tsx](../src/extension/ui/features/study/exam-mode.tsx)). The design, planner rules and rollout are in [plans/exam-mode-and-revision-planner.md](plans/exam-mode-and-revision-planner.md).
+`study.html?mode=exam&id=…` opens the exam screen ([exam-mode.tsx](../../../src/extension/ui/features/study/exam-mode.tsx)). The design, planner rules and rollout are in [plans/exam-mode-and-revision-planner.md](../../plans/exam-mode-and-revision-planner.md).
 
 ```mermaid
 flowchart TD
@@ -256,9 +258,9 @@ flowchart TD
     E --> F["checkToday()<br/>ticks from real progress"]
 ```
 
-- **Pure logic** is in [domain/exam-plan.ts](../src/extension/backend/domain/exam-plan.ts) (settings, calendar, `planExam`, readiness, today's list, `capDueForExam`, `examFocusLectures`) and [domain/exam-pack.ts](../src/extension/backend/domain/exam-pack.ts). Storage is [platform/storage/exams.ts](../src/extension/backend/database/exams.ts), under the `notestream-exams` Web Lock.
+- **Pure logic** is in [domain/exam-plan.ts](../../../src/extension/backend/domain/exam-plan.ts) (settings, calendar, `planExam`, readiness, today's list, `capDueForExam`, `examFocusLectures`) and [domain/exam-pack.ts](../../../src/extension/backend/domain/exam-pack.ts). Storage is [platform/storage/exams.ts](../../../src/extension/backend/database/exams.ts), under the `notestream-exams` Web Lock.
 - **Only settings and revision-round ticks are stored.** The plan is rebuilt from `listLectures()`, the exam's playlist entries (durations of unopened lectures) and each lecture's deck on every view, and when another page writes lecture data (`lecture-notes-library` channel, debounced 800 ms).
 - **Review all:** `rateRevision` calls `capDueForExam` with the nearest exam that has the lecture, in both decks. `composeGlobalDeck` takes `examFocusLectures` as its focus in an exam's last 7 days and the exam filter's lecture ids.
-- **Reminders:** the service worker calls `loadExamReminder()` ([exam-data.ts](../src/extension/ui/features/study/exam-data.ts)), which runs the same plan, frozen list and checks as the screen; see §8.8 for how `decideReminder` uses it.
+- **Reminders:** the service worker calls `loadExamReminder()` ([exam-data.ts](../../../src/extension/backend/study/exam-data.ts)), which runs the same plan, frozen list and checks as the screen; see §8.8 for how `decideReminder` uses it.
 - **Exam packs:** `parseExamPack()` takes the file text (≤ 1 MB), checks `format` and `version`, keeps YouTube ids (or ids from YouTube URLs) in order without repeats, and returns a sentence for every refusal. The form holds the parsed pack in memory and saves nothing until **Create plan**: then `findPackPlaylist()` reuses a playlist with the same title and lectures, else `playlists.create(title, packEntries(pack))` saves one, and the exam is saved with its `playlistId`. The pack's `weight` and `notes` are not read yet.
 - The empty-library screen gives way to the exam screen, so a learner with no saved lectures can start from a pack.

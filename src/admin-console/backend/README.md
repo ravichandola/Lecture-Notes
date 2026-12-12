@@ -1,6 +1,6 @@
 # NoteStream Console setup
 
-The Docker service runs the account portal, platform console and billing endpoints. Supabase manages identity and the commercial database. Each company uses a workspace within the same application. [SaaS implementation plan](../docs/plans/notestream-saas.md)
+The Docker service runs the account portal, platform console and billing endpoints. Supabase manages identity and the commercial database. Each company uses a workspace within the same application. [SaaS implementation plan](../../../docs/plans/notestream-saas.md)
 
 ## Run locally
 

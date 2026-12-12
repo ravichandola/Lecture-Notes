@@ -52,7 +52,7 @@ test('CMF Reading Comfort: defaults, clock-based Auto theme windows, and malform
 });
 
 test('saved note projection reads legacy notes with missing optional fields and skips damaged frames', async () => {
-  const {buildLectureNotes} = await import('../../src/extension/ui/features/library/library-data.ts');
+  const {buildLectureNotes} = await import('../../src/extension/backend/study/library-data.ts');
   const videoId = 'old-lecture';
   const records = [
     {videoId, part: 'notes:english:30', value: {topics: [{heading: 'An old note', explanation: 'Saved explanation.'}]}},

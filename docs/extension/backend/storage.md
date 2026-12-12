@@ -1,4 +1,6 @@
-# 6. LLD — Storage & sync
+# Storage & sync
+
+_Docs › Extension › Backend_
 
 ## 6.1 Overview of every persisted value
 
@@ -11,8 +13,8 @@
 | IndexedDB | `notestream-playlists` → `videos` | player, studio | Video description, channel, publish date (fetched from YouTube or written by the user) | Permanent |
 | chrome.storage.session | `geminiKey` | panel, studio | Gemini API key | Until Chrome restarts / Disconnect |
 | chrome.storage.local | `aiMode` | settings | `auto` \| `gemini` \| `chrome` | Permanent |
-| chrome.storage.local | `lectureNotesComfort` | settings | Reading prefs (theme, skin, font, effects, motivation…). `sound` holds the theme sound settings `{enabled, volume, pack, events}`, owned by the audio layer ([13.8](13-lld-audio.md#138-settings-and-storage)); flat `sounds`/`soundVolume` from older versions are migrated on read | Permanent |
-| chrome.storage.local | `notestreamProgress2` | XP store | Progress v2: XP, mastery, streak and freezes, counters, today's log and quests, last 60 days, achievements, dedupe keys ([10.5](10-lld-themes-fx-xp.md#105-gamification-xp-mastery-streaks-quests-achievements)) | Permanent |
+| chrome.storage.local | `lectureNotesComfort` | settings | Reading prefs (theme, skin, font, effects, motivation…). `sound` holds the theme sound settings `{enabled, volume, pack, events}`, owned by the audio layer ([13.8](../ui/audio.md#138-settings-and-storage)); flat `sounds`/`soundVolume` from older versions are migrated on read | Permanent |
+| chrome.storage.local | `notestreamProgress2` | XP store | Progress v2: XP, mastery, streak and freezes, counters, today's log and quests, last 60 days, achievements, dedupe keys ([10.5](../ui/themes-fx-xp.md#105-gamification-xp-mastery-streaks-quests-achievements)) | Permanent |
 | chrome.storage.local | `notestreamProgress` | XP store | Progress v1, read once to migrate to v2; never written | Permanent (legacy) |
 | chrome.storage.local | `notestreamReview` | studio settings | Review all size `{dailyCap: 30\|60\|100\|null, newPerDay: 0\|5\|10\|20, interleave}` | Permanent |
 | chrome.storage.local | `notestreamReviewDay` | studio, global review | `{day, newIntroduced}`: new cards introduced today, for the new-card quota only (never XP) | Replaced the next day |
@@ -24,7 +26,7 @@
 
 ## 6.2 The `lectures` store
 
-Code: [src/extension/backend/database/history.ts](../src/extension/backend/database/history.ts), decoders in [record-values.ts](../src/extension/backend/database/record-values.ts).
+Code: [src/extension/backend/database/history.ts](../../../src/extension/backend/database/history.ts), decoders in [record-values.ts](../../../src/extension/backend/database/record-values.ts).
 
 ```mermaid
 erDiagram
@@ -140,9 +142,9 @@ sequenceDiagram
 | `frames-cleared` | Library "Clear screenshots" | Panel drops frames |
 | `deleted` | Library "Delete lecture" | Panel drops sessions; Studio removes card |
 
-A BroadcastChannel message does not wake a sleeping service worker. So `notifyHistoryChange` also sends the runtime message `{type: 'review-changed'}` for every type except `frames-cleared`, and the worker refreshes the toolbar badge ([8.8](08-lld-study-studio.md#88-review-badge-and-reminders)).
+A BroadcastChannel message does not wake a sleeping service worker. So `notifyHistoryChange` also sends the runtime message `{type: 'review-changed'}` for every type except `frames-cleared`, and the worker refreshes the toolbar badge ([8.8](../ui/study-studio.md#88-review-badge-and-reminders)).
 
-## 6.4 Lecture identity — [lecture-source.ts](../src/extension/backend/domain/lecture-source.ts)
+## 6.4 Lecture identity — [lecture-source.ts](../../../src/extension/backend/domain/lecture-source.ts)
 
 ```mermaid
 flowchart TD
@@ -157,11 +159,11 @@ flowchart TD
 
 `makeLocalLectureId(file)` derives a stable id from file name, size and last-modified time, so re-opening the same file finds its notes. `videoLink(id, t)` turns any id back into a URL (YouTube `&t=`, Udemy lecture page, or `player.html?video=&t=`).
 
-## 6.4.1 Playlists — [playlists.ts](../src/extension/backend/database/playlists.ts)
+## 6.4.1 Playlists — [playlists.ts](../../../src/extension/backend/database/playlists.ts)
 
 Playlists live in their own database so `lecture-notes` keeps its schema. A playlist only references lecture ids; deleting a lecture never edits a playlist, and deleting a playlist never deletes notes. Edits go through `changePlaylist()` (one read-modify-write transaction) and are broadcast on `BroadcastChannel("notestream-playlists")`.
 
-**YouTube sync** ([playlist-sync.ts](../src/extension/backend/platform/youtube/playlist-sync.ts)): the extension page fetches `youtube.com/playlist?list=…` (allowed by the existing `https://www.youtube.com/*` host permission, with cookies, so private lists work when signed in), reads `ytInitialData`, then follows `youtubei/v1/browse` continuation pages (max 60 pages / 5000 videos). `applyPlaylistSync()` makes YouTube's order win, drops videos removed on YouTube and keeps hand-added non-YouTube entries. Synced playlists re-sync quietly in Study Studio when older than 12 h.
+**YouTube sync** ([playlist-sync.ts](../../../src/extension/backend/platform/youtube/playlist-sync.ts)): the extension page fetches `youtube.com/playlist?list=…` (allowed by the existing `https://www.youtube.com/*` host permission, with cookies, so private lists work when signed in), reads `ytInitialData`, then follows `youtubei/v1/browse` continuation pages (max 60 pages / 5000 videos). `applyPlaylistSync()` makes YouTube's order win, drops videos removed on YouTube and keeps hand-added non-YouTube entries. Synced playlists re-sync quietly in Study Studio when older than 12 h.
 
 **Descriptions**: `useVideoMeta()` reads `videos`; for YouTube ids it fetches `ytInitialPlayerResponse` from the watch page once (refreshed weekly). A description the user edits is marked `edited` and never overwritten. Page text is rendered as text only; `linkifyDescription()` turns `http(s)` URLs, `m:ss` timestamps and hashtags into links/buttons.
 

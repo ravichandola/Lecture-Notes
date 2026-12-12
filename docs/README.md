@@ -1,76 +1,131 @@
 # NoteStream — Developer Documentation
 
-Welcome. This folder explains **how NoteStream works inside**, from the 10,000-ft view down to individual functions. It is written for a developer who has just cloned the repo and has never seen the code.
+How NoteStream works inside, from the whole system down to individual functions. Written for a developer who has just cloned the repo.
 
-> **NoteStream** (shown as *Lecture Notes* in older docs) is a Chrome Manifest V3 extension. While a YouTube, Udemy or local video plays, it reads the captions, asks an AI model (Google Gemini or Chrome's built-in Gemini Nano) to write timestamped study notes, grabs useful screenshots, and then lets you study with Ask, quizzes, interview questions and spaced-repetition flashcards. Lecture content is stored locally in the browser. Account-enabled builds also connect to the NoteStream Console for workspace access.
-
-The end-user guide is the root [README.md](../README.md). The older developer handoff is [project-handoff.md](project-handoff.md). Where these docs and the handoff disagree, these docs were written from the current code (see [Known drift](12-contributing.md#124-known-documentation-drift)).
-
-## Reading order
-
-| # | Document | What you learn | Level |
-| --- | --- | --- | --- |
-| 1 | [Overview](01-overview.md) | What the product does, tech stack, repo map, glossary | Start here |
-| 2 | [Getting started](02-getting-started.md) | Install, build, load in Chrome, npm scripts, debugging | Setup |
-| 3 | [Architecture (HLD)](03-architecture-hld.md) | Pages, layers, runtime contexts, data stores, communication | **HLD** |
-| 4 | [Live notes pipeline](04-lld-live-notes-pipeline.md) | Side panel poll loop, caption merge, sections, AI job queue, screenshots | **LLD** |
-| 5 | [AI layer](05-lld-ai-layer.md) | Engine routing, Gemini transport/retry/validation, Chrome built-in AI | **LLD** |
-| 6 | [Storage & sync](06-lld-storage.md) | IndexedDB schema, record keys, chrome.storage keys, cross-page events | **LLD** |
-| 7 | [Lecture sources](07-lld-lecture-sources.md) | YouTube, Udemy and local-video adapters, chapters, transcription (Whisper) | **LLD** |
-| 8 | [Study Studio](08-lld-study-studio.md) | Ask retrieval, quiz/interview, flashcards (Leitner), weak topics, language backfill | **LLD** |
-| 9 | [Exports](09-lld-exports.md) | PDF, HTML, Markdown, Notion ZIP, Anki TSV, Library ZIP | **LLD** |
-| 10 | [Themes, FX & XP](10-lld-themes-fx-xp.md) | Reading comfort, theme skins, ambient canvas engine, celebrations, XP | **LLD** |
-| 11 | [Testing & CI](11-testing.md) | Node tests, Playwright e2e, fixtures, mocks, CI | Quality |
-| 12 | [Contributing guide](12-contributing.md) | Invariants you must not break, recipes, gotchas, known drift | Must read before a PR |
-| 13 | [Audio layer](13-lld-audio.md) | Theme sounds: cues, packs, mixer, per-event volumes, settings | **LLD** |
-| 14 | [Hindi audio (beta)](14-lld-hindi-audio.md) | NoteStream Player dub: caption lines, Chrome Translator / Gemini, Web Speech voice, timing | **LLD** |
-| — | [NoteStream SaaS plan](plans/notestream-saas.md) | Company contracts, individual subscriptions, and workspace access | Architecture |
-| — | [Console setup](../src/admin-console/backend/README.md) | Supabase, Docker, operator access and Razorpay setup | Operations |
-| — | [Store listing](store-listing.md) | Chrome Web Store single purpose, permission justifications, data-use disclosures | Release |
-| — | [Showcase website](../site/README.md) | The public walkthrough site in `site/`: structure, screenshots, Vercel deploy. Separate from the extension. | Marketing |
-
-## One-picture summary
+NoteStream is **two applications and a shared layer**, all under [src/](../src). The documentation follows the same split: every application has a **UI** part and a **backend** part.
 
 ```mermaid
-flowchart LR
-    subgraph Sources["Lecture sources"]
-        YT["YouTube watch page"]
-        UD["Udemy lecture page"]
-        LV["Local video<br/>(player.html)"]
+flowchart TB
+    subgraph SYS["System"]
+        ARCH["architecture/<br/>system overview"]
     end
 
-    subgraph Ext["NoteStream extension"]
-        SP["Side panel<br/>(panel.html)"]
-        SS["Study Studio<br/>(study.html)"]
-        PDF["PDF preview<br/>(pdf-preview.html)"]
+    subgraph EXT["Extension — src/extension"]
+        direction LR
+        EU["ui/<br/>live notes, Study Studio,<br/>exports, themes, audio"]
+        EB["backend/<br/>AI, storage, sources,<br/>Hindi audio, account, worker"]
+        EU --> EB
     end
 
-    subgraph AI["AI engines"]
-        GEM["Google Gemini API<br/>gemini-3.1-flash-lite"]
-        NANO["Chrome built-in AI<br/>(Gemini Nano)"]
-        WH["Whisper tiny<br/>(in-browser, WASM/WebGPU)"]
+    subgraph ADM["Admin console — src/admin-console"]
+        direction LR
+        AU["ui/<br/>console UI"]
+        AB["backend/<br/>API, billing, database"]
+        AU --> AB
     end
 
-    DB[("IndexedDB<br/>lecture-notes")]
+    subgraph SHR["Shared — src/shared"]
+        DS["design system, icons"]
+    end
 
-    YT -- "captions, time, frames<br/>(chrome.scripting)" --> SP
-    UD -- "captions, time, frames" --> SP
-    LV -- "runtime messages" --> SP
-    LV -- "audio" --> WH
-    SP -- "caption sections" --> GEM
-    SP -- "caption sections" --> NANO
-    SP <--> DB
-    SS <--> DB
-    SS -- "questions, notes" --> GEM
-    SS --> NANO
-    SP --> PDF
-    PDF <--> DB
+    subgraph GDE["Guides"]
+        G["overview, getting started,<br/>testing, contributing, handoff"]
+    end
+
+    ARCH --> EXT
+    ARCH --> ADM
+    EU -.-> DS
+    AU -.-> DS
+    EB -. "entitlements over HTTPS" .-> AB
+    G -.-> SYS
 ```
+
+## Start here
+
+| If you want to… | Read |
+| --- | --- |
+| See the whole system and how the two apps connect | [System architecture](architecture/system-overview.md) |
+| Set up, build and run | [Getting started](guides/getting-started.md) |
+| Know the rules before changing code | [Contributing](guides/contributing.md) |
+| Understand what the product does and the repo map | [Overview](guides/overview.md) |
+
+## Extension — [src/extension](../src/extension)
+
+Start with the [extension hub](extension/README.md) (UI/backend diagram and build output) and the [extension architecture](extension/architecture.md) (pages, runtime contexts, data stores).
+
+| Part | Document | You learn |
+| --- | --- | --- |
+| **UI** | [Live notes panel](extension/ui/live-notes-panel.md) | Side panel poll loop, caption merge, sections, AI job queue, screenshots |
+| **UI** | [Study Studio](extension/ui/study-studio.md) | Ask retrieval, quizzes, flashcards (Leitner), weak topics, exams, review |
+| **UI** | [Exports](extension/ui/exports.md) | PDF, HTML, Markdown, Notion ZIP, Anki TSV, Library ZIP |
+| **UI** | [Themes, FX and XP](extension/ui/themes-fx-xp.md) | Reading comfort, skins, ambient effects, celebrations, XP |
+| **UI** | [Audio](extension/ui/audio.md) | Theme sounds: cues, packs, mixer, settings |
+| **Backend** | [AI layer](extension/backend/ai-layer.md) | Engine routing, Gemini transport and validation, Chrome built-in AI |
+| **Backend** | [Storage](extension/backend/storage.md) | IndexedDB schema, record keys, `chrome.storage` keys, cross-page events |
+| **Backend** | [Lecture sources](extension/backend/lecture-sources.md) | YouTube, Udemy, web and local video adapters, Whisper |
+| **Backend** | [Hindi audio](extension/backend/hindi-audio.md) | Dub: translate lines, read aloud, timing |
+| **Backend** | [Account integration](extension/backend/account-integration.md) | Sign-in, plans, feature gating, managed devices |
+| **Backend** | [Service worker](extension/backend/service-worker.md) | Side panel, review badge, daily reminder |
+
+## Admin console — [src/admin-console](../src/admin-console)
+
+Start with the [console hub](admin-console/README.md).
+
+| Part | Document | You learn |
+| --- | --- | --- |
+| **UI** | [Console UI](admin-console/ui/console-ui.md) | Screens, routing, state, theme, activity charts |
+| **Backend** | [API](admin-console/backend/api.md) | Endpoints, sessions, origins, security headers, configuration |
+| **Backend** | [Billing](admin-console/backend/billing.md) | Razorpay checkout, webhook, cancellation, failure behaviour |
+| **Backend** | [Database](admin-console/backend/database.md) | Schema, plans, access model, functions, migrations, tests |
+| **Operations** | [Console setup](../src/admin-console/backend/README.md) | Supabase, Docker, operator access, Razorpay settings |
+
+## Shared — [src/shared](../src/shared)
+
+| Document | You learn |
+| --- | --- |
+| [Design system](shared/design-system.md) | CSS tokens, themes, dialog, search, chart, select; load order; rules for changing shared code |
+
+## Guides, plans and release
+
+| Document | Purpose |
+| --- | --- |
+| [Overview](guides/overview.md) | Product, tech stack, repository map, glossary |
+| [Getting started](guides/getting-started.md) | Install, build, load in Chrome, scripts, debugging |
+| [Testing and CI](guides/testing.md) | Unit, backend, database and Playwright tests, fixtures, CI |
+| [Contributing](guides/contributing.md) | Invariants you must not break, recipes, known drift |
+| [Project handoff](guides/project-handoff.md) | The older developer handoff (where it disagrees, these docs follow the code) |
+| [Store listing](guides/store-listing.md) | Chrome Web Store purpose, permissions, data use |
+| [SaaS plan](plans/notestream-saas.md) | Company contracts, subscriptions, workspace access |
+| [Other plans](plans/) | Exam planner, global review and reminders, gamification, managed AI |
+| [Showcase website](../site/README.md) | The public site in `site/` (separate from both apps) |
+
+## Where code and documents meet
+
+| Source folder | Document |
+| --- | --- |
+| `src/extension/ui/features/panel` | [Live notes panel](extension/ui/live-notes-panel.md) |
+| `src/extension/ui/features/{study,library,playlists}` and `src/extension/backend/study` | [Study Studio](extension/ui/study-studio.md) |
+| `src/extension/ui/features/exports` | [Exports](extension/ui/exports.md) |
+| `src/extension/ui/common`, `ui/styles` | [Themes, FX and XP](extension/ui/themes-fx-xp.md) |
+| `src/extension/ui/audio` | [Audio](extension/ui/audio.md) |
+| `src/extension/backend/platform/{ai,chrome-ai}`, `platform/gemini.ts` | [AI layer](extension/backend/ai-layer.md) |
+| `src/extension/backend/database` | [Storage](extension/backend/storage.md) |
+| `src/extension/backend/platform/{youtube,udemy,web,local}` | [Lecture sources](extension/backend/lecture-sources.md) |
+| `src/extension/backend/platform/{translate,tts}`, `domain/dubbing.ts` | [Hindi audio](extension/backend/hindi-audio.md) |
+| `src/extension/backend/platform/cloud` | [Account integration](extension/backend/account-integration.md) |
+| `src/extension/backend/worker` | [Service worker](extension/backend/service-worker.md) |
+| `src/extension/backend/domain` | [Storage](extension/backend/storage.md), [Study Studio](extension/ui/study-studio.md) |
+| `src/admin-console/ui` | [Console UI](admin-console/ui/console-ui.md) |
+| `src/admin-console/backend/server.mjs` | [API](admin-console/backend/api.md), [Billing](admin-console/backend/billing.md) |
+| `src/admin-console/backend/database` | [Database](admin-console/backend/database.md) |
+| `src/shared` | [Design system](shared/design-system.md) |
+| `tests/` | [Testing and CI](guides/testing.md) |
 
 ## Conventions used in these docs
 
-- File links are relative to the repo root, e.g. [src/extension/ui/features/panel/panel-store.ts](../src/extension/ui/features/panel/panel-store.ts).
-- "Section" always means a **time bucket of captions** (30 s or 60 s), not a document heading.
-- "Topic" means one AI-written note inside a section (a section has 0–2 topics).
+- File links are relative, so they work on GitHub and in your editor.
+- "Section" means a **time bucket of captions** (30 s or 60 s), not a document heading. "Topic" is one AI-written note inside a section.
 - "Lecture ID" / `videoId` is the storage key for a lecture: a YouTube video id, `udemy:/course/...`, or `local:...`.
-- Diagrams are [Mermaid](https://mermaid.js.org/). GitHub and VS Code (with the Markdown Mermaid extension) render them.
+- **UI** means code that draws or reacts to the user. **Backend** means everything else in that app: logic, data access, servers, database. A UI file may import backend code; never the reverse (enforced by [tests/unit/architecture.test.js](../tests/unit/architecture.test.js)).
+- Diagrams are [Mermaid](https://mermaid.js.org/). GitHub and VS Code (with a Mermaid extension) render them.
+- When a document and the code disagree, the code wins. Fix the document in the same pull request.

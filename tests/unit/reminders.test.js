@@ -282,7 +282,7 @@ test('runReminder: a streak saver run does not reschedule the daily alarm', asyn
 // ------------------------------------------------------------------------------------------------ exam mode
 
 const {reminderTarget} = await import('../../src/extension/backend/domain/reminders.ts');
-const {loadExamReminder} = await import('../../src/extension/ui/features/study/exam-data.ts');
+const {loadExamReminder} = await import('../../src/extension/backend/study/exam-data.ts');
 const {createExam, planExam, addDays} = await import('../../src/extension/backend/domain/exam-plan.ts');
 
 const osExam = (patch = {}) => ({id: 'os', title: 'OS exam', daysLeft: 5, planMinutes: 70, ...patch});

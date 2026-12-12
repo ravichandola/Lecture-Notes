@@ -1,12 +1,12 @@
 import {filterExportEntries, markdownNotes} from './notes-export.ts';
-import {buildLectureNotes} from '../library/library-data.ts';
-import {buildAnkiCards, exportAnkiTsv} from '../study/revision.ts';
+import {buildLectureNotes} from '../../../backend/study/library-data.ts';
+import {buildAnkiCards, exportAnkiTsv} from '../../../backend/study/revision.ts';
 import {ZipWriter, dataUrlToBytes, sanitizeSlug} from './zip.ts';
 import type {ExportFilters} from './notes-export.ts';
 import type {Language} from '../../../backend/domain/languages.ts';
 import type {Lecture, NoteSection} from '../../../backend/domain/lecture.ts';
 import type {HistoryRecord, LectureSummary} from '../../../backend/database/history.ts';
-import type {AnkiCard} from '../study/revision.ts';
+import type {AnkiCard} from '../../../backend/study/revision.ts';
 import {readScreenshot} from '../../../backend/database/record-values.ts';
 
 interface LibraryExport {

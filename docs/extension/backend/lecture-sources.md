@@ -1,4 +1,6 @@
-# 7. LLD — Lecture sources (YouTube, Udemy, local video)
+# Lecture sources (YouTube, Udemy, local video)
+
+_Docs › Extension › Backend_
 
 Every source is reduced to the same **snapshot** shape, so the panel pipeline does not care where captions came from:
 
@@ -32,9 +34,9 @@ flowchart LR
 - State that must survive between polls is stored on the page's `globalThis` (`lectureNotesCapture`, `lectureNotesUdemyCaption`). The isolated world keeps it between injections on the same document.
 - Results must be structured-cloneable (plain objects, arrays, numbers, strings).
 
-Tests in [tests/unit/fixtures.test.js](../tests/unit/fixtures.test.js) run injected functions in isolation to enforce this.
+Tests in [tests/unit/fixtures.test.js](../../../tests/unit/fixtures.test.js) run injected functions in isolation to enforce this.
 
-## 7.2 YouTube — [youtube/player.ts](../src/extension/backend/platform/youtube/player.ts)
+## 7.2 YouTube — [youtube/player.ts](../../../src/extension/backend/platform/youtube/player.ts)
 
 ```mermaid
 sequenceDiagram
@@ -60,7 +62,7 @@ sequenceDiagram
 - `seekLecture` refuses during ads or when the video id changed.
 - `probeLectureDom` is a read-only variant used by Self-check.
 
-### Chapters — [youtube/chapters.ts](../src/extension/backend/platform/youtube/chapters.ts)
+### Chapters — [youtube/chapters.ts](../../../src/extension/backend/platform/youtube/chapters.ts)
 
 Runs in the **MAIN world** (needs `ytInitialData` / player response). Tried in this order:
 
@@ -79,7 +81,7 @@ flowchart TD
 
 The panel re-checks every 2.5 s for the first 5 checks, then every 15 s, and **stops once it has `native` chapters**. A better source always replaces a weaker one.
 
-## 7.3 Udemy — [udemy/player.ts](../src/extension/backend/platform/udemy/player.ts)
+## 7.3 Udemy — [udemy/player.ts](../../../src/extension/backend/platform/udemy/player.ts)
 
 | Step | Detail |
 | --- | --- |
@@ -93,9 +95,9 @@ The panel re-checks every 2.5 s for the first 5 checks, then every 15 s, and **s
 
 ## 7.4 Local video — `player.html`
 
-The NoteStream Player is a full React app: [player.tsx](../src/extension/ui/features/player/player.tsx) with [video-stage.tsx](../src/extension/ui/features/player/video-stage.tsx), [player-sidebar.tsx](../src/extension/ui/features/player/player-sidebar.tsx), [scrubber.tsx](../src/extension/ui/features/player/scrubber.tsx), [player-settings-menu.tsx](../src/extension/ui/features/player/player-settings-menu.tsx).
+The NoteStream Player is a full React app: [player.tsx](../../../src/extension/ui/features/player/player.tsx) with [video-stage.tsx](../../../src/extension/ui/features/player/video-stage.tsx), [player-sidebar.tsx](../../../src/extension/ui/features/player/player-sidebar.tsx), [scrubber.tsx](../../../src/extension/ui/features/player/scrubber.tsx), [player-settings-menu.tsx](../../../src/extension/ui/features/player/player-settings-menu.tsx).
 
-### MPEG files — [mpeg-convert.ts](../src/extension/backend/platform/local/mpeg-convert.ts)
+### MPEG files — [mpeg-convert.ts](../../../src/extension/backend/platform/local/mpeg-convert.ts)
 
 Chrome cannot decode MPEG-1/MPEG-2 (`.mpeg`, `.mpg`, `.mpe`), so `openFile` passes these through `ensurePlayableVideo` first:
 
@@ -150,7 +152,7 @@ flowchart TD
 
 Limits: in-browser decode is capped at **500 MB**; files without an audio track or with unsupported codecs show a clear error and suggest uploading subtitles.
 
-### Whisper worker — [whisper.ts](../src/extension/backend/platform/local/whisper.ts) + [whisper-worker.ts](../src/extension/backend/platform/local/whisper-worker.ts)
+### Whisper worker — [whisper.ts](../../../src/extension/backend/platform/local/whisper.ts) + [whisper-worker.ts](../../../src/extension/backend/platform/local/whisper-worker.ts)
 
 ```mermaid
 sequenceDiagram
@@ -179,7 +181,7 @@ ONNX Runtime files are copied to `build/ort/` by the build script, which is why 
 
 ### Hindi audio (beta)
 
-Gear menu → **Hindi audio (Beta)** reads the captions aloud in Hindi at a natural pace; the video waits for long lines. Full design: [14 Hindi audio](14-lld-hindi-audio.md).
+Gear menu → **Hindi audio (Beta)** reads the captions aloud in Hindi at a natural pace; the video waits for long lines. Full design: [14 Hindi audio](hindi-audio.md).
 
 ### Playlists and description
 
@@ -187,4 +189,4 @@ Gear menu → **Hindi audio (Beta)** reads the captions aloud in Hindi at a natu
 
 ### Re-opening local lectures
 
-[file-handles.ts](../src/extension/backend/platform/local/file-handles.ts) stores the `FileSystemFileHandle` per lecture id in a separate IndexedDB. Library "Resume" calls `openLocalPlayerTab(id, t)`, which focuses an existing player tab for that id (seeking it), or opens `player.html?video=<id>&t=<s>`. The player asks for read permission on the saved handle; if denied, the user picks the file again.
+[file-handles.ts](../../../src/extension/backend/platform/local/file-handles.ts) stores the `FileSystemFileHandle` per lecture id in a separate IndexedDB. Library "Resume" calls `openLocalPlayerTab(id, t)`, which focuses an existing player tab for that id (seeking it), or opens `player.html?video=<id>&t=<s>`. The player asks for read permission on the saved handle; if denied, the user picks the file again.
