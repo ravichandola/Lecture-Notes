@@ -5,6 +5,7 @@
     "noEmit": true,
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
