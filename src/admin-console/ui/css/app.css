@@ -1006,8 +1006,9 @@ input[type=checkbox] { width:18px; height:18px; }
 .theme-table td:last-child { width:80px; }
 
 /* Theme sales: one row per theme, on the product catalog (flags) and a workspace's add-on panel (access). */
-.theme-catalog { margin-top:16px; }
-.theme-sales { list-style:none; margin:0; padding:0; }
+.theme-catalog, .theme-addons { margin-top:28px; }
+.theme-addons { margin-bottom:28px; }
+.theme-sales { list-style:none; margin:0; padding:0 0 8px; }
 .theme-sale-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; padding:10px 0; border-top:1px solid var(--line); }
 .theme-sale-row > strong { flex:1; min-width:150px; font-size:var(--text-md); font-weight:650; }
 .theme-sale-row select { width:170px; font-size:var(--text-sm); }

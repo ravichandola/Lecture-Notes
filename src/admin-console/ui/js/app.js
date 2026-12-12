@@ -208,9 +208,23 @@ function moduleGroups(scope, summary, body) {
     groups.get(module).push(feature);
   }
   return [...groups].map(([module, features]) => {
-    const key = `${scope}:${module}`;
-    return `<details class="ns-surface ns-accordion catalog-group" data-group="${escapeHtml(key)}" ${state.openGroups.has(key) ? 'open' : ''}><summary><h3>${escapeHtml(module)}</h3>${summary(features)}</summary>${body(features)}</details>`;
+    return drawer(`${scope}:${module}`, module, summary(features), body(features));
   }).join('');
+}
+
+// A collapsible section that stays open across re-renders. Summary and body are trusted markup.
+const drawer = (key, title, summary, body, extra = '') => `<details class="ns-surface ns-accordion catalog-group ${extra}" data-group="${escapeHtml(key)}" ${state.openGroups.has(key) ? 'open' : ''}><summary><h3>${escapeHtml(title)}</h3>${summary}</summary>${body}</details>`;
+// Themes as one drawer per category, under a heading: the same shape as the feature groups.
+function themeDrawers({ scope, id, title, note, themes, marks, row, extra }) {
+  const groups = new Map();
+  for (const theme of themes) {
+    if (!groups.has(theme.category)) groups.set(theme.category, []);
+    groups.get(theme.category).push(theme);
+  }
+  return `<section class="${extra}" aria-labelledby="${id}"><div class="card-head"><div><h2 id="${id}">${title}</h2><p>${note}</p></div></div>
+    <div class="catalog-groups">${[...groups].map(([category, list]) => drawer(`${scope}:${category}`, category,
+      `<span class="ns-badge">${list.length} ${list.length === 1 ? 'theme' : 'themes'}</span>${marks(list)}`,
+      `<ul class="theme-sales">${list.map(row).join('')}</ul>`)).join('')}</div></section>`;
 }
 
 // Says at once whether the search matched anything, and how much.
@@ -324,12 +338,19 @@ function themeSection(detail) {
 // Operators sell single themes to a workspace here. "Plan default" removes the override.
 function themeAddons() {
   const { usable, overrides } = state.themes;
-  const sellable = state.themeCatalog.filter(theme => usable.has(theme.id) || state.themes.locked.has(theme.id));
-  return `<section class="card ns-surface theme-addons"><div class="card-head"><div><h2>Add-on themes</h2><p>Grant or withhold one theme for this workspace. Plan default follows the Product catalog. An unavailable theme or an inactive workspace stays locked.</p></div></div>
-    <ul class="theme-sales">${sellable.map(theme => {
+  return themeDrawers({
+    scope: 'themes:addons', id: 'theme-addons-title', title: 'Add-on themes', extra: 'theme-addons',
+    note: 'Grant or withhold one theme for this workspace. Plan default follows the Product catalog. An unavailable theme or an inactive workspace stays locked.',
+    themes: state.themeCatalog.filter(theme => usable.has(theme.id) || state.themes.locked.has(theme.id)),
+    marks: list => {
+      const locked = list.filter(theme => !usable.has(theme.id)).length;
+      return locked ? pill(`${locked} locked`, 'rose') : '';
+    },
+    row: theme => {
       const value = typeof overrides[theme.id] === 'boolean' ? String(overrides[theme.id]) : 'default';
       return `<li class="theme-sale-row">${themeSwatch(theme)}<strong>${escapeHtml(theme.name)}</strong>${usable.has(theme.id) ? pill('Has it', 'mint') : pill('Locked', 'rose')}<select class="ns-input" aria-label="Add-on access for ${escapeHtml(theme.name)}" data-change="theme-grant" data-target="${escapeHtml(theme.id)}">${[['default', 'Plan default'], ['true', 'Granted'], ['false', 'Withheld']].map(([option, label]) => `<option value="${option}" ${value === option ? 'selected' : ''}>${label}</option>`).join('')}</select></li>`;
-    }).join('')}</ul></section>`;
+    },
+  });
 }
 
 const THEME_FLAGS = [['available', 'Available', 'available'], ['free', 'Free', 'in Free'], ['pro', 'Pro', 'in Pro']];
@@ -342,11 +363,20 @@ const THEME_OFF = {
 
 function themeSales() {
   const rows = new Map(state.themeSales.map(row => [row.id, row]));
-  return `<section class="card ns-surface theme-catalog" aria-labelledby="theme-sales-title"><div class="card-head"><div><h2 id="theme-sales-title">Themes</h2><p>Turn Free off to make a theme Pro-only. Company workspaces follow the Pro setting.</p></div></div>
-    <ul class="theme-sales">${state.themeCatalog.filter(theme => rows.has(theme.id)).map(theme => {
+  return themeDrawers({
+    scope: 'catalog:themes', id: 'theme-sales-title', title: 'Themes', extra: 'theme-catalog',
+    note: 'Turn Free off to make a theme Pro-only. Company workspaces follow the Pro setting.',
+    themes: state.themeCatalog.filter(theme => rows.has(theme.id)),
+    marks: list => {
+      const off = list.filter(theme => !rows.get(theme.id).available).length;
+      const proOnly = list.filter(theme => { const row = rows.get(theme.id); return row.available && !row.free && row.pro; }).length;
+      return (proOnly ? pill(`${proOnly} Pro-only`, 'mint') : '') + (off ? pill(`${off} disabled`, 'rose') : '');
+    },
+    row: theme => {
       const row = rows.get(theme.id);
       return `<li class="theme-sale-row" data-theme-id="${escapeHtml(theme.id)}">${themeSwatch(theme)}<strong>${escapeHtml(theme.name)}</strong>${THEME_FLAGS.map(([flag, label, spoken]) => `<label class="theme-flag"><span>${label}</span><span class="ns-switch"><input type="checkbox" aria-label="${escapeHtml(theme.name)} ${spoken}" data-change="theme-flag" data-feature="${flag}" data-target="${escapeHtml(theme.id)}" ${row[flag] ? 'checked' : ''}><span class="ns-switch-track" aria-hidden="true"><span class="ns-switch-thumb"></span></span></span></label>`).join('')}</li>`;
-    }).join('')}</ul></section>`;
+    },
+  });
 }
 
 async function saveTheme(user, skin, locked) {

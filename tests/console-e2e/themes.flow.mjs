@@ -106,6 +106,10 @@ const openThemes = async () => {
   await openWorkspace(op, company, 'Themes');
   await op.getByRole('heading', { name: 'Add-on themes' }).waitFor();
 };
+const openDrawer = async title => {
+  const drawer = op.locator('details.catalog-group', { has: op.getByRole('heading', { name: title, exact: true }) });
+  if (await drawer.getAttribute('open') === null) await drawer.locator('summary').click();
+};
 const addon = name => op.getByLabel(`Add-on access for ${name}`);
 const addonPill = name => op.locator('.theme-addons .theme-sale-row', { hasText: name }).locator('.pill').innerText();
 resetSales();
@@ -114,6 +118,9 @@ await step('the operator makes a theme Pro-only in the product catalog', async (
   await op.getByRole('button', { name: 'Product catalog' }).click();
   await op.getByRole('heading', { name: 'Themes', exact: true }).waitFor();
   await op.getByText('Turn Free off to make a theme Pro-only.').waitFor();
+  expect(await op.locator('.theme-catalog details.catalog-group').count() === 5, 'not one drawer per category');
+  expect(!await op.getByLabel('Golden Boughs in Free', { exact: true }).isVisible(), 'the theme drawers start open');
+  await openDrawer('Gaming');
   expect(await op.locator('.theme-catalog .theme-sale-row').count() === 16, 'not 16 sellable themes');
   const free = op.getByLabel('Golden Boughs in Free', { exact: true });
   await free.click();
@@ -138,6 +145,7 @@ await step('withholding a theme locks it for the owner and the operator', async 
   await op.locator('.theme-option', { hasText: 'Golden Boughs' }).click();
   await op.locator('#notice', { hasText: 'Workspace default saved.' }).waitFor();
   await idle(op);
+  await openDrawer('Gaming');
   await addon('Golden Boughs').selectOption('false');
   await op.locator('#notice', { hasText: 'Theme access saved.' }).waitFor();
   await idle(op);
