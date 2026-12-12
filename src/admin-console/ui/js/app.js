@@ -88,6 +88,7 @@ async function activitySeries() {
 // One page of the feed for the current filter and page size. The server counts and slices, so the page stays small.
 async function activityFeed() {
   const kind = state.activityFilter === 'All' ? '' : state.activityFilter;
+  await loadThemeList().catch(() => {});
   state.feed = await api('admin/activity-feed', { kind, day: state.activityDay, limit: state.activityLimit, offset: state.activityOffset });
 }
 
@@ -97,17 +98,27 @@ async function directory() {
 }
 
 // The extension themes a company admin can hand out. The list is the same file the extension reads; fetched once.
-let themeCatalog;
-async function loadThemes(id) {
-  themeCatalog ||= fetch('/theme-catalog.json').then(response => {
+let themeList;
+async function loadThemeList() {
+  themeList ||= fetch('/theme-catalog.json').then(response => {
     if (!response.ok) throw new Error('The theme list is unavailable.');
     return response.json();
-  }).catch(error => { themeCatalog = undefined; throw error; });
-  const [list, assignments] = await Promise.all([themeCatalog, api('admin/themes', { workspace: id })]);
-  state.themeCatalog = list;
+  }).catch(error => { themeList = undefined; throw error; });
+  state.themeCatalog = await themeList;
+}
+
+async function loadThemes(id) {
+  const [, assignments, access] = await Promise.all([loadThemeList(), api('admin/themes', { workspace: id }), api('account/themes', { workspace: id })]);
   // A stored assignment can name a theme this server no longer offers; show it as unset.
-  const offered = row => list.some(theme => theme.id === row?.skin);
-  state.themes = { workspace: id, default: offered(assignments?.default) ? assignments.default : null, members: (assignments?.members || []).filter(offered) };
+  const offered = row => state.themeCatalog.some(theme => theme.id === row?.skin);
+  state.themes = { workspace: id, default: offered(assignments?.default) ? assignments.default : null, members: (assignments?.members || []).filter(offered),
+    locked: new Set(access.locked), usable: new Set(access.themes), overrides: access.overrides || {} };
+}
+
+// The product catalog page: features, and the themes on sale.
+async function productCatalog() {
+  [state.catalog, state.themeSales] = await Promise.all([api('catalog'), api('admin/theme-catalog'), loadThemeList()]);
+  state.view = 'catalog';
 }
 
 const workspaceRole = id => state.account.workspaces.find(item => item.id === id)?.role;
@@ -118,6 +129,7 @@ async function workspace(id) {
   const detail = await api('workspace', { id });
   if (!detail) throw new Error('This workspace is unavailable.');
   if (state.detail?.id !== id) state.memberId = detail.members[0]?.id;
+  if (detail.audit?.some(entry => entry.action.startsWith('theme.'))) await loadThemeList().catch(() => {});
   state.detail = detail;
   state.view = 'detail';
 }
@@ -276,34 +288,65 @@ const hex = value => /^#[0-9a-f]{3,8}$/i.test(value || '') ? value : 'none';
 const themeSwatch = theme => theme
   ? `<svg class="theme-swatch" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" fill="${hex(theme.canvas)}"/><path d="M28 9V28H9Z" fill="${hex(theme.accent)}"/></svg>`
   : '<span class="theme-swatch theme-swatch--none" aria-hidden="true"></span>';
-const themeOptions = selected => {
+const themeOptions = (selected, locked) => {
   const groups = new Map();
   for (const theme of state.themeCatalog) {
     if (!groups.has(theme.category)) groups.set(theme.category, []);
     groups.get(theme.category).push(theme);
   }
-  return [...groups].map(([category, themes]) => `<optgroup label="${escapeHtml(category)}">${themes.map(theme => `<option value="${escapeHtml(theme.id)}" ${theme.id === selected ? 'selected' : ''}>${escapeHtml(theme.name)}${theme.franchise ? ' · Franchise' : ''}</option>`).join('')}</optgroup>`).join('');
+  return [...groups].map(([category, themes]) => `<optgroup label="${escapeHtml(category)}">${themes.map(theme => `<option value="${escapeHtml(theme.id)}" ${theme.id === selected ? 'selected' : ''} ${locked.has(theme.id) ? 'disabled' : ''}>${escapeHtml(theme.name)}${theme.franchise ? ' · Franchise' : ''}${locked.has(theme.id) ? ' · Locked' : ''}</option>`).join('')}</optgroup>`).join('');
 };
 
 function themeSection(detail) {
   if (state.themes?.workspace !== detail.id) return '<section class="card ns-surface"><p class="muted">Loading themes…</p></section>';
   const themeOf = id => state.themeCatalog.find(theme => theme.id === id);
   const base = state.themes.default;
+  const { locked } = state.themes;
   const rows = new Map(state.themes.members.map(row => [row.userId, row]));
-  const option = (value, name, note, theme) => `<label class="theme-option"><input type="radio" name="theme-default" value="${escapeHtml(value)}" data-change="theme-default" data-target="${escapeHtml(value || 'none')}" ${(base?.skin || '') === value ? 'checked' : ''}>${themeSwatch(theme)}<span class="theme-option-text"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(note)}</small></span>${theme?.franchise ? pill('Franchise') : ''}</label>`;
-  return `<section class="card ns-surface"><div class="card-head"><div><h2>Workspace default</h2><p>Every member gets this theme in the extension unless they have their own theme below.</p></div>${base ? pill(themeOf(base.skin)?.name || base.skin, 'mint') : pill('No default')}</div>
+  const option = (value, name, note, theme) => `<label class="theme-option${locked.has(value) ? ' theme-option--locked' : ''}"><input type="radio" name="theme-default" value="${escapeHtml(value)}" data-change="theme-default" data-target="${escapeHtml(value || 'none')}" ${(base?.skin || '') === value ? 'checked' : ''} ${locked.has(value) ? 'disabled' : ''}>${themeSwatch(theme)}<span class="theme-option-text"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(note)}</small></span>${theme?.franchise ? pill('Franchise') : ''}${locked.has(value) ? pill('Locked', 'rose') : ''}</label>`;
+  // A theme can stay assigned after the workspace loses it. It cannot be saved again, so its lock switch is off too.
+  const baseLocked = locked.has(base?.skin);
+  return `${state.account.operator ? themeAddons() : ''}<section class="card ns-surface"><div class="card-head"><div><h2>Workspace default</h2><p>Every member gets this theme in the extension unless they have their own theme below.</p></div>${base ? pill(themeOf(base.skin)?.name || base.skin, 'mint') : pill('No default')}</div>
     <fieldset class="theme-picker"><legend class="sr-only">Workspace default theme</legend><div class="theme-grid">
     ${option('', 'No default', 'Members pick their own', null)}${state.themeCatalog.map(theme => option(theme.id, theme.name, theme.description, theme)).join('')}</div></fieldset>
-    <label class="ns-setting-row theme-lock-row"><span><strong>Lock for everyone</strong><small>${base ? 'Members without their own theme cannot change it in the extension.' : 'Choose a default theme first.'}</small></span><span class="ns-switch"><input type="checkbox" aria-label="Lock the workspace default for everyone" data-change="theme-default-lock" ${base?.locked ? 'checked' : ''} ${base ? '' : 'disabled'}><span class="ns-switch-track" aria-hidden="true"><span class="ns-switch-thumb"></span></span></span></label></section>
+    <label class="ns-setting-row theme-lock-row"><span><strong>Lock for everyone</strong><small>${baseLocked ? 'This theme is locked for this workspace. Choose another one.' : base ? 'Members without their own theme cannot change it in the extension.' : 'Choose a default theme first.'}</small></span><span class="ns-switch"><input type="checkbox" aria-label="Lock the workspace default for everyone" data-change="theme-default-lock" ${base?.locked ? 'checked' : ''} ${base && !baseLocked ? '' : 'disabled'}><span class="ns-switch-track" aria-hidden="true"><span class="ns-switch-thumb"></span></span></span></label></section>
     <section class="card ns-surface"><div class="card-head"><div><h2>Member themes</h2><p>A member’s own theme beats the workspace default. Lock stops the member changing it in the extension.</p></div></div>
     ${detail.members.length ? `<div class="table-scroll"><table class="theme-table"><caption class="sr-only">Member themes</caption><thead><tr><th>Member</th><th>Theme</th><th>Lock</th></tr></thead><tbody>
     ${detail.members.map(member => {
       const row = rows.get(member.id);
       const shown = themeOf(row ? row.skin : base?.skin);
       return `<tr><td><div class="ns-identity">${avatar(member.email)}<div><strong>${escapeHtml(member.email)}</strong><small>${escapeHtml(titleCase(member.role))}</small></div></div></td>
-        <td><div class="theme-choice">${themeSwatch(shown)}<select class="ns-input" aria-label="Theme for ${escapeHtml(member.email)}" data-change="theme-member" data-target="${escapeHtml(member.id)}"><option value="" ${row ? '' : 'selected'}>Workspace default</option>${themeOptions(row?.skin)}</select></div></td>
-        <td><span class="ns-switch"><input type="checkbox" aria-label="Lock theme for ${escapeHtml(member.email)}" data-change="theme-lock" data-target="${escapeHtml(member.id)}" ${row?.locked ? 'checked' : ''} ${row ? '' : 'disabled'}><span class="ns-switch-track" aria-hidden="true"><span class="ns-switch-thumb"></span></span></span></td></tr>`;
+        <td><div class="theme-choice">${themeSwatch(shown)}<select class="ns-input" aria-label="Theme for ${escapeHtml(member.email)}" data-change="theme-member" data-target="${escapeHtml(member.id)}"><option value="" ${row ? '' : 'selected'}>Workspace default</option>${themeOptions(row?.skin, locked)}</select>${locked.has(row?.skin) ? pill('Locked', 'rose') : ''}</div></td>
+        <td><span class="ns-switch"><input type="checkbox" aria-label="Lock theme for ${escapeHtml(member.email)}" data-change="theme-lock" data-target="${escapeHtml(member.id)}" ${row?.locked ? 'checked' : ''} ${row && !locked.has(row.skin) ? '' : 'disabled'}><span class="ns-switch-track" aria-hidden="true"><span class="ns-switch-thumb"></span></span></span></td></tr>`;
     }).join('')}</tbody></table></div>` : '<p class="muted">No members yet. Invite people from the Members tab.</p>'}</section>`;
+}
+
+// Operators sell single themes to a workspace here. "Plan default" removes the override.
+function themeAddons() {
+  const { usable, overrides } = state.themes;
+  const sellable = state.themeCatalog.filter(theme => usable.has(theme.id) || state.themes.locked.has(theme.id));
+  return `<section class="card ns-surface theme-addons"><div class="card-head"><div><h2>Add-on themes</h2><p>Grant or withhold one theme for this workspace. Plan default follows the Product catalog. An unavailable theme or an inactive workspace stays locked.</p></div></div>
+    <ul class="theme-sales">${sellable.map(theme => {
+      const value = typeof overrides[theme.id] === 'boolean' ? String(overrides[theme.id]) : 'default';
+      return `<li class="theme-sale-row">${themeSwatch(theme)}<strong>${escapeHtml(theme.name)}</strong>${usable.has(theme.id) ? pill('Has it', 'mint') : pill('Locked', 'rose')}<select class="ns-input" aria-label="Add-on access for ${escapeHtml(theme.name)}" data-change="theme-grant" data-target="${escapeHtml(theme.id)}">${[['default', 'Plan default'], ['true', 'Granted'], ['false', 'Withheld']].map(([option, label]) => `<option value="${option}" ${value === option ? 'selected' : ''}>${label}</option>`).join('')}</select></li>`;
+    }).join('')}</ul></section>`;
+}
+
+const THEME_FLAGS = [['available', 'Available', 'available'], ['free', 'Free', 'in Free'], ['pro', 'Pro', 'in Pro']];
+// What to ask before a flag is turned off.
+const THEME_OFF = {
+  available: { title: 'Disable this theme?', message: 'No workspace can use it until you make it available again, including those it was granted to.', confirmLabel: 'Disable' },
+  free: { title: 'Remove this theme from Free?', message: 'Free and signed-out users lose it.', confirmLabel: 'Remove from Free' },
+  pro: { title: 'Remove this theme from Pro?', message: 'Pro and company workspaces lose it unless it was granted to them.', confirmLabel: 'Remove from Pro' },
+};
+
+function themeSales() {
+  const rows = new Map(state.themeSales.map(row => [row.id, row]));
+  return `<section class="card ns-surface theme-catalog" aria-labelledby="theme-sales-title"><div class="card-head"><div><h2 id="theme-sales-title">Themes</h2><p>Turn Free off to make a theme Pro-only. Company workspaces follow the Pro setting.</p></div></div>
+    <ul class="theme-sales">${state.themeCatalog.filter(theme => rows.has(theme.id)).map(theme => {
+      const row = rows.get(theme.id);
+      return `<li class="theme-sale-row" data-theme-id="${escapeHtml(theme.id)}">${themeSwatch(theme)}<strong>${escapeHtml(theme.name)}</strong>${THEME_FLAGS.map(([flag, label, spoken]) => `<label class="theme-flag"><span>${label}</span><span class="ns-switch"><input type="checkbox" aria-label="${escapeHtml(theme.name)} ${spoken}" data-change="theme-flag" data-feature="${flag}" data-target="${escapeHtml(theme.id)}" ${row[flag] ? 'checked' : ''}><span class="ns-switch-track" aria-hidden="true"><span class="ns-switch-thumb"></span></span></span></label>`).join('')}</li>`;
+    }).join('')}</ul></section>`;
 }
 
 async function saveTheme(user, skin, locked) {
@@ -312,6 +355,8 @@ async function saveTheme(user, skin, locked) {
   await loadThemes(id);
   showNotice(user ? 'Member theme saved.' : 'Workspace default saved.');
 }
+
+const themeName = id => state.themeCatalog?.find(theme => theme.id === id)?.name || id;
 
 // One audit entry as a sentence: what changed, what kind of change it was, and whether it gave or took away.
 function describeActivity({ action, details = {} }) {
@@ -338,8 +383,18 @@ function describeActivity({ action, details = {} }) {
     case 'revoke-invite': return result('Members', 'Invitation revoked', 'rose');
     case 'remove-member': return result('Members', 'Member removed', 'rose');
     case 'theme.assigned': {
-      const name = state.themeCatalog?.find(theme => theme.id === details.skin)?.name || details.skin;
+      const name = themeName(details.skin);
       return result('Other', details.skin ? `Theme set to ${name}${details.locked ? ' (locked)' : ''}` : 'Theme cleared', '', details.user ? 'One member' : 'Workspace default');
+    }
+    case 'theme.catalog': {
+      const { available, free, pro } = details;
+      const [text, tone] = !available ? ['made unavailable', 'rose'] : free && pro ? ['offered in Free and Pro', 'mint']
+        : pro ? ['set to Pro only', ''] : free ? ['offered in Free only', ''] : ['removed from Free and Pro', 'rose'];
+      return result('Other', `${themeName(details.theme)} theme ${text}`, tone);
+    }
+    case 'theme.granted': {
+      const [text, tone] = details.granted === true ? ['granted', 'mint'] : details.granted === false ? ['withheld', 'rose'] : ['reset to plan default', ''];
+      return result('Other', `${themeName(details.theme)} theme ${text}`, tone, 'Whole workspace');
     }
     default: return result('Other', action);
   }
@@ -572,7 +627,8 @@ function catalogView() {
     <div class="catalog-groups">${moduleGroups('catalog', features => {
       const off = features.filter(feature => !live(feature)).length;
       return `<span class="ns-badge">${features.length} ${features.length === 1 ? 'feature' : 'features'}</span>${off ? pill(`${off} disabled`, 'rose') : ''}`;
-    }, features => `<div class="catalog-grid">${features.map(card).join('')}</div>`) || '<section class="card ns-surface empty"><h2>No features available</h2><p>The product catalog is currently empty.</p></section>'}</div>`;
+    }, features => `<div class="catalog-grid">${features.map(card).join('')}</div>`) || '<section class="card ns-surface empty"><h2>No features available</h2><p>The product catalog is currently empty.</p></section>'}</div>
+    ${themeSales()}`;
 }
 
 function mfaView() {
@@ -617,7 +673,7 @@ async function openRoute() {
   } else if (page === 'workspaces' && operator) {
     if (id === 'new') state.view = 'create'; else await directory();
   } else if (page === 'catalog' && operator) {
-    state.catalog = await api('catalog'); state.view = 'catalog';
+    await productCatalog();
   } else if (page === 'activity' && operator) {
     await Promise.all([activitySeries(), activityFeed()]); state.view = 'activity';
   } else if (page === 'verify') {
@@ -703,7 +759,7 @@ async function handleAction(input) {
     case 'logout': await api('auth/logout'); history.replaceState(null, '', location.pathname); state.account = null; state.view = 'account'; authEmail = ''; break;
     case 'account': state.view = 'account'; await loadAccount(); break;
     case 'directory': state.offset = 0; await directory(); break;
-    case 'catalog': state.catalog = await api('catalog'); state.view = 'catalog'; break;
+    case 'catalog': await productCatalog(); break;
     case 'activity-filter': state.activityFilter = arg; state.activityOffset = 0; await activityFeed(); break;
     case 'metric': state.activityMetric = arg; break;
     case 'range': state.activityRange = Number(arg); await activitySeries(); break;
@@ -815,6 +871,18 @@ async function handleChange(target) {
     case 'theme-lock': {
       const row = state.themes.members.find(item => item.userId === target.dataset.target);
       await saveTheme(target.dataset.target, row.skin, target.checked); break;
+    }
+    case 'theme-grant': {
+      const id = state.detail.id;
+      await api('admin/theme-grant', { workspace: id, theme: target.dataset.target, granted: target.value === 'default' ? null : target.value === 'true' });
+      await loadThemes(id); showNotice('Theme access saved.'); break;
+    }
+    case 'theme-flag': {
+      const { target: theme, feature: flag } = target.dataset;
+      const { available, free, pro } = state.themeSales.find(row => row.id === theme);
+      if (!target.checked && !await confirmDialog({ ...THEME_OFF[flag], danger: true })) break;
+      await api('admin/theme-plan', { theme, available, free, pro, [flag]: target.checked });
+      state.themeSales = await api('admin/theme-catalog'); showNotice('Product catalog updated.'); break;
     }
     case 'plan': {
       const free = target.checked;

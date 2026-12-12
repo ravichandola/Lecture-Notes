@@ -1,5 +1,6 @@
 // The Themes tab: who sees it, the workspace default, member overrides with a lock, and a failed save.
-import { consoleUser, createCompany, expect, finish, login, mail, openWorkspace, operator, run, shots, sleep, sql, step } from './harness.mjs';
+// Then theme sales: the operator's catalog flags, per-workspace grants, and locked themes.
+import { acceptDialog, consoleUser, createCompany, expect, finish, login, mail, openWorkspace, operator, run, shots, sleep, sql, step } from './harness.mjs';
 
 const company = 'Flow4 Co ' + run;
 const op = await operator();
@@ -96,4 +97,92 @@ await step('a franchise theme is rejected, and a stored one shows as unset', asy
   expect(await op.getByLabel('Lock the workspace default for everyone').isDisabled(), 'lock usable for a hidden theme');
   expect(await op.getByLabel(`Theme for ${mail('owner')}`, { exact: true }).inputValue() === '', 'member select');
 });
+// The flags are platform-wide, so the two themes these steps sell are put back afterwards.
+const resetSales = () => sql(`update notestream.themes set available=true, free=true, pro=true where id in ('erdtree-gold','vice-horizon')`);
+const flags = id => sql(`select available || ':' || free || ':' || pro from notestream.themes where id='${id}'`);
+const override = id => sql(`select granted from notestream.workspace_themes where workspace_id='${workspaceId}' and theme='${id}'`);
+const idle = page => page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
+const openThemes = async () => {
+  await openWorkspace(op, company, 'Themes');
+  await op.getByRole('heading', { name: 'Add-on themes' }).waitFor();
+};
+const addon = name => op.getByLabel(`Add-on access for ${name}`);
+const addonPill = name => op.locator('.theme-addons .theme-sale-row', { hasText: name }).locator('.pill').innerText();
+resetSales();
+
+await step('the operator makes a theme Pro-only in the product catalog', async () => {
+  await op.getByRole('button', { name: 'Product catalog' }).click();
+  await op.getByRole('heading', { name: 'Themes', exact: true }).waitFor();
+  await op.getByText('Turn Free off to make a theme Pro-only.').waitFor();
+  expect(await op.locator('.theme-catalog .theme-sale-row').count() === 16, 'not 16 sellable themes');
+  const free = op.getByLabel('Golden Boughs in Free', { exact: true });
+  await free.click();
+  await op.locator('dialog.ns-dialog').getByRole('button', { name: 'Cancel' }).click();
+  await idle(op);
+  expect(await free.isChecked() && flags('erdtree-gold') === 'true:true:true', 'cancel did not keep Free');
+  await free.click();
+  await acceptDialog(op);
+  await op.locator('#notice', { hasText: 'Product catalog updated.' }).waitFor();
+  await idle(op);
+  expect(flags('erdtree-gold') === 'true:false:true', 'stored ' + flags('erdtree-gold'));
+  expect(!await free.isChecked(), 'Free still on');
+  // A tall window, so the sticky header and the notice stay off the picture.
+  await op.setViewportSize({ width: 1280, height: 1400 });
+  await op.locator('#notice').evaluate(el => { el.hidden = true; });
+  await op.locator('.theme-catalog').evaluate(el => el.scrollIntoView({ block: 'end' }));
+  await op.locator('.theme-catalog').screenshot({ path: shots + '/theme-sales.png' });
+  await op.setViewportSize({ width: 1280, height: 900 });
+});
+await step('withholding a theme locks it for the owner and the operator', async () => {
+  await openThemes();
+  await op.locator('.theme-option', { hasText: 'Golden Boughs' }).click();
+  await op.locator('#notice', { hasText: 'Workspace default saved.' }).waitFor();
+  await idle(op);
+  await addon('Golden Boughs').selectOption('false');
+  await op.locator('#notice', { hasText: 'Theme access saved.' }).waitFor();
+  await idle(op);
+  expect(override('erdtree-gold') === 'f', 'override ' + override('erdtree-gold'));
+  expect(await addonPill('Golden Boughs') === 'Locked', 'pill does not say Locked');
+  expect(await op.locator('input[name="theme-default"][value="erdtree-gold"]').isDisabled(), 'locked default selectable');
+  expect(await op.getByLabel('Lock the workspace default for everyone').isDisabled(), 'lock usable for a locked theme');
+  await owner.reload();
+  await owner.getByRole('heading', { name: 'Member themes' }).waitFor();
+  const tile = owner.locator('.theme-option', { hasText: 'Golden Boughs' });
+  expect((await tile.innerText()).includes('Locked'), 'no Locked mark');
+  expect(await tile.locator('input').isDisabled(), 'owner can choose a locked default');
+  const select = owner.getByLabel(`Theme for ${mail('owner')}`, { exact: true });
+  expect(await select.locator('option[value="erdtree-gold"]').isDisabled(), 'owner can choose a locked member theme');
+  expect(await select.locator('option[value="vice-horizon"]').isEnabled(), 'an included theme is disabled');
+});
+await step('a non-operator sees no sales controls', async () => {
+  expect(await owner.getByRole('heading', { name: 'Add-on themes' }).count() === 0, 'owner sees the add-on panel');
+  expect(await owner.getByLabel(/^Add-on access for/).count() === 0, 'owner has grant controls');
+  expect(await owner.getByRole('button', { name: 'Product catalog' }).count() === 0, 'owner sees the catalog');
+});
+await step('a grant gives a theme the plan leaves out, and Plan default removes it', async () => {
+  await op.getByRole('button', { name: 'Product catalog' }).click();
+  await op.getByLabel('Coastal Horizon in Pro', { exact: true }).click();
+  await acceptDialog(op);
+  await op.locator('#notice', { hasText: 'Product catalog updated.' }).waitFor();
+  await idle(op);
+  await openThemes();
+  expect(await addonPill('Coastal Horizon') === 'Locked', 'company still has a non-Pro theme');
+  for (const [value, stored, mark] of [['true', 't', 'Has it'], ['default', '', 'Locked']]) {
+    await addon('Coastal Horizon').selectOption(value);
+    await op.locator('#notice', { hasText: 'Theme access saved.' }).waitFor();
+    await idle(op);
+    expect(override('vice-horizon') === stored, `override ${override('vice-horizon')}`);
+    expect(await addon('Coastal Horizon').inputValue() === value, 'select ' + value);
+    expect(await addonPill('Coastal Horizon') === mark, `pill after ${value}`);
+    await op.locator('#notice').evaluate(el => { el.textContent = ''; });
+  }
+});
+await step('Activity names the theme changes', async () => {
+  await openWorkspace(op, company, 'Activity');
+  await op.getByText('Golden Boughs theme withheld').waitFor();
+  await op.getByText('Coastal Horizon theme reset to plan default').waitFor();
+  await op.getByRole('button', { name: 'Platform activity' }).click();
+  await op.getByText('Golden Boughs theme set to Pro only').first().waitFor();
+});
+resetSales();
 await finish();
