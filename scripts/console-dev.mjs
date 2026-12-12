@@ -5,7 +5,8 @@
 // Saving a stylesheet swaps it in place, saving page code reloads the browser, and saving
 // saas/server.mjs restarts the server. First-time setup is still `npm run console -- you@example.com`.
 import {execFileSync} from 'node:child_process';
-import {readFileSync, watch} from 'node:fs';
+import {existsSync, readFileSync, watch, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseEnv} from 'node:util';
@@ -82,4 +83,23 @@ for (const folder of ['saas/public', 'shared/design-system']) {
 }
 
 server.once('error', error => fail(error.code === 'EADDRINUSE' ? `Port ${port} is already in use.` : error.message));
-server.listen(Number(port), '127.0.0.1', () => console.log(`▶ Console (dev) on http://localhost:${port}, database ${database.origin}`));
+server.listen(Number(port), '127.0.0.1', () => {
+  console.log(`▶ Console (dev) on http://localhost:${port}, database ${database.origin}`);
+  openInbox();
+});
+
+// Sign-in codes are emailed to the local inbox (Inbucket), which Supabase serves three ports above its API.
+// Opened once per "npm run console:dev", not again each time the server restarts after a code change.
+async function openInbox() {
+  const inbox = `http://127.0.0.1:${Number(database.port) + 3}`;
+  console.log(`▶ Local inbox (sign-in codes) at ${inbox}`);
+  if (process.env.NOTESTREAM_NO_OPEN) return;
+  const marker = join(tmpdir(), `notestream-dev-inbox-${process.ppid}`);
+  if (existsSync(marker)) return;
+  try { await fetch(inbox, {signal: AbortSignal.timeout(1500)}); }
+  catch { return console.log('  (not reachable: run "npm run console" to start the local database and mail)'); }
+  writeFileSync(marker, '');
+  const opener = process.platform === 'darwin' ? ['open', [inbox]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', inbox]] : ['xdg-open', [inbox]];
+  try { execFileSync(opener[0], opener[1], {stdio: 'ignore'}); } catch { /* the address above still works */ }
+}
+

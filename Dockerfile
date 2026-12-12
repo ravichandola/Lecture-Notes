@@ -4,6 +4,7 @@ COPY --chown=node:node shared/design-system/foundation.css ./shared/design-syste
 COPY --chown=node:node shared/design-system/dialog.js ./shared/design-system/dialog.js
 COPY --chown=node:node shared/design-system/search.js ./shared/design-system/search.js
 COPY --chown=node:node shared/design-system/select.css ./shared/design-system/select.css
+COPY --chown=node:node shared/design-system/themes.css ./shared/design-system/themes.css
 COPY --chown=node:node shared/design-system/select.js ./shared/design-system/select.js
 COPY --chown=node:node shared/design-system/chart.js ./shared/design-system/chart.js
 COPY --chown=node:node saas/ ./saas/

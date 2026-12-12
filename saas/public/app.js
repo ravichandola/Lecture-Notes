@@ -16,6 +16,28 @@ const dateField = value => (value || '').slice(0, 10);
 const titleCase = value => String(value || '').replace(/^./, letter => letter.toUpperCase());
 const brand = `<div class="brand"><img src="/brand.png" width="34" height="34" alt=""><span>NoteStream</span></div>`;
 const action = (text, id, extra = '') => `<button type="button" class="ns-button ${extra.split(' ').filter(Boolean).map(tone => tone === 'primary' ? tone : `ns-button--${tone}`).join(' ')}" data-action="${id}">${text}</button>`;
+// The theme choice is kept by /theme.js (saved in this browser, applied before paint). The colours are in themes.css.
+const THEME_ICONS = {
+  light: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>',
+  ember: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.4.9 2.2 1.7 2.7C10.3 8.6 10.6 5.6 12 3z"/></svg>',
+};
+const THEME_LABELS = { light: 'Light', dark: 'Dark', ember: 'Ember' };
+const THEME_ORDER = Object.keys(THEME_LABELS);
+// One button: each press moves to the next theme and the icon turns into the next one. "System" still applies until a theme is picked.
+const themeNext = current => THEME_ORDER[(Math.max(0, THEME_ORDER.indexOf(current)) + 1) % THEME_ORDER.length];
+const themeToggle = () => {
+  const current = document.documentElement.dataset.theme;
+  return `<button type="button" class="theme-toggle" data-pos="${Math.max(0, THEME_ORDER.indexOf(current))}" aria-label="Theme: ${THEME_LABELS[current] || 'Light'}. Switch to ${THEME_LABELS[themeNext(current)]}" title="Theme: ${THEME_LABELS[current] || 'Light'} · click for ${THEME_LABELS[themeNext(current)]}">${THEME_ORDER.map(choice => `<span class="theme-icon" data-icon="${choice}">${THEME_ICONS[choice]}</span>`).join('')}</button>`;
+};
+function syncThemeToggle() {
+  const current = document.documentElement.dataset.theme;
+  document.querySelectorAll('.theme-toggle').forEach(toggle => {
+    toggle.dataset.pos = Math.max(0, THEME_ORDER.indexOf(current));
+    toggle.setAttribute('aria-label', `Theme: ${THEME_LABELS[current]}. Switch to ${THEME_LABELS[themeNext(current)]}`);
+    toggle.title = `Theme: ${THEME_LABELS[current]} · click for ${THEME_LABELS[themeNext(current)]}`;
+  });
+}
 const pill = (label, tone = '') => `<span class="pill ns-badge ${tone}">${escapeHtml(label)}</span>`;
 const field = (label, control) => `<label class="ns-field"><span>${label}</span>${control}</label>`;
 const textInput = (name, value = '', extra = '') => `<input class="ns-input" name="${name}" value="${escapeHtml(value)}" ${extra}>`;
@@ -82,23 +104,34 @@ async function workspace(id) {
   state.view = 'detail';
 }
 
-function authScreen() {
+function authScreen(entering = false) {
   const available = state.config.configured;
-  return `<main class="sign-in"><section class="sign-brand">${brand}<div class="sign-art" aria-hidden="true"><span></span><span></span><span></span></div><div class="sign-copy"><h1>Your NoteStream workspace</h1><p>Manage your products, members and subscription in one place.</p></div></section>
+  return `<main class="sign-in${entering ? ' ns-auth-enter' : ''}"><div class="auth-theme">${themeToggle()}</div><section class="sign-brand">${brand}<div class="sign-art" aria-hidden="true"><span></span><span></span><span></span></div><div class="sign-copy"><h1>Your NoteStream workspace</h1><p>Manage your products, members and subscription in one place.</p></div></section>
     <section class="sign-form"><div><h2>${invite ? 'Accept your invitation' : subscribeEntry ? 'Get NoteStream Pro' : 'Sign in'}</h2>
     <p class="muted">${available ? (authEmail ? `Enter the six-digit code sent to <strong>${escapeHtml(authEmail)}</strong>.` : 'We’ll send a code to your email address.') : 'Connect Supabase to enable account access.'}</p>
     ${available ? authEmail ? `<form data-form="verify">${field('Verification code', textInput('code', '', 'required pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" maxlength="6"'))}<button class="ns-button primary">Verify and sign in</button></form>${action('Use another email', 'change-email', 'quiet')}`
       : `<form data-form="email">${field('Email address', textInput('email', '', 'required type="email" autocomplete="email" placeholder="you@company.com" maxlength="254"'))}<button class="ns-button primary">Send code</button></form>` : ''}</div></section></main>`;
 }
 
+// The page title lives in the header bar (next to the sidebar toggle). Here: the one-line intro and any page-level controls.
+let pageTitle = '';
 function heading(name, description = '', controls = '') {
-  return `<header class="page-heading"><div><h1 tabindex="-1">${name}</h1>${description ? `<p>${description}</p>` : ''}</div>${controls}</header>`;
+  pageTitle = name;
+  if (!description && !controls) return '';
+  return `<header class="ns-page-heading page-heading"><div>${description ? `<p>${description}</p>` : ''}</div>${controls}</header>`;
 }
+
+// Summary card that opens a page: a mark, what this page is, and the few chips or buttons that matter.
+const pageHero = ({ mark, title, sub, chips = '', side = '' }) => `<section class="ns-hero ns-surface"><span class="ns-hero-mark" aria-hidden="true">${mark}</span><div class="ns-hero-meta"><strong>${title}</strong><span>${sub}</span></div><div class="ns-hero-side">${chips}${side}</div></section>`;
+
+const NAV_KEY = 'notestream-console-nav';
+let navCollapsed = (() => { try { return localStorage.getItem(NAV_KEY) === 'collapsed'; } catch { return false; } })();
+const topbar = () => `<header class="topbar"><button type="button" class="nav-toggle" data-ui="nav" aria-controls="side-panel" aria-expanded="${!navCollapsed}" aria-label="${navCollapsed ? 'Show' : 'Hide'} sidebar"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span></button><h1 class="topbar-title" tabindex="-1">${pageTitle}</h1><div class="topbar-spacer"></div>${themeToggle()}</header>`;
 
 function sidebar() {
   const nav = (label, id, current, icon) => `<button class="nav-item ${current ? 'selected' : ''}" data-action="${id}" ${current ? 'aria-current="page"' : ''}><span aria-hidden="true">${icon}</span>${label}</button>`;
   const { operator } = state.account;
-  return `<aside class="sidebar">${brand}<div class="console-label">${operator ? 'Admin console' : 'Account portal'}</div><nav class="side-nav" aria-label="Main navigation"><div class="nav-label">Account</div>
+  return `<aside class="sidebar" id="side-panel">${brand}<div class="console-label">${operator ? 'Admin console' : 'Account portal'}</div><nav class="side-nav" aria-label="Main navigation"><div class="nav-label">Account</div>
     ${nav('My workspace', 'account', state.view === 'account' || (state.view === 'detail' && !operator), '▦')}
     ${operator ? `<div class="nav-label">Platform</div>${nav('Workspaces', 'directory', ['directory', 'detail', 'create'].includes(state.view), '▤')}${nav('Product catalog', 'catalog', state.view === 'catalog', '◈')}${nav('Platform activity', 'activity', state.view === 'activity', '◷')}` : ''}
     </nav><div class="side-footer"><div class="avatar">${escapeHtml(state.account.email.slice(0, 1).toUpperCase())}</div><div class="identity"><strong>${escapeHtml(state.account.email)}</strong><button type="button" data-action="logout">Sign out</button></div></div></aside>`;
@@ -108,17 +141,29 @@ function accountView() {
   const active = state.active;
   const personal = state.account.workspaces.find(item => item.kind === 'personal');
   const access = active ? state.catalog.filter(feature => active.features.includes(feature.key)) : [];
-  return `${heading('My workspace', 'View product access and manage your account.')}
+  return `${heading('My workspace')}
     ${state.account.operatorMfaNeeded ? `<section class="callout ns-surface"><div><strong>Platform access</strong><p>Verify with your authenticator to open the operator console.</p></div>${action('Verify MFA', 'mfa', 'primary')}</section>` : ''}
     ${invite ? `<section class="callout ns-surface"><div><strong>Workspace invitation</strong><p>Accept with the email address specified in your invitation.</p></div>${action('Accept invitation', 'accept', 'primary')}</section>` : ''}
+    ${accountHero(active, access)}
+    <div class="account-grid"><div class="account-main">
     ${active ? `<section class="card ns-surface"><div class="card-head"><div><h2>Active workspace</h2><p>Product access follows this workspace.</p></div>${pill(titleCase(active.plan), 'mint')}</div>
     ${field('Workspace', `<select class="ns-input" data-change="switch">${state.account.workspaces.map(item => `<option value="${item.id}" ${item.id === active.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}</select>`)}
     ${active.kind === 'company' && ['owner', 'admin'].includes(active.role) && active.status === 'active' ? action('Manage members', `workspace:${active.id}`, 'secondary') : ''}
     <h3 class="section-label">Available features</h3>${access.length ? `<div class="access-grid ns-stagger">${[...new Set(access.map(item => item.module))].map(module => `<div class="access-card ns-lift"><h4>${escapeHtml(module)}</h4><ul>${access.filter(item => item.module === module).map(item => `<li>${escapeHtml(item.label)}</li>`).join('')}</ul></div>`).join('')}</div>` : '<p class="muted">There are no active product entitlements in this workspace.</p>'}</section>`
     : `<section class="card ns-surface empty"><h2>Get started with NoteStream</h2><p>Create a personal workspace or accept your company invitation.</p>${action('Create personal workspace', 'personal', 'primary')}</section>`}
+    </div><div class="account-side">
     ${active && !personal ? `<section class="card ns-surface"><h2>Personal access</h2><p>Use NoteStream independently of your company workspace.</p>${action('Create personal workspace', 'personal', 'secondary')}</section>` : ''}
     ${personal ? `<section class="card ns-surface"><div class="card-head"><div><h2>Personal subscription</h2><p>${personal.plan === 'pro' ? `${personal.cancelAtPeriodEnd ? 'Access ends' : 'Current period ends'} ${dateLabel(personal.periodEnd)}.` : 'Pro includes Exam Planner, Hindi audio and advanced export packages.'}</p></div>${pill(titleCase(personal.plan), 'mint')}</div>
-    ${state.config.billingEnabled ? `<div class="button-row">${personal.plan === 'free' ? `${action('Choose monthly Pro', `checkout:monthly:${personal.id}`, 'primary')}${action('Choose annual Pro', `checkout:yearly:${personal.id}`, 'secondary')}` : ''}${personal.hasBilling && !personal.cancelAtPeriodEnd ? action('Cancel subscription', `cancel:${personal.id}`, 'quiet danger') : ''}</div>${state.checkoutUrl ? `<p><a href="${escapeHtml(state.checkoutUrl)}" target="_blank" rel="noopener">Complete your payment on Razorpay ↗</a> This page updates when the payment is confirmed.</p>` : ''}` : '<p class="muted">Online billing is unavailable.</p>'}</section>` : ''}`;
+    ${state.config.billingEnabled ? `<div class="button-row">${personal.plan === 'free' ? `${action('Choose monthly Pro', `checkout:monthly:${personal.id}`, 'primary')}${action('Choose annual Pro', `checkout:yearly:${personal.id}`, 'secondary')}` : ''}${personal.hasBilling && !personal.cancelAtPeriodEnd ? action('Cancel subscription', `cancel:${personal.id}`, 'quiet danger') : ''}</div>${state.checkoutUrl ? `<p><a href="${escapeHtml(state.checkoutUrl)}" target="_blank" rel="noopener">Complete your payment on Razorpay ↗</a> This page updates when the payment is confirmed.</p>` : ''}` : '<p class="muted">Online billing is unavailable.</p>'}</section>` : ''}
+    </div></div>`;
+}
+
+// Who is signed in, which workspace is active, and the numbers that matter, before any forms.
+function accountHero(active, access) {
+  const email = state.account.email;
+  const role = state.account.operator ? 'Platform operator' : active ? titleCase(active.role) : 'No workspace yet';
+  return `${pageHero({ mark: escapeHtml(email.slice(0, 1).toUpperCase()), title: escapeHtml(email), sub: active ? `${escapeHtml(active.name)} · ${titleCase(active.kind)} workspace` : 'Create or join a workspace to get started', chips: `${pill(role)}${active ? pill(`${titleCase(active.plan)} plan`, 'mint') : ''}` })}
+    ${active ? metricCards([['Plan', titleCase(active.plan)], ['Features', access.length], ['Workspaces', state.account.workspaces.length], ['Your role', titleCase(active.role)]]) : ''}`;
 }
 
 const avatar = name => `<span class="ns-avatar" aria-hidden="true">${escapeHtml(String(name || '?').slice(0, 1).toUpperCase())}</span>`;
@@ -147,7 +192,9 @@ function resultCount() {
 function directoryView() {
   const { counts } = state.directory;
   const metrics = [['Company workspaces', counts.companies], ['Personal workspaces', counts.personal], ['Active Pro subscriptions', counts.pro], ['Suspended workspaces', counts.suspended]];
-  return `${heading('Workspaces', 'Manage company contracts, personal accounts and product access.', action('+ New company', 'create', 'primary'))}
+  const total = counts.companies + counts.personal;
+  return `${heading('Workspaces')}
+  ${pageHero({ mark: '▤', title: `${new Intl.NumberFormat().format(total)} ${total === 1 ? 'workspace' : 'workspaces'}`, sub: 'Manage company contracts, personal accounts and product access.', side: action('+ New company', 'create', 'primary') })}
   ${metricCards(metrics, 'directory-metrics')}
   <section class="card ns-surface directory"><div class="card-head"><div><h2>Workspace directory</h2><p>Search by workspace, owner email or contract reference.</p></div></div>
   <div class="ns-segmented kind-filter" role="group" aria-label="Workspace type">${[['', 'All types'], ['company', 'Company'], ['personal', 'Personal']].map(([kind, label]) => `<button type="button" aria-pressed="${state.kind === kind}" data-action="kind-switch:${kind}">${label}</button>`).join('')}</div>
@@ -299,15 +346,15 @@ function metricSummary(metric, numbers, kind) {
 const infoTip = text => `<span class="info"><button type="button" class="info-btn" aria-label="${escapeHtml(text)}">i</button><span class="info-bubble" role="tooltip">${escapeHtml(text)}</span></span>`;
 
 function activityKpis(numbers, kind) {
-  const tile = (id, label, value, sub) => `<button type="button" class="kpi" aria-pressed="${state.activityMetric === id}" data-action="metric:${id}">
-      <span class="kpi-label">${label}</span><strong class="kpi-value">${value}</strong><span class="kpi-sub">${sub}</span></button>`;
+  const tile = (id, label, value, sub) => `<button type="button" class="kpi" data-metric="${id}" aria-pressed="${state.activityMetric === id}" data-action="metric:${id}">
+      <span class="kpi-label">${label}</span><strong class="kpi-value" data-count="${value}">${fmtNumber(value)}</strong><span class="kpi-sub">${sub}</span></button>`;
   const changeSub = kind === 'All' ? `last ${numbers.range} days` : `${kind} · last ${numbers.range} days`;
   const proDelta = numbers.pro - numbers.startPro;
   return `<div class="kpis" role="group" aria-label="Choose what the chart shows">
-    ${tile('changes', 'Changes', fmtNumber(numbers.changes), changeSub)}
-    ${tile('new', 'New workspaces', fmtNumber(numbers.created), `last ${numbers.range} days`)}
-    ${tile('pro', 'Active Pro now', fmtNumber(numbers.pro), `${proDelta >= 0 ? '+' : ''}${fmtNumber(proDelta)} in ${numbers.range} days`)}
-    ${tile('total', 'Total workspaces', fmtNumber(numbers.total), 'all time')}
+    ${tile('changes', 'Changes', numbers.changes, changeSub)}
+    ${tile('new', 'New workspaces', numbers.created, `last ${numbers.range} days`)}
+    ${tile('pro', 'Active Pro now', numbers.pro, `${proDelta >= 0 ? '+' : ''}${fmtNumber(proDelta)} in ${numbers.range} days`)}
+    ${tile('total', 'Total workspaces', numbers.total, 'all time')}
   </div>`;
 }
 
@@ -322,6 +369,9 @@ function mainChart(days, numbers) {
   const kind = state.activityFilter;
   const title = METRICS_TITLE[metric];
   const info = metric === 'pro' ? infoTip(PRO_NOTE) : '';
+  // Bars grow only when the chart is new: another metric, range or category, not a day pick or a drawer.
+  pendingChartKey = `${metric}|${state.activityRange}|${kind}|${state.chartView}`;
+  const animate = pendingChartKey !== shownChartKey;
   const body = state.chartView === 'table' ? dailyTable(days) : `${columnChart({
     days,
     parts: metricParts(metric, kind),
@@ -329,6 +379,7 @@ function mainChart(days, numbers) {
     label: `${title}, last ${days.length} days`,
     selected: state.activityDay,
     action: day => `select-day:${day}`,
+    animate,
   })}${metric === 'changes' && kind === 'All' ? legend(days) : ''}`;
   return `<section class="card ns-surface main-chart${state.chartExpanded ? ' expanded' : ''}" aria-labelledby="chart-title">
     <div class="chart-head">
@@ -448,8 +499,9 @@ function catalogView() {
       : inFree(feature) ? 'Included in Free and Pro plans.' : 'Available through Pro or company access.';
     return `<article class="ns-surface catalog-card"><header><h3>${escapeHtml(feature.label)}</h3>${pill(live(feature) ? 'Enabled' : 'Disabled', live(feature) ? 'mint' : 'rose')}</header>${needs ? `<p class="catalog-needs">Needs ${escapeHtml(needs.label)}</p>` : ''}<p class="catalog-access">${escapeHtml(access)}</p><div class="catalog-settings">${toggle(feature, 'catalog', 'Feature availability', feature.available, off ? `Turn on ${needs.label} first` : 'Allow this feature across NoteStream', off)}${toggle(feature, 'plan', 'Include in Free', feature.free, off ? `Turn on ${needs.label} first` : proOnlyParent ? `${needs.label} is not in Free` : feature.available ? 'Also available to signed-out users' : 'Saved preference; applies when enabled', off || proOnlyParent)}</div></article>`;
   };
-  return `${heading('Product catalog', 'Manage feature availability and Free plan access across NoteStream.')}
-    <div class="catalog-summary ns-surface"><div><strong>${enabled} of ${state.catalog.length} features enabled</strong><p>Changes save immediately and apply across all workspaces.</p></div>${pill(`${state.catalog.length - enabled} disabled`, state.catalog.length === enabled ? '' : 'rose')}</div>
+  return `${heading('Product catalog')}
+    ${pageHero({ mark: '◈', title: `${enabled} of ${state.catalog.length} features enabled`, sub: 'Changes save immediately and apply across all workspaces.', chips: pill(`${state.catalog.length - enabled} disabled`, state.catalog.length - enabled ? 'rose' : 'mint') })}
+    ${metricCards([['Features', state.catalog.length], ['Enabled', enabled], ['Disabled', state.catalog.length - enabled], ['In Free plan', state.catalog.filter(inFree).length]])}
     <div class="catalog-groups">${moduleGroups('catalog', features => {
       const off = features.filter(feature => !live(feature)).length;
       return `<span class="ns-badge">${features.length} ${features.length === 1 ? 'feature' : 'features'}</span>${off ? pill(`${off} disabled`, 'rose') : ''}`;
@@ -504,16 +556,59 @@ async function openRoute() {
 }
 
 let shownScreen = '';
+// KPI numbers count up from zero when they first appear or their data changes. The real value is already in the
+// page, so a missed frame, a screen reader or reduced motion all still show the right number.
+function countUp(scope) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const el of scope.querySelectorAll('[data-count]')) {
+    const target = Number(el.dataset.count);
+    if (!Number.isFinite(target) || target === 0) continue;
+    const start = performance.now();
+    const duration = 700;
+    const tick = now => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - t) ** 3;
+      el.textContent = fmtNumber(Math.round(target * eased));
+      if (t < 1 && el.isConnected) requestAnimationFrame(tick);
+      else el.textContent = fmtNumber(target);
+    };
+    requestAnimationFrame(tick);
+  }
+}
+
+// Entrance motion plays when a screen first appears, not on every re-render: sign in per step, the shell once per
+// session, the chart bars and KPI numbers when their data changes.
+let shownAuth = '';
+let shellShown = false;
+let shownChartKey = '';
+let pendingChartKey = '';
+
 function render() {
-  if (!state.account) { root.innerHTML = authScreen(); return; }
+  if (!state.account) {
+    shellShown = false;
+    shownChartKey = '';
+    const step = `${invite ? 'invite' : subscribeEntry ? 'subscribe' : 'sign-in'}:${authEmail ? 'code' : 'email'}`;
+    const firstAuth = step !== shownAuth;
+    shownAuth = step;
+    root.innerHTML = authScreen(firstAuth);
+    return;
+  }
+  shownAuth = '';
+  const firstShell = !shellShown;
+  shellShown = true;
   const views = { account: accountView, directory: directoryView, detail: detailView, create: createView, catalog: catalogView, mfa: mfaView,
     activity: activityView };
   syncAddress();
   const screen = `${state.view}:${state.detailTab}:${state.detail?.id || ''}`;
   const entering = screen !== shownScreen;
   shownScreen = screen;
-  root.innerHTML = `<a class="skip-link" href="#main-content">Skip to content</a><div class="shell">${sidebar()}<main class="workspace${entering ? ' ns-enter' : ''}" id="main-content">${views[state.view]()}${state.inviteUrl ? `<section class="callout ns-surface invite-url"><div><strong>Invitation ready</strong><p>Share this link securely with the invited person.</p><input class="ns-input" readonly aria-label="Invitation link" value="${escapeHtml(state.inviteUrl)}"></div>${action('Copy link', 'copy-invite', 'primary')}${action('Dismiss', 'dismiss-invite', 'quiet')}</section>` : ''}</main></div>`;
+  const body = views[state.view]();
+  root.innerHTML = `<a class="skip-link" href="#main-content">Skip to content</a><div class="shell${firstShell ? ' shell-enter' : ''}${navCollapsed ? ' nav-collapsed' : ''}">${sidebar()}<div class="stage">${topbar()}<main class="workspace${entering ? ' ns-enter' : ''}" id="main-content">${body}${state.inviteUrl ? `<section class="callout ns-surface invite-url"><div><strong>Invitation ready</strong><p>Share this link securely with the invited person.</p><input class="ns-input" readonly aria-label="Invitation link" value="${escapeHtml(state.inviteUrl)}"></div>${action('Copy link', 'copy-invite', 'primary')}${action('Dismiss', 'dismiss-invite', 'quiet')}</section>` : ''}</main></div></div>`;
   sizeCharts(root);
+  if (state.view === 'activity') {
+    if (pendingChartKey !== shownChartKey) countUp(root);
+    shownChartKey = pendingChartKey;
+  } else shownChartKey = '';
   const nav = root.querySelector('.side-nav');
   const selected = nav?.querySelector('.selected');
   if (selected && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, selected.offsetLeft - 12);
@@ -685,7 +780,23 @@ async function run(control, operation, restore) {
   }
 }
 
+// Sidebar and theme controls change the page in place (no re-render), so their animations are not cut short.
 root.addEventListener('click', event => {
+  const theme = event.target.closest('.theme-toggle');
+  if (theme) {
+    window.nsTheme.set(themeNext(document.documentElement.dataset.theme));
+    syncThemeToggle();
+    return;
+  }
+  const nav = event.target.closest('[data-ui="nav"]');
+  if (nav) {
+    navCollapsed = !navCollapsed;
+    try { localStorage.setItem(NAV_KEY, navCollapsed ? 'collapsed' : 'open'); } catch { /* still works for this visit */ }
+    root.querySelector('.shell')?.classList.toggle('nav-collapsed', navCollapsed);
+    nav.setAttribute('aria-expanded', String(!navCollapsed));
+    nav.setAttribute('aria-label', `${navCollapsed ? 'Show' : 'Hide'} sidebar`);
+    return;
+  }
   const control = event.target.closest('[data-action]');
   if (control) run(control, () => handleAction(control.dataset.action));
 });

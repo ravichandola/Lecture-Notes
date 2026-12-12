@@ -18,7 +18,7 @@ export function niceMax(value) {
  * days: [{ day: 'YYYY-MM-DD', ... }]. parts(day) -> [{ kind, n }], stacked bottom to top.
  * unit: [singular, plural] for tooltips. Every column is focusable and shows its breakdown on hover or focus.
  */
-export function columnChart({ days, parts, unit, label, selected = '', action = null }) {
+export function columnChart({ days, parts, unit, label, selected = '', action = null, animate = false }) {
   const rows = days.map(day => {
     const list = parts(day).filter(part => part.n > 0);
     return { day: day.day, list, total: list.reduce((sum, part) => sum + part.n, 0) };
@@ -37,7 +37,7 @@ export function columnChart({ days, parts, unit, label, selected = '', action = 
     </li>`;
   }).join('');
   const ticks = rows.map((row, i) => `<li><span>${(days.length - 1 - i) % 7 === 0 ? (i === days.length - 1 ? 'Today' : shortDay(row.day)) : ''}</span></li>`).join('');
-  return `<figure class="ns-chart">
+  return `<figure class="ns-chart${animate ? ' is-drawing' : ''}">
     <div class="ns-plot">
       <div class="ns-grid" aria-hidden="true"><i data-y="100"></i><i data-y="50"></i><i data-y="0"></i></div>
       <div class="ns-axis" aria-hidden="true"><span data-y="100">${number(max)}</span><span data-y="50">${number(max / 2)}</span><span data-y="0">0</span></div>
@@ -49,7 +49,7 @@ export function columnChart({ days, parts, unit, label, selected = '', action = 
 
 /** Call once after the chart is in the page: sets bar heights, gridline positions and segment weights. */
 export function sizeCharts(root = document) {
-  root.querySelectorAll('[data-fill]').forEach(el => el.style.setProperty('--fill', `${el.dataset.fill}%`));
+  root.querySelectorAll('[data-fill]').forEach((el, i) => { el.style.setProperty('--fill', `${el.dataset.fill}%`); el.style.setProperty('--i', String(i % 120)); });
   root.querySelectorAll('[data-y]').forEach(el => el.style.setProperty('--y', `${el.dataset.y}%`));
   root.querySelectorAll('.ns-seg[data-grow]').forEach(seg => seg.style.setProperty('--grow', seg.dataset.grow));
 }
