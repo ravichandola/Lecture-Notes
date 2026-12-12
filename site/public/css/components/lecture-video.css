@@ -1,21 +1,115 @@
 /* Fake lecture video: slide with binary-search bars, captions, controls. Driven by js/components/lecture-video.js. */
-.lecture { padding: 22px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
-.video {
-  position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden;
-  background: radial-gradient(circle at 30% 20%, #2e1f6b, #120d24 70%);
-  display: grid; place-items: center; color: #fff;
+.lecture {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
 }
-.slide { width: 72%; padding: 26px 30px; border-radius: 12px; background: #fff; color: var(--ink); box-shadow: 0 20px 40px -20px #000; }
-.slide h4 { margin: 0 0 12px; font: 700 20px 'Outfit', sans-serif; color: #1f1640; }
-.bars { display: flex; gap: 6px; align-items: flex-end; height: 60px; }
-.bars span { flex: 1; border-radius: 4px 4px 0 0; background: #ddd6fe; transition: background .3s, opacity .3s; }
-.bars span.hit { background: var(--brand-2); }
-.bars span.gone { opacity: .2; }
-.caption { position: absolute; left: 50%; bottom: 50px; transform: translateX(-50%); max-width: 82%; padding: 6px 12px; border-radius: 6px; background: rgba(0, 0, 0, .75); font-size: 14px; text-align: center; min-height: 32px; }
-.v-controls { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 12px; font-size: 12px; color: rgba(255, 255, 255, .8); }
-.v-track { flex: 1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .2); overflow: hidden; }
-.v-track i { display: block; height: 100%; width: 0; background: #ef4444; animation: play 26s linear infinite; }
-@keyframes play { to { width: 100%; } }
-.lec-title { font-weight: 700; font-size: 18px; color: var(--ink); }
-.lec-meta { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 13px; }
-.lec-meta i { width: 30px; height: 30px; border-radius: 50%; background: var(--grad); display: inline-block; }
+.video {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(circle at 30% 20%, #2e1f6b, #120d24 70%);
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.slide {
+  width: 72%;
+  padding: 26px 30px;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 20px 40px -20px #000;
+}
+.slide h4 {
+  margin: 0 0 12px;
+  font:
+    700 20px "Outfit",
+    sans-serif;
+  color: #1f1640;
+}
+.bars {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  height: 60px;
+}
+.bars span {
+  flex: 1;
+  border-radius: 4px 4px 0 0;
+  background: #ddd6fe;
+  transition:
+    background 0.3s,
+    opacity 0.3s;
+}
+.bars span.hit {
+  background: var(--brand-2);
+}
+.bars span.gone {
+  opacity: 0.2;
+}
+.caption {
+  position: absolute;
+  left: 50%;
+  bottom: 50px;
+  transform: translateX(-50%);
+  max-width: 82%;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.75);
+  font-size: 14px;
+  text-align: center;
+  min-height: 32px;
+}
+.v-controls {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.v-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+.v-track i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #ef4444;
+  animation: play 26s linear infinite;
+}
+@keyframes play {
+  to {
+    width: 100%;
+  }
+}
+.lec-title {
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--ink);
+}
+.lec-meta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lec-meta i {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--grad);
+  display: inline-block;
+}

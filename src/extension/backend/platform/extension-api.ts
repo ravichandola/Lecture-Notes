@@ -7,7 +7,11 @@ interface SettingsStorage {
 }
 
 interface ExtensionApi {
-  runtime?: {getURL?: (path: string) => string; getManifest?: () => {version: string}; sendMessage?: (message: unknown) => Promise<unknown>};
+  runtime?: {
+    getURL?: (path: string) => string;
+    getManifest?: () => {version: string};
+    sendMessage?: (message: unknown) => Promise<unknown>;
+  };
   tabs?: {create?: (options: {url: string}) => Promise<unknown>};
   permissions?: {request?: (options: {origins?: string[]; permissions?: string[]}) => Promise<boolean>};
   storage?: {

@@ -1,20 +1,34 @@
 import {extensionApi} from '../platform/extension-api.ts';
-import {REVIEW_DAY_KEY, REVIEW_SETTINGS_KEY, bumpReviewDay, normalizeReviewSettings, readReviewDay} from '../domain/global-review.ts';
+import {
+  REVIEW_DAY_KEY,
+  REVIEW_SETTINGS_KEY,
+  bumpReviewDay,
+  normalizeReviewSettings,
+  readReviewDay,
+} from '../domain/global-review.ts';
 import type {ReviewDayLog, ReviewSettings} from '../domain/global-review.ts';
-import {REMINDER_LOG_KEY, REMINDER_SETTINGS_KEY, normalizeReminderLog, normalizeReminderSettings} from '../domain/reminders.ts';
+import {
+  REMINDER_LOG_KEY,
+  REMINDER_SETTINGS_KEY,
+  normalizeReminderLog,
+  normalizeReminderSettings,
+} from '../domain/reminders.ts';
 import type {ReminderLog, ReminderSettings} from '../domain/reminders.ts';
 
 const LOCK = 'notestream-review-day';
 
-type Local = {get: (keys: string | string[]) => Promise<Record<string, unknown>>; set: (items: Record<string, unknown>) => Promise<void>};
+type Local = {
+  get: (keys: string | string[]) => Promise<Record<string, unknown>>;
+  set: (items: Record<string, unknown>) => Promise<void>;
+};
 function local(): Local | undefined {
   const area = extensionApi()?.storage?.local as Partial<Local> | undefined;
-  return area?.get && area.set ? area as Local : undefined;
+  return area?.get && area.set ? (area as Local) : undefined;
 }
 
 function lock<T>(run: () => Promise<T>): Promise<T> {
   const locks = (globalThis.navigator as Navigator | undefined)?.locks;
-  return locks ? locks.request(LOCK, run) as Promise<T> : run();
+  return locks ? (locks.request(LOCK, run) as Promise<T>) : run();
 }
 
 export async function loadReviewSettings(): Promise<ReviewSettings> {
@@ -60,7 +74,7 @@ export async function loadReminderLog(): Promise<ReminderLog> {
 export async function resumeReminders(): Promise<void> {
   const area = local();
   if (!area) return;
-  await area.set({[REMINDER_LOG_KEY]: {...await loadReminderLog(), ignoredInRow: 0}});
+  await area.set({[REMINDER_LOG_KEY]: {...(await loadReminderLog()), ignoredInRow: 0}});
 }
 
 export async function loadReviewDay(now = new Date()): Promise<ReviewDayLog> {

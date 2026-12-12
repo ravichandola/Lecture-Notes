@@ -26,12 +26,15 @@ export function award(previous: ProgressState, input: StudyEvent, now = new Date
   const event = upgrade(input);
 
   const state: ProgressState = {
-    ...previous, ...rollDay(previous, today),
-    counters: {...previous.counters}, achievements: {...previous.achievements},
+    ...previous,
+    ...rollDay(previous, today),
+    counters: {...previous.counters},
+    achievements: {...previous.achievements},
     seen: [...previous.seen, key].slice(-MAX_SEEN),
   };
   const {today: log, counters} = state;
-  let xp = 0, mastery = 0;
+  let xp = 0,
+    mastery = 0;
 
   switch (event.type) {
     case 'milestone': {
@@ -63,7 +66,10 @@ export function award(previous: ProgressState, input: StudyEvent, now = new Date
       counters.cards++;
       log.reviews++;
       if (isNewCard(event.previous)) log.newCards++;
-      if (event.rating === 'good' || event.rating === 'easy') { counters.recalls++; log.recalls++; }
+      if (event.rating === 'good' || event.rating === 'easy') {
+        counters.recalls++;
+        log.recalls++;
+      }
       if (to === 5 && from < 5) counters.deepCards++;
       break;
     }
@@ -101,7 +107,8 @@ export function award(previous: ProgressState, input: StudyEvent, now = new Date
 
   const level = levelFor(state.xp);
   if (level > levelFor(previous.xp)) outcomes.push({kind: 'level-up', level});
-  if (rankIndex(state.mastery) > rankIndex(previous.mastery)) outcomes.push({kind: 'rank-up', rank: rankFor(state.mastery)});
+  if (rankIndex(state.mastery) > rankIndex(previous.mastery))
+    outcomes.push({kind: 'rank-up', rank: rankFor(state.mastery)});
 
   for (const id of newlyEarned(state, event)) {
     state.achievements[id] = now.getTime();

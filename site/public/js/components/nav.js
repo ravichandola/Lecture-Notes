@@ -7,6 +7,6 @@ export function initNav() {
     const max = document.documentElement.scrollHeight - innerHeight;
     progress.style.width = (scrollY / max) * 100 + '%';
   };
-  addEventListener('scroll', update, { passive: true });
+  addEventListener('scroll', update, {passive: true});
   update();
 }

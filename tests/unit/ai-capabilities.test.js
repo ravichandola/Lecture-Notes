@@ -23,7 +23,7 @@ test('probeChromeAiCapabilities reports unavailable cleanly when Chrome AI globa
 
 test('probeChromeAiCapabilities detects available and downloadable Chrome Built-in AI APIs', async () => {
   globalThis.LanguageModel = {
-    availability: async opts => opts?.expectedInputs?.some(i => i.type === 'image') ? 'downloadable' : 'available',
+    availability: async opts => (opts?.expectedInputs?.some(i => i.type === 'image') ? 'downloadable' : 'available'),
     create: async () => ({prompt: async () => '', destroy: () => {}}),
   };
   globalThis.Summarizer = {

@@ -45,7 +45,14 @@ export interface EngineHost {
   onDegrade?: () => void;
 }
 
-interface LiveLayer {instance: FxInstance; ctx: ModuleContext; intensity: number; alpha: number; target: number; soft: boolean}
+interface LiveLayer {
+  instance: FxInstance;
+  ctx: ModuleContext;
+  intensity: number;
+  alpha: number;
+  target: number;
+  soft: boolean;
+}
 
 function offscreenBuffer(width: number, height: number): Canvas2D | null {
   if (typeof OffscreenCanvas === 'undefined') return null;
@@ -110,11 +117,21 @@ export class ThemeFxEngine {
     this.resize();
   }
 
-  get running() { return this.#rafId !== 0 || this.#timerId !== 0; }
-  get level() { return this.#level; }
-  get pauseReasons() { return [...this.#pauses]; }
-  get layerCount() { return this.#layers.length; }
-  get canvasSize() { return {width: this.#host.canvas.width, height: this.#host.canvas.height, dpr: this.#dpr}; }
+  get running() {
+    return this.#rafId !== 0 || this.#timerId !== 0;
+  }
+  get level() {
+    return this.#level;
+  }
+  get pauseReasons() {
+    return [...this.#pauses];
+  }
+  get layerCount() {
+    return this.#layers.length;
+  }
+  get canvasSize() {
+    return {width: this.#host.canvas.width, height: this.#host.canvas.height, dpr: this.#dpr};
+  }
 
   setLevel(level: FxLevel) {
     if (level === this.#level) return;
@@ -147,15 +164,23 @@ export class ThemeFxEngine {
     for (const layer of this.#layers) if (layer.target > 0) layer.instance.trigger?.(name);
   }
 
-  pause(reason: string) { this.#pauses.add(reason); this.#sync(); }
-  resume(reason: string) { this.#pauses.delete(reason); this.#sync(); }
+  pause(reason: string) {
+    this.#pauses.add(reason);
+    this.#sync();
+  }
+  resume(reason: string) {
+    this.#pauses.delete(reason);
+    this.#sync();
+  }
 
   setPointer(x: number, y: number, active = true) {
     this.#pointer.x = x;
     this.#pointer.y = y;
     this.#pointer.active = active;
   }
-  setPlaying(playing: boolean) { this.#state.playing = playing; }
+  setPlaying(playing: boolean) {
+    this.#state.playing = playing;
+  }
 
   resize() {
     const size = this.#host.size?.() ?? {width: globalThis.innerWidth ?? 0, height: globalThis.innerHeight ?? 0};
@@ -256,7 +281,10 @@ export class ThemeFxEngine {
   #softBuffer() {
     if (this.#soft === undefined) {
       const make = this.#host.buffer ?? offscreenBuffer;
-      this.#soft = make(Math.max(8, Math.ceil(this.#width * SOFT_SCALE)), Math.max(8, Math.ceil(this.#height * SOFT_SCALE)));
+      this.#soft = make(
+        Math.max(8, Math.ceil(this.#width * SOFT_SCALE)),
+        Math.max(8, Math.ceil(this.#height * SOFT_SCALE)),
+      );
       if (this.#soft && !this.#soft.getContext('2d')) this.#soft = null;
     }
     return this.#soft;
@@ -280,21 +308,33 @@ export class ThemeFxEngine {
       const intensity = clamp(layer.intensity[this.#host.surface] ?? 0);
       if (intensity <= 0) return;
       const ctx: ModuleContext = {
-        width: this.#width, height: this.#height,
+        width: this.#width,
+        height: this.#height,
         density: clamp(layer.density ?? 0.6) * profile.density,
         speed: clamp(layer.speed ?? 1, 0.1, 3),
-        palette, params: layer.params ?? {},
+        palette,
+        params: layer.params ?? {},
         rand: rng(seed(layer.module) + index),
-        pointer: this.#pointer, state: this.#state,
+        pointer: this.#pointer,
+        state: this.#state,
         sprite: this.#host.sprite ?? offscreenSprite,
         space: this.#host.space,
       };
-      live.push({instance: MODULES[layer.module](ctx), ctx, intensity, alpha, target: 1, soft: SOFT_MODULES.has(layer.module)});
+      live.push({
+        instance: MODULES[layer.module](ctx),
+        ctx,
+        intensity,
+        alpha,
+        target: 1,
+        soft: SOFT_MODULES.has(layer.module),
+      });
     });
     return live;
   }
 
-  #shouldRun() { return !this.#destroyed && this.#layers.length > 0 && this.#pauses.size === 0; }
+  #shouldRun() {
+    return !this.#destroyed && this.#layers.length > 0 && this.#pauses.size === 0;
+  }
 
   #sync() {
     const run = this.#shouldRun();

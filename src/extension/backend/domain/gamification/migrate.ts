@@ -14,13 +14,21 @@ export const PROGRESS_VERSION = 2;
 
 type Raw = Record<string, unknown>;
 const record = (value: unknown): Raw | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value) ? value as Raw : undefined;
-const num = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
-const day = (value: unknown) => isDayKey(value) ? value : null;
-const list = (value: unknown) => Array.isArray(value) ? value : [];
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Raw) : undefined;
+const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
+const day = (value: unknown) => (isDayKey(value) ? value : null);
+const list = (value: unknown) => (Array.isArray(value) ? value : []);
 
 const QUEST_SLOTS: readonly QuestSlot[] = ['recall', 'fix', 'learn'];
-const QUEST_KINDS: readonly QuestKind[] = ['review-due', 'review-any', 'watch', 'resolve-weak', 'quiz', 'new-cards', 'notes'];
+const QUEST_KINDS: readonly QuestKind[] = [
+  'review-due',
+  'review-any',
+  'watch',
+  'resolve-weak',
+  'quiz',
+  'new-cards',
+  'notes',
+];
 
 /** The `version` a stored value claims, or 0 when it has none. Used to refuse overwriting newer data. */
 export function storedVersion(value: unknown) {
@@ -35,7 +43,9 @@ function achievements(value: unknown) {
 }
 
 function seen(value: unknown) {
-  return list(value).filter((key): key is string => typeof key === 'string').slice(-MAX_SEEN);
+  return list(value)
+    .filter((key): key is string => typeof key === 'string')
+    .slice(-MAX_SEEN);
 }
 
 function counters(value: unknown): Counters {
@@ -56,12 +66,23 @@ function dayLog(value: unknown): DayLog {
 }
 
 function summaries(value: unknown): DaySummary[] {
-  return list(value).flatMap(item => {
-    const raw = record(item);
-    const key = day(raw?.day);
-    return key ? [{day: key, reviews: num(raw?.reviews), recalls: num(raw?.recalls),
-      masteryGained: num(raw?.masteryGained), goalMet: raw?.goalMet === true}] : [];
-  }).slice(-MAX_DAYS);
+  return list(value)
+    .flatMap(item => {
+      const raw = record(item);
+      const key = day(raw?.day);
+      return key
+        ? [
+            {
+              day: key,
+              reviews: num(raw?.reviews),
+              recalls: num(raw?.recalls),
+              masteryGained: num(raw?.masteryGained),
+              goalMet: raw?.goalMet === true,
+            },
+          ]
+        : [];
+    })
+    .slice(-MAX_DAYS);
 }
 
 function quests(value: unknown): ProgressState['quests'] {
@@ -69,8 +90,15 @@ function quests(value: unknown): ProgressState['quests'] {
   const items = list(raw?.items).flatMap((item): Quest[] => {
     const q = record(item);
     if (!QUEST_SLOTS.includes(q?.id as QuestSlot) || !QUEST_KINDS.includes(q?.kind as QuestKind)) return [];
-    return [{id: q!.id as QuestSlot, kind: q!.kind as QuestKind, target: Math.max(1, num(q!.target)),
-      progress: num(q!.progress), doneAt: typeof q!.doneAt === 'number' ? q!.doneAt : null}];
+    return [
+      {
+        id: q!.id as QuestSlot,
+        kind: q!.kind as QuestKind,
+        target: Math.max(1, num(q!.target)),
+        progress: num(q!.progress),
+        doneAt: typeof q!.doneAt === 'number' ? q!.doneAt : null,
+      },
+    ];
   });
   return {day: day(raw?.day) ?? '', items, chestClaimed: raw?.chestClaimed === true, planned: raw?.planned === true};
 }
@@ -81,9 +109,13 @@ function fromV2(raw: Raw): ProgressState {
   const brokenDay = day(broken?.day);
   return {
     version: 2,
-    xp: num(raw.xp), mastery: num(raw.mastery), backfilled: raw.backfilled === true,
+    xp: num(raw.xp),
+    mastery: num(raw.mastery),
+    backfilled: raw.backfilled === true,
     streak: {
-      current: num(streak?.current), best: num(streak?.best), lastGoalDay: day(streak?.lastGoalDay),
+      current: num(streak?.current),
+      best: num(streak?.best),
+      lastGoalDay: day(streak?.lastGoalDay),
       freezes: Math.min(MAX_FREEZES, num(streak?.freezes)),
       broken: brokenDay ? {value: num(broken?.value), day: brokenDay} : null,
     },
@@ -108,8 +140,13 @@ export function migrateV1(value: unknown): ProgressState {
     ...state,
     xp: num(raw.xp),
     streak: {...state.streak, current: num(raw.streak), best: num(raw.best), lastGoalDay: day(raw.lastDay)},
-    counters: {...state.counters, lectures: num(v1Counters?.lectures), notes: num(v1Counters?.notes),
-      quizzes: num(v1Counters?.quizzes), cards: num(v1Counters?.cards)},
+    counters: {
+      ...state.counters,
+      lectures: num(v1Counters?.lectures),
+      notes: num(v1Counters?.notes),
+      quizzes: num(v1Counters?.quizzes),
+      cards: num(v1Counters?.cards),
+    },
     // v1 card XP used a 60/day cap; carrying it over keeps today's cap honest.
     today: v1Day ? {...emptyDay(v1Day), cardXp: num(cardsToday?.xp)} : state.today,
     achievements: achievements(raw.achievements),

@@ -3,16 +3,43 @@ import {MAX_DAYS} from './rules.ts';
 import type {DayLog, DaySummary, ProgressState} from './types.ts';
 
 export function emptyDay(day = ''): DayLog {
-  return {day, cardXp: 0, reviews: 0, newCards: 0, recalls: 0, quizzes: 0, milestones: 0, notes: 0, weakResolved: 0,
-    masteryGained: 0, dueAtStart: 0, knownCards: 0, goalMet: false};
+  return {
+    day,
+    cardXp: 0,
+    reviews: 0,
+    newCards: 0,
+    recalls: 0,
+    quizzes: 0,
+    milestones: 0,
+    notes: 0,
+    weakResolved: 0,
+    masteryGained: 0,
+    dueAtStart: 0,
+    knownCards: 0,
+    goalMet: false,
+  };
 }
 
 export function emptyProgress(): ProgressState {
   return {
-    version: 2, xp: 0, mastery: 0, backfilled: false,
+    version: 2,
+    xp: 0,
+    mastery: 0,
+    backfilled: false,
     streak: {current: 0, best: 0, lastGoalDay: null, freezes: 0, broken: null},
-    counters: {lectures: 0, notes: 0, quizzes: 0, cards: 0, recalls: 0, weakResolved: 0, deepCards: 0,
-      questsDone: 0, perfectDays: 0, repairs: 0, freezeSaves: 0},
+    counters: {
+      lectures: 0,
+      notes: 0,
+      quizzes: 0,
+      cards: 0,
+      recalls: 0,
+      weakResolved: 0,
+      deepCards: 0,
+      questsDone: 0,
+      perfectDays: 0,
+      repairs: 0,
+      freezeSaves: 0,
+    },
     today: emptyDay(),
     quests: {day: '', items: [], chestClaimed: false, planned: false},
     days: [],
@@ -22,7 +49,13 @@ export function emptyProgress(): ProgressState {
 }
 
 export function summarize(log: DayLog): DaySummary {
-  return {day: log.day, reviews: log.reviews, recalls: log.recalls, masteryGained: log.masteryGained, goalMet: log.goalMet};
+  return {
+    day: log.day,
+    reviews: log.reviews,
+    recalls: log.recalls,
+    masteryGained: log.masteryGained,
+    goalMet: log.goalMet,
+  };
 }
 
 /** Starts a new day log when the calendar day changed, archiving the previous one into `days`. */

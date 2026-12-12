@@ -5,7 +5,10 @@ export const SEARCH_MAX = 120;
 
 /** What is actually searched for: no stray spaces, and never longer than the limit. */
 export function cleanQuery(value) {
-  return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, SEARCH_MAX);
+  return String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, SEARCH_MAX);
 }
 
 /** "3 lectures found", "No lectures found", or "81 lectures" when nothing is being searched. */
@@ -26,5 +29,5 @@ export function createSearch(run, delay = 250) {
     const request = ++latest;
     timer = setTimeout(() => run(cleanQuery(value), () => request === latest), wait);
   };
-  return { type: value => start(value, delay), now: value => start(value, 0) };
+  return {type: value => start(value, delay), now: value => start(value, 0)};
 }

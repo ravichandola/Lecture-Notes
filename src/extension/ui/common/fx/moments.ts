@@ -19,7 +19,9 @@ const SPECTRUM = ['#fca5a5', '#fde68a', '#86efac', '#67e8f9', '#c4b5fd'];
 
 const state = {motivation: true};
 
-function root() { return document.documentElement; }
+function root() {
+  return document.documentElement;
+}
 /** Particles are allowed only for animated theme effects. */
 export function particlesAllowed(el: HTMLElement = root()) {
   return (el.dataset.fx === 'low' || el.dataset.fx === 'full') && el.dataset.reducedMotion !== 'true';
@@ -54,10 +56,14 @@ export function spawnBurst(style: BurstStyle, x: number, y: number, scale = 1) {
     const p = document.createElement('span');
     p.className = 'fx-p';
     const r = Math.random();
-    const angle = style.motion === 'sweep' ? (i % 2 ? 180 : 0) + (r - 0.5) * 30
-      : style.motion === 'rise' ? -90 + (r - 0.5) * 100
-        : style.motion === 'fall' ? 90 + (r - 0.5) * 120
-          : (i / count) * 360 + r * 24;
+    const angle =
+      style.motion === 'sweep'
+        ? (i % 2 ? 180 : 0) + (r - 0.5) * 30
+        : style.motion === 'rise'
+          ? -90 + (r - 0.5) * 100
+          : style.motion === 'fall'
+            ? 90 + (r - 0.5) * 120
+            : (i / count) * 360 + r * 24;
     const distance = style.spread * scale * (style.motion === 'expand' ? 1 : 0.55 + 0.45 * Math.random());
     const colors = style.colors[0] === 'spectrum' ? SPECTRUM : style.colors;
     p.style.setProperty('--a', angle.toFixed(1) + 'deg');
@@ -123,9 +129,14 @@ export function celebrateMilestone(milestone: number, anchor?: Element | null) {
   const el = root();
   const moments = momentsFor(el.dataset.skin);
   const done = milestone >= 100;
-  toast(done ? moments.end.eyebrow : milestone + '% watched', done ? MILESTONE_LABELS[100] : MILESTONE_LABELS[milestone] ?? '');
+  toast(
+    done ? moments.end.eyebrow : milestone + '% watched',
+    done ? MILESTONE_LABELS[100] : (MILESTONE_LABELS[milestone] ?? ''),
+  );
   el.dataset.celebrating = String(milestone);
-  setTimeout(() => { if (el.dataset.celebrating === String(milestone)) delete el.dataset.celebrating; }, BURST_MS);
+  setTimeout(() => {
+    if (el.dataset.celebrating === String(milestone)) delete el.dataset.celebrating;
+  }, BURST_MS);
   const rect = anchor?.getBoundingClientRect();
   const x = rect && rect.width ? rect.left + rect.width * Math.min(1, milestone / 100) : innerWidth / 2;
   const y = rect && rect.width ? rect.top + rect.height / 2 : innerHeight * 0.3;

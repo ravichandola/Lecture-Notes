@@ -2,16 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readHistory, writeHistory} from '../../src/extension/backend/database/history.ts';
 import {installMockEnv} from './helpers/mock-env.js';
-import {
-  DEFAULT_READING_PREFS, normalizePrefs, resolveTheme,
-} from '../../src/extension/ui/common/theme.ts';
+import {DEFAULT_READING_PREFS, normalizePrefs, resolveTheme} from '../../src/extension/ui/common/theme.ts';
 
 test('History v1 compatibility: loads legacy v1 records and ignores unknown future part keys idempotently', async () => {
   const {dbStore} = installMockEnv({videoId: 'hist1'});
   // Legacy v1 records without newer keys like edits: / chat: / revision:
-  dbStore.set('hist1::progress', {title: 'Legacy V1', duration: 300, watchedThrough: 120, chapters: [], fullTranscript: false});
+  dbStore.set('hist1::progress', {
+    title: 'Legacy V1',
+    duration: 300,
+    watchedThrough: 120,
+    chapters: [],
+    fullTranscript: false,
+  });
   dbStore.set('hist1::rows:0', [{start: 5, text: 'Legacy caption'}]);
-  dbStore.set('hist1::notes:english:0', {topics: [{heading: 'V1 Topic', explanation: 'Ok', caption: {start: 5, text: 'Legacy caption'}, points: []}], signature: 'legacy', first: 5, last: 5});
+  dbStore.set('hist1::notes:english:0', {
+    topics: [{heading: 'V1 Topic', explanation: 'Ok', caption: {start: 5, text: 'Legacy caption'}, points: []}],
+    signature: 'legacy',
+    first: 5,
+    last: 5,
+  });
   dbStore.set('hist1::future_unknown_v3_part', {extra: [1, 2, 3]});
 
   const firstRead = await readHistory('hist1');

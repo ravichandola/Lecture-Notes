@@ -20,15 +20,7 @@ interface ScrubberProps {
   onSeek: (time: number) => void;
 }
 
-export function Scrubber({
-  videoUrl,
-  currentTime,
-  duration,
-  bufferedEnd,
-  chapters,
-  markers,
-  onSeek,
-}: ScrubberProps) {
+export function Scrubber({videoUrl, currentTime, duration, bufferedEnd, chapters, markers, onSeek}: ScrubberProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -142,82 +134,88 @@ export function Scrubber({
   const hoverChapter = hover && chapters.length ? chapterAt(chapters, hover.time)?.title : '';
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
-  return <div
-    ref={trackRef}
-    id="player-seek-bar"
-    className={dragging ? 'player-scrubber is-dragging' : 'player-scrubber'}
-    role="slider"
-    aria-label="Seek video"
-    aria-valuemin={0}
-    aria-valuemax={Math.floor(duration)}
-    aria-valuenow={Math.floor(currentTime)}
-    tabIndex={0}
-    onPointerDown={handlePointerDown}
-    onPointerEnter={event => updateHover(event.clientX)}
-    onPointerMove={handlePointerMove}
-    onPointerUp={handlePointerUp}
-    onPointerLeave={() => { if (!dragging) setHover(null); }}
-  >
-    <video
-      ref={previewVideoRef}
-      src={videoUrl}
-      muted
-      playsInline
-      preload="metadata"
-      hidden
-      onSeeked={handlePreviewSeeked}
-    />
-    <canvas ref={previewCanvasRef} width={160} height={90} hidden />
+  return (
+    <div
+      ref={trackRef}
+      id="player-seek-bar"
+      className={dragging ? 'player-scrubber is-dragging' : 'player-scrubber'}
+      role="slider"
+      aria-label="Seek video"
+      aria-valuemin={0}
+      aria-valuemax={Math.floor(duration)}
+      aria-valuenow={Math.floor(currentTime)}
+      tabIndex={0}
+      onPointerDown={handlePointerDown}
+      onPointerEnter={event => updateHover(event.clientX)}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerLeave={() => {
+        if (!dragging) setHover(null);
+      }}
+    >
+      <video
+        ref={previewVideoRef}
+        src={videoUrl}
+        muted
+        playsInline
+        preload="metadata"
+        hidden
+        onSeeked={handlePreviewSeeked}
+      />
+      <canvas ref={previewCanvasRef} width={160} height={90} hidden />
 
-    {hover && duration > 0 && (
-      <div
-        className="player-scrubber-preview"
-        style={{left: `clamp(88px, ${hover.xPct}%, calc(100% - 88px))`}}
-        aria-hidden="true"
-      >
-        {hover.image && <img src={hover.image} alt="" />}
-        <div className="player-scrubber-preview-meta">
-          {hoverChapter && <span className="player-scrubber-preview-chapter">{hoverChapter}</span>}
-          <strong>{timestamp(hover.time)}</strong>
-        </div>
-      </div>
-    )}
-
-    <div className="player-scrubber-segments">
-      {segments.map(seg => {
-        const segLen = Math.max(0.01, seg.end - seg.start);
-        const segPlayed = Math.max(0, Math.min(1, (currentTime - seg.start) / segLen)) * 100;
-        const segBuf = Math.max(0, Math.min(1, (bufferedEnd - seg.start) / segLen)) * 100;
-        const segHover = hover ? Math.max(0, Math.min(1, (hover.time - seg.start) / segLen)) * 100 : 0;
-        return (
-          <div
-            key={`${seg.start}-${seg.title}`}
-            className="player-scrubber-seg"
-            style={{width: `${seg.widthPct}%`}}
-          >
-            <div className="player-scrubber-buffered" style={{width: `${segBuf}%`}} />
-            {hover && <div className="player-scrubber-hoverfill" style={{width: `${segHover}%`}} />}
-            <div className="player-scrubber-played" style={{width: `${segPlayed}%`}} />
+      {hover && duration > 0 && (
+        <div
+          className="player-scrubber-preview"
+          style={{left: `clamp(88px, ${hover.xPct}%, calc(100% - 88px))`}}
+          aria-hidden="true"
+        >
+          {hover.image && <img src={hover.image} alt="" />}
+          <div className="player-scrubber-preview-meta">
+            {hoverChapter && <span className="player-scrubber-preview-chapter">{hoverChapter}</span>}
+            <strong>{timestamp(hover.time)}</strong>
           </div>
-        );
-      })}
+        </div>
+      )}
 
-      {duration > 0 && markers.map(marker => (
-        <span
-          key={`${marker.kind}-${marker.start}`}
-          className={`player-timeline-marker is-${marker.kind}`}
-          style={{left: `${Math.min(100, Math.max(0, (marker.start / duration) * 100))}%`}}
-          title={`${marker.label} (${timestamp(marker.start)})`}
-        />
-      ))}
+      <div className="player-scrubber-segments">
+        {segments.map(seg => {
+          const segLen = Math.max(0.01, seg.end - seg.start);
+          const segPlayed = Math.max(0, Math.min(1, (currentTime - seg.start) / segLen)) * 100;
+          const segBuf = Math.max(0, Math.min(1, (bufferedEnd - seg.start) / segLen)) * 100;
+          const segHover = hover ? Math.max(0, Math.min(1, (hover.time - seg.start) / segLen)) * 100 : 0;
+          return (
+            <div key={`${seg.start}-${seg.title}`} className="player-scrubber-seg" style={{width: `${seg.widthPct}%`}}>
+              <div className="player-scrubber-buffered" style={{width: `${segBuf}%`}} />
+              {hover && <div className="player-scrubber-hoverfill" style={{width: `${segHover}%`}} />}
+              <div className="player-scrubber-played" style={{width: `${segPlayed}%`}} />
+            </div>
+          );
+        })}
 
-      {duration > 0 && [25, 50, 75].map(milestone => (
-        <span key={milestone} aria-hidden="true" data-milestone={milestone}
-          className={progressPct >= milestone ? 'player-milestone-tick is-reached' : 'player-milestone-tick'}
-          style={{left: `${milestone}%`}} />
-      ))}
+        {duration > 0 &&
+          markers.map(marker => (
+            <span
+              key={`${marker.kind}-${marker.start}`}
+              className={`player-timeline-marker is-${marker.kind}`}
+              style={{left: `${Math.min(100, Math.max(0, (marker.start / duration) * 100))}%`}}
+              title={`${marker.label} (${timestamp(marker.start)})`}
+            />
+          ))}
 
-      <div className="player-scrubber-thumb" style={{left: `${progressPct}%`}} />
+        {duration > 0 &&
+          [25, 50, 75].map(milestone => (
+            <span
+              key={milestone}
+              aria-hidden="true"
+              data-milestone={milestone}
+              className={progressPct >= milestone ? 'player-milestone-tick is-reached' : 'player-milestone-tick'}
+              style={{left: `${milestone}%`}}
+            />
+          ))}
+
+        <div className="player-scrubber-thumb" style={{left: `${progressPct}%`}} />
+      </div>
     </div>
-  </div>;
+  );
 }

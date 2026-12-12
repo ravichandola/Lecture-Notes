@@ -8,14 +8,17 @@
  * covered without any setup.
  */
 (function () {
-  if (typeof document === 'undefined' || (window.CSS && CSS.supports && CSS.supports('appearance', 'base-select'))) return;
+  if (typeof document === 'undefined' || (window.CSS && CSS.supports && CSS.supports('appearance', 'base-select')))
+    return;
 
   var menu = null;
   var owner = null;
   var active = -1;
   var anchorTop = 0;
 
-  function items() { return menu ? Array.prototype.slice.call(menu.children) : []; }
+  function items() {
+    return menu ? Array.prototype.slice.call(menu.children) : [];
+  }
 
   function close(refocus) {
     if (!menu) return;
@@ -23,15 +26,21 @@
     menu.remove();
     menu = null;
     owner = null;
-    if (el) { el.removeAttribute('aria-expanded'); el.classList.remove('ns-select-open'); if (refocus) el.focus(); }
+    if (el) {
+      el.removeAttribute('aria-expanded');
+      el.classList.remove('ns-select-open');
+      if (refocus) el.focus();
+    }
   }
 
   function highlight(index) {
     var list = items();
     if (!list.length) return;
     active = Math.max(0, Math.min(list.length - 1, index));
-    list.forEach(function (node, i) { node.classList.toggle('active', i === active); });
-    list[active].scrollIntoView({ block: 'nearest' });
+    list.forEach(function (node, i) {
+      node.classList.toggle('active', i === active);
+    });
+    list[active].scrollIntoView({block: 'nearest'});
   }
 
   function choose(index) {
@@ -42,13 +51,16 @@
     el.selectedIndex = index;
     close(true);
     if (changed) {
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.dispatchEvent(new Event('input', {bubbles: true}));
+      el.dispatchEvent(new Event('change', {bubbles: true}));
     }
   }
 
   function open(select) {
-    if (menu && owner === select) { close(true); return; }
+    if (menu && owner === select) {
+      close(true);
+      return;
+    }
     close(false);
     owner = select;
     menu = document.createElement('div');
@@ -61,8 +73,12 @@
       row.textContent = option.textContent;
       if (option.disabled) row.setAttribute('aria-disabled', 'true');
       if (i === select.selectedIndex) row.setAttribute('aria-selected', 'true');
-      row.addEventListener('mousedown', function (event) { event.preventDefault(); });
-      row.addEventListener('click', function () { choose(i); });
+      row.addEventListener('mousedown', function (event) {
+        event.preventDefault();
+      });
+      row.addEventListener('click', function () {
+        choose(i);
+      });
       menu.appendChild(row);
     });
     document.body.appendChild(menu);
@@ -83,35 +99,62 @@
     return target && target.tagName === 'SELECT' && !target.multiple && !target.disabled && !(target.size > 1);
   }
 
-  document.addEventListener('mousedown', function (event) {
-    var target = event.target;
-    if (eligible(target) && event.button === 0) { event.preventDefault(); target.focus(); open(target); return; }
-    if (menu && !menu.contains(target)) close(false);
-  }, true);
+  document.addEventListener(
+    'mousedown',
+    function (event) {
+      var target = event.target;
+      if (eligible(target) && event.button === 0) {
+        event.preventDefault();
+        target.focus();
+        open(target);
+        return;
+      }
+      if (menu && !menu.contains(target)) close(false);
+    },
+    true,
+  );
 
-  document.addEventListener('keydown', function (event) {
-    var target = event.target;
-    if (menu) {
-      var key = event.key;
-      if (key === 'ArrowDown') highlight(active + 1);
-      else if (key === 'ArrowUp') highlight(active - 1);
-      else if (key === 'Home') highlight(0);
-      else if (key === 'End') highlight(items().length - 1);
-      else if (key === 'Enter' || key === ' ') choose(active);
-      else if (key === 'Escape') { event.stopPropagation(); close(true); }
-      else if (key === 'Tab') { close(false); return; }
-      else return;
-      event.preventDefault();
-      return;
-    }
-    if (eligible(target) && (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
-      open(target);
-    }
-  }, true);
+  document.addEventListener(
+    'keydown',
+    function (event) {
+      var target = event.target;
+      if (menu) {
+        var key = event.key;
+        if (key === 'ArrowDown') highlight(active + 1);
+        else if (key === 'ArrowUp') highlight(active - 1);
+        else if (key === 'Home') highlight(0);
+        else if (key === 'End') highlight(items().length - 1);
+        else if (key === 'Enter' || key === ' ') choose(active);
+        else if (key === 'Escape') {
+          event.stopPropagation();
+          close(true);
+        } else if (key === 'Tab') {
+          close(false);
+          return;
+        } else return;
+        event.preventDefault();
+        return;
+      }
+      if (
+        eligible(target) &&
+        (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ')
+      ) {
+        event.preventDefault();
+        open(target);
+      }
+    },
+    true,
+  );
 
-  window.addEventListener('resize', function () { close(false); });
-  window.addEventListener('scroll', function (event) {
-    if (menu && !menu.contains(event.target) && Math.abs(owner.getBoundingClientRect().top - anchorTop) > 1) close(false);
-  }, true);
+  window.addEventListener('resize', function () {
+    close(false);
+  });
+  window.addEventListener(
+    'scroll',
+    function (event) {
+      if (menu && !menu.contains(event.target) && Math.abs(owner.getBoundingClientRect().top - anchorTop) > 1)
+        close(false);
+    },
+    true,
+  );
 })();

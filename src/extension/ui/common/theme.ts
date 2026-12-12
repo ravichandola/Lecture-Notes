@@ -7,11 +7,31 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {extensionApi} from '../../backend/platform/extension-api.ts';
 import type {StorageListener} from '../../backend/platform/extension-api.ts';
 
-import {DEFAULT_READING_PREFS, FONT_SIZES, normalizePrefs, parseThemeAssignment, readAssignmentMirror, readLocksMirror, resolveReadingAppearance, resolveTheme} from './reading-prefs.ts';
+import {
+  DEFAULT_READING_PREFS,
+  FONT_SIZES,
+  normalizePrefs,
+  parseThemeAssignment,
+  readAssignmentMirror,
+  readLocksMirror,
+  resolveReadingAppearance,
+  resolveTheme,
+} from './reading-prefs.ts';
 import type {AutoMethod, ReadingPrefs, Theme} from './reading-prefs.ts';
-export {DEFAULT_READING_PREFS, THEME_OPTIONS, AUTO_METHODS, FONT_SIZES, LINE_HEIGHTS, normalizePrefs, resolveTheme} from './reading-prefs.ts';
+export {
+  DEFAULT_READING_PREFS,
+  THEME_OPTIONS,
+  AUTO_METHODS,
+  FONT_SIZES,
+  LINE_HEIGHTS,
+  normalizePrefs,
+  resolveTheme,
+} from './reading-prefs.ts';
 
-interface ScrollAnchor {el: Element; top: number}
+interface ScrollAnchor {
+  el: Element;
+  top: number;
+}
 
 const LOCAL_STORAGE_KEY = 'lectureNotesComfort';
 const MIRROR_KEY = 'lecture-notes-comfort';
@@ -107,9 +127,14 @@ async function readStoredLocks() {
 
 let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function applyReadingPrefs(prefs: ReadingPrefs, {animateTheme = false, assignment = null as ThemeAssignment | null, locked = [] as readonly string[]} = {}) {
+export function applyReadingPrefs(
+  prefs: ReadingPrefs,
+  {animateTheme = false, assignment = null as ThemeAssignment | null, locked = [] as readonly string[]} = {},
+) {
   const root = document.documentElement;
-  const resolved = resolveActiveSkin(prefs, assignment, undefined, undefined, locked) ? 'dark' : resolveTheme(prefs.theme, prefs.autoMethod);
+  const resolved = resolveActiveSkin(prefs, assignment, undefined, undefined, locked)
+    ? 'dark'
+    : resolveTheme(prefs.theme, prefs.autoMethod);
   const reduced = Boolean(prefs.reduceMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   if (animateTheme && !reduced && root.dataset.theme && root.dataset.theme !== resolved) {
     root.dataset.themeAnimate = 'true';
@@ -178,7 +203,9 @@ export function useReadingComfort() {
     void readStoredLocks().then(stored => {
       if (active) setLockedThemes(stored);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -192,11 +219,13 @@ export function useReadingComfort() {
     if (prefs.autoMethod === 'system' && !prefs.seasonal) {
       const mq = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
       if (!mq?.addEventListener) return;
-      const onChange = () => setResolvedTheme(applyReadingPrefs(prefs, {animateTheme: true, assignment, locked: lockedThemes}));
+      const onChange = () =>
+        setResolvedTheme(applyReadingPrefs(prefs, {animateTheme: true, assignment, locked: lockedThemes}));
       mq.addEventListener('change', onChange);
       return () => mq.removeEventListener('change', onChange);
     }
-    const refresh = () => setResolvedTheme(applyReadingPrefs(prefs, {animateTheme: true, assignment, locked: lockedThemes}));
+    const refresh = () =>
+      setResolvedTheme(applyReadingPrefs(prefs, {animateTheme: true, assignment, locked: lockedThemes}));
     const timer = setInterval(refresh, 60 * 1000);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
@@ -234,7 +263,8 @@ export function useReadingComfort() {
         writeMirrorPrefs(next);
         setPrefs(next);
       }
-      if (area === 'local' && changes[THEME_ASSIGNMENT_KEY]) setAssignment(mirrorAssignment(changes[THEME_ASSIGNMENT_KEY].newValue));
+      if (area === 'local' && changes[THEME_ASSIGNMENT_KEY])
+        setAssignment(mirrorAssignment(changes[THEME_ASSIGNMENT_KEY].newValue));
       if (area === 'local' && changes[THEME_LOCKS_KEY]) setLockedThemes(mirrorLocks(changes[THEME_LOCKS_KEY].newValue));
     };
     window.addEventListener('storage', onStorage);
@@ -245,48 +275,85 @@ export function useReadingComfort() {
     };
   }, []);
 
-  const updatePrefs = useCallback((updater: Partial<ReadingPrefs> | ((previous: ReadingPrefs) => ReadingPrefs), {anchorScroll = false, message = ''} = {}) => {
-    const anchor = anchorScroll ? captureScrollAnchor() : null;
-    setPrefs(prev => {
-      const next = normalizePrefs(typeof updater === 'function' ? updater(prev) : {...prev, ...updater});
-      void persistPrefs(next);
-      return next;
-    });
-    if (anchor) {
-      requestAnimationFrame(() => restoreScrollAnchor(anchor));
-    }
-    if (message) setAnnouncement(message);
-  }, []);
+  const updatePrefs = useCallback(
+    (
+      updater: Partial<ReadingPrefs> | ((previous: ReadingPrefs) => ReadingPrefs),
+      {anchorScroll = false, message = ''} = {},
+    ) => {
+      const anchor = anchorScroll ? captureScrollAnchor() : null;
+      setPrefs(prev => {
+        const next = normalizePrefs(typeof updater === 'function' ? updater(prev) : {...prev, ...updater});
+        void persistPrefs(next);
+        return next;
+      });
+      if (anchor) {
+        requestAnimationFrame(() => restoreScrollAnchor(anchor));
+      }
+      if (message) setAnnouncement(message);
+    },
+    [],
+  );
 
-  const setThemeMode = useCallback((theme: Theme) => {
-    const label = theme === 'auto' ? 'Auto' : theme[0].toUpperCase() + theme.slice(1);
-    updatePrefs(prev => ({...prev, theme, skin: null, classic: true, seasonal: false, seasonalPinned: false}), {message: 'Theme changed to ' + label});
-  }, [updatePrefs]);
+  const setThemeMode = useCallback(
+    (theme: Theme) => {
+      const label = theme === 'auto' ? 'Auto' : theme[0].toUpperCase() + theme.slice(1);
+      updatePrefs(prev => ({...prev, theme, skin: null, classic: true, seasonal: false, seasonalPinned: false}), {
+        message: 'Theme changed to ' + label,
+      });
+    },
+    [updatePrefs],
+  );
 
-  const setAutoMethod = useCallback((autoMethod: AutoMethod) => {
-    const label = autoMethod === 'system' ? 'System appearance' : 'Time of day';
-    updatePrefs(prev => ({...prev, theme: 'auto', autoMethod, skin: null, classic: true, seasonal: false, seasonalPinned: false}), {message: 'Auto theme set to ' + label});
-  }, [updatePrefs]);
+  const setAutoMethod = useCallback(
+    (autoMethod: AutoMethod) => {
+      const label = autoMethod === 'system' ? 'System appearance' : 'Time of day';
+      updatePrefs(
+        prev => ({
+          ...prev,
+          theme: 'auto',
+          autoMethod,
+          skin: null,
+          classic: true,
+          seasonal: false,
+          seasonalPinned: false,
+        }),
+        {message: 'Auto theme set to ' + label},
+      );
+    },
+    [updatePrefs],
+  );
 
-  const stepFontSize = useCallback((delta: number) => {
-    updatePrefs(prev => {
-      const index = FONT_SIZES.indexOf(prev.fontSize);
-      const nextIndex = Math.max(0, Math.min(FONT_SIZES.length - 1, (index === -1 ? 2 : index) + delta));
-      const fontSize = FONT_SIZES[nextIndex];
-      setAnnouncement('Text size ' + fontSize + ' px');
-      return {...prev, fontSize};
-    }, {anchorScroll: true});
-  }, [updatePrefs]);
+  const stepFontSize = useCallback(
+    (delta: number) => {
+      updatePrefs(
+        prev => {
+          const index = FONT_SIZES.indexOf(prev.fontSize);
+          const nextIndex = Math.max(0, Math.min(FONT_SIZES.length - 1, (index === -1 ? 2 : index) + delta));
+          const fontSize = FONT_SIZES[nextIndex];
+          setAnnouncement('Text size ' + fontSize + ' px');
+          return {...prev, fontSize};
+        },
+        {anchorScroll: true},
+      );
+    },
+    [updatePrefs],
+  );
 
-  const setLineSpacing = useCallback((lineHeight: number) => {
-    updatePrefs(prev => ({...prev, lineHeight}), {anchorScroll: true, message: 'Line spacing ' + lineHeight});
-  }, [updatePrefs]);
+  const setLineSpacing = useCallback(
+    (lineHeight: number) => {
+      updatePrefs(prev => ({...prev, lineHeight}), {anchorScroll: true, message: 'Line spacing ' + lineHeight});
+    },
+    [updatePrefs],
+  );
 
-  const setReduceMotion = useCallback((reduceMotion: boolean) => {
-    updatePrefs(prev => ({...prev, reduceMotion: Boolean(reduceMotion)}), {
-      message: reduceMotion ? 'Reduce motion enabled' : 'Reduce motion disabled',
-    });
-  }, [updatePrefs]);
+  const setReduceMotion = useCallback(
+    (reduceMotion: boolean) => {
+      updatePrefs(prev => ({...prev, reduceMotion: Boolean(reduceMotion)}), {
+        message: reduceMotion ? 'Reduce motion enabled' : 'Reduce motion disabled',
+      });
+    },
+    [updatePrefs],
+  );
 
   const resetReading = useCallback(() => {
     updatePrefs(() => ({...DEFAULT_READING_PREFS}), {
@@ -298,13 +365,16 @@ export function useReadingComfort() {
   const cycleQuickTheme = useCallback(() => {
     updatePrefs(prev => {
       const resolved = resolveTheme(prev.theme, prev.autoMethod);
-      const next = resolved === 'light' ? 'sepia' : resolved === 'sepia' ? 'dark' : resolved === 'dark' ? 'ember' : 'light';
+      const next =
+        resolved === 'light' ? 'sepia' : resolved === 'sepia' ? 'dark' : resolved === 'dark' ? 'ember' : 'light';
       setAnnouncement('Theme changed to ' + next[0].toUpperCase() + next.slice(1));
       return {...prev, theme: next, skin: null, classic: true, seasonal: false, seasonalPinned: false};
     });
   }, [updatePrefs]);
 
-  const motionReduced = Boolean(prefs.reduceMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const motionReduced = Boolean(
+    prefs.reduceMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  );
 
   return {
     prefs,

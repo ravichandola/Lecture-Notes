@@ -72,7 +72,13 @@ export function renderNotes(voice: Voice, notes: readonly Note[], gain: number) 
       oscillators.at(-1)!.onended = () => env.disconnect();
     }
     const end = Math.max(...notes.map(n => n.at + n.length));
-    setTimeout(() => { filter.disconnect(); master.disconnect(); }, (end + 0.5) * 1000);
+    setTimeout(
+      () => {
+        filter.disconnect();
+        master.disconnect();
+      },
+      (end + 0.5) * 1000,
+    );
   } catch {
     // Audio is decoration only.
   }

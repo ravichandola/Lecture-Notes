@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
-import {inspectChapters, normalizeChapterRows, probeChaptersDom} from '../../src/extension/backend/platform/youtube/chapters.ts';
+import {
+  inspectChapters,
+  normalizeChapterRows,
+  probeChaptersDom,
+} from '../../src/extension/backend/platform/youtube/chapters.ts';
 import {cleanRows, parseTime} from '../../src/extension/backend/domain/transcript.ts';
 
 function withDomFixture(fixture, fn) {
@@ -31,7 +35,10 @@ function withDomFixture(fixture, fn) {
       if (sel === '#movie_player') {
         return {
           getVideoData: () => ({video_id: fixture.videoId}),
-          getPlayerResponse: () => (fixture.description ? {videoDetails: {videoId: fixture.videoId, shortDescription: fixture.description}} : null),
+          getPlayerResponse: () =>
+            fixture.description
+              ? {videoDetails: {videoId: fixture.videoId, shortDescription: fixture.description}}
+              : null,
         };
       }
       if (sel.includes('description-inline-expander')) return descNode;
@@ -53,7 +60,9 @@ function withDomFixture(fixture, fn) {
 }
 
 const fixturesDir = join(process.cwd(), 'tests', 'unit', 'fixtures');
-const fixtureFiles = readdirSync(fixturesDir).filter(name => name.endsWith('.json')).sort();
+const fixtureFiles = readdirSync(fixturesDir)
+  .filter(name => name.endsWith('.json'))
+  .sort();
 
 test('DOM fixture snapshots run dynamically for every saved YouTube snapshot', () => {
   assert.ok(fixtureFiles.length >= 5, 'expected at least 5 real-page DOM fixtures');
@@ -74,11 +83,23 @@ test('DOM fixture snapshots run dynamically for every saved YouTube snapshot', (
 test('chapter diagnostics inject functions that run without closure access', async () => {
   const fixture = JSON.parse(readFileSync(join(fixturesDir, 'with-chapters.json'), 'utf8'));
   const previous = globalThis.chrome;
-  globalThis.chrome = {scripting: {executeScript: async ({func, args = []}) => {
-    return [{result: runInNewContext('(' + func.toString() + ')(...args)', {
-      args, URL, document: globalThis.document, location: globalThis.location, ytInitialData: globalThis.ytInitialData,
-    })}];
-  }}};
+  globalThis.chrome = {
+    scripting: {
+      executeScript: async ({func, args = []}) => {
+        return [
+          {
+            result: runInNewContext('(' + func.toString() + ')(...args)', {
+              args,
+              URL,
+              document: globalThis.document,
+              location: globalThis.location,
+              ytInitialData: globalThis.ytInitialData,
+            }),
+          },
+        ];
+      },
+    },
+  };
   try {
     const result = await withDomFixture(fixture, () => probeChaptersDom(1, fixture.videoId));
     assert.equal(result.detectedSource, fixture.expected.chapterSource);

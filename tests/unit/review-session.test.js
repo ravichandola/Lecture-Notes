@@ -1,15 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {RETRY_GAP, applyRating, cardKey, deferCard, dropLecture, parkCard, sessionStats, settleParked, startSession, syncLecture} from '../../src/extension/ui/features/study/review-session.ts';
+import {
+  RETRY_GAP,
+  applyRating,
+  cardKey,
+  deferCard,
+  dropLecture,
+  parkCard,
+  sessionStats,
+  settleParked,
+  startSession,
+  syncLecture,
+} from '../../src/extension/ui/features/study/review-session.ts';
 import {rateRevision, refreshCard} from '../../src/extension/backend/study/revision.ts';
 import {defaultCardState, localMidnight} from '../../src/extension/backend/domain/review-schedule.ts';
 
 const NOW = new Date(2026, 11, 8, 12).getTime();
-const seen = {...defaultCardState(), intervalDays: 1, reps: 1, lastReviewedAt: localMidnight(NOW, -2) + 1000, dueAt: localMidnight(NOW, -1), lastRating: 'good'};
+const seen = {
+  ...defaultCardState(),
+  intervalDays: 1,
+  reps: 1,
+  lastReviewedAt: localMidnight(NOW, -2) + 1000,
+  dueAt: localMidnight(NOW, -1),
+  lastRating: 'good',
+};
 
 function card(id, videoId = 'a', patch = {}) {
-  return {id, videoId, language: 'hinglish', lectureTitle: videoId.toUpperCase(), sourceType: 'concept', front: id + '?', back: id,
-    topic: 'T ' + id, topicKey: 'topic-' + id, chapter: '', start: 10, weak: false, state: {...seen}, ...patch};
+  return {
+    id,
+    videoId,
+    language: 'hinglish',
+    lectureTitle: videoId.toUpperCase(),
+    sourceType: 'concept',
+    front: id + '?',
+    back: id,
+    topic: 'T ' + id,
+    topicKey: 'topic-' + id,
+    chapter: '',
+    start: 10,
+    weak: false,
+    state: {...seen},
+    ...patch,
+  };
 }
 const emptyRevision = () => ({cards: {}, weakTopics: {}});
 const ids = session => session.queue.map(item => item.videoId + ':' + item.id);
@@ -83,8 +115,23 @@ test('a refused rating drops the card without counting it', () => {
 
 test('rating refreshes the other cards of that lecture only', () => {
   const missedAt = NOW - 1000;
-  const cards = [card('x', 'a', {topicKey: 'shared', topicLastMissedAt: missedAt}), card('s', 'a', {topicKey: 'shared', topicLastMissedAt: missedAt}), card('o', 'b', {topicKey: 'shared'})];
-  const revisions = stored(cards, {shared: {key: 'shared', topic: 'S', chapter: '', start: 0, quizMisses: 1, reviewMisses: 0, lastMissedAt: missedAt, resolved: false}});
+  const cards = [
+    card('x', 'a', {topicKey: 'shared', topicLastMissedAt: missedAt}),
+    card('s', 'a', {topicKey: 'shared', topicLastMissedAt: missedAt}),
+    card('o', 'b', {topicKey: 'shared'}),
+  ];
+  const revisions = stored(cards, {
+    shared: {
+      key: 'shared',
+      topic: 'S',
+      chapter: '',
+      start: 0,
+      quizMisses: 1,
+      reviewMisses: 0,
+      lastMissedAt: missedAt,
+      resolved: false,
+    },
+  });
   revisions.get('b|hinglish').weakTopics = {};
   const session = rateFront(startSession(cards), revisions, 'again');
   const [nextSibling, nextOther] = session.queue;
@@ -102,10 +149,13 @@ test('review tomorrow removes a retry and counts it as still to recall', () => {
 
 test('ratings from another tab drop those cards unless they became retries', () => {
   const session = startSession([card('x'), card('y'), card('z'), card('w', 'b')]);
-  const revision = {cards: {
-    x: {...seen, lastReviewedAt: NOW - 1000, lastRating: 'good', dueAt: localMidnight(NOW, 2)},
-    y: {...seen, lastReviewedAt: NOW - 1000, lastRating: 'again', dueAt: localMidnight(NOW, 1)},
-  }, weakTopics: {}};
+  const revision = {
+    cards: {
+      x: {...seen, lastReviewedAt: NOW - 1000, lastRating: 'good', dueAt: localMidnight(NOW, 2)},
+      y: {...seen, lastReviewedAt: NOW - 1000, lastRating: 'again', dueAt: localMidnight(NOW, 1)},
+    },
+    weakTopics: {},
+  };
   const synced = syncLecture(session, 'a', 'hinglish', revision, NOW);
   assert.deepEqual(ids(synced), ['a:y', 'a:z', 'b:w']);
   assert.equal(synced.queue[0].state.lastRating, 'again');
@@ -126,14 +176,20 @@ test('a parked typed answer leaves the queue unrated and is settled once, never 
   let session = startSession(cards);
   const [first] = session.queue;
   session = parkCard(session, first);
-  assert.equal(session.queue.some(card => cardKey(card) === cardKey(first)), false);
+  assert.equal(
+    session.queue.some(card => cardKey(card) === cardKey(first)),
+    false,
+  );
   assert.deepEqual([session.done, session.parked], [0, 1]);
   session = settleParked(session, first, 'again', true);
   assert.deepEqual([session.done, session.parked], [1, 0]);
-  assert.equal(session.queue.some(card => cardKey(card) === cardKey(first)), false, 'a miss is not retried after the session');
+  assert.equal(
+    session.queue.some(card => cardKey(card) === cardKey(first)),
+    false,
+    'a miss is not retried after the session',
+  );
   assert.deepEqual(sessionStats(session), {missed: 1, recalled: 0, tomorrow: 1});
   assert.deepEqual(session.touched, [first.videoId + '|' + first.language]);
   const refused = settleParked(parkCard(startSession(cards), first), first, 'good', false);
   assert.deepEqual([refused.done, refused.parked], [0, 0]);
 });
-

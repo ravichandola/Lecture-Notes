@@ -21,21 +21,66 @@ export function LectureTitleEditor({title, onRename}: {title: string; onRename: 
     onRename(lesson !== null && !/^\d/.test(next) ? `${lesson} ${next}` : next);
   }
 
-  return <div className="player-title-block">
-    {lesson !== null && <span className="player-lesson-eyebrow">Lesson {lesson}</span>}
-    {draft === null
-      ? <div className="player-title-line">
-          <h2 id="local-video-title" title={title}>{text}</h2>
-          <button type="button" id="player-rename-btn" className="player-title-edit" aria-label="Rename video" title="Rename video"
-            onClick={() => { closing.current = false; setDraft(text); }}><PlayerIcon name="edit" size={15} /></button>
+  return (
+    <div className="player-title-block">
+      {lesson !== null && <span className="player-lesson-eyebrow">Lesson {lesson}</span>}
+      {draft === null ? (
+        <div className="player-title-line">
+          <h2 id="local-video-title" title={title}>
+            {text}
+          </h2>
+          <button
+            type="button"
+            id="player-rename-btn"
+            className="player-title-edit"
+            aria-label="Rename video"
+            title="Rename video"
+            onClick={() => {
+              closing.current = false;
+              setDraft(text);
+            }}
+          >
+            <PlayerIcon name="edit" size={15} />
+          </button>
         </div>
-      : <form className="player-title-line" onSubmit={event => { event.preventDefault(); commit(); }}>
-          <input id="player-title-input" className="player-title-input" type="text" value={draft} maxLength={160} autoFocus
-            aria-label="Video title" onFocus={event => event.currentTarget.select()}
-            onChange={event => setDraft(event.currentTarget.value)} onBlur={commit}
-            onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); closing.current = true; setDraft(null); } }} />
-          <button type="submit" className="player-title-edit is-save" aria-label="Save title" title="Save title"
-            onMouseDown={event => event.preventDefault()}><PlayerIcon name="check" size={15} /></button>
-        </form>}
-  </div>;
+      ) : (
+        <form
+          className="player-title-line"
+          onSubmit={event => {
+            event.preventDefault();
+            commit();
+          }}
+        >
+          <input
+            id="player-title-input"
+            className="player-title-input"
+            type="text"
+            value={draft}
+            maxLength={160}
+            autoFocus
+            aria-label="Video title"
+            onFocus={event => event.currentTarget.select()}
+            onChange={event => setDraft(event.currentTarget.value)}
+            onBlur={commit}
+            onKeyDown={event => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                closing.current = true;
+                setDraft(null);
+              }
+            }}
+          />
+          <button
+            type="submit"
+            className="player-title-edit is-save"
+            aria-label="Save title"
+            title="Save title"
+            onMouseDown={event => event.preventDefault()}
+          >
+            <PlayerIcon name="check" size={15} />
+          </button>
+        </form>
+      )}
+    </div>
+  );
 }

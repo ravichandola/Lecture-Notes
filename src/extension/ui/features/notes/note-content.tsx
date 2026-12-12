@@ -13,9 +13,17 @@ export function FormattedText({text}: {text?: string}) {
     if (match.index > lastIndex) parts.push(text.slice(lastIndex, match.index));
     const token = match[0];
     if (token.startsWith('`')) {
-      parts.push(<code key={key++} className="inline-code">{token.slice(1, -1)}</code>);
+      parts.push(
+        <code key={key++} className="inline-code">
+          {token.slice(1, -1)}
+        </code>,
+      );
     } else {
-      parts.push(<strong key={key++} className="key-phrase">{token.slice(2, -2)}</strong>);
+      parts.push(
+        <strong key={key++} className="key-phrase">
+          {token.slice(2, -2)}
+        </strong>,
+      );
     }
     lastIndex = pattern.lastIndex;
   }
@@ -39,14 +47,18 @@ export function TimeLink({videoId, start, title, label, onJump}: TimeLinkProps) 
     setPulsing(true);
     void onJump(start);
   }
-  return <a
-    className={pulsing ? 'time is-pulsing' : 'time'}
-    href={videoLink(videoId, start)}
-    target="_blank"
-    rel="noopener noreferrer"
-    title={title}
-    aria-label={label}
-    onClick={follow}
-    onAnimationEnd={() => setPulsing(false)}
-  >{timestamp(start)}</a>;
+  return (
+    <a
+      className={pulsing ? 'time is-pulsing' : 'time'}
+      href={videoLink(videoId, start)}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={title}
+      aria-label={label}
+      onClick={follow}
+      onAnimationEnd={() => setPulsing(false)}
+    >
+      {timestamp(start)}
+    </a>
+  );
 }

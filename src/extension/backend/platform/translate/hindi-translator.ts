@@ -21,7 +21,7 @@ export interface HindiTranslator {
 
 export class HindiTranslatorUnavailableError extends Error {
   constructor() {
-    super('Hindi translation needs Chrome\'s built-in Translator (Chrome 138+) or a Gemini key.');
+    super("Hindi translation needs Chrome's built-in Translator (Chrome 138+) or a Gemini key.");
     this.name = 'HindiTranslatorUnavailableError';
   }
 }

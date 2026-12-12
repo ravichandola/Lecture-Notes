@@ -35,7 +35,10 @@ function parseTimedBlocks(normalized: string): CaptionRow[] {
   const cueLine = /^(\d{1,3}:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?\s*-->\s*(\d{1,3}:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?/;
 
   for (const block of blocks) {
-    const lines = block.split('\n').map(line => line.trim()).filter(Boolean);
+    const lines = block
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean);
     if (!lines.length) continue;
     const head = lines[0];
     if (/^(?:WEBVTT(?:\s|$)|NOTE(?:\s|$)|STYLE(?:\s|$)|REGION(?:\s|$))/i.test(head)) continue;
@@ -71,7 +74,10 @@ function parseTimestampedLines(normalized: string): CaptionRow[] {
  * Parses .vtt, .srt, or timestamped .txt subtitle content into sorted CaptionRow entries.
  */
 export function parseSubtitles(content: string): CaptionRow[] {
-  const normalized = content.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+  const normalized = content
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
   if (!normalized) return [];
   const timed = parseTimedBlocks(normalized);
   if (timed.length) return timed;
@@ -94,9 +100,12 @@ export function toWebVtt(rows: readonly CaptionRow[], duration = 0): string {
   for (let index = 0; index < rows.length; index++) {
     const row = rows[index];
     const nextStart = rows[index + 1]?.start;
-    const end = nextStart !== undefined && nextStart > row.start
-      ? Math.min(row.start + 6, nextStart)
-      : duration > row.start ? Math.min(row.start + 5, duration) : row.start + 4;
+    const end =
+      nextStart !== undefined && nextStart > row.start
+        ? Math.min(row.start + 6, nextStart)
+        : duration > row.start
+          ? Math.min(row.start + 5, duration)
+          : row.start + 4;
     lines.push(format(row.start) + ' --> ' + format(end), row.text, '');
   }
   return lines.join('\n');

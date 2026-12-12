@@ -10,9 +10,18 @@ export const heroCaptions = [
 
 /** Scrolling strip under the hero. */
 export const marqueeItems = [
-  'YouTube', 'Udemy', 'Local MP4 · WebM · MKV', 'English · Hinglish · हिंदी', 'Gemini API',
-  'Gemini Nano on-device', 'Whisper transcripts', 'Spaced repetition', 'Exam mode',
-  'PDF · Markdown · Notion · Anki', '19 theme skins', 'No backend',
+  'YouTube',
+  'Udemy',
+  'Local MP4 · WebM · MKV',
+  'English · Hinglish · हिंदी',
+  'Gemini API',
+  'Gemini Nano on-device',
+  'Whisper transcripts',
+  'Spaced repetition',
+  'Exam mode',
+  'PDF · Markdown · Notion · Anki',
+  '19 theme skins',
+  'No backend',
 ];
 
 /** Theme skins in the Themes section: [name, ...four swatch colours]. Mirrors the Theme Studio gallery. */

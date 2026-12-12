@@ -2,7 +2,7 @@ import type {ModuleContext, Palette} from './types.ts';
 
 /** Small deterministic PRNG so scenes are stable across frames and testable. */
 export function rng(seed = 1) {
-  let s = (seed >>> 0) || 1;
+  let s = seed >>> 0 || 1;
   return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 
@@ -14,7 +14,7 @@ export function rgba(color: string, alpha: number) {
   if (hex.length !== 6 && hex.length !== 3) return color;
   const full = hex.length === 3 ? [...hex].map(c => c + c).join('') : hex;
   const n = parseInt(full, 16);
-  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${clamp(alpha).toFixed(3)})`;
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${clamp(alpha).toFixed(3)})`;
 }
 
 export function num(ctx: ModuleContext, key: string, fallback: number) {
@@ -59,12 +59,23 @@ export function glowSprite(ctx: ModuleContext, hex: string, size = 64, core = 0.
  * Large soft glow drawn as a native radial gradient over only its on-screen bounding box. Far cheaper than
  * up-scaling a sprite to viewport size, especially on software-rasterised canvases. `ry/rx` squashes it.
  */
-export function softBlob(g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number,
-  hex: string, alpha: number, view: {width: number; height: number}, core = 0.05) {
+export function softBlob(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  hex: string,
+  alpha: number,
+  view: {width: number; height: number},
+  core = 0.05,
+) {
   if (alpha <= 0.002 || rx <= 0 || ry <= 0) return;
   const s = ry / rx;
-  const x0 = Math.max(-rx, -x), x1 = Math.min(rx, view.width - x);
-  const y0 = Math.max(-rx, -y / s), y1 = Math.min(rx, (view.height - y) / s);
+  const x0 = Math.max(-rx, -x),
+    x1 = Math.min(rx, view.width - x);
+  const y0 = Math.max(-rx, -y / s),
+    y1 = Math.min(rx, (view.height - y) / s);
   if (x1 <= x0 || y1 <= y0) return;
   g.save();
   g.translate(x, y);

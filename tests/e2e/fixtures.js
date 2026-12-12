@@ -1,35 +1,45 @@
-import { chromium } from 'playwright-core';
-import { EXT_DIR } from './ext-dir.js';
+import {chromium} from 'playwright-core';
+import {EXT_DIR} from './ext-dir.js';
 
-
-export function watchHtml({ videoId = 'e2eVid1', title = 'Algorithms E2E Lecture', withCaptions = true, withChapters = true } = {}) {
-  const initialData = withChapters ? {
-    currentVideoEndpoint: { watchEndpoint: { videoId } },
-    playerOverlays: {
-      playerOverlayRenderer: {
-        decoratedPlayerBarRenderer: {
-          playerBar: {
-            multiMarkersPlayerBarRenderer: {
-              markersMap: [{
-                key: 'DESCRIPTION_CHAPTERS',
-                value: {
-                  chapters: [
-                    { chapterRenderer: { title: { simpleText: 'Intro Concepts' }, timeRangeStartMillis: 0 } },
-                    { chapterRenderer: { title: { simpleText: 'Binary Trees' }, timeRangeStartMillis: 30000 } },
+export function watchHtml({
+  videoId = 'e2eVid1',
+  title = 'Algorithms E2E Lecture',
+  withCaptions = true,
+  withChapters = true,
+} = {}) {
+  const initialData = withChapters
+    ? {
+        currentVideoEndpoint: {watchEndpoint: {videoId}},
+        playerOverlays: {
+          playerOverlayRenderer: {
+            decoratedPlayerBarRenderer: {
+              playerBar: {
+                multiMarkersPlayerBarRenderer: {
+                  markersMap: [
+                    {
+                      key: 'DESCRIPTION_CHAPTERS',
+                      value: {
+                        chapters: [
+                          {chapterRenderer: {title: {simpleText: 'Intro Concepts'}, timeRangeStartMillis: 0}},
+                          {chapterRenderer: {title: {simpleText: 'Binary Trees'}, timeRangeStartMillis: 30000}},
+                        ],
+                      },
+                    },
                   ],
                 },
-              }],
+              },
             },
           },
         },
-      },
-    },
-  } : { currentVideoEndpoint: { watchEndpoint: { videoId } }, playerOverlays: {} };
+      }
+    : {currentVideoEndpoint: {watchEndpoint: {videoId}}, playerOverlays: {}};
 
-  const transcriptHtml = withCaptions ? `
+  const transcriptHtml = withCaptions
+    ? `
     <div id="transcript">
       <ytd-transcript-segment-renderer><span class="segment-timestamp">0:00</span><span class="segment-text">Hash maps give constant average lookup time.</span></ytd-transcript-segment-renderer>
-    </div>` : '';
+    </div>`
+    : '';
 
   return `<!doctype html>
 <html>
@@ -85,7 +95,7 @@ export function watchHtml({ videoId = 'e2eVid1', title = 'Algorithms E2E Lecture
 </html>`;
 }
 
-export async function launchExtension(userDataDir, { reducedMotion = false } = {}) {
+export async function launchExtension(userDataDir, {reducedMotion = false} = {}) {
   return chromium.launchPersistentContext(userDataDir, {
     channel: 'chromium',
     headless: true,

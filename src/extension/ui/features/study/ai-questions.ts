@@ -35,12 +35,15 @@ function apply<C extends Flashcard>(card: C, cached: CachedQuestion | undefined)
  * The cards with AI-written questions: cached ones at once, the rest written now (by language, in parallel
  * batches) within `QUESTION_TIMEOUT_MS`. `onProgress` reports cards written so far out of those needing it.
  */
-export async function withAiQuestions<C extends Flashcard>(cards: readonly C[], fallbackLanguage = 'english',
-  {signal, onProgress}: {signal?: AbortSignal; onProgress?: (done: number, total: number) => void} = {}): Promise<AiQuestionCard<C>[]> {
+export async function withAiQuestions<C extends Flashcard>(
+  cards: readonly C[],
+  fallbackLanguage = 'english',
+  {signal, onProgress}: {signal?: AbortSignal; onProgress?: (done: number, total: number) => void} = {},
+): Promise<AiQuestionCard<C>[]> {
   const cache = await loadCardQuestions();
   const keyOf = (card: C) => cardQuestionKey(card.videoId ?? '', card.language ?? fallbackLanguage, card.id);
   const missing = cards.filter(card => REWRITABLE.has(card.sourceType) && cache[keyOf(card)]?.sig !== signature(card));
-  if (missing.length && await hasStudyAi().catch(() => false)) {
+  if (missing.length && (await hasStudyAi().catch(() => false))) {
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort);
@@ -51,7 +54,7 @@ export async function withAiQuestions<C extends Flashcard>(cards: readonly C[], 
     const byLanguage = new Map<string, C[]>();
     for (const card of missing) {
       const language = card.language ?? fallbackLanguage;
-      byLanguage.set(language, [...byLanguage.get(language) ?? [], card]);
+      byLanguage.set(language, [...(byLanguage.get(language) ?? []), card]);
     }
     const jobs: {language: string; batch: C[]}[] = [];
     for (const [language, list] of byLanguage) {
@@ -62,7 +65,12 @@ export async function withAiQuestions<C extends Flashcard>(cards: readonly C[], 
       while (next < jobs.length && !controller.signal.aborted) {
         const {language, batch} = jobs[next++];
         const sources: QuestionSource[] = batch.map((card, id) => ({
-          id, kind: card.sourceType, topic: card.topic, chapter: card.chapter, current: card.front, answer: card.back,
+          id,
+          kind: card.sourceType,
+          topic: card.topic,
+          chapter: card.chapter,
+          current: card.front,
+          answer: card.back,
         }));
         try {
           const questions = await writeReviewQuestions(language, sources, controller.signal);
@@ -90,5 +98,5 @@ export async function withAiQuestions<C extends Flashcard>(cards: readonly C[], 
       void saveCardQuestions(written);
     }
   }
-  return cards.map(card => REWRITABLE.has(card.sourceType) ? apply(card, cache[keyOf(card)]) : card);
+  return cards.map(card => (REWRITABLE.has(card.sourceType) ? apply(card, cache[keyOf(card)]) : card));
 }

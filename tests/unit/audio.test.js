@@ -1,8 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CUE_EVENT, DEFAULT_SOUND_SETTINGS, SOUND_EVENTS, SOUND_PACK_IDS, SOUND_PACK_LABELS, VOICES,
-  cueGain, cueNotes, normalizeSoundSettings, resolvePack,
+  CUE_EVENT,
+  DEFAULT_SOUND_SETTINGS,
+  SOUND_EVENTS,
+  SOUND_PACK_IDS,
+  SOUND_PACK_LABELS,
+  VOICES,
+  cueGain,
+  cueNotes,
+  normalizeSoundSettings,
+  resolvePack,
 } from '../../src/extension/ui/audio/index.ts';
 
 const CUES = ['click', 'xp', 'milestone', 'reward', 'complete', 'error'];
@@ -15,8 +23,14 @@ test('cues: short, ordered and audible in every pack', () => {
       assert.ok(notes.length >= 1 && notes.length <= 7, pack + ' ' + cue);
       const end = Math.max(...notes.map(n => n.at + n.length));
       assert.ok(end <= 2.6, `${pack} ${cue} lasts ${end}s`);
-      assert.ok(notes.every(n => n.freq >= 80 && n.freq <= 4200), pack + ' ' + cue + ' pitch');
-      assert.ok(notes.every((n, i) => i === 0 || n.at >= notes[i - 1].at), pack + ' ' + cue + ' order');
+      assert.ok(
+        notes.every(n => n.freq >= 80 && n.freq <= 4200),
+        pack + ' ' + cue + ' pitch',
+      );
+      assert.ok(
+        notes.every((n, i) => i === 0 || n.at >= notes[i - 1].at),
+        pack + ' ' + cue + ' order',
+      );
     }
   }
 });
@@ -59,7 +73,12 @@ test('settings: defaults, rounding, fallbacks and legacy keys', () => {
   const defaults = normalizeSoundSettings(undefined);
   assert.deepEqual(defaults, {...DEFAULT_SOUND_SETTINGS, events: {...DEFAULT_SOUND_SETTINGS.events}});
   assert.deepEqual(Object.keys(defaults.events), SOUND_EVENTS);
-  const custom = normalizeSoundSettings({enabled: true, volume: 0.73, pack: 'taiko', events: {xp: {on: false, volume: 0.3}, click: {volume: 2}}});
+  const custom = normalizeSoundSettings({
+    enabled: true,
+    volume: 0.73,
+    pack: 'taiko',
+    events: {xp: {on: false, volume: 0.3}, click: {volume: 2}},
+  });
   assert.equal(custom.volume, 0.75, 'rounded to 5% steps');
   assert.equal(custom.pack, 'taiko');
   assert.deepEqual(custom.events.xp, {on: false, volume: 0.3});
@@ -77,14 +96,24 @@ test('settings: defaults, rounding, fallbacks and legacy keys', () => {
 test('boundary: outside src/audio, code imports only its public entries', async () => {
   const {readdirSync, readFileSync} = await import('node:fs');
   const {join} = await import('node:path');
-  const files = readdirSync('src/extension', {recursive: true}).map(String)
+  const files = readdirSync('src/extension', {recursive: true})
+    .map(String)
     .filter(f => /\.tsx?$/.test(f) && !f.startsWith('ui/audio/') && !f.startsWith('ui\\audio\\'));
-  const offenders = files.flatMap(file => [...readFileSync(join('src/extension', file), 'utf8').matchAll(/from '([^']*\/audio\/[^']+)'/g)]
-    .map(m => m[1]).filter(path => !/\/audio\/(index\.ts|sound-settings\.tsx)$/.test(path)).map(path => `${file} → ${path}`));
+  const offenders = files.flatMap(file =>
+    [...readFileSync(join('src/extension', file), 'utf8').matchAll(/from '([^']*\/audio\/[^']+)'/g)]
+      .map(m => m[1])
+      .filter(path => !/\/audio\/(index\.ts|sound-settings\.tsx)$/.test(path))
+      .map(path => `${file} → ${path}`),
+  );
   assert.deepEqual(offenders, [], 'import from src/audio/index.ts (or sound-settings.tsx for the panel)');
   // And the layer does not reach back into the app.
   for (const file of readdirSync('src/extension/ui/audio').filter(f => /\.tsx?$/.test(f))) {
-    const imports = [...readFileSync(join('src/extension/ui/audio', file), 'utf8').matchAll(/from '([^']+)'/g)].map(m => m[1]);
-    assert.ok(imports.every(i => i.startsWith('./') || i === 'react'), `${file} imports only from src/audio: ${imports}`);
+    const imports = [...readFileSync(join('src/extension/ui/audio', file), 'utf8').matchAll(/from '([^']+)'/g)].map(
+      m => m[1],
+    );
+    assert.ok(
+      imports.every(i => i.startsWith('./') || i === 'react'),
+      `${file} imports only from src/audio: ${imports}`,
+    );
   }
 });

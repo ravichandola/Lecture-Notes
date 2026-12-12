@@ -25,7 +25,9 @@
   function apply(choice, animate) {
     if (animate && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       root.dataset.themeAnimate = 'true';
-      setTimeout(function () { delete root.dataset.themeAnimate; }, 450);
+      setTimeout(function () {
+        delete root.dataset.themeAnimate;
+      }, 450);
     }
     root.dataset.theme = resolve(choice);
     root.dataset.themeChoice = choice;
@@ -36,11 +38,18 @@
     get: stored,
     set: function (choice) {
       if (CHOICES.indexOf(choice) < 0) return;
-      try { localStorage.setItem(KEY, choice); } catch (error) { /* private mode: still apply for this visit */ }
+      try {
+        localStorage.setItem(KEY, choice);
+      } catch (error) {
+        /* private mode: still apply for this visit */
+      }
       apply(choice, true);
     },
   };
 
   apply(stored(), false);
-  if (query && query.addEventListener) query.addEventListener('change', function () { if (stored() === 'system') apply('system', true); });
+  if (query && query.addEventListener)
+    query.addEventListener('change', function () {
+      if (stored() === 'system') apply('system', true);
+    });
 })();

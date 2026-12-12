@@ -9,15 +9,26 @@ import {QUEST} from './rules.ts';
 import {rollDay} from './state.ts';
 import type {Outcome, ProgressState, Quest, QuestKind, QuestSlot, ReviewLoad, StudyEvent} from './types.ts';
 
-const quest = (id: QuestSlot, kind: QuestKind, target: number): Quest => ({id, kind, target, progress: 0, doneAt: null});
+const quest = (id: QuestSlot, kind: QuestKind, target: number): Quest => ({
+  id,
+  kind,
+  target,
+  progress: 0,
+  doneAt: null,
+});
 
 export function planQuests(load: ReviewLoad): Quest[] {
-  const recall = load.dueCards >= QUEST.dueMin ? quest('recall', 'review-due', Math.min(load.dueCards, QUEST.dueMax))
-    : load.reviewedCards > 0 ? quest('recall', 'review-any', QUEST.reviewAny)
-    : quest('recall', 'watch', 1);
+  const recall =
+    load.dueCards >= QUEST.dueMin
+      ? quest('recall', 'review-due', Math.min(load.dueCards, QUEST.dueMax))
+      : load.reviewedCards > 0
+        ? quest('recall', 'review-any', QUEST.reviewAny)
+        : quest('recall', 'watch', 1);
   const fix = load.openWeakTopics >= 1 ? quest('fix', 'resolve-weak', 1) : quest('fix', 'quiz', 1);
-  const learn = load.reviewedCards > 0 || load.lectures > 0 ? quest('learn', 'new-cards', QUEST.newCards)
-    : quest('learn', 'notes', QUEST.notes);
+  const learn =
+    load.reviewedCards > 0 || load.lectures > 0
+      ? quest('learn', 'new-cards', QUEST.newCards)
+      : quest('learn', 'notes', QUEST.notes);
   return [recall, fix, learn];
 }
 
@@ -62,15 +73,22 @@ const quizPassed = (event: Exclude<StudyEvent, {type: 'flashcard'}>) =>
 function advances(kind: QuestKind, event: Exclude<StudyEvent, {type: 'flashcard'}>) {
   switch (kind) {
     case 'review-due':
-    case 'review-any': return event.type === 'card';
-    case 'new-cards': return event.type === 'card' && isNewCard(event.previous);
+    case 'review-any':
+      return event.type === 'card';
+    case 'new-cards':
+      return event.type === 'card' && isNewCard(event.previous);
     // Once no weak topic is left open (for example after the manual "Mastered" button), a passed quiz
     // completes the fix quest instead, so the day's chest never becomes unreachable.
-    case 'resolve-weak': return event.type === 'weak-resolved'
-      || (event.type === 'quiz' && event.openWeakTopics === 0 && quizPassed(event));
-    case 'quiz': return quizPassed(event);
-    case 'watch': return event.type === 'milestone';
-    case 'notes': return event.type === 'notes';
+    case 'resolve-weak':
+      return (
+        event.type === 'weak-resolved' || (event.type === 'quiz' && event.openWeakTopics === 0 && quizPassed(event))
+      );
+    case 'quiz':
+      return quizPassed(event);
+    case 'watch':
+      return event.type === 'milestone';
+    case 'notes':
+      return event.type === 'notes';
   }
 }
 
@@ -78,7 +96,12 @@ function advances(kind: QuestKind, event: Exclude<StudyEvent, {type: 'flashcard'
  * Moves today's quests for an accepted (not deduped) event. Quests planned for another day never move.
  * Returns the XP earned from completed quests and the chest.
  */
-export function progressQuests(state: ProgressState, event: Exclude<StudyEvent, {type: 'flashcard'}>, today: string, now: number): {xp: number; outcomes: Outcome[]} {
+export function progressQuests(
+  state: ProgressState,
+  event: Exclude<StudyEvent, {type: 'flashcard'}>,
+  today: string,
+  now: number,
+): {xp: number; outcomes: Outcome[]} {
   if (state.quests.day !== today) return {xp: 0, outcomes: []};
   const outcomes: Outcome[] = [];
   let xp = 0;

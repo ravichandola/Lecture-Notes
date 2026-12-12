@@ -9,11 +9,31 @@
 import {migrateV1, normalizeProgress, todayStatus} from '../domain/gamification/index.ts';
 import type {ProgressState} from '../domain/gamification/index.ts';
 import {
-  REMINDER_ALARM, REMINDER_LOG_KEY, REMINDER_NOTIFICATION, SNOOZE_ALARM, SNOOZE_MS, STREAK_SAVER_ALARM,
-  decideReminder, nextReminderAt, noteReminderClicked, noteReminderShown, normalizeReminderLog, reminderButtons,
-  reminderLanguage, reminderTarget, settleReminderLog, streakSaverAt,
+  REMINDER_ALARM,
+  REMINDER_LOG_KEY,
+  REMINDER_NOTIFICATION,
+  SNOOZE_ALARM,
+  SNOOZE_MS,
+  STREAK_SAVER_ALARM,
+  decideReminder,
+  nextReminderAt,
+  noteReminderClicked,
+  noteReminderShown,
+  normalizeReminderLog,
+  reminderButtons,
+  reminderLanguage,
+  reminderTarget,
+  settleReminderLog,
+  streakSaverAt,
 } from '../domain/reminders.ts';
-import type {ReminderDecision, ReminderInput, ReminderKind, ReminderLog, ReminderSettings, ReminderTrigger} from '../domain/reminders.ts';
+import type {
+  ReminderDecision,
+  ReminderInput,
+  ReminderKind,
+  ReminderLog,
+  ReminderSettings,
+  ReminderTrigger,
+} from '../domain/reminders.ts';
 import {dayKey} from '../domain/gamification/days.ts';
 import type {Language} from '../domain/languages.ts';
 import {loadGlobalDeck} from '../study/global-deck.ts';
@@ -57,13 +77,18 @@ export async function readReminderSnapshot(now: number): Promise<ReminderSnapsho
     chrome.storage.local.get([PROGRESS_KEY, LEGACY_PROGRESS_KEY, COMFORT_KEY, REMINDER_LOG_KEY]),
     scanReviewSources(now),
   ]);
-  const deck = await loadGlobalDeck(reviewSettings, day.newIntroduced, now, {scan: async () => sources, readParts: readLectureParts});
+  const deck = await loadGlobalDeck(reviewSettings, day.newIntroduced, now, {
+    scan: async () => sources,
+    readParts: readLectureParts,
+  });
   // Only worth building today's exam plan when a reminder may be shown.
   const exam = settings.enabled ? await loadExamReminder(deck.cards.length, now) : null;
   const progress = readProgress(stored);
   const status = todayStatus(progress, new Date(now));
   const comfort = stored[COMFORT_KEY] as {motivation?: unknown} | undefined;
-  const log = settleReminderLog(normalizeReminderLog(stored[REMINDER_LOG_KEY]), dayKey(new Date(now)), day => studiedOn(progress, day));
+  const log = settleReminderLog(normalizeReminderLog(stored[REMINDER_LOG_KEY]), dayKey(new Date(now)), day =>
+    studiedOn(progress, day),
+  );
   return {
     settings,
     log,
@@ -100,14 +125,18 @@ export interface ReminderEnv {
  * One reminder run. `scheduledFor` is when the alarm was meant to fire, so a late fire after Chrome was closed is
  * recognised. Daily runs also schedule the next day's reminder, and, when shown, tonight's streak saver.
  */
-export async function runReminder(trigger: ReminderTrigger, scheduledFor: number, env: ReminderEnv): Promise<ReminderDecision> {
+export async function runReminder(
+  trigger: ReminderTrigger,
+  scheduledFor: number,
+  env: ReminderEnv,
+): Promise<ReminderDecision> {
   const now = env.now();
   const {settings, log, input} = await env.snapshot(now);
   let decision = decideReminder({...input, trigger, now, scheduledFor, settings, log});
-  if (decision.show && !await env.canNotify()) decision = {show: false, reason: 'no-permission'};
+  if (decision.show && !(await env.canNotify())) decision = {show: false, reason: 'no-permission'};
   if (decision.show) {
     await env.notify(decision.title, decision.body, input.language, decision.kind);
-    const examId = decision.kind === 'exam' || decision.kind === 'exam-day' ? input.exam?.id ?? null : null;
+    const examId = decision.kind === 'exam' || decision.kind === 'exam-day' ? (input.exam?.id ?? null) : null;
     await env.saveLog(noteReminderShown(log, trigger === 'streak' ? 'streak' : 'daily', now, examId));
   } else {
     await env.saveLog({...log, lastSkip: trigger + ':' + decision.reason});
@@ -169,7 +198,7 @@ export async function scheduleReminders(keepPending = false, now = Date.now()) {
     await Promise.all([REMINDER_ALARM, STREAK_SAVER_ALARM, SNOOZE_ALARM].map(name => chrome.alarms.clear(name)));
     return;
   }
-  if (keepPending && await chrome.alarms.get(REMINDER_ALARM)) return;
+  if (keepPending && (await chrome.alarms.get(REMINDER_ALARM))) return;
   await setAlarm(REMINDER_ALARM, nextReminderAt(settings, now));
 }
 
@@ -180,8 +209,13 @@ export async function openReview(source: string, examId?: string) {
   const open = tabs.find(tab => {
     try {
       const params = tab.url ? new URL(tab.url).searchParams : null;
-      return !!params && (examId ? params.get('mode') === 'exam' && params.get('exam') === examId : params.get('mode') === 'review');
-    } catch { return false; }
+      return (
+        !!params &&
+        (examId ? params.get('mode') === 'exam' && params.get('exam') === examId : params.get('mode') === 'review')
+      );
+    } catch {
+      return false;
+    }
   });
   if (open?.id !== undefined) {
     await chrome.tabs.update(open.id, {active: true});
@@ -192,7 +226,8 @@ export async function openReview(source: string, examId?: string) {
   await chrome.tabs.create({url: chrome.runtime.getURL(path + '&src=' + encodeURIComponent(source))});
 }
 
-const clearNotification = () => new Promise<void>(resolve => chrome.notifications.clear(REMINDER_NOTIFICATION, () => resolve()));
+const clearNotification = () =>
+  new Promise<void>(resolve => chrome.notifications.clear(REMINDER_NOTIFICATION, () => resolve()));
 
 export async function onReminderClicked(now = Date.now()) {
   await clearNotification();
@@ -206,6 +241,6 @@ export async function onReminderClicked(now = Date.now()) {
 export async function onReminderSnoozed(now = Date.now()) {
   await clearNotification();
   const until = now + SNOOZE_MS;
-  await saveLog({...await loadLog(), snoozeUntil: until});
+  await saveLog({...(await loadLog()), snoozeUntil: until});
   await setAlarm(SNOOZE_ALARM, until);
 }

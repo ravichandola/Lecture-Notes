@@ -47,15 +47,18 @@ export async function explainSlideWithNano(
     const textPrompt = context
       ? `Lecture context: ${context.slice(0, 400)}\nExplain what this lecture slide shows.`
       : 'Explain what this lecture slide shows.';
-    const result = await session.prompt([
-      {
-        role: 'user',
-        content: [
-          {type: 'text', value: textPrompt},
-          {type: 'image', value: blob},
-        ],
-      },
-    ], {signal});
+    const result = await session.prompt(
+      [
+        {
+          role: 'user',
+          content: [
+            {type: 'text', value: textPrompt},
+            {type: 'image', value: blob},
+          ],
+        },
+      ],
+      {signal},
+    );
     return result.trim();
   } finally {
     session.destroy();

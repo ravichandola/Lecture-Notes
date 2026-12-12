@@ -3,7 +3,15 @@
  * this file gives them default English copy and decides which outcomes deserve a toast. Phase 3 theme packs
  * pass their own `OutcomeCopy` (Seed → Forest, Bronze → Platinum, …). Pure: no DOM, so it is unit-tested.
  */
-import type {AchievementId, Outcome, Quest, QuestKind, QuestSlot, RankId, TodayStatus} from '../../../backend/domain/gamification/index.ts';
+import type {
+  AchievementId,
+  Outcome,
+  Quest,
+  QuestKind,
+  QuestSlot,
+  RankId,
+  TodayStatus,
+} from '../../../backend/domain/gamification/index.ts';
 
 export interface OutcomeCopy {
   ranks: Record<RankId, string>;
@@ -27,7 +35,7 @@ export const DEFAULT_COPY: OutcomeCopy = {
     'weak-slayer': {title: 'Weak-spot slayer', detail: 'Fixed 10 weak topics by recall'},
     'streak-30': {title: 'Month of memory', detail: 'Met your daily goal 30 days in a row'},
     'saved-by-freeze': {title: 'Saved by a freeze', detail: 'A streak freeze covered a missed day'},
-    'comeback': {title: 'Comeback', detail: 'Repaired a broken streak'},
+    comeback: {title: 'Comeback', detail: 'Repaired a broken streak'},
     'perfect-day': {title: 'Perfect day', detail: 'Finished all three daily quests'},
     'rank-scholar': {title: 'Scholar', detail: 'Reached the Scholar rank'},
   },
@@ -35,11 +43,11 @@ export const DEFAULT_COPY: OutcomeCopy = {
   questTasks: {
     'review-due': n => `Review ${n} due ${n === 1 ? 'card' : 'cards'}`,
     'review-any': n => `Review ${n} ${n === 1 ? 'card' : 'cards'}`,
-    'watch': () => 'Watch part of a lecture',
+    watch: () => 'Watch part of a lecture',
     'resolve-weak': () => 'Fix a weak topic by recall',
-    'quiz': () => 'Pass a quiz',
+    quiz: () => 'Pass a quiz',
     'new-cards': n => `Learn ${n} new ${n === 1 ? 'card' : 'cards'}`,
-    'notes': n => `Make notes for ${n} ${n === 1 ? 'section' : 'sections'}`,
+    notes: n => `Make notes for ${n} ${n === 1 ? 'section' : 'sections'}`,
   },
 };
 
@@ -60,7 +68,8 @@ export function goalText(goal: TodayStatus['goal']) {
 /** The streak line for the badge card. */
 export function streakText({streak}: TodayStatus) {
   if (!streak.current) return 'No streak yet. Meet today’s goal to start one.';
-  if (streak.frozenDays) return `${plural(streak.current, 'day')} streak, kept by ${plural(streak.frozenDays, 'freeze')} once you meet today’s goal`;
+  if (streak.frozenDays)
+    return `${plural(streak.current, 'day')} streak, kept by ${plural(streak.frozenDays, 'freeze')} once you meet today’s goal`;
   if (streak.atRisk) return `${plural(streak.current, 'day')} streak. Meet today’s goal to keep it`;
   return `${plural(streak.current, 'day')} streak`;
 }
@@ -88,8 +97,10 @@ const days = (n: number) => plural(n, 'day');
  * neither do `streak-broken` and `freeze-earned`, which the badge popover explains.
  */
 export function toastsFor(outcomes: readonly Outcome[], copy: OutcomeCopy = DEFAULT_COPY, limit = MAX_TOASTS): Toast[] {
-  const find = <K extends Outcome['kind']>(kind: K) => outcomes.find((o): o is Extract<Outcome, {kind: K}> => o.kind === kind);
-  const all = <K extends Outcome['kind']>(kind: K) => outcomes.filter((o): o is Extract<Outcome, {kind: K}> => o.kind === kind);
+  const find = <K extends Outcome['kind']>(kind: K) =>
+    outcomes.find((o): o is Extract<Outcome, {kind: K}> => o.kind === kind);
+  const all = <K extends Outcome['kind']>(kind: K) =>
+    outcomes.filter((o): o is Extract<Outcome, {kind: K}> => o.kind === kind);
   const streak = find('streak-up');
   const saved = find('streak-saved');
   const repaired = find('streak-repaired');
@@ -101,9 +112,16 @@ export function toastsFor(outcomes: readonly Outcome[], copy: OutcomeCopy = DEFA
     level && {eyebrow: 'Level up', title: 'You reached level ' + level.level},
     chest && {eyebrow: 'All quests done', title: 'Chest opened: +' + chest.amount + ' XP'},
     repaired && {eyebrow: 'Streak repaired', title: days(repaired.current) + ' and counting'},
-    saved && {eyebrow: 'Streak saved', title: 'A freeze covered ' + (saved.freezesUsed === 1 ? 'a missed day' : saved.freezesUsed + ' missed days')},
+    saved && {
+      eyebrow: 'Streak saved',
+      title: 'A freeze covered ' + (saved.freezesUsed === 1 ? 'a missed day' : saved.freezesUsed + ' missed days'),
+    },
     // The saved toast already tells the streak story for this goal.
-    !saved && find('goal-met') && {eyebrow: 'Daily goal met', title: streak ? days(streak.current) + ' streak' : 'Nice work today'},
+    !saved &&
+      find('goal-met') && {
+        eyebrow: 'Daily goal met',
+        title: streak ? days(streak.current) + ' streak' : 'Nice work today',
+      },
     ...all('achievement').map(a => ({eyebrow: 'Achievement unlocked', title: copy.achievements[a.id].title})),
     ...all('quest-complete').map(q => ({eyebrow: 'Quest complete', title: copy.quests[q.quest]})),
   ];

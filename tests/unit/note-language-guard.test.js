@@ -4,14 +4,21 @@ import {detectNoteLanguage, matchesNoteLanguage} from '../../src/extension/backe
 import {generateSectionNotes} from '../../src/extension/backend/platform/ai/client.ts';
 
 const SAMPLES = {
-  english: 'Every item in an array has a position called its index. Indexes start at zero, so the first element is `arr[0]`.',
-  hinglish: 'Array mein har item ki ek position hoti hai. Us position ko index kehte hain aur ye zero se start hota hai.',
+  english:
+    'Every item in an array has a position called its index. Indexes start at zero, so the first element is `arr[0]`.',
+  hinglish:
+    'Array mein har item ki ek position hoti hai. Us position ko index kehte hain aur ye zero se start hota hai.',
   hindi: 'Array में हर item की एक position होती है। उस position को index कहते हैं और यह zero से शुरू होता है।',
 };
 
 test('note language detector tells English, Hinglish and Hindi apart and never judges tiny text', () => {
   for (const [language, text] of Object.entries(SAMPLES)) assert.equal(detectNoteLanguage(text), language);
-  assert.equal(detectNoteLanguage('React hooks ka use state manage karne ke liye hota hai. useState aur useEffect sabse common hooks hain.'), 'hinglish');
+  assert.equal(
+    detectNoteLanguage(
+      'React hooks ka use state manage karne ke liye hota hai. useState aur useEffect sabse common hooks hain.',
+    ),
+    'hinglish',
+  );
   assert.equal(detectNoteLanguage('`useEffect(() => {}, [deps])`'), 'unknown', 'code alone is not prose');
   assert.equal(detectNoteLanguage('Array index'), 'unknown');
   assert.ok(matchesNoteLanguage('Array index', 'hindi'), 'unknown passes');
@@ -22,10 +29,24 @@ test('note language detector tells English, Hinglish and Hindi apart and never j
 
 function geminiReply(explanation) {
   return {
-    ok: true, status: 200, headers: {get: () => null},
-    json: async () => ({candidates: [{content: {parts: [{text: JSON.stringify({
-      topics: [{heading: 'Array index', explanation, cue: 0, points: [{text: explanation, cue: 0}]}],
-    })}]}}]}),
+    ok: true,
+    status: 200,
+    headers: {get: () => null},
+    json: async () => ({
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  topics: [{heading: 'Array index', explanation, cue: 0, points: [{text: explanation, cue: 0}]}],
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    }),
   };
 }
 
@@ -36,7 +57,9 @@ function withGemini(replies, run) {
     prompts.push(String(init?.body ?? ''));
     return geminiReply(replies[Math.min(prompts.length - 1, replies.length - 1)]);
   };
-  return run(prompts).finally(() => { delete globalThis.chrome; });
+  return run(prompts).finally(() => {
+    delete globalThis.chrome;
+  });
 }
 
 test('notes that come back in the wrong language are retried once with an explicit correction', async () => {
@@ -72,15 +95,27 @@ test('Chrome built-in AI writes Hindi notes in English and translates them on-de
     create: async () => ({
       prompt: async input => {
         prompts.push(input);
-        return JSON.stringify({topics: [{heading: 'Array index', explanation: SAMPLES.english, cue: 0, points: [{text: 'Indexes start at zero.', cue: 0}]}]});
+        return JSON.stringify({
+          topics: [
+            {
+              heading: 'Array index',
+              explanation: SAMPLES.english,
+              cue: 0,
+              points: [{text: 'Indexes start at zero.', cue: 0}],
+            },
+          ],
+        });
       },
       destroy() {},
     }),
   };
   globalThis.Translator = {
-    availability: async ({targetLanguage}) => targetLanguage === 'hi' ? 'available' : 'unavailable',
+    availability: async ({targetLanguage}) => (targetLanguage === 'hi' ? 'available' : 'unavailable'),
     create: async ({sourceLanguage, targetLanguage}) => ({
-      translate: async text => { translated.push([sourceLanguage, targetLanguage, text]); return 'हिन्दी: ' + text; },
+      translate: async text => {
+        translated.push([sourceLanguage, targetLanguage, text]);
+        return 'हिन्दी: ' + text;
+      },
       destroy() {},
     }),
   };
@@ -97,6 +132,8 @@ test('Chrome built-in AI writes Hindi notes in English and translates them on-de
     await generateSectionNotes({rows, language: 'hinglish'});
     assert.equal(prompts.length, 1, 'English output on Chrome AI is not retried');
   } finally {
-    delete globalThis.chrome; delete globalThis.LanguageModel; delete globalThis.Translator;
+    delete globalThis.chrome;
+    delete globalThis.LanguageModel;
+    delete globalThis.Translator;
   }
 });

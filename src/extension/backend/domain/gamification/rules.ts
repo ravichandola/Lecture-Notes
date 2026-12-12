@@ -5,11 +5,11 @@
 import type {Rating} from '../review-schedule.ts';
 
 export const XP = {
-  milestone: 5,          // 25 / 50 / 75 %
-  finish: 20,            // 100 %
-  notes: 2,              // one note section
+  milestone: 5, // 25 / 50 / 75 %
+  finish: 20, // 100 %
+  notes: 2, // one note section
   quizBase: 10,
-  quizPerRatio: 30,      // + 30 × correct / total
+  quizPerRatio: 30, // + 30 × correct / total
   card: {again: 1, hard: 3, good: 5, easy: 5} satisfies Record<Rating, number>,
   weakResolved: 20,
 } as const;
@@ -41,12 +41,12 @@ export const REPAIR_WINDOW_DAYS = 1;
 
 /** Daily quests. */
 export const QUEST = {
-  dueMin: 3,            // at least this many due cards → "clear due cards"
-  dueMax: 30,           // target cap for "clear due cards"
+  dueMin: 3, // at least this many due cards → "clear due cards"
+  dueMax: 30, // target cap for "clear due cards"
   reviewAny: 10,
   newCards: 5,
   notes: 5,
   quizPassRatio: 0.6,
-  xp: 15,               // per completed quest
-  chestXp: 30,          // all three done
+  xp: 15, // per completed quest
+  chestXp: 30, // all three done
 } as const;

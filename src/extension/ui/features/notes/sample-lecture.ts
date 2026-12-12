@@ -16,7 +16,10 @@ export const SAMPLE_CHAPTERS = [
 
 const SAMPLE_ROWS = [
   {start: 12, text: 'Linear search checks every element one by one, taking O(n) worst-case time.'},
-  {start: 28, text: 'When an array is sorted, comparing the middle element lets us throw away half the search space each step.'},
+  {
+    start: 28,
+    text: 'When an array is sorted, comparing the middle element lets us throw away half the search space each step.',
+  },
   {start: 46, text: 'Cutting n in half k times gives n divided by 2 to the k equals 1, so k is log base 2 of n.'},
   {start: 192, text: 'Avoid integer overflow in mid by computing lo + Math.floor((hi - lo) / 2).'},
   {start: 215, text: 'Use while (lo <= hi) when hi starts at nums.length - 1 for an inclusive closed interval.'},
@@ -30,11 +33,16 @@ const SAMPLE_SUMMARIES: Record<Language, {sectionId: number; topics: NoteTopic[]
       topics: [
         {
           heading: 'Sorted array me search space aadha karna',
-          explanation: '**Linear search** har element check karta hai (`O(n)`), jabki **binary search** sorted array ke middle element se compare karke har step me **aadha array eliminate** kar deta hai.',
-          takeaway: 'Sorted data par har comparison search space ko 50% kam karta hai — 10 lakh items sirf ~20 steps me search ho jaate hain.',
+          explanation:
+            '**Linear search** har element check karta hai (`O(n)`), jabki **binary search** sorted array ke middle element se compare karke har step me **aadha array eliminate** kar deta hai.',
+          takeaway:
+            'Sorted data par har comparison search space ko 50% kam karta hai — 10 lakh items sirf ~20 steps me search ho jaate hain.',
           caption: SAMPLE_ROWS[1],
           points: [
-            {text: 'Sorted order ki wajah se agar `nums[mid] < target` hai to left half skip ho jaata hai.', evidence: SAMPLE_ROWS[1]},
+            {
+              text: 'Sorted order ki wajah se agar `nums[mid] < target` hai to left half skip ho jaata hai.',
+              evidence: SAMPLE_ROWS[1],
+            },
             {text: '`n / 2^k = 1` solve karne par total steps `k = log2(n)` aate hain.', evidence: SAMPLE_ROWS[2]},
           ],
           terms: [
@@ -44,9 +52,21 @@ const SAMPLE_SUMMARIES: Record<Language, {sectionId: number; topics: NoteTopic[]
           diagram: {
             kind: 'flow',
             steps: [
-              {label: 'Middle check karo', detail: '`mid` index par value ko `target` se compare karein.', evidence: SAMPLE_ROWS[1]},
-              {label: 'Half discard karo', detail: 'Chhota ya bada dekh kar left ya right half hata dein.', evidence: SAMPLE_ROWS[1]},
-              {label: 'Repeat until found', detail: 'Har step me size `n/2` hota rehta hai (`O(log n)`).', evidence: SAMPLE_ROWS[2]},
+              {
+                label: 'Middle check karo',
+                detail: '`mid` index par value ko `target` se compare karein.',
+                evidence: SAMPLE_ROWS[1],
+              },
+              {
+                label: 'Half discard karo',
+                detail: 'Chhota ya bada dekh kar left ya right half hata dein.',
+                evidence: SAMPLE_ROWS[1],
+              },
+              {
+                label: 'Repeat until found',
+                detail: 'Har step me size `n/2` hota rehta hai (`O(log n)`).',
+                evidence: SAMPLE_ROWS[2],
+              },
             ],
           },
         },
@@ -57,18 +77,27 @@ const SAMPLE_SUMMARIES: Record<Language, {sectionId: number; topics: NoteTopic[]
       topics: [
         {
           heading: 'Safe Midpoint aur Loop Bounds',
-          explanation: 'Infinite loop aur overflow se bachne ke liye **inclusive interval** `[lo, hi]` aur overflow-safe midpoint formula use karein.',
+          explanation:
+            'Infinite loop aur overflow se bachne ke liye **inclusive interval** `[lo, hi]` aur overflow-safe midpoint formula use karein.',
           takeaway: '`mid = lo + Math.floor((hi - lo) / 2)` kabhi integer overflow nahi karta.',
           caption: SAMPLE_ROWS[3],
           points: [
-            {text: '`lo = 0` aur `hi = nums.length - 1` ho to loop condition `while (lo <= hi)` rakhein.', evidence: SAMPLE_ROWS[4]},
-            {text: '`lo = mid + 1` ya `hi = mid - 1` zaroor update karein taaki infinite loop na ho.', evidence: SAMPLE_ROWS[5]},
+            {
+              text: '`lo = 0` aur `hi = nums.length - 1` ho to loop condition `while (lo <= hi)` rakhein.',
+              evidence: SAMPLE_ROWS[4],
+            },
+            {
+              text: '`lo = mid + 1` ya `hi = mid - 1` zaroor update karein taaki infinite loop na ho.',
+              evidence: SAMPLE_ROWS[5],
+            },
           ],
           code: {
             label: 'Binary Search (JS)',
-            snippet: 'let lo = 0, hi = nums.length - 1;\nwhile (lo <= hi) {\n  const mid = lo + ((hi - lo) >> 1);\n  if (nums[mid] === target) return mid;\n  if (nums[mid] < target) lo = mid + 1;\n  else hi = mid - 1;\n}\nreturn -1;',
+            snippet:
+              'let lo = 0, hi = nums.length - 1;\nwhile (lo <= hi) {\n  const mid = lo + ((hi - lo) >> 1);\n  if (nums[mid] === target) return mid;\n  if (nums[mid] < target) lo = mid + 1;\n  else hi = mid - 1;\n}\nreturn -1;',
           },
-          example: '`[2, 5, 8, 12, 16]` me `target = 12` dhundhne par pehle `mid = 2` (`8 < 12`), phir `lo = 3`, `mid = 3` par `12` mil jaata hai.',
+          example:
+            '`[2, 5, 8, 12, 16]` me `target = 12` dhundhne par pehle `mid = 2` (`8 < 12`), phir `lo = 3`, `mid = 3` par `12` mil jaata hai.',
         },
       ],
     },
@@ -79,11 +108,16 @@ const SAMPLE_SUMMARIES: Record<Language, {sectionId: number; topics: NoteTopic[]
       topics: [
         {
           heading: 'Halving the Search Space on Sorted Arrays',
-          explanation: '**Linear search** scans sequentially in `O(n)`, whereas **binary search** compares the middle element and discards **half the remaining array** on every step.',
-          takeaway: 'Because the data is sorted, each comparison eliminates 50% of candidates — 1M elements take at most ~20 checks.',
+          explanation:
+            '**Linear search** scans sequentially in `O(n)`, whereas **binary search** compares the middle element and discards **half the remaining array** on every step.',
+          takeaway:
+            'Because the data is sorted, each comparison eliminates 50% of candidates — 1M elements take at most ~20 checks.',
           caption: SAMPLE_ROWS[1],
           points: [
-            {text: 'Sorted order guarantees everything left of `mid` is smaller when `nums[mid] < target`.', evidence: SAMPLE_ROWS[1]},
+            {
+              text: 'Sorted order guarantees everything left of `mid` is smaller when `nums[mid] < target`.',
+              evidence: SAMPLE_ROWS[1],
+            },
             {text: 'Solving `n / 2^k = 1` yields worst-case `O(log n)` comparisons.', evidence: SAMPLE_ROWS[2]},
           ],
           terms: [
@@ -94,8 +128,16 @@ const SAMPLE_SUMMARIES: Record<Language, {sectionId: number; topics: NoteTopic[]
             kind: 'flow',
             steps: [
               {label: 'Inspect midpoint', detail: 'Compare `nums[mid]` against `target`.', evidence: SAMPLE_ROWS[1]},
-              {label: 'Discard half', detail: 'Eliminate left or right half based on ordering.', evidence: SAMPLE_ROWS[1]},
-              {label: 'Converge', detail: 'Size shrinks by half each iteration until match or empty.', evidence: SAMPLE_ROWS[2]},
+              {
+                label: 'Discard half',
+                detail: 'Eliminate left or right half based on ordering.',
+                evidence: SAMPLE_ROWS[1],
+              },
+              {
+                label: 'Converge',
+                detail: 'Size shrinks by half each iteration until match or empty.',
+                evidence: SAMPLE_ROWS[2],
+              },
             ],
           },
         },
@@ -106,18 +148,27 @@ const SAMPLE_SUMMARIES: Record<Language, {sectionId: number; topics: NoteTopic[]
       topics: [
         {
           heading: 'Overflow-Safe Midpoint & Inclusive Bounds',
-          explanation: 'Use an **inclusive closed interval** `[lo, hi]` with `lo + Math.floor((hi - lo) / 2)` to avoid integer overflow and off-by-one bugs.',
+          explanation:
+            'Use an **inclusive closed interval** `[lo, hi]` with `lo + Math.floor((hi - lo) / 2)` to avoid integer overflow and off-by-one bugs.',
           takeaway: 'Always advance past `mid` (`mid + 1` or `mid - 1`) so `[lo, hi]` strictly shrinks every step.',
           caption: SAMPLE_ROWS[3],
           points: [
-            {text: 'Pair `hi = nums.length - 1` with `while (lo <= hi)` so single-element ranges are checked.', evidence: SAMPLE_ROWS[4]},
-            {text: 'Move `lo = mid + 1` when `nums[mid] < target` to prevent infinite loops.', evidence: SAMPLE_ROWS[5]},
+            {
+              text: 'Pair `hi = nums.length - 1` with `while (lo <= hi)` so single-element ranges are checked.',
+              evidence: SAMPLE_ROWS[4],
+            },
+            {
+              text: 'Move `lo = mid + 1` when `nums[mid] < target` to prevent infinite loops.',
+              evidence: SAMPLE_ROWS[5],
+            },
           ],
           code: {
             label: 'Binary Search (JS)',
-            snippet: 'let lo = 0, hi = nums.length - 1;\nwhile (lo <= hi) {\n  const mid = lo + ((hi - lo) >> 1);\n  if (nums[mid] === target) return mid;\n  if (nums[mid] < target) lo = mid + 1;\n  else hi = mid - 1;\n}\nreturn -1;',
+            snippet:
+              'let lo = 0, hi = nums.length - 1;\nwhile (lo <= hi) {\n  const mid = lo + ((hi - lo) >> 1);\n  if (nums[mid] === target) return mid;\n  if (nums[mid] < target) lo = mid + 1;\n  else hi = mid - 1;\n}\nreturn -1;',
           },
-          example: 'Searching `12` in `[2, 5, 8, 12, 16]` checks `mid = 2` (`8`), moves `lo = 3`, and hits `12` in step 2.',
+          example:
+            'Searching `12` in `[2, 5, 8, 12, 16]` checks `mid = 2` (`8`), moves `lo = 3`, and hits `12` in step 2.',
         },
       ],
     },
@@ -128,11 +179,15 @@ const SAMPLE_SUMMARIES: Record<Language, {sectionId: number; topics: NoteTopic[]
       topics: [
         {
           heading: 'सॉर्टेड ऐरे में सर्च स्पेस को आधा करना',
-          explanation: '**लीनियर सर्च** `O(n)` में हर तत्व जाँचता है, जबकि **बाइनरी सर्च** बीच के तत्व की तुलना करके हर चरण में **आधे ऐरे को हटा** देता है।',
+          explanation:
+            '**लीनियर सर्च** `O(n)` में हर तत्व जाँचता है, जबकि **बाइनरी सर्च** बीच के तत्व की तुलना करके हर चरण में **आधे ऐरे को हटा** देता है।',
           takeaway: 'हर तुलना संभावित उत्तरों को 50% कम कर देती है — 10 लाख आइटम केवल ~20 चरणों में मिल जाते हैं।',
           caption: SAMPLE_ROWS[1],
           points: [
-            {text: 'सॉर्टेड क्रम के कारण `nums[mid] < target` होने पर पूरा बायाँ हिस्सा छोड़ा जा सकता है।', evidence: SAMPLE_ROWS[1]},
+            {
+              text: 'सॉर्टेड क्रम के कारण `nums[mid] < target` होने पर पूरा बायाँ हिस्सा छोड़ा जा सकता है।',
+              evidence: SAMPLE_ROWS[1],
+            },
             {text: '`n / 2^k = 1` से कुल चरण `O(log n)` आते हैं।', evidence: SAMPLE_ROWS[2]},
           ],
           terms: [
@@ -155,7 +210,8 @@ const SAMPLE_SUMMARIES: Record<Language, {sectionId: number; topics: NoteTopic[]
       topics: [
         {
           heading: 'सुरक्षित मिडपॉइंट और लूप सीमाएँ',
-          explanation: 'ओवरफ़्लो और अनंत लूप से बचने के लिए **समावेशी अंतराल** `[lo, hi]` और `lo + Math.floor((hi - lo) / 2)` का उपयोग करें।',
+          explanation:
+            'ओवरफ़्लो और अनंत लूप से बचने के लिए **समावेशी अंतराल** `[lo, hi]` और `lo + Math.floor((hi - lo) / 2)` का उपयोग करें।',
           takeaway: 'हर बार `mid + 1` या `mid - 1` से सीमा घटाएँ ताकि लूप कभी न अटके।',
           caption: SAMPLE_ROWS[3],
           points: [
@@ -164,7 +220,8 @@ const SAMPLE_SUMMARIES: Record<Language, {sectionId: number; topics: NoteTopic[]
           ],
           code: {
             label: 'Binary Search (JS)',
-            snippet: 'let lo = 0, hi = nums.length - 1;\nwhile (lo <= hi) {\n  const mid = lo + ((hi - lo) >> 1);\n  if (nums[mid] === target) return mid;\n  if (nums[mid] < target) lo = mid + 1;\n  else hi = mid - 1;\n}\nreturn -1;',
+            snippet:
+              'let lo = 0, hi = nums.length - 1;\nwhile (lo <= hi) {\n  const mid = lo + ((hi - lo) >> 1);\n  if (nums[mid] === target) return mid;\n  if (nums[mid] < target) lo = mid + 1;\n  else hi = mid - 1;\n}\nreturn -1;',
           },
           example: '`[2, 5, 8, 12, 16]` में `12` खोजने पर `mid = 2` (`8`) के बाद सीधे `lo = 3` पर `12` मिल जाता है।',
         },
@@ -173,7 +230,11 @@ const SAMPLE_SUMMARIES: Record<Language, {sectionId: number; topics: NoteTopic[]
   ],
 };
 
-export function buildSampleEntries(language: Language = 'hinglish', selectedChapter?: number, editsMap: ReadonlyMap<number, NoteEdits> = new Map()): NoteSection[] {
+export function buildSampleEntries(
+  language: Language = 'hinglish',
+  selectedChapter?: number,
+  editsMap: ReadonlyMap<number, NoteEdits> = new Map(),
+): NoteSection[] {
   const items = SAMPLE_SUMMARIES[language] ?? SAMPLE_SUMMARIES.hinglish;
   const entries = items.map<NoteSection>((item, idx) => {
     const chapter = SAMPLE_CHAPTERS[idx];
@@ -197,7 +258,5 @@ export function buildSampleEntries(language: Language = 'hinglish', selectedChap
       regenError: '',
     };
   });
-  return selectedChapter === undefined
-    ? entries
-    : entries.filter(entry => entry.chapter?.start === selectedChapter);
+  return selectedChapter === undefined ? entries : entries.filter(entry => entry.chapter?.start === selectedChapter);
 }

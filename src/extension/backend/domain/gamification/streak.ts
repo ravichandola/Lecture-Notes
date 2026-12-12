@@ -4,7 +4,13 @@
  */
 import {daysBetween} from './days.ts';
 import {
-  FREEZE_EVERY, GOAL_QUIZZES, GOAL_REVIEWS, MAX_FREEZES, REPAIR_MIN_STREAK, REPAIR_REVIEWS, REPAIR_WINDOW_DAYS,
+  FREEZE_EVERY,
+  GOAL_QUIZZES,
+  GOAL_REVIEWS,
+  MAX_FREEZES,
+  REPAIR_MIN_STREAK,
+  REPAIR_REVIEWS,
+  REPAIR_WINDOW_DAYS,
 } from './rules.ts';
 import type {Counters, DayLog, Outcome, StreakState} from './types.ts';
 
@@ -68,11 +74,17 @@ export function applyGoalMet(previous: StreakState, today: string): {streak: Str
  * badge stops showing it. A repair restores days, never freezes: those days already had their chance to earn one,
  * and granting them again would make "break, then repair" a way to farm freezes.
  */
-export function applyRepair(previous: StreakState, log: DayLog, today: string): {streak: StreakState; outcomes: Outcome[]; repaired: boolean} {
+export function applyRepair(
+  previous: StreakState,
+  log: DayLog,
+  today: string,
+): {streak: StreakState; outcomes: Outcome[]; repaired: boolean} {
   const broken = previous.broken;
   if (!broken) return {streak: previous, outcomes: [], repaired: false};
-  if (daysBetween(broken.day, today) > REPAIR_WINDOW_DAYS) return {streak: {...previous, broken: null}, outcomes: [], repaired: false};
-  if (log.reviews < REPAIR_REVIEWS || previous.lastGoalDay !== today) return {streak: previous, outcomes: [], repaired: false};
+  if (daysBetween(broken.day, today) > REPAIR_WINDOW_DAYS)
+    return {streak: {...previous, broken: null}, outcomes: [], repaired: false};
+  if (log.reviews < REPAIR_REVIEWS || previous.lastGoalDay !== today)
+    return {streak: previous, outcomes: [], repaired: false};
   const current = broken.value + previous.current;
   const streak: StreakState = {...previous, current, broken: null, best: Math.max(previous.best, current)};
   return {streak, outcomes: [{kind: 'streak-repaired', current}], repaired: true};

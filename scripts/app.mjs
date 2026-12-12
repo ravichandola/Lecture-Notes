@@ -12,7 +12,8 @@ import {chromium} from 'playwright-core';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const envFile = join(root, '.env.saas');
-const run = (command, args, env) => execFileSync(command, args, {cwd: root, stdio: 'inherit', env: {...process.env, ...env}});
+const run = (command, args, env) =>
+  execFileSync(command, args, {cwd: root, stdio: 'inherit', env: {...process.env, ...env}});
 const consoleScript = (...args) => run('bash', ['scripts/console.sh', ...args], {NO_OPEN: '1'});
 const setting = name => new RegExp('^' + name + '=(.*)$', 'm').exec(readFileSync(envFile, 'utf8'))?.[1] ?? '';
 
@@ -35,22 +36,26 @@ if (!existsSync(chromium.executablePath())) run('npx', ['playwright-core', 'inst
 console.log('\n▶ Opening the app in a separate test browser (your own Chrome is not touched)');
 const extension = join(root, 'dist', 'extension');
 const context = await chromium.launchPersistentContext(join(homedir(), '.notestream', 'app-profile'), {
-  channel: 'chromium', headless: false, viewport: null,
+  channel: 'chromium',
+  headless: false,
+  viewport: null,
   args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
 });
-const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
 const origin = 'chrome-extension://' + new URL(worker.url()).host;
 
 // The console only answers extensions it has been told about.
 if (!setting('NOTESTREAM_EXTENSION_ORIGINS').split(',').includes(origin)) {
   const origins = [...setting('NOTESTREAM_EXTENSION_ORIGINS').split(',').filter(Boolean), origin].join(',');
-  const rest = readFileSync(envFile, 'utf8').split('\n').filter(line => line && !line.startsWith('NOTESTREAM_EXTENSION_ORIGINS='));
+  const rest = readFileSync(envFile, 'utf8')
+    .split('\n')
+    .filter(line => line && !line.startsWith('NOTESTREAM_EXTENSION_ORIGINS='));
   writeFileSync(envFile, [...rest, 'NOTESTREAM_EXTENSION_ORIGINS=' + origins, ''].join('\n'));
   run('docker', ['compose', '-f', 'deploy/compose.yaml', '--env-file', '.env.saas', 'up', '-d', '--wait']);
 }
 
 const pages = [origin + '/extension/pages/study.html', url, 'http://127.0.0.1:55324'];
-const first = context.pages()[0] ?? await context.newPage();
+const first = context.pages()[0] ?? (await context.newPage());
 await first.goto(pages[0]);
 for (const address of pages.slice(1)) await (await context.newPage()).goto(address);
 

@@ -1,24 +1,39 @@
 import {DEFAULT_LANGUAGE, LANGUAGE_IDS, createLanguageMap, isSupportedLanguage} from '../domain/languages.ts';
 import {cleanRows, makeSections, sectionAt} from '../domain/transcript.ts';
 import type {Language} from '../domain/languages.ts';
-import type {Chapter, InterviewQuestion, NoteEdits, NoteSection, NoteTopic, QuizResult, Revision, Screenshot} from '../domain/lecture.ts';
+import type {
+  Chapter,
+  InterviewQuestion,
+  NoteEdits,
+  NoteSection,
+  NoteTopic,
+  QuizResult,
+  Revision,
+  Screenshot,
+} from '../domain/lecture.ts';
 import type {CaptionRow} from '../domain/timeline.ts';
 import {asList, asRecord} from '../domain/validation.ts';
 import {readRevision} from '../database/history.ts';
 import type {HistoryRecord, LectureSummary} from '../database/history.ts';
-import {readCaption, readChapters, readScreenshot, readStoredEdits, readStoredSummary} from '../database/record-values.ts';
+import {
+  readCaption,
+  readChapters,
+  readScreenshot,
+  readStoredEdits,
+  readStoredSummary,
+} from '../database/record-values.ts';
 import type {QuizArchive} from './revision.ts';
 
-type SearchMatch = {kind: 'chapter'; title: string; start: number} |
-  {kind: 'term'; language: Language; term: string; meaning: string; start: number} |
-  {kind: 'note'; language: Language; heading: string; snippet: string; start: number};
-
+type SearchMatch =
+  | {kind: 'chapter'; title: string; start: number}
+  | {kind: 'term'; language: Language; term: string; meaning: string; start: number}
+  | {kind: 'note'; language: Language; heading: string; snippet: string; start: number};
 
 export function formatBytes(bytes: number) {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB'];
   const index = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  const value = bytes / (1024 ** index);
+  const value = bytes / 1024 ** index;
   return (index === 0 ? Math.round(value) : value.toFixed(value >= 10 ? 1 : 2)) + ' ' + units[index];
 }
 
@@ -49,7 +64,8 @@ export function matchLecture(lecture: LectureSummary, rawQuery: string) {
   const matches: SearchMatch[] = [];
   const seenKeys = new Set();
 
-  const titleHit = (lecture.title || '').toLowerCase().includes(query) ||
+  const titleHit =
+    (lecture.title || '').toLowerCase().includes(query) ||
     terms.every(word => (lecture.title || '').toLowerCase().includes(word));
 
   for (const chapter of lecture.chapters ?? []) {
@@ -104,8 +120,12 @@ export function matchLecture(lecture: LectureSummary, rawQuery: string) {
  * `sortBy` 'recent' orders by `openedAt` (videoId → when it was last opened), newest first; lectures never opened
  * follow in title order.
  */
-export function filterAndSortLectures(lectures: readonly LectureSummary[], query: string, sortBy = 'notes',
-  openedAt: Readonly<Record<string, number>> = {}) {
+export function filterAndSortLectures(
+  lectures: readonly LectureSummary[],
+  query: string,
+  sortBy = 'notes',
+  openedAt: Readonly<Record<string, number>> = {},
+) {
   const results = [];
   for (const lecture of lectures) {
     const hit = matchLecture(lecture, query);
@@ -116,7 +136,10 @@ export function filterAndSortLectures(lectures: readonly LectureSummary[], query
     const y = b.lecture;
     if (query.trim() && b.totalMatches !== a.totalMatches) return b.totalMatches - a.totalMatches;
     if (sortBy === 'recent') {
-      return (openedAt[y.videoId] ?? 0) - (openedAt[x.videoId] ?? 0) || (x.title || x.videoId).localeCompare(y.title || y.videoId);
+      return (
+        (openedAt[y.videoId] ?? 0) - (openedAt[x.videoId] ?? 0) ||
+        (x.title || x.videoId).localeCompare(y.title || y.videoId)
+      );
     }
     if (sortBy === 'size') return y.bytes - x.bytes || (x.title || '').localeCompare(y.title || '');
     if (sortBy === 'title') return (x.title || x.videoId).localeCompare(y.title || y.videoId);
@@ -127,14 +150,23 @@ export function filterAndSortLectures(lectures: readonly LectureSummary[], query
 }
 
 export function buildLectureNotes(videoId: string, records: readonly HistoryRecord[], preferredLanguage?: Language) {
-  let progress: {title: string; duration: number; watchedThrough: number; chapters: Chapter[]} = {title: videoId, duration: 0, watchedThrough: 0, chapters: []};
+  let progress: {title: string; duration: number; watchedThrough: number; chapters: Chapter[]} = {
+    title: videoId,
+    duration: 0,
+    watchedThrough: 0,
+    chapters: [],
+  };
   let viewLanguage = preferredLanguage;
   const captions: CaptionRow[] = [];
   const frames: Screenshot[] = [];
-  const summariesByLanguage = createLanguageMap(() => new Map<number, {first: number; last: number; topics: NoteTopic[]}>());
+  const summariesByLanguage = createLanguageMap(
+    () => new Map<number, {first: number; last: number; topics: NoteTopic[]}>(),
+  );
   const editsByLanguage = createLanguageMap(() => new Map<number, NoteEdits>());
   const quizByLanguage = createLanguageMap<QuizResult | undefined>(() => undefined);
-  const interviewByLanguage = createLanguageMap<{questions: InterviewQuestion[]; sectionCount?: number} | undefined>(() => undefined);
+  const interviewByLanguage = createLanguageMap<{questions: InterviewQuestion[]; sectionCount?: number} | undefined>(
+    () => undefined,
+  );
   const archives = createLanguageMap<QuizArchive>(() => ({}));
   const revisionByLanguage = createLanguageMap<Revision>(() => ({cards: {}, weakTopics: {}}));
 
@@ -151,7 +183,11 @@ export function buildLectureNotes(videoId: string, records: readonly HistoryReco
     } else if (kind === 'view' && isSupportedLanguage(data?.language) && !preferredLanguage) {
       viewLanguage = data.language;
     } else if (kind === 'rows') {
-      captions.push(...asList(value).map(readCaption).filter(row => row !== undefined));
+      captions.push(
+        ...asList(value)
+          .map(readCaption)
+          .filter(row => row !== undefined),
+      );
     } else if (kind === 'frame') {
       const frame = readScreenshot(value);
       if (frame) frames.push(frame);
@@ -164,7 +200,8 @@ export function buildLectureNotes(videoId: string, records: readonly HistoryReco
       } else if (kind === 'practice' && Array.isArray(data.questions)) {
         // The practice records were validated at generation time.
         if (id === 'quiz' && !quizByLanguage[language]) quizByLanguage[language] = data as unknown as QuizResult;
-        if (id === 'interview' && !interviewByLanguage[language]) interviewByLanguage[language] = data as {questions: InterviewQuestion[]; sectionCount?: number};
+        if (id === 'interview' && !interviewByLanguage[language])
+          interviewByLanguage[language] = data as {questions: InterviewQuestion[]; sectionCount?: number};
       } else if (kind === 'miss' && typeof data.key === 'string' && typeof data.front === 'string') {
         archives[language][data.key] = data as unknown as QuizArchive[string];
       } else if (kind === 'revision') {
@@ -173,13 +210,16 @@ export function buildLectureNotes(videoId: string, records: readonly HistoryReco
     }
   }
 
-  const hasStudyMaterial = (language: Language) => summariesByLanguage[language]?.size || quizByLanguage[language]?.graded ||
+  const hasStudyMaterial = (language: Language) =>
+    summariesByLanguage[language]?.size ||
+    quizByLanguage[language]?.graded ||
     Object.keys(archives[language] ?? {}).length;
-  const activeLanguage = viewLanguage && hasStudyMaterial(viewLanguage)
-    ? viewLanguage
-    : hasStudyMaterial(DEFAULT_LANGUAGE)
-      ? DEFAULT_LANGUAGE
-      : LANGUAGE_IDS.find(hasStudyMaterial) ?? (viewLanguage || DEFAULT_LANGUAGE);
+  const activeLanguage =
+    viewLanguage && hasStudyMaterial(viewLanguage)
+      ? viewLanguage
+      : hasStudyMaterial(DEFAULT_LANGUAGE)
+        ? DEFAULT_LANGUAGE
+        : (LANGUAGE_IDS.find(hasStudyMaterial) ?? (viewLanguage || DEFAULT_LANGUAGE));
 
   const summaries = summariesByLanguage[activeLanguage];
   const editsMap = editsByLanguage[activeLanguage];
@@ -238,7 +278,9 @@ export function buildLectureNotes(videoId: string, records: readonly HistoryReco
   return {
     lecture: {id: videoId, title: progress.title, duration: progress.duration, watchedThrough: progress.watchedThrough},
     language: activeLanguage,
-    counts: createLanguageMap(id => [...summariesByLanguage[id].values()].reduce((n, item) => n + item.topics.length, 0)),
+    counts: createLanguageMap(id =>
+      [...summariesByLanguage[id].values()].reduce((n, item) => n + item.topics.length, 0),
+    ),
     quizResult: quizByLanguage[activeLanguage],
     interviewResult: interviewByLanguage[activeLanguage],
     archive: archives[activeLanguage],

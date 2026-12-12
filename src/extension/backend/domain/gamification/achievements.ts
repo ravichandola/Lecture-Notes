@@ -21,7 +21,7 @@ export const ACHIEVEMENTS = {
   'weak-slayer': {earned: s => s.counters.weakResolved >= 10},
   'streak-30': {earned: s => s.streak.current >= 30},
   'saved-by-freeze': {earned: s => s.counters.freezeSaves >= 1},
-  'comeback': {earned: s => s.counters.repairs >= 1},
+  comeback: {earned: s => s.counters.repairs >= 1},
   'perfect-day': {earned: s => s.counters.perfectDays >= 1},
   'rank-scholar': {earned: s => rankIndex(s.mastery) >= 3},
 } satisfies Record<string, AchievementRule>;
@@ -31,5 +31,7 @@ export const ACHIEVEMENT_IDS = Object.keys(ACHIEVEMENTS) as AchievementId[];
 
 /** Achievements newly earned by this event (not already unlocked). */
 export function newlyEarned(state: ProgressState, event: StudyEvent): AchievementId[] {
-  return ACHIEVEMENT_IDS.filter(id => !state.achievements[id] && (ACHIEVEMENTS[id] as AchievementRule).earned(state, event));
+  return ACHIEVEMENT_IDS.filter(
+    id => !state.achievements[id] && (ACHIEVEMENTS[id] as AchievementRule).earned(state, event),
+  );
 }

@@ -24,7 +24,8 @@ export interface ReviewSession {
 /** A missed card comes back after this many other cards, like the per-lecture deck. */
 export const RETRY_GAP = 2;
 
-export const cardKey = (card: Pick<GlobalFlashcard, 'videoId' | 'language' | 'id'>) => card.videoId + '|' + card.language + '|' + card.id;
+export const cardKey = (card: Pick<GlobalFlashcard, 'videoId' | 'language' | 'id'>) =>
+  card.videoId + '|' + card.language + '|' + card.id;
 export const lectureKey = (videoId: string, language: string) => videoId + '|' + language;
 
 export function startSession(cards: readonly GlobalFlashcard[]): ReviewSession {
@@ -39,12 +40,21 @@ function sameLecture(card: GlobalFlashcard, videoId: string, language: string) {
  * The session after a rating was saved (`accepted`) or refused by `rateRevision` (rated in another tab, or the
  * lecture's daily limit was reached). `revision` is the lecture's stored revision after the write.
  */
-export function applyRating(session: ReviewSession, rated: GlobalFlashcard, rating: Rating, revision: Revision, accepted: boolean, now = Date.now()): ReviewSession {
+export function applyRating(
+  session: ReviewSession,
+  rated: GlobalFlashcard,
+  rating: Rating,
+  revision: Revision,
+  accepted: boolean,
+  now = Date.now(),
+): ReviewSession {
   const key = cardKey(rated);
   const rest = session.queue.filter(card => cardKey(card) !== key);
   if (!accepted) return {...session, queue: rest};
 
-  const queue = rest.map(card => sameLecture(card, rated.videoId, rated.language) ? refreshCard(card, revision) : card);
+  const queue = rest.map(card =>
+    sameLecture(card, rated.videoId, rated.language) ? refreshCard(card, revision) : card,
+  );
   const outcomes = {...session.outcomes};
   if (rating === 'again') {
     outcomes[key] = 'pending';
@@ -72,7 +82,12 @@ export function parkCard(session: ReviewSession, card: GlobalFlashcard): ReviewS
  * A parked card's rating, from its AI score, was saved (`accepted`) or refused. Unlike `applyRating` the card is
  * not queued again on a miss: the session is over, so it stays a miss to review tomorrow.
  */
-export function settleParked(session: ReviewSession, rated: GlobalFlashcard, rating: Rating, accepted: boolean): ReviewSession {
+export function settleParked(
+  session: ReviewSession,
+  rated: GlobalFlashcard,
+  rating: Rating,
+  accepted: boolean,
+): ReviewSession {
   const parked = Math.max(0, session.parked - 1);
   if (!accepted) return {...session, parked};
   const key = cardKey(rated);
@@ -92,14 +107,24 @@ export function settleParked(session: ReviewSession, rated: GlobalFlashcard, rat
 /** "Review tomorrow" on a retry: the card leaves today's session as still to recall. */
 export function deferCard(session: ReviewSession, card: GlobalFlashcard): ReviewSession {
   const key = cardKey(card);
-  return {...session, queue: session.queue.filter(item => cardKey(item) !== key), outcomes: {...session.outcomes, [key]: 'pending'}};
+  return {
+    ...session,
+    queue: session.queue.filter(item => cardKey(item) !== key),
+    outcomes: {...session.outcomes, [key]: 'pending'},
+  };
 }
 
 /**
  * Another page changed a lecture's revision. Cards rated there since this session read them leave the queue,
  * unless that rating was a miss to retry today; the rest pick up the new state.
  */
-export function syncLecture(session: ReviewSession, videoId: string, language: string, revision: Revision, now = Date.now()): ReviewSession {
+export function syncLecture(
+  session: ReviewSession,
+  videoId: string,
+  language: string,
+  revision: Revision,
+  now = Date.now(),
+): ReviewSession {
   const queue = session.queue.flatMap(card => {
     if (!sameLecture(card, videoId, language)) return [card];
     const stored = revision.cards[card.id];

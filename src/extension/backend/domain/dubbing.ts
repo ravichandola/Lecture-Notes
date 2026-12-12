@@ -39,11 +39,12 @@ export function buildDubCues(rows: readonly CaptionRow[], duration = 0, options:
   const groups: {start: number; last: number; text: string}[] = [];
   for (const row of sorted) {
     const current = groups[groups.length - 1];
-    const canMerge = current
-      && !SENTENCE_END.test(current.text)
-      && row.start - current.last <= maxGap
-      && row.start - current.start < maxSeconds
-      && current.text.length + row.text.length < maxChars;
+    const canMerge =
+      current &&
+      !SENTENCE_END.test(current.text) &&
+      row.start - current.last <= maxGap &&
+      row.start - current.start < maxSeconds &&
+      current.text.length + row.text.length < maxChars;
     if (canMerge) {
       current.text += ' ' + row.text;
       current.last = row.start;
@@ -93,10 +94,7 @@ export function dubSpeechRate(playbackRate = 1): number {
 /** Why the video is held: the voice is still finishing a line, or the next line is not translated yet. */
 export type DubHoldReason = 'voice' | 'translation';
 
-export type DubAction =
-  | {type: 'none'}
-  | {type: 'hold'; reason: DubHoldReason}
-  | {type: 'speak'; index: number};
+export type DubAction = {type: 'none'} | {type: 'hold'; reason: DubHoldReason} | {type: 'speak'; index: number};
 
 /**
  * Longest the video may be held for one line. A safety net for a voice that never reports finishing; a
@@ -175,7 +173,7 @@ export function unpackNumberedLines(reply: string, expected: number): string[] |
 
 /** Original-audio volume multipliers the learner can pick while the dub plays. */
 export const DUB_DUCK_LEVELS = [0, 0.15, 0.3, 0.5] as const;
-export type DubDuckLevel = typeof DUB_DUCK_LEVELS[number];
+export type DubDuckLevel = (typeof DUB_DUCK_LEVELS)[number];
 export const DUB_DUCK_LEVEL: DubDuckLevel = 0.15;
 
 export function normalizeDuckLevel(value: unknown): DubDuckLevel {

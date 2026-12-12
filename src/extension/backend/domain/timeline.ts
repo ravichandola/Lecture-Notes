@@ -34,7 +34,11 @@ export function sectionAt<C extends ChapterTiming>(chapters: readonly C[], time:
   return {start, limit: Math.min(start + CHAPTER_SECTION_SECONDS, chapter.end ?? Infinity), chapter};
 }
 
-export function makeSections<C extends ChapterTiming>(rows: readonly CaptionRow[], until = Infinity, chapters: readonly C[] = []) {
+export function makeSections<C extends ChapterTiming>(
+  rows: readonly CaptionRow[],
+  until = Infinity,
+  chapters: readonly C[] = [],
+) {
   const sections = new Map<number, CaptionSection<C>>();
   for (const row of rows) {
     if (row.start > until) break;

@@ -1,8 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_DAILY_MINUTES, MOCK_MINUTES, addDays, capDueForExam, checkToday, createExam, examFocusLectures, examFor, markRevised,
-  normalizeExam, normalizeExams, planExam, readiness, revisionMinutes, studyDaysUntil, taskKey, todaysTasks, toggleTick, upcomingSyllabus,
+  DEFAULT_DAILY_MINUTES,
+  MOCK_MINUTES,
+  addDays,
+  capDueForExam,
+  checkToday,
+  createExam,
+  examFocusLectures,
+  examFor,
+  markRevised,
+  normalizeExam,
+  normalizeExams,
+  planExam,
+  readiness,
+  revisionMinutes,
+  studyDaysUntil,
+  taskKey,
+  todaysTasks,
+  toggleTick,
+  upcomingSyllabus,
 } from '../../src/extension/backend/domain/exam-plan.ts';
 import {dayKey} from '../../src/extension/backend/domain/gamification/days.ts';
 import {localMidnight} from '../../src/extension/backend/domain/review-schedule.ts';
@@ -13,11 +30,22 @@ const TODAY = dayKey(new Date(NOW));
 const inDays = n => addDays(TODAY, n);
 
 function lecture(videoId, patch = {}) {
-  return {videoId, title: videoId.toUpperCase(), duration: 3600, watchedThrough: 0, noteSections: 0,
-    cards: 0, reviewedCards: 0, masteredCards: 0, weakTopics: 0, ...patch};
+  return {
+    videoId,
+    title: videoId.toUpperCase(),
+    duration: 3600,
+    watchedThrough: 0,
+    noteSections: 0,
+    cards: 0,
+    reviewedCards: 0,
+    masteredCards: 0,
+    weakTopics: 0,
+    ...patch,
+  };
 }
 const watched = (videoId, patch = {}) => lecture(videoId, {watchedThrough: 3600, noteSections: 6, cards: 20, ...patch});
-const exam = (patch = {}) => createExam({title: 'Sem 5 OS', examDay: inDays(10), lectureIds: ['a', 'b', 'c'], ...patch}, NOW, 'e1');
+const exam = (patch = {}) =>
+  createExam({title: 'Sem 5 OS', examDay: inDays(10), lectureIds: ['a', 'b', 'c'], ...patch}, NOW, 'e1');
 const tasksOf = (plan, kind) => plan.days.flatMap(day => day.tasks).filter(task => task.kind === kind);
 
 // ------------------------------------------------------------------------------------------------ settings
@@ -25,12 +53,30 @@ const tasksOf = (plan, kind) => plan.days.flatMap(day => day.tasks).filter(task 
 test('exams are read defensively', () => {
   assert.equal(normalizeExam({id: 'x', examDay: '14-03-2027'}), undefined);
   assert.equal(normalizeExam({examDay: '2027-03-14'}), undefined);
-  const read = normalizeExam({id: 'x', examDay: '2027-03-14', lectureIds: ['a', 'a', 3, 'b'], dailyMinutes: 5,
-    studyDays: [1, 9, 1, 'x'], revised: {a: 7, zz: 1, b: -1}, title: '  '});
-  assert.deepEqual(read, {id: 'x', title: 'Exam', examDay: '2027-03-14', lectureIds: ['a', 'b'], dailyMinutes: DEFAULT_DAILY_MINUTES,
-    studyDays: [1], revised: {a: 2}, createdAt: 0});
+  const read = normalizeExam({
+    id: 'x',
+    examDay: '2027-03-14',
+    lectureIds: ['a', 'a', 3, 'b'],
+    dailyMinutes: 5,
+    studyDays: [1, 9, 1, 'x'],
+    revised: {a: 7, zz: 1, b: -1},
+    title: '  ',
+  });
+  assert.deepEqual(read, {
+    id: 'x',
+    title: 'Exam',
+    examDay: '2027-03-14',
+    lectureIds: ['a', 'b'],
+    dailyMinutes: DEFAULT_DAILY_MINUTES,
+    studyDays: [1],
+    revised: {a: 2},
+    createdAt: 0,
+  });
   assert.deepEqual(normalizeExam({id: 'x', examDay: '2027-03-14', studyDays: []}).studyDays, [0, 1, 2, 3, 4, 5, 6]);
-  assert.deepEqual(normalizeExams([{id: 'x', examDay: '2027-03-14'}, {id: 'x', examDay: '2027-03-15'}, null]).map(e => e.examDay), ['2027-03-14']);
+  assert.deepEqual(
+    normalizeExams([{id: 'x', examDay: '2027-03-14'}, {id: 'x', examDay: '2027-03-15'}, null]).map(e => e.examDay),
+    ['2027-03-14'],
+  );
   assert.throws(() => createExam({title: 'Bad', examDay: 'soon', lectureIds: []}, NOW, 'e'));
 });
 
@@ -45,9 +91,18 @@ test('marking a revision round only moves forward', () => {
 });
 
 test('study days run from today up to the day before the exam, on chosen weekdays', () => {
-  assert.deepEqual(studyDaysUntil({examDay: inDays(3), studyDays: [0, 1, 2, 3, 4, 5, 6]}, NOW), [TODAY, inDays(1), inDays(2)]);
+  assert.deepEqual(studyDaysUntil({examDay: inDays(3), studyDays: [0, 1, 2, 3, 4, 5, 6]}, NOW), [
+    TODAY,
+    inDays(1),
+    inDays(2),
+  ]);
   // Today is Tuesday (2): only Saturdays and Sundays.
-  assert.deepEqual(studyDaysUntil({examDay: inDays(14), studyDays: [0, 6]}, NOW), [inDays(4), inDays(5), inDays(11), inDays(12)]);
+  assert.deepEqual(studyDaysUntil({examDay: inDays(14), studyDays: [0, 6]}, NOW), [
+    inDays(4),
+    inDays(5),
+    inDays(11),
+    inDays(12),
+  ]);
   assert.deepEqual(studyDaysUntil({examDay: TODAY, studyDays: [0, 1, 2, 3, 4, 5, 6]}, NOW), []);
 });
 
@@ -61,11 +116,17 @@ test('a comfortable plan: learn in order, revise twice, final day for weak topic
   assert.equal(plan.days.length, 10);
   assert.ok(plan.days.every(day => day.tasks[0].kind === 'review'));
   assert.deepEqual([...new Set(tasksOf(plan, 'watch').map(task => task.videoId))], ['a', 'b']);
-  assert.deepEqual(tasksOf(plan, 'revise').map(task => task.videoId + task.round), ['a1', 'b1', 'c1', 'a2', 'b2', 'c2']);
+  assert.deepEqual(
+    tasksOf(plan, 'revise').map(task => task.videoId + task.round),
+    ['a1', 'b1', 'c1', 'a2', 'b2', 'c2'],
+  );
   const final = plan.days.at(-1);
   assert.equal(final.kind, 'final');
   assert.equal(final.day, inDays(9));
-  assert.deepEqual(final.tasks.map(task => task.kind), ['review', 'weak', 'mock']);
+  assert.deepEqual(
+    final.tasks.map(task => task.kind),
+    ['review', 'weak', 'mock'],
+  );
   assert.ok(plan.days.every(day => day.minutes <= DEFAULT_DAILY_MINUTES));
 });
 
@@ -84,7 +145,10 @@ test('round 2 is dropped first when time is short, and an overloaded plan still 
   assert.equal(tasksOf(tight, 'revise').filter(task => task.round === 2).length, 0);
   assert.equal(tight.status, 'overloaded');
   assert.ok(tight.minutesPerDay > DEFAULT_DAILY_MINUTES);
-  assert.deepEqual(tasksOf(tight, 'revise').map(task => task.videoId), ['a', 'b', 'c', 'd', 'e', 'f']);
+  assert.deepEqual(
+    tasksOf(tight, 'revise').map(task => task.videoId),
+    ['a', 'b', 'c', 'd', 'e', 'f'],
+  );
   const watchedSeconds = tasksOf(tight, 'watch').reduce((sum, task) => sum + task.to - task.from, 0);
   assert.equal(watchedSeconds, 6 * 2 * 3600);
 });
@@ -95,7 +159,12 @@ test('a missed day spreads over the days left instead of piling up', () => {
   const before = planExam(e, syllabus, NOW);
   const later = planExam(e, syllabus, NOW + 2 * 86_400_000);
   assert.equal(later.days.length, before.days.length - 2);
-  assert.deepEqual(tasksOf(later, 'watch').map(t => t.videoId).filter((v, i, a) => a.indexOf(v) === i), ['a', 'b', 'c']);
+  assert.deepEqual(
+    tasksOf(later, 'watch')
+      .map(t => t.videoId)
+      .filter((v, i, a) => a.indexOf(v) === i),
+    ['a', 'b', 'c'],
+  );
   assert.ok(later.minutesPerDay >= before.minutesPerDay);
 });
 
@@ -103,7 +172,10 @@ test('done revision rounds are not planned again', () => {
   const e = markRevised(markRevised(exam(), 'a', 1), 'b', 2);
   const plan = planExam(e, [watched('a'), watched('b'), watched('c')], NOW);
   assert.equal(plan.phase, 'revise');
-  assert.deepEqual(tasksOf(plan, 'revise').map(task => task.videoId + task.round), ['c1', 'a2', 'c2']);
+  assert.deepEqual(
+    tasksOf(plan, 'revise').map(task => task.videoId + task.round),
+    ['c1', 'a2', 'c2'],
+  );
 });
 
 test('with fewer than 3 days left there is no final day; weak topics still get a slot', () => {
@@ -133,7 +205,10 @@ test('the final day stays put as days pass and is shown as the final phase', () 
   assert.equal(last.days.length, 1);
   assert.equal(last.days[0].kind, 'final');
   // Revision not done yet comes first on the final day, then the mock.
-  assert.deepEqual(last.days[0].tasks.map(t => t.kind + (t.round ?? '')), ['review', 'revise1', 'revise1', 'revise1', 'mock']);
+  assert.deepEqual(
+    last.days[0].tasks.map(t => t.kind + (t.round ?? '')),
+    ['review', 'revise1', 'revise1', 'revise1', 'mock'],
+  );
   // An exam created with only 2 days to go never gets a final day.
   const cram = createExam({title: 'Cram', examDay: inDays(2), lectureIds: ['a']}, NOW, 'c');
   assert.ok(planExam(cram, [watched('a')], NOW + 86_400_000).days.every(day => day.kind === 'study'));
@@ -180,15 +255,27 @@ test("today's list is frozen for the day and its ticks come from real progress",
   assert.ok(checked.filter(item => item.task.kind === 'watch' && item.task.videoId === 'a').every(item => item.done));
   assert.ok(checked.find(item => item.task.kind === 'review').done);
   const revise = {kind: 'revise', videoId: 'c', title: 'C', round: 1, minutes: 15};
-  assert.deepEqual(checkToday([revise], e, progressed, {reviewLeft: 3}).map(i => i.done), [false]);
-  assert.deepEqual(checkToday([revise], markRevised(e, 'c', 1), progressed, {reviewLeft: 3}).map(i => i.done), [true]);
+  assert.deepEqual(
+    checkToday([revise], e, progressed, {reviewLeft: 3}).map(i => i.done),
+    [false],
+  );
+  assert.deepEqual(
+    checkToday([revise], markRevised(e, 'c', 1), progressed, {reviewLeft: 3}).map(i => i.done),
+    [true],
+  );
 
   // The mock is only done by hand; ticks survive the day and are dropped on the next one.
   const mock = {kind: 'mock', minutes: 30};
-  assert.deepEqual(checkToday([mock], e, progressed, {reviewLeft: null}).map(i => i.done), [false]);
+  assert.deepEqual(
+    checkToday([mock], e, progressed, {reviewLeft: null}).map(i => i.done),
+    [false],
+  );
   const ticked = toggleTick({...log, tasks: [mock]}, mock);
   assert.deepEqual(ticked.ticked, [taskKey(mock)]);
-  assert.deepEqual(checkToday([mock], e, progressed, {reviewLeft: null, ticked: ticked.ticked}).map(i => i.done), [true]);
+  assert.deepEqual(
+    checkToday([mock], e, progressed, {reviewLeft: null, ticked: ticked.ticked}).map(i => i.done),
+    [true],
+  );
   assert.deepEqual(todaysTasks(ticked, plan, NOW).ticked, ['mock']);
   assert.deepEqual(todaysTasks({...ticked, tasks: [{kind: 'bogus'}, mock]}, plan, NOW).tasks, [mock]);
   assert.deepEqual(toggleTick(ticked, mock).ticked, []);
@@ -224,7 +311,11 @@ test('Review all focuses on exams in their last 7 days; "Exam only" covers every
   const past = createExam({title: 'Old', examDay: inDays(-1), lectureIds: ['d']}, NOW, 'e3');
   const today = createExam({title: 'Today', examDay: TODAY, lectureIds: ['e']}, NOW, 'e4');
   const all = [near, far, past, today];
-  assert.deepEqual([...examFocusLectures(all, NOW)].sort(), ['a', 'b'], 'day 7 is in, day 8 and finished exams are out');
+  assert.deepEqual(
+    [...examFocusLectures(all, NOW)].sort(),
+    ['a', 'b'],
+    'day 7 is in, day 8 and finished exams are out',
+  );
   assert.deepEqual([...upcomingSyllabus(all, NOW)].sort(), ['a', 'b', 'c']);
   assert.equal(examFocusLectures([], NOW).size, 0);
 });

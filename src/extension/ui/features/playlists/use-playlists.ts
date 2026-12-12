@@ -1,13 +1,29 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {
-  addToPlaylist, applyPlaylistSync, createPlaylist, isSyncStale, isYouTubeVideoId, moveInPlaylist, parseYouTubePlaylistId,
+  addToPlaylist,
+  applyPlaylistSync,
+  createPlaylist,
+  isSyncStale,
+  isYouTubeVideoId,
+  moveInPlaylist,
+  parseYouTubePlaylistId,
   removeFromPlaylist,
 } from '../../../backend/domain/playlist.ts';
 import type {Playlist, PlaylistEntry, VideoMeta} from '../../../backend/domain/playlist.ts';
 import {
-  changePlaylist, deletePlaylist, listPlaylists, readVideoMetaRecord, saveVideoMeta, savePlaylist, subscribePlaylists,
+  changePlaylist,
+  deletePlaylist,
+  listPlaylists,
+  readVideoMetaRecord,
+  saveVideoMeta,
+  savePlaylist,
+  subscribePlaylists,
 } from '../../../backend/database/playlists.ts';
-import {fetchYouTubePlaylist, fetchYouTubeVideoMeta, YouTubeFetchError} from '../../../backend/platform/youtube/playlist-sync.ts';
+import {
+  fetchYouTubePlaylist,
+  fetchYouTubeVideoMeta,
+  YouTubeFetchError,
+} from '../../../backend/platform/youtube/playlist-sync.ts';
 
 export type NewEntry = Omit<PlaylistEntry, 'addedAt'>;
 
@@ -46,7 +62,9 @@ export function usePlaylists({autoSync = false}: {autoSync?: boolean} = {}) {
 
   useEffect(() => {
     void reload();
-    const stop = subscribePlaylists(data => { if (data.type === 'playlists-updated') void reload(); });
+    const stop = subscribePlaylists(data => {
+      if (data.type === 'playlists-updated') void reload();
+    });
     const onFocus = () => void reload();
     window.addEventListener('focus', onFocus);
     return () => {
@@ -69,58 +87,79 @@ export function usePlaylists({autoSync = false}: {autoSync?: boolean} = {}) {
     return playlist;
   }, []);
 
-  const syncPlaylist = useCallback(async (playlist: Playlist, listId = playlist.source?.listId) => {
-    if (!listId) return undefined;
-    syncAbort.current?.abort();
-    const controller = new AbortController();
-    syncAbort.current = controller;
-    setSync({playlistId: playlist.id, status: 'syncing', count: 0, message: 'Reading playlist from YouTube…'});
-    try {
-      const fetched = await fetchYouTubePlaylist(listId, {
-        signal: controller.signal,
-        onProgress: count => setSync(prev => ({...prev, count, message: `Found ${count} videos…`})),
-      });
-      const next = await apply(playlist.id, current => applyPlaylistSync(current, fetched, listId));
-      setSync({
-        playlistId: playlist.id, status: 'done', count: fetched.items.length,
-        message: `Synced ${fetched.items.length} videos` + (fetched.partial ? ' (YouTube stopped early; sync again for the rest).' : '.'),
-      });
-      return next;
-    } catch (error) {
-      if (controller.signal.aborted) return undefined;
-      setSync({playlistId: playlist.id, status: 'error', count: 0, message: errorMessage(error)});
-      return undefined;
-    } finally {
-      if (syncAbort.current === controller) syncAbort.current = null;
-    }
-  }, [apply]);
+  const syncPlaylist = useCallback(
+    async (playlist: Playlist, listId = playlist.source?.listId) => {
+      if (!listId) return undefined;
+      syncAbort.current?.abort();
+      const controller = new AbortController();
+      syncAbort.current = controller;
+      setSync({playlistId: playlist.id, status: 'syncing', count: 0, message: 'Reading playlist from YouTube…'});
+      try {
+        const fetched = await fetchYouTubePlaylist(listId, {
+          signal: controller.signal,
+          onProgress: count => setSync(prev => ({...prev, count, message: `Found ${count} videos…`})),
+        });
+        const next = await apply(playlist.id, current => applyPlaylistSync(current, fetched, listId));
+        setSync({
+          playlistId: playlist.id,
+          status: 'done',
+          count: fetched.items.length,
+          message:
+            `Synced ${fetched.items.length} videos` +
+            (fetched.partial ? ' (YouTube stopped early; sync again for the rest).' : '.'),
+        });
+        return next;
+      } catch (error) {
+        if (controller.signal.aborted) return undefined;
+        setSync({playlistId: playlist.id, status: 'error', count: 0, message: errorMessage(error)});
+        return undefined;
+      } finally {
+        if (syncAbort.current === controller) syncAbort.current = null;
+      }
+    },
+    [apply],
+  );
 
   /** Creates (or re-syncs, when already imported) a playlist from a YouTube URL or list id. */
-  const importYouTube = useCallback(async (input: string) => {
-    const listId = parseYouTubePlaylistId(input);
-    if (!listId) {
-      setSync({playlistId: null, status: 'error', count: 0, message: 'Paste a YouTube playlist link (it contains “list=”).'});
-      return undefined;
-    }
-    const existing = playlists.find(item => item.source?.listId === listId);
-    if (existing) return syncPlaylist(existing);
-    const draft = {...createPlaylist('YouTube playlist'), source: {kind: 'youtube' as const, listId, syncedAt: 0}};
-    setSync({playlistId: draft.id, status: 'syncing', count: 0, message: 'Reading playlist from YouTube…'});
-    try {
-      const fetched = await fetchYouTubePlaylist(listId, {
-        onProgress: count => setSync(prev => ({...prev, count, message: `Found ${count} videos…`})),
-      });
-      const playlist = applyPlaylistSync(draft, fetched, listId);
-      await savePlaylist(playlist);
-      setPlaylists(prev => [playlist, ...prev]);
-      setSync({playlistId: playlist.id, status: 'done', count: playlist.items.length,
-        message: `Imported ${playlist.items.length} videos` + (fetched.partial ? ' (YouTube stopped early; sync again for the rest).' : '.')});
-      return playlist;
-    } catch (error) {
-      setSync({playlistId: null, status: 'error', count: 0, message: errorMessage(error)});
-      return undefined;
-    }
-  }, [playlists, syncPlaylist]);
+  const importYouTube = useCallback(
+    async (input: string) => {
+      const listId = parseYouTubePlaylistId(input);
+      if (!listId) {
+        setSync({
+          playlistId: null,
+          status: 'error',
+          count: 0,
+          message: 'Paste a YouTube playlist link (it contains “list=”).',
+        });
+        return undefined;
+      }
+      const existing = playlists.find(item => item.source?.listId === listId);
+      if (existing) return syncPlaylist(existing);
+      const draft = {...createPlaylist('YouTube playlist'), source: {kind: 'youtube' as const, listId, syncedAt: 0}};
+      setSync({playlistId: draft.id, status: 'syncing', count: 0, message: 'Reading playlist from YouTube…'});
+      try {
+        const fetched = await fetchYouTubePlaylist(listId, {
+          onProgress: count => setSync(prev => ({...prev, count, message: `Found ${count} videos…`})),
+        });
+        const playlist = applyPlaylistSync(draft, fetched, listId);
+        await savePlaylist(playlist);
+        setPlaylists(prev => [playlist, ...prev]);
+        setSync({
+          playlistId: playlist.id,
+          status: 'done',
+          count: playlist.items.length,
+          message:
+            `Imported ${playlist.items.length} videos` +
+            (fetched.partial ? ' (YouTube stopped early; sync again for the rest).' : '.'),
+        });
+        return playlist;
+      } catch (error) {
+        setSync({playlistId: null, status: 'error', count: 0, message: errorMessage(error)});
+        return undefined;
+      }
+    },
+    [playlists, syncPlaylist],
+  );
 
   // Synced playlists refresh themselves quietly once per page when stale.
   useEffect(() => {
@@ -140,7 +179,8 @@ export function usePlaylists({autoSync = false}: {autoSync?: boolean} = {}) {
     create,
     importYouTube,
     syncPlaylist,
-    rename: (id: string, title: string) => apply(id, current => ({...current, title: title.trim() || current.title, updatedAt: Date.now()})),
+    rename: (id: string, title: string) =>
+      apply(id, current => ({...current, title: title.trim() || current.title, updatedAt: Date.now()})),
     remove: (id: string) => deletePlaylist(id).then(() => setPlaylists(prev => prev.filter(item => item.id !== id))),
     add: (id: string, entries: readonly NewEntry[]) => apply(id, current => addToPlaylist(current, entries)),
     removeEntry: (id: string, videoId: string) => apply(id, current => removeFromPlaylist(current, videoId)),
@@ -186,7 +226,9 @@ export function useVideoMeta(videoId: string, fallback: {title: string; duration
     })();
     const stop = subscribePlaylists(data => {
       if (data.type === 'video-meta-updated' && data.id === videoId) {
-        void readVideoMetaRecord(videoId).then(next => { if (next && !controller.signal.aborted) setMeta(next); });
+        void readVideoMetaRecord(videoId).then(next => {
+          if (next && !controller.signal.aborted) setMeta(next);
+        });
       }
     });
     return () => {
@@ -195,15 +237,25 @@ export function useVideoMeta(videoId: string, fallback: {title: string; duration
     };
   }, [videoId, refresh]);
 
-  const saveDescription = useCallback(async (description: string) => {
-    const base: VideoMeta = meta ?? {
-      videoId, title: fallback.title, description: '', channel: '', publishedAt: '',
-      duration: fallback.duration, thumbnail: '', fetchedAt: 0, edited: false,
-    };
-    const next = {...base, description, edited: true};
-    setMeta(next);
-    await saveVideoMeta(next);
-  }, [meta, videoId, fallback.title, fallback.duration]);
+  const saveDescription = useCallback(
+    async (description: string) => {
+      const base: VideoMeta = meta ?? {
+        videoId,
+        title: fallback.title,
+        description: '',
+        channel: '',
+        publishedAt: '',
+        duration: fallback.duration,
+        thumbnail: '',
+        fetchedAt: 0,
+        edited: false,
+      };
+      const next = {...base, description, edited: true};
+      setMeta(next);
+      await saveVideoMeta(next);
+    },
+    [meta, videoId, fallback.title, fallback.duration],
+  );
 
   return {meta, status, saveDescription, reload: () => setRefresh(value => value + 1)};
 }

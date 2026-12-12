@@ -4,7 +4,15 @@ import {MASTERY_BY_BOX} from './rules.ts';
 import type {LecturePointer, ReviewLoad, RevisionSource} from './types.ts';
 
 export function emptyReviewLoad(): ReviewLoad {
-  return {dueCards: 0, reviewedCards: 0, openWeakTopics: 0, lectures: 0, boxCounts: [0, 0, 0, 0, 0], mostDue: null, mostWeak: null};
+  return {
+    dueCards: 0,
+    reviewedCards: 0,
+    openWeakTopics: 0,
+    lectures: 0,
+    boxCounts: [0, 0, 0, 0, 0],
+    mostDue: null,
+    mostWeak: null,
+  };
 }
 
 /**

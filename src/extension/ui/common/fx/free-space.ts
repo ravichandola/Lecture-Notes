@@ -17,7 +17,12 @@ export interface TileOptions {
  * unit-tested without a DOM: each pass takes the largest empty rectangle that fits a tile, centres a tile in
  * it and blocks that area before the next pass.
  */
-export function findFreeTiles(width: number, height: number, obstacles: readonly Rect[], options: TileOptions = {}): Rect[] {
+export function findFreeTiles(
+  width: number,
+  height: number,
+  obstacles: readonly Rect[],
+  options: TileOptions = {},
+): Rect[] {
   const {cell = 16, minWidth = 176, maxWidth = 360, maxTiles = 3, gap = 20, aspect = 16 / 9} = options;
   const cols = Math.floor(width / cell);
   const rows = Math.floor(height / cell);
@@ -58,7 +63,7 @@ export function findFreeTiles(width: number, height: number, obstacles: readonly
           if (rectW >= minCols && rectH >= minRows) {
             // Score by the tile that would fit, so a long thin strip never beats a usable block.
             const fitW = Math.min(rectW, rectH * aspect);
-            const area = fitW * fitW / aspect;
+            const area = (fitW * fitW) / aspect;
             if (!best || area > best.area) best = {col: left, row: row - rectH + 1, w: rectW, h: rectH, area};
           }
         }
@@ -83,7 +88,20 @@ export function findFreeTiles(width: number, height: number, obstacles: readonly
   return tiles;
 }
 
-const MEDIA_TAGS = new Set(['IMG', 'VIDEO', 'CANVAS', 'svg', 'SVG', 'INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'IFRAME', 'PROGRESS', 'PICTURE']);
+const MEDIA_TAGS = new Set([
+  'IMG',
+  'VIDEO',
+  'CANVAS',
+  'svg',
+  'SVG',
+  'INPUT',
+  'TEXTAREA',
+  'SELECT',
+  'BUTTON',
+  'IFRAME',
+  'PROGRESS',
+  'PICTURE',
+]);
 
 function hasOwnText(el: Element) {
   for (const node of el.childNodes) if (node.nodeType === 3 && node.textContent?.trim()) return true;
@@ -94,19 +112,35 @@ function paintsBox(style: CSSStyleDeclaration) {
   const bg = style.backgroundColor;
   const alpha = /rgba?\([^)]*?,\s*([\d.]+)\s*\)/.exec(bg);
   const visibleBg = bg !== 'transparent' && !(alpha && Number(alpha[1]) < 0.08) && !/^rgba\(0, 0, 0, 0\)$/.test(bg);
-  return visibleBg || style.backgroundImage !== 'none' || style.boxShadow !== 'none' ||
+  return (
+    visibleBg ||
+    style.backgroundImage !== 'none' ||
+    style.boxShadow !== 'none' ||
     (parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== 'none') ||
-    (parseFloat(style.borderLeftWidth) > 0 && style.borderLeftStyle !== 'none');
+    (parseFloat(style.borderLeftWidth) > 0 && style.borderLeftStyle !== 'none')
+  );
 }
 
 /** Everything on screen a tile must not sit behind: text, media, controls and painted boxes. */
-export function collectObstacles(root: ParentNode, exclude: Element | null, viewport: {width: number; height: number}): Rect[] {
+export function collectObstacles(
+  root: ParentNode,
+  exclude: Element | null,
+  viewport: {width: number; height: number},
+): Rect[] {
   const out: Rect[] = [];
   const screenArea = viewport.width * viewport.height;
   for (const el of root.querySelectorAll('*')) {
     if (exclude?.contains(el)) continue;
     const r = el.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.right <= 0 || r.top >= viewport.height || r.left >= viewport.width) continue;
+    if (
+      r.width < 2 ||
+      r.height < 2 ||
+      r.bottom <= 0 ||
+      r.right <= 0 ||
+      r.top >= viewport.height ||
+      r.left >= viewport.width
+    )
+      continue;
     let content = MEDIA_TAGS.has(el.tagName) || hasOwnText(el);
     if (!content) {
       // A page-sized shell is the backdrop itself, not content.

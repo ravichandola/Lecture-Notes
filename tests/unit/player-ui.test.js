@@ -63,10 +63,9 @@ test('shouldLoopAb and sortFilesNaturally handle A-B repeats and numbered lectur
   assert.equal(shouldLoopAb(20.1, {enabled: true, start: 10, end: 20}), 10);
   assert.equal(shouldLoopAb(8, {enabled: true, start: 10, end: 20}), 10);
 
-  const sorted = sortFilesNaturally([
-    {name: 'Lecture 10.mp4'},
-    {name: 'Lecture 2.mp4'},
-    {name: 'Lecture 1.mp4'},
-  ]);
-  assert.deepEqual(sorted.map(f => f.name), ['Lecture 1.mp4', 'Lecture 2.mp4', 'Lecture 10.mp4']);
+  const sorted = sortFilesNaturally([{name: 'Lecture 10.mp4'}, {name: 'Lecture 2.mp4'}, {name: 'Lecture 1.mp4'}]);
+  assert.deepEqual(
+    sorted.map(f => f.name),
+    ['Lecture 1.mp4', 'Lecture 2.mp4', 'Lecture 10.mp4'],
+  );
 });

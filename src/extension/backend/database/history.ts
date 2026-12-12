@@ -58,7 +58,6 @@ function isHistoryRecord(value: unknown): value is HistoryRecord {
   return typeof record?.videoId === 'string' && typeof record.part === 'string';
 }
 
-
 export const HISTORY_CHANNEL = 'lecture-notes-library';
 
 /** Identifies this page, so a page can tell its own change messages from those of other open pages. */
@@ -81,7 +80,9 @@ export function notifyHistoryChange(type: HistoryChange, videoId: string) {
   // Wakes the service worker so the toolbar badge follows. Removing screenshots cannot change the due count.
   if (type !== 'frames-cleared') {
     try {
-      extensionApi()?.runtime?.sendMessage?.({type: REVIEW_CHANGED_MESSAGE})?.catch?.(() => {});
+      extensionApi()
+        ?.runtime?.sendMessage?.({type: REVIEW_CHANGED_MESSAGE})
+        ?.catch?.(() => {});
     } catch {
       // No worker to tell, e.g. while the extension reloads; the hourly refresh catches up.
     }
@@ -108,9 +109,21 @@ function database() {
   return connection;
 }
 
-function transact<T>(name: 'lectures' | 'prints', mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T>;
-function transact(name: 'lectures' | 'prints', mode: IDBTransactionMode, action: (store: IDBObjectStore) => void): Promise<void>;
-async function transact(name: 'lectures' | 'prints', mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<unknown> | void) {
+function transact<T>(
+  name: 'lectures' | 'prints',
+  mode: IDBTransactionMode,
+  action: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T>;
+function transact(
+  name: 'lectures' | 'prints',
+  mode: IDBTransactionMode,
+  action: (store: IDBObjectStore) => void,
+): Promise<void>;
+async function transact(
+  name: 'lectures' | 'prints',
+  mode: IDBTransactionMode,
+  action: (store: IDBObjectStore) => IDBRequest<unknown> | void,
+) {
   const db = await database();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(name, mode);
@@ -123,7 +136,13 @@ async function transact(name: 'lectures' | 'prints', mode: IDBTransactionMode, a
 /** Every lecture id that has any saved record. Used by backup and restore. */
 export async function listVideoIds(): Promise<string[]> {
   const keys: unknown = await transact('lectures', 'readonly', store => store.getAllKeys());
-  return [...new Set(asList(keys).map(key => asList(key)[0]).filter((id): id is string => typeof id === 'string'))];
+  return [
+    ...new Set(
+      asList(keys)
+        .map(key => asList(key)[0])
+        .filter((id): id is string => typeof id === 'string'),
+    ),
+  ];
 }
 
 /** Writes records exactly as given, in one transaction. Restoring a backup only; app code uses writeHistory. */
@@ -159,10 +178,12 @@ export function writeHistory(videoId: string, parts: readonly HistoryPart[]) {
           const previous = asRecord(asRecord(lookup.result)?.value);
           const progress = asRecord(value);
           if (previous && progress) {
-            record.value = {...progress,
+            record.value = {
+              ...progress,
               watchedThrough: Math.max(numberOr(previous.watchedThrough), numberOr(progress.watchedThrough)),
               fullTranscript: Boolean(previous.fullTranscript || progress.fullTranscript),
-              chapters: asList(progress.chapters).length ? progress.chapters : previous.chapters};
+              chapters: asList(progress.chapters).length ? progress.chapters : previous.chapters,
+            };
           }
           store.put(record);
         };
@@ -183,7 +204,12 @@ export function readRevision(value: unknown): Revision {
   };
 }
 
-export async function changeRevision(videoId: string, language: Language, update: (current: Revision) => Revision, parts: readonly HistoryPart[] = []): Promise<Revision> {
+export async function changeRevision(
+  videoId: string,
+  language: Language,
+  update: (current: Revision) => Revision,
+  parts: readonly HistoryPart[] = [],
+): Promise<Revision> {
   const part = 'revision:' + language;
   let value: Revision | undefined;
   await transact('lectures', 'readwrite', store => {
@@ -222,7 +248,8 @@ export async function reviewLoad(now = Date.now()): Promise<ReviewLoad> {
       if (typeof part === 'string' && part.startsWith('revision:')) {
         const lookup = store.get(current.primaryKey);
         const language = part.slice('revision:'.length);
-        lookup.onsuccess = () => revisions.push({videoId: String(videoId), language, revision: readRevision(asRecord(lookup.result)?.value)});
+        lookup.onsuccess = () =>
+          revisions.push({videoId: String(videoId), language, revision: readRevision(asRecord(lookup.result)?.value)});
       }
       current.continue();
     };
@@ -284,7 +311,9 @@ export async function readLectureParts(videoId: string, language: Language): Pro
     }
     for (const part of ['progress', 'view', 'revision:' + language, 'practice:' + language + ':quiz']) {
       const request = store.get([videoId, part]);
-      request.onsuccess = () => { if (isHistoryRecord(request.result)) found.push(request.result); };
+      request.onsuccess = () => {
+        if (isHistoryRecord(request.result)) found.push(request.result);
+      };
     }
   });
 }
@@ -295,7 +324,12 @@ export async function readFrameNear(videoId: string, start: number, window = 12)
   let best: Screenshot | undefined;
   for (const item of asList(values)) {
     const frame = readScreenshot(asRecord(item)?.value);
-    if (frame && Math.abs(frame.start - start) <= window && (!best || Math.abs(frame.start - start) < Math.abs(best.start - start))) best = frame;
+    if (
+      frame &&
+      Math.abs(frame.start - start) <= window &&
+      (!best || Math.abs(frame.start - start) < Math.abs(best.start - start))
+    )
+      best = frame;
   }
   return best;
 }
@@ -319,8 +353,13 @@ export async function readPrint(id: string): Promise<PrintDocument | undefined> 
   const record = asRecord(await transact('prints', 'readonly', store => store.get(id)));
   const document = asRecord(record?.document);
   const lecture = asRecord(document?.lecture);
-  if (numberOr(record?.expiry) <= Date.now() || typeof lecture?.id !== 'string' ||
-      typeof lecture.title !== 'string' || !Array.isArray(document?.entries)) return undefined;
+  if (
+    numberOr(record?.expiry) <= Date.now() ||
+    typeof lecture?.id !== 'string' ||
+    typeof lecture.title !== 'string' ||
+    !Array.isArray(document?.entries)
+  )
+    return undefined;
   return document as unknown as PrintDocument;
 }
 
@@ -395,26 +434,43 @@ export async function listLectures() {
         entry.frameBytes += size;
       } else if (kind === 'notes' && data && isSupportedLanguage(language)) {
         const stats = entry.languages[language];
-        const topics = asList(data.topics).map(asRecord).filter(topic => topic !== undefined);
+        const topics = asList(data.topics)
+          .map(asRecord)
+          .filter(topic => topic !== undefined);
         if (topics.length) stats.sections += 1;
         stats.topics += topics.length;
         for (const topic of topics) {
           const terms = asList(topic.terms).flatMap(item => {
             const term = asRecord(item);
             return typeof term?.term === 'string' && typeof term.meaning === 'string'
-              ? [{term: term.term, meaning: term.meaning}] : [];
+              ? [{term: term.term, meaning: term.meaning}]
+              : [];
           });
           stats.terms += terms.length;
-          const pointsText = asList(topic.points).map(point => asRecord(point)?.text).join(' ');
-          const diagramText = asList(asRecord(topic.diagram)?.steps).map(asRecord)
-            .filter(step => step !== undefined).map(step => textOr(step.label) + ' ' + textOr(step.detail)).join(' ');
+          const pointsText = asList(topic.points)
+            .map(point => asRecord(point)?.text)
+            .join(' ');
+          const diagramText = asList(asRecord(topic.diagram)?.steps)
+            .map(asRecord)
+            .filter(step => step !== undefined)
+            .map(step => textOr(step.label) + ' ' + textOr(step.detail))
+            .join(' ');
           entry.searchItems.push({
             language,
             start: numberOr(asRecord(topic.caption)?.start, numberOr(data.first)),
             heading: textOr(topic.heading),
             explanation: textOr(topic.explanation),
-            text: [topic.heading, topic.takeaway, topic.explanation, pointsText, asRecord(topic.code)?.snippet, topic.example, diagramText]
-              .filter(Boolean).join(' '),
+            text: [
+              topic.heading,
+              topic.takeaway,
+              topic.explanation,
+              pointsText,
+              asRecord(topic.code)?.snippet,
+              topic.example,
+              diagramText,
+            ]
+              .filter(Boolean)
+              .join(' '),
             terms,
           });
         }
@@ -424,14 +480,16 @@ export async function listLectures() {
           entry.languages[language].quiz = true;
           const answers = data?.answers;
           if (data?.graded && Array.isArray(answers)) {
-            entry.languages[language].quizMisses = asList(data.questions)
-              .filter((question, index) => answers[index] !== asRecord(question)?.correctIndex).length;
+            entry.languages[language].quizMisses = asList(data.questions).filter(
+              (question, index) => answers[index] !== asRecord(question)?.correctIndex,
+            ).length;
           }
         }
         if (activity === 'interview') entry.languages[language].interview = true;
       } else if (kind === 'revision' && data && isSupportedLanguage(language)) {
-        const weak = Object.values(readRevision(data).weakTopics)
-          .filter(item => item && !item.resolved && ((item.quizMisses ?? 0) + (item.reviewMisses ?? 0)) > 0);
+        const weak = Object.values(readRevision(data).weakTopics).filter(
+          item => item && !item.resolved && (item.quizMisses ?? 0) + (item.reviewMisses ?? 0) > 0,
+        );
         entry.languages[language].weakCount = weak.length;
       }
       cursor.continue();
@@ -466,11 +524,18 @@ export function deleteLectureNotes(videoId: string, language: Language | null = 
     if (language) {
       return part.startsWith('notes:' + language + ':') || part.startsWith('edits:' + language + ':');
     }
-    return part.startsWith('notes:') || part.startsWith('edits:') || part.startsWith('frame:') || part.startsWith('cleared:');
+    return (
+      part.startsWith('notes:') || part.startsWith('edits:') || part.startsWith('frame:') || part.startsWith('cleared:')
+    );
   });
 }
 
-export function deleteSectionRecords(videoId: string, language: Language, sectionId: number, frameIds: readonly number[] = []) {
+export function deleteSectionRecords(
+  videoId: string,
+  language: Language,
+  sectionId: number,
+  frameIds: readonly number[] = [],
+) {
   const editKey = 'edits:' + language + ':' + sectionId;
   const frameSet = new Set(frameIds.map(id => 'frame:' + id));
   return deleteMatchingRecords(videoId, part => part === editKey || frameSet.has(part));
@@ -478,7 +543,7 @@ export function deleteSectionRecords(videoId: string, language: Language, sectio
 
 export async function storageEstimate() {
   try {
-    return await navigator.storage?.estimate?.() ?? {};
+    return (await navigator.storage?.estimate?.()) ?? {};
   } catch {
     return {};
   }

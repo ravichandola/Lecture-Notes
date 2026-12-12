@@ -15,9 +15,15 @@ function compare(a, b) {
 }
 
 class Range {
-  constructor(lower, upper) { this.lower = lower; this.upper = upper; }
+  constructor(lower, upper) {
+    this.lower = lower;
+    this.upper = upper;
+  }
   includes(key) {
-    return (this.lower === undefined || compare(key, this.lower) >= 0) && (this.upper === undefined || compare(key, this.upper) <= 0);
+    return (
+      (this.lower === undefined || compare(key, this.lower) >= 0) &&
+      (this.upper === undefined || compare(key, this.upper) <= 0)
+    );
   }
 }
 
@@ -28,11 +34,13 @@ export function installFakeIndexedDB() {
     only: value => new Range(value, value),
     upperBound: upper => new Range(undefined, upper),
   };
-  const matches = (query, key) => query === undefined || (query instanceof Range ? query.includes(key) : compare(query, key) === 0);
+  const matches = (query, key) =>
+    query === undefined || (query instanceof Range ? query.includes(key) : compare(query, key) === 0);
 
   function objectStore(name, tx) {
     const data = stores.get(name);
-    const keyOf = record => Array.isArray(data.keyPath) ? data.keyPath.map(path => record[path]) : record[data.keyPath];
+    const keyOf = record =>
+      Array.isArray(data.keyPath) ? data.keyPath.map(path => record[path]) : record[data.keyPath];
     const sorted = () => [...data.rows.values()].sort((a, b) => compare(a.key, b.key));
     function request(compute) {
       const req = {result: undefined, error: null, onsuccess: null, onerror: null};
@@ -50,7 +58,18 @@ export function installFakeIndexedDB() {
       tx.pending++;
       const step = () => {
         const row = rows[index];
-        req.result = row ? {primaryKey: row.key, key: row.key, value: row.value, continue: () => { index++; queueMicrotask(step); }, delete: () => data.rows.delete(JSON.stringify(row.key))} : null;
+        req.result = row
+          ? {
+              primaryKey: row.key,
+              key: row.key,
+              value: row.value,
+              continue: () => {
+                index++;
+                queueMicrotask(step);
+              },
+              delete: () => data.rows.delete(JSON.stringify(row.key)),
+            }
+          : null;
         req.onsuccess?.({target: req});
         if (!row) tx.settle();
       };
@@ -59,9 +78,20 @@ export function installFakeIndexedDB() {
     }
     return {
       get: key => request(() => data.rows.get(JSON.stringify(key))?.value),
-      getAll: query => request(() => sorted().filter(row => matches(query, row.key)).map(row => row.value)),
-      put: value => request(() => { data.rows.set(JSON.stringify(keyOf(value)), {key: keyOf(value), value: structuredClone(value)}); }),
-      delete: key => request(() => { data.rows.delete(JSON.stringify(key)); }),
+      getAll: query =>
+        request(() =>
+          sorted()
+            .filter(row => matches(query, row.key))
+            .map(row => row.value),
+        ),
+      put: value =>
+        request(() => {
+          data.rows.set(JSON.stringify(keyOf(value)), {key: keyOf(value), value: structuredClone(value)});
+        }),
+      delete: key =>
+        request(() => {
+          data.rows.delete(JSON.stringify(key));
+        }),
       openKeyCursor: query => keyCursor(sorted().filter(row => matches(query, row.key))),
       openCursor: query => keyCursor(sorted().filter(row => matches(query, row.key))),
       index: indexName => {
@@ -73,13 +103,19 @@ export function installFakeIndexedDB() {
           openCursor: query => keyCursor(byIndex(query)),
         };
       },
-      createIndex: (indexName, path) => { data.indexes.set(indexName, path); },
+      createIndex: (indexName, path) => {
+        data.indexes.set(indexName, path);
+      },
     };
   }
 
   function transaction() {
     const tx = {
-      pending: 0, done: false, error: null, oncomplete: null, onabort: null,
+      pending: 0,
+      done: false,
+      error: null,
+      oncomplete: null,
+      onabort: null,
       objectStore: name => objectStore(name, tx),
       settle() {
         tx.pending--;

@@ -3,7 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {manualSkin, resolveActiveSkin} from '../../src/extension/ui/common/seasonal-calendar.ts';
 import {normalizePrefs, parseThemeAssignment} from '../../src/extension/ui/common/reading-prefs.ts';
-import {THEME_ASSIGNMENT_KEY, cachedAssignmentFor, themeAssignmentEntry} from '../../src/extension/backend/platform/cloud/theme-assignment.ts';
+import {
+  THEME_ASSIGNMENT_KEY,
+  cachedAssignmentFor,
+  themeAssignmentEntry,
+} from '../../src/extension/backend/platform/cloud/theme-assignment.ts';
 
 const december = new Date(2026, 11, 12); // Seasonal auto picks cosmic-desk.
 const ASSIGNED = 'erdtree-gold';
@@ -12,13 +16,21 @@ const MANUAL = 'heavy-chrome';
 test('precedence: locked > manual choice > unlocked assignment > seasonal auto', () => {
   const assignments = {locked: {skin: ASSIGNED, locked: true}, unlocked: {skin: ASSIGNED, locked: false}, none: null};
   // Manual choice comes from Apply (seasonal off) or Pin (seasonal on, pinned).
-  const prefsFor = (manual, seasonal) => normalizePrefs(manual
-    ? {skin: MANUAL, seasonal, seasonalPinned: seasonal}
-    : {skin: null, seasonal});
+  const prefsFor = (manual, seasonal) =>
+    normalizePrefs(manual ? {skin: MANUAL, seasonal, seasonalPinned: seasonal} : {skin: null, seasonal});
   const expected = {
-    'locked/manual/on': ASSIGNED, 'locked/manual/off': ASSIGNED, 'locked/none/on': ASSIGNED, 'locked/none/off': ASSIGNED,
-    'unlocked/manual/on': MANUAL, 'unlocked/manual/off': MANUAL, 'unlocked/none/on': ASSIGNED, 'unlocked/none/off': ASSIGNED,
-    'none/manual/on': MANUAL, 'none/manual/off': MANUAL, 'none/none/on': 'cosmic-desk', 'none/none/off': null,
+    'locked/manual/on': ASSIGNED,
+    'locked/manual/off': ASSIGNED,
+    'locked/none/on': ASSIGNED,
+    'locked/none/off': ASSIGNED,
+    'unlocked/manual/on': MANUAL,
+    'unlocked/manual/off': MANUAL,
+    'unlocked/none/on': ASSIGNED,
+    'unlocked/none/off': ASSIGNED,
+    'none/manual/on': MANUAL,
+    'none/manual/off': MANUAL,
+    'none/none/on': 'cosmic-desk',
+    'none/none/off': null,
   };
   for (const [kind, assignment] of Object.entries(assignments)) {
     for (const manual of [true, false]) {
@@ -42,7 +54,11 @@ test('unknown or malformed skins from the server are ignored', () => {
   assert.deepEqual(parseThemeAssignment({skin: ASSIGNED, locked: 'yes'}), {skin: ASSIGNED, locked: false});
   assert.equal(themeAssignmentEntry('w1', {skin: 'not-a-skin', locked: true}), null);
   assert.equal(themeAssignmentEntry('w1', null), null);
-  assert.deepEqual(themeAssignmentEntry('w1', {skin: ASSIGNED, locked: true}), {workspaceId: 'w1', skin: ASSIGNED, locked: true});
+  assert.deepEqual(themeAssignmentEntry('w1', {skin: ASSIGNED, locked: true}), {
+    workspaceId: 'w1',
+    skin: ASSIGNED,
+    locked: true,
+  });
   const prefs = normalizePrefs({seasonal: true});
   assert.equal(resolveActiveSkin(prefs, parseThemeAssignment({skin: 'nope', locked: true}), december), 'cosmic-desk');
 });
@@ -51,7 +67,11 @@ test('the cached assignment belongs to one company workspace only', () => {
   const entry = {workspaceId: 'w1', skin: ASSIGNED, locked: true};
   assert.deepEqual(cachedAssignmentFor(entry, {id: 'w1', kind: 'company'}), entry);
   assert.equal(cachedAssignmentFor(entry, {id: 'w2', kind: 'company'}), null, 'another workspace');
-  assert.equal(cachedAssignmentFor({...entry, workspaceId: 'p1'}, {id: 'p1', kind: 'personal'}), null, 'personal workspace');
+  assert.equal(
+    cachedAssignmentFor({...entry, workspaceId: 'p1'}, {id: 'p1', kind: 'personal'}),
+    null,
+    'personal workspace',
+  );
   assert.equal(cachedAssignmentFor(entry, undefined), null, 'signed out');
 });
 
@@ -60,22 +80,41 @@ test('the workspace module caches the assignment and clears it on switch and sig
   const stored = {};
   const mirror = new Map();
   const listeners = [];
-  const emit = (changes, area) => { for (const listener of listeners) listener(changes, area); };
+  const emit = (changes, area) => {
+    for (const listener of listeners) listener(changes, area);
+  };
   globalThis.__NOTESTREAM_ACCOUNT_ORIGIN__ = 'http://localhost:8787';
   globalThis.window = {addEventListener() {}, removeEventListener() {}};
   const realLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  Object.defineProperty(globalThis, 'localStorage', {configurable: true, value: {
-    getItem: key => mirror.get(key) ?? null, setItem: (key, value) => mirror.set(key, value), removeItem: key => mirror.delete(key),
-  }});
-  globalThis.chrome = {storage: {
-    local: {
-      get: async key => ({[key]: stored[key]}),
-      set: async values => { for (const [key, value] of Object.entries(values)) { const oldValue = stored[key]; stored[key] = value; emit({[key]: {oldValue, newValue: value}}, 'local'); } },
-      remove: async key => { const oldValue = stored[key]; delete stored[key]; emit({[key]: {oldValue}}, 'local'); },
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: key => mirror.get(key) ?? null,
+      setItem: (key, value) => mirror.set(key, value),
+      removeItem: key => mirror.delete(key),
     },
-    managed: {get: async () => ({})},
-    onChanged: {addListener: listener => listeners.push(listener), removeListener() {}},
-  }};
+  });
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async key => ({[key]: stored[key]}),
+        set: async values => {
+          for (const [key, value] of Object.entries(values)) {
+            const oldValue = stored[key];
+            stored[key] = value;
+            emit({[key]: {oldValue, newValue: value}}, 'local');
+          }
+        },
+        remove: async key => {
+          const oldValue = stored[key];
+          delete stored[key];
+          emit({[key]: {oldValue}}, 'local');
+        },
+      },
+      managed: {get: async () => ({})},
+      onChanged: {addListener: listener => listeners.push(listener), removeListener() {}},
+    },
+  };
   const workspaces = [
     {id: 'w1', name: 'Acme', plan: 'team', kind: 'company', features: ['capture']},
     {id: 'p1', name: 'Me', plan: 'free', kind: 'personal', features: ['capture']},
@@ -106,7 +145,11 @@ test('the workspace module caches the assignment and clears it on switch and sig
     await access.refreshWorkspace();
     assert.deepEqual(themeRequests.at(-1), {workspace: 'w1'});
     assert.deepEqual(stored[THEME_ASSIGNMENT_KEY], {workspaceId: 'w1', skin: ASSIGNED, locked: true});
-    assert.deepEqual(JSON.parse(mirror.get('notestream-theme-assignment')), stored[THEME_ASSIGNMENT_KEY], 'first-paint copy');
+    assert.deepEqual(
+      JSON.parse(mirror.get('notestream-theme-assignment')),
+      stored[THEME_ASSIGNMENT_KEY],
+      'first-paint copy',
+    );
 
     offline = true;
     await access.refreshWorkspace();
@@ -149,5 +192,9 @@ test('a Classic appearance outranks an unlocked assignment, but not a locked one
   const classic = normalizePrefs({classic: true, theme: 'light'});
   assert.equal(resolveActiveSkin(classic, {skin: 'cosmic-desk', locked: false}), null);
   assert.equal(resolveActiveSkin(classic, {skin: 'cosmic-desk', locked: true}), 'cosmic-desk');
-  assert.equal(normalizePrefs({classic: true, skin: 'cosmic-desk'}).classic, false, 'applying a skin ends the Classic choice');
+  assert.equal(
+    normalizePrefs({classic: true, skin: 'cosmic-desk'}).classic,
+    false,
+    'applying a skin ends the Classic choice',
+  );
 });

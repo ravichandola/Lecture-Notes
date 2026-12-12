@@ -1,26 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {lectureId, lectureSource, localLectureId, makeLocalLectureId} from '../../src/extension/backend/domain/lecture-source.ts';
+import {
+  lectureId,
+  lectureSource,
+  localLectureId,
+  makeLocalLectureId,
+} from '../../src/extension/backend/domain/lecture-source.ts';
 import {videoLink} from '../../src/extension/backend/domain/transcript.ts';
 import {parseSubtitles, parseSubtitleTimestamp, toWebVtt} from '../../src/extension/backend/domain/subtitles.ts';
-import {encodeWav16k, sliceAudioChunks, TARGET_SAMPLE_RATE} from '../../src/extension/backend/platform/local/audio-extractor.ts';
+import {
+  encodeWav16k,
+  sliceAudioChunks,
+  TARGET_SAMPLE_RATE,
+} from '../../src/extension/backend/platform/local/audio-extractor.ts';
 import {transcribeAudioChunk} from '../../src/extension/backend/platform/gemini.ts';
 import {resolveTranscriptionEngine} from '../../src/extension/backend/platform/local/transcribe.ts';
-import {captureLocalFrame, readLocalLecture, seekLocalLecture} from '../../src/extension/backend/platform/local/player.ts';
+import {
+  captureLocalFrame,
+  readLocalLecture,
+  seekLocalLecture,
+} from '../../src/extension/backend/platform/local/player.ts';
 
 test('local lecture IDs, URL parsing, and videoLink work consistently', () => {
   const fileId = makeLocalLectureId({name: 'OS Lecture #1 (Intro).mp4', size: 1048576, lastModified: 1733500000000});
   assert.match(fileId, /^local:os-lecture-1-intro-mp4-/);
-  assert.equal(fileId, makeLocalLectureId({name: 'OS Lecture #1 (Intro).mp4', size: 1048576, lastModified: 1733500000000}));
+  assert.equal(
+    fileId,
+    makeLocalLectureId({name: 'OS Lecture #1 (Intro).mp4', size: 1048576, lastModified: 1733500000000}),
+  );
   assert.equal(localLectureId(fileId), fileId);
   assert.equal(lectureSource(fileId), 'local');
   assert.equal(localLectureId('youtubeId123'), null);
 
   globalThis.chrome = {runtime: {id: 'ext123', getURL: path => 'chrome-extension://ext123/' + path}};
-  const playerUrl = new URL('chrome-extension://ext123/extension/pages/player.html?video=' + encodeURIComponent(fileId) + '&t=42');
+  const playerUrl = new URL(
+    'chrome-extension://ext123/extension/pages/player.html?video=' + encodeURIComponent(fileId) + '&t=42',
+  );
   assert.equal(lectureId(playerUrl), fileId);
-  assert.equal(lectureId(new URL('chrome-extension://other-ext/extension/pages/player.html?video=' + encodeURIComponent(fileId))), null);
-  assert.equal(videoLink(fileId, 42.9), 'chrome-extension://ext123/extension/pages/player.html?video=' + encodeURIComponent(fileId) + '&t=42');
+  assert.equal(
+    lectureId(new URL('chrome-extension://other-ext/extension/pages/player.html?video=' + encodeURIComponent(fileId))),
+    null,
+  );
+  assert.equal(
+    videoLink(fileId, 42.9),
+    'chrome-extension://ext123/extension/pages/player.html?video=' + encodeURIComponent(fileId) + '&t=42',
+  );
   delete globalThis.chrome;
 });
 
@@ -95,19 +119,23 @@ test('transcribeAudioChunk sends inlineData WAV and shifts offsets cleanly', asy
       status: 200,
       headers: {get: () => null},
       json: async () => ({
-        candidates: [{
-          content: {
-            parts: [{
-              text: JSON.stringify({
-                segments: [
-                  {offset: 2, text: 'First spoken phrase.'},
-                  {offset: 18, text: 'Second spoken phrase.'},
-                  {offset: 99, text: 'Out of bounds should be ignored.'},
-                ],
-              }),
-            }],
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    segments: [
+                      {offset: 2, text: 'First spoken phrase.'},
+                      {offset: 18, text: 'Second spoken phrase.'},
+                      {offset: 99, text: 'Out of bounds should be ignored.'},
+                    ],
+                  }),
+                },
+              ],
+            },
           },
-        }],
+        ],
       }),
     };
   };
@@ -179,7 +207,8 @@ test('NoteStream Player messaging helpers read, seek, and capture frames', async
 });
 
 test('MPEG detection, converted names and ffmpeg duration parsing', async () => {
-  const {convertedFileName, isMpegFile, parseLogDuration} = await import('../../src/extension/backend/platform/local/mpeg-convert.ts');
+  const {convertedFileName, isMpegFile, parseLogDuration} =
+    await import('../../src/extension/backend/platform/local/mpeg-convert.ts');
   assert.equal(isMpegFile({name: 'Lecture 1.MPEG'}), true);
   assert.equal(isMpegFile({name: 'lecture.mpg'}), true);
   assert.equal(isMpegFile({name: 'clip', type: 'video/mpeg'}), true);

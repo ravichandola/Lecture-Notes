@@ -3,17 +3,32 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {manualSkin, resolveActiveSkin} from '../../src/extension/ui/common/seasonal-calendar.ts';
 import {normalizePrefs} from '../../src/extension/ui/common/reading-prefs.ts';
-import {FREE_THEMES_KEY, THEME_LOCKS_KEY, cachedLocksFor, freeThemeLocks, lockedThemesIn, workspaceThemeLocks} from '../../src/extension/backend/platform/cloud/theme-locks.ts';
+import {
+  FREE_THEMES_KEY,
+  THEME_LOCKS_KEY,
+  cachedLocksFor,
+  freeThemeLocks,
+  lockedThemesIn,
+  workspaceThemeLocks,
+} from '../../src/extension/backend/platform/cloud/theme-locks.ts';
 
 const december = new Date(2026, 11, 12); // Seasonal auto picks cosmic-desk, then dualsense-pulse (January).
-const resolve = (prefs, assignment, locked) => resolveActiveSkin(normalizePrefs(prefs), assignment, december, false, locked);
+const resolve = (prefs, assignment, locked) =>
+  resolveActiveSkin(normalizePrefs(prefs), assignment, december, false, locked);
 
 test('a locked stored preference is skipped, and returns once unlocked', () => {
   const applied = {skin: 'heavy-chrome'};
   assert.equal(resolve(applied, null, ['heavy-chrome']), null);
   assert.equal(manualSkin(normalizePrefs(applied), false, ['heavy-chrome']), null);
-  assert.equal(resolve(applied, {skin: 'erdtree-gold', locked: false}, ['heavy-chrome']), 'erdtree-gold', 'the suggestion applies instead');
-  assert.equal(resolve({skin: 'heavy-chrome', seasonal: true, seasonalPinned: true}, null, ['heavy-chrome']), 'cosmic-desk');
+  assert.equal(
+    resolve(applied, {skin: 'erdtree-gold', locked: false}, ['heavy-chrome']),
+    'erdtree-gold',
+    'the suggestion applies instead',
+  );
+  assert.equal(
+    resolve({skin: 'heavy-chrome', seasonal: true, seasonalPinned: true}, null, ['heavy-chrome']),
+    'cosmic-desk',
+  );
   assert.equal(resolve(applied, null, []), 'heavy-chrome');
 });
 
@@ -41,7 +56,10 @@ test('only sellable themes are locked, and no answer locks nothing', () => {
   assert.ok(!free.locked.includes('cosmic-desk') && !free.locked.includes('gotham-noir'));
   assert.equal(freeThemeLocks(undefined), null);
   assert.equal(workspaceThemeLocks('w1', {}), null);
-  assert.deepEqual(workspaceThemeLocks('w1', {themes: [], locked: ['heavy-chrome', 'web-verse', 'nope']}), {workspaceId: 'w1', locked: ['heavy-chrome']});
+  assert.deepEqual(workspaceThemeLocks('w1', {themes: [], locked: ['heavy-chrome', 'web-verse', 'nope']}), {
+    workspaceId: 'w1',
+    locked: ['heavy-chrome'],
+  });
   assert.deepEqual(lockedThemesIn(null), []);
   assert.deepEqual(lockedThemesIn({locked: 'heavy-chrome'}), []);
   const entry = {workspaceId: 'w1', locked: ['heavy-chrome']};
@@ -55,22 +73,41 @@ test('the workspace module caches the lock list, keeps it offline and clears it 
   const stored = {};
   const mirror = new Map();
   const listeners = [];
-  const emit = (changes, area) => { for (const listener of listeners) listener(changes, area); };
+  const emit = (changes, area) => {
+    for (const listener of listeners) listener(changes, area);
+  };
   globalThis.__NOTESTREAM_ACCOUNT_ORIGIN__ = 'http://localhost:8787';
   globalThis.window = {addEventListener() {}, removeEventListener() {}};
   const realLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  Object.defineProperty(globalThis, 'localStorage', {configurable: true, value: {
-    getItem: key => mirror.get(key) ?? null, setItem: (key, value) => mirror.set(key, value), removeItem: key => mirror.delete(key),
-  }});
-  globalThis.chrome = {storage: {
-    local: {
-      get: async key => ({[key]: stored[key]}),
-      set: async values => { for (const [key, value] of Object.entries(values)) { const oldValue = stored[key]; stored[key] = value; emit({[key]: {oldValue, newValue: value}}, 'local'); } },
-      remove: async key => { const oldValue = stored[key]; delete stored[key]; emit({[key]: {oldValue}}, 'local'); },
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: key => mirror.get(key) ?? null,
+      setItem: (key, value) => mirror.set(key, value),
+      removeItem: key => mirror.delete(key),
     },
-    managed: {get: async () => ({})},
-    onChanged: {addListener: listener => listeners.push(listener), removeListener() {}},
-  }};
+  });
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async key => ({[key]: stored[key]}),
+        set: async values => {
+          for (const [key, value] of Object.entries(values)) {
+            const oldValue = stored[key];
+            stored[key] = value;
+            emit({[key]: {oldValue, newValue: value}}, 'local');
+          }
+        },
+        remove: async key => {
+          const oldValue = stored[key];
+          delete stored[key];
+          emit({[key]: {oldValue}}, 'local');
+        },
+      },
+      managed: {get: async () => ({})},
+      onChanged: {addListener: listener => listeners.push(listener), removeListener() {}},
+    },
+  };
   const workspaces = [
     {id: 'w1', name: 'Acme', plan: 'team', kind: 'company', features: []},
     {id: 'p1', name: 'Me', plan: 'free', kind: 'personal', features: []},
@@ -115,10 +152,14 @@ test('the workspace module caches the lock list, keeps it offline and clears it 
     assert.deepEqual(stored[THEME_LOCKS_KEY], bought, 'a failed request keeps the last answer');
     await access.selectWorkspace('p1');
     await access.refreshWorkspace();
-    assert.equal(stored[THEME_LOCKS_KEY], undefined, 'switching clears the other workspace\'s list');
+    assert.equal(stored[THEME_LOCKS_KEY], undefined, "switching clears the other workspace's list");
     accountThemes = true;
     await access.refreshWorkspace();
-    assert.deepEqual(stored[THEME_LOCKS_KEY], {workspaceId: 'p1', locked: ['erdtree-gold']}, 'personal workspaces are asked too');
+    assert.deepEqual(
+      stored[THEME_LOCKS_KEY],
+      {workspaceId: 'p1', locked: ['erdtree-gold']},
+      'personal workspaces are asked too',
+    );
 
     online = false;
     await access.signOutOfWorkspace();

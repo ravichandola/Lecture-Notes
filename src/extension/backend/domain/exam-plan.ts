@@ -39,8 +39,9 @@ export interface Exam {
   createdAt: number;
 }
 
-const text = (value: unknown, fallback = '') => typeof value === 'string' ? value : fallback;
-const finite = (value: unknown, fallback = 0) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+const text = (value: unknown, fallback = '') => (typeof value === 'string' ? value : fallback);
+const finite = (value: unknown, fallback = 0) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
 /** Reads a stored exam defensively. Returns undefined when it cannot be used at all. */
 export function normalizeExam(value: unknown): Exam | undefined {
@@ -48,11 +49,17 @@ export function normalizeExam(value: unknown): Exam | undefined {
   const id = text(raw?.id);
   const examDay = raw?.examDay;
   if (!raw || !id || !isDayKey(examDay)) return undefined;
-  const lectureIds = [...new Set(asList(raw.lectureIds).filter((item): item is string => typeof item === 'string' && item.length > 0))]
-    .slice(0, MAX_SYLLABUS);
+  const lectureIds = [
+    ...new Set(asList(raw.lectureIds).filter((item): item is string => typeof item === 'string' && item.length > 0)),
+  ].slice(0, MAX_SYLLABUS);
   const minutes = finite(raw.dailyMinutes);
-  const days = [...new Set(asList(raw.studyDays).filter((day): day is number => Number.isInteger(day) && Number(day) >= 0 && Number(day) <= 6))]
-    .sort((a, b) => a - b);
+  const days = [
+    ...new Set(
+      asList(raw.studyDays).filter(
+        (day): day is number => Number.isInteger(day) && Number(day) >= 0 && Number(day) <= 6,
+      ),
+    ),
+  ].sort((a, b) => a - b);
   const revised: Record<string, number> = {};
   for (const [videoId, rounds] of Object.entries(asRecord(raw.revised) ?? {})) {
     const count = Math.floor(finite(rounds));
@@ -74,17 +81,36 @@ export function normalizeExam(value: unknown): Exam | undefined {
 
 export function normalizeExams(value: unknown): Exam[] {
   const seen = new Set<string>();
-  return asList(value).map(normalizeExam).filter((exam): exam is Exam => {
-    if (!exam || seen.has(exam.id)) return false;
-    seen.add(exam.id);
-    return true;
-  }).slice(0, MAX_EXAMS);
+  return asList(value)
+    .map(normalizeExam)
+    .filter((exam): exam is Exam => {
+      if (!exam || seen.has(exam.id)) return false;
+      seen.add(exam.id);
+      return true;
+    })
+    .slice(0, MAX_EXAMS);
 }
 
-export function createExam(input: {title: string; examDay: string; lectureIds: readonly string[]; playlistId?: string;
-  dailyMinutes?: number; studyDays?: readonly number[]}, now = Date.now(), id: string = crypto.randomUUID()): Exam {
-  const exam = normalizeExam({...input, id, revised: {}, createdAt: now,
-    dailyMinutes: input.dailyMinutes ?? DEFAULT_DAILY_MINUTES, studyDays: input.studyDays ?? ALL_STUDY_DAYS});
+export function createExam(
+  input: {
+    title: string;
+    examDay: string;
+    lectureIds: readonly string[];
+    playlistId?: string;
+    dailyMinutes?: number;
+    studyDays?: readonly number[];
+  },
+  now = Date.now(),
+  id: string = crypto.randomUUID(),
+): Exam {
+  const exam = normalizeExam({
+    ...input,
+    id,
+    revised: {},
+    createdAt: now,
+    dailyMinutes: input.dailyMinutes ?? DEFAULT_DAILY_MINUTES,
+    studyDays: input.studyDays ?? ALL_STUDY_DAYS,
+  });
   if (!exam) throw new Error('An exam needs a valid date.');
   return exam;
 }
@@ -220,7 +246,14 @@ function watchTask(lecture: SyllabusLecture): QueueTask | null {
   if (isWatched(lecture)) return null;
   const end = lecture.duration > 0 ? lecture.duration : UNKNOWN_LECTURE_MINUTES * 60;
   const from = Math.min(Math.max(0, lecture.watchedThrough), end);
-  return {kind: 'watch', videoId: lecture.videoId, title: lecture.title, from, to: end, minutes: Math.max(1, Math.round((end - from) / 60 * WATCH_FACTOR))};
+  return {
+    kind: 'watch',
+    videoId: lecture.videoId,
+    title: lecture.title,
+    from,
+    to: end,
+    minutes: Math.max(1, Math.round(((end - from) / 60) * WATCH_FACTOR)),
+  };
 }
 
 /** Packs the work queue into days, splitting long watch tasks. Every task is placed; `budget` may be exceeded on the last day. */
@@ -244,7 +277,7 @@ function pack(queue: readonly QueueTask[], days: readonly string[], budget: numb
         break;
       }
       if (task.kind === 'watch' && left >= MIN_SPLIT_MINUTES) {
-        const seconds = Math.round(left / WATCH_FACTOR * 60);
+        const seconds = Math.round((left / WATCH_FACTOR) * 60);
         const cut = Math.min(task.to, task.from + seconds);
         if (cut < task.to) {
           out[index].push({...task, to: cut, minutes: left});
@@ -274,7 +307,15 @@ export function planExam(exam: Exam, syllabus: readonly SyllabusLecture[], now =
   const lectures = exam.lectureIds.map(id => byId.get(id)).filter(lecture => lecture !== undefined);
   const base = {examId: exam.id, daysLeft, readiness: readiness(exam, lectures)};
   if (daysLeft <= 0) {
-    return {...base, phase: daysLeft === 0 ? 'exam-day' : 'over', days: [], needMinutes: 0, capacityMinutes: 0, minutesPerDay: 0, status: 'on-track'};
+    return {
+      ...base,
+      phase: daysLeft === 0 ? 'exam-day' : 'over',
+      days: [],
+      needMinutes: 0,
+      capacityMinutes: 0,
+      minutesPerDay: 0,
+      status: 'on-track',
+    };
   }
 
   const calendar = studyDaysUntil(exam, now);
@@ -285,12 +326,27 @@ export function planExam(exam: Exam, syllabus: readonly SyllabusLecture[], now =
   const review = reviewBlock(exam, lectures);
 
   const watching = lectures.map(watchTask).filter(task => task !== null);
-  const round = (n: number): QueueTask[] => lectures.filter(lecture => (exam.revised[lecture.videoId] ?? 0) < n)
-    .map(lecture => ({kind: 'revise', videoId: lecture.videoId, title: lecture.title, round: n, minutes: revisionMinutes(lecture, n)}));
+  const round = (n: number): QueueTask[] =>
+    lectures
+      .filter(lecture => (exam.revised[lecture.videoId] ?? 0) < n)
+      .map(lecture => ({
+        kind: 'revise',
+        videoId: lecture.videoId,
+        title: lecture.title,
+        round: n,
+        minutes: revisionMinutes(lecture, n),
+      }));
   const sum = (tasks: readonly {minutes: number}[]) => tasks.reduce((total, task) => total + task.minutes, 0);
 
-  const weak: PlanTask[] = lectures.filter(lecture => lecture.weakTopics > 0).map(lecture =>
-    ({kind: 'weak', videoId: lecture.videoId, title: lecture.title, count: lecture.weakTopics, minutes: lecture.weakTopics * WEAK_TOPIC_MINUTES}));
+  const weak: PlanTask[] = lectures
+    .filter(lecture => lecture.weakTopics > 0)
+    .map(lecture => ({
+      kind: 'weak',
+      videoId: lecture.videoId,
+      title: lecture.title,
+      count: lecture.weakTopics,
+      minutes: lecture.weakTopics * WEAK_TOPIC_MINUTES,
+    }));
   const finalTasks: PlanTask[] = finalDay ? [...weak, {kind: 'mock', minutes: MOCK_MINUTES}] : [];
 
   const roomPerDay = Math.max(0, exam.dailyMinutes - review);
@@ -316,14 +372,18 @@ export function planExam(exam: Exam, syllabus: readonly SyllabusLecture[], now =
     const isFinal = day === finalDay;
     const tasks: PlanTask[] = [
       ...(review ? [{kind: 'review', minutes: review} as const] : []),
-      ...(isFinal ? finalTasks : packed[index] ?? []),
+      ...(isFinal ? finalTasks : (packed[index] ?? [])),
     ];
     return {day, kind: isFinal ? 'final' : 'study', tasks, minutes: sum(tasks)};
   });
 
   const minutesPerDay = Math.max(0, ...days.map(day => day.minutes));
-  const status: ExamStatus = needMinutes > capacityMinutes || minutesPerDay > exam.dailyMinutes ? 'overloaded'
-    : needMinutes > capacityMinutes * TIGHT_SHARE ? 'tight' : 'on-track';
+  const status: ExamStatus =
+    needMinutes > capacityMinutes || minutesPerDay > exam.dailyMinutes
+      ? 'overloaded'
+      : needMinutes > capacityMinutes * TIGHT_SHARE
+        ? 'tight'
+        : 'on-track';
   const phase: ExamPhase = today === finalDay ? 'final' : watching.length ? 'learn' : 'revise';
   return {...base, phase, days, needMinutes, capacityMinutes, minutesPerDay, status};
 }
@@ -338,16 +398,26 @@ export function planExam(exam: Exam, syllabus: readonly SyllabusLecture[], now =
 export function readiness(exam: Pick<Exam, 'revised'>, lectures: readonly SyllabusLecture[]) {
   if (!lectures.length) return 0;
   const total = lectures.reduce((sum, lecture) => sum + lectureMinutes(lecture), 0);
-  const watched = lectures.reduce((sum, lecture) => sum + (isWatched(lecture) ? lectureMinutes(lecture)
-    : Math.min(lectureMinutes(lecture), Math.max(0, lecture.watchedThrough) / 60)), 0);
-  const rounds = lectures.reduce((sum, lecture) => sum + Math.min(REVISION_ROUNDS, exam.revised[lecture.videoId] ?? 0), 0);
+  const watched = lectures.reduce(
+    (sum, lecture) =>
+      sum +
+      (isWatched(lecture)
+        ? lectureMinutes(lecture)
+        : Math.min(lectureMinutes(lecture), Math.max(0, lecture.watchedThrough) / 60)),
+    0,
+  );
+  const rounds = lectures.reduce(
+    (sum, lecture) => sum + Math.min(REVISION_ROUNDS, exam.revised[lecture.videoId] ?? 0),
+    0,
+  );
   const cards = lectures.reduce((sum, lecture) => sum + lecture.cards, 0);
   const mastered = lectures.reduce((sum, lecture) => sum + Math.min(lecture.cards, lecture.masteredCards), 0);
   const weak = lectures.reduce((sum, lecture) => sum + lecture.weakTopics, 0);
-  const score = 0.4 * (total ? watched / total : 0)
-    + 0.3 * rounds / (lectures.length * REVISION_ROUNDS)
-    + 0.2 * (cards ? mastered / cards : 0)
-    + 0.1 / (1 + weak / lectures.length);
+  const score =
+    0.4 * (total ? watched / total : 0) +
+    (0.3 * rounds) / (lectures.length * REVISION_ROUNDS) +
+    0.2 * (cards ? mastered / cards : 0) +
+    0.1 / (1 + weak / lectures.length);
   return Math.round(Math.min(1, Math.max(0, score)) * 100);
 }
 
@@ -364,16 +434,24 @@ export interface ExamDayLog {
 
 /** A stable key for one of today's tasks. */
 export function taskKey(task: PlanTask) {
-  return task.kind === 'watch' ? `watch:${task.videoId}:${Math.round(task.from)}`
-    : task.kind === 'revise' ? `revise:${task.videoId}:${task.round}`
-    : task.kind === 'weak' ? `weak:${task.videoId}` : task.kind;
+  return task.kind === 'watch'
+    ? `watch:${task.videoId}:${Math.round(task.from)}`
+    : task.kind === 'revise'
+      ? `revise:${task.videoId}:${task.round}`
+      : task.kind === 'weak'
+        ? `weak:${task.videoId}`
+        : task.kind;
 }
 
 const TASK_KINDS = new Set(['watch', 'revise', 'review', 'weak', 'mock']);
 function isPlanTask(value: unknown): value is PlanTask {
   const raw = asRecord(value);
-  return !!raw && TASK_KINDS.has(String(raw.kind)) && Number.isFinite(raw.minutes)
-    && (raw.kind === 'review' || raw.kind === 'mock' || typeof raw.videoId === 'string');
+  return (
+    !!raw &&
+    TASK_KINDS.has(String(raw.kind)) &&
+    Number.isFinite(raw.minutes) &&
+    (raw.kind === 'review' || raw.kind === 'mock' || typeof raw.videoId === 'string')
+  );
 }
 
 /** Today's frozen task list, or a fresh one when the stored list is for another day or exam. */
@@ -381,8 +459,12 @@ export function todaysTasks(stored: unknown, plan: ExamPlan, now = Date.now()): 
   const day = dayKey(new Date(now));
   const raw = asRecord(stored);
   if (raw?.examId === plan.examId && raw.day === day && Array.isArray(raw.tasks)) {
-    return {examId: plan.examId, day, tasks: raw.tasks.filter(isPlanTask),
-      ticked: asList(raw.ticked).filter((key): key is string => typeof key === 'string')};
+    return {
+      examId: plan.examId,
+      day,
+      tasks: raw.tasks.filter(isPlanTask),
+      ticked: asList(raw.ticked).filter((key): key is string => typeof key === 'string'),
+    };
   }
   return {examId: plan.examId, day, tasks: plan.days.find(item => item.day === day)?.tasks ?? [], ticked: []};
 }
@@ -402,18 +484,27 @@ export interface CheckedTask {
  * Which of today's tasks are done, from real progress or a tick by hand. Review is done when today's Review all
  * session is empty (`reviewLeft`). Weak topics are done when none are left open. The mock needs a tick.
  */
-export function checkToday(tasks: readonly PlanTask[], exam: Exam, syllabus: readonly SyllabusLecture[],
-  progress: {reviewLeft: number | null; ticked?: readonly string[]}): CheckedTask[] {
+export function checkToday(
+  tasks: readonly PlanTask[],
+  exam: Exam,
+  syllabus: readonly SyllabusLecture[],
+  progress: {reviewLeft: number | null; ticked?: readonly string[]},
+): CheckedTask[] {
   const byId = new Map(syllabus.map(lecture => [lecture.videoId, lecture]));
   const ticked = new Set(progress.ticked ?? []);
   return tasks.map(task => {
     const lecture = 'videoId' in task ? byId.get(task.videoId) : undefined;
-    const done = ticked.has(taskKey(task))
-      || (task.kind === 'watch' ? !!lecture && (lecture.watchedThrough >= task.to - 30 || isWatched(lecture))
-        : task.kind === 'revise' ? (exam.revised[task.videoId] ?? 0) >= task.round
-        : task.kind === 'weak' ? !!lecture && lecture.weakTopics === 0
-        : task.kind === 'review' ? progress.reviewLeft === 0
-        : false);
+    const done =
+      ticked.has(taskKey(task)) ||
+      (task.kind === 'watch'
+        ? !!lecture && (lecture.watchedThrough >= task.to - 30 || isWatched(lecture))
+        : task.kind === 'revise'
+          ? (exam.revised[task.videoId] ?? 0) >= task.round
+          : task.kind === 'weak'
+            ? !!lecture && lecture.weakTopics === 0
+            : task.kind === 'review'
+              ? progress.reviewLeft === 0
+              : false);
     return {task, done};
   });
 }
@@ -437,7 +528,8 @@ export function capDueForExam(dueAt: number, examDay: string, now = Date.now()) 
 /** The nearest upcoming exam whose syllabus has this lecture, if any. */
 export function examFor(videoId: string, exams: readonly Exam[], now = Date.now()) {
   const today = dayKey(new Date(now));
-  return exams.filter(exam => exam.examDay > today && exam.lectureIds.includes(videoId))
+  return exams
+    .filter(exam => exam.examDay > today && exam.lectureIds.includes(videoId))
     .sort((a, b) => a.examDay.localeCompare(b.examDay))[0];
 }
 
