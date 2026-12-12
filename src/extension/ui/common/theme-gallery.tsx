@@ -7,6 +7,7 @@ import {monthKey, resolveSkin, seasonalTheme} from './seasonal-calendar.ts';
 import {useReadingComfort} from './theme.ts';
 import {EFFECTS_MODES} from './reading-prefs.ts';
 import {SoundSettingsPanel} from '../audio/sound-settings.tsx';
+import {ThemeArtwork, THEME_IDENTITIES} from './fx/theme-artwork.tsx';
 import {themeSoundPack} from './fx/moments.ts';
 
 const buttonShape = 'tw:rounded-xl tw:border tw:border-solid tw:px-3 tw:py-2 tw:text-sm tw:font-semibold tw:cursor-pointer tw:focus-visible:outline-2 tw:focus-visible:outline-accent tw:disabled:opacity-50';
@@ -18,6 +19,8 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
   const {prefs, updatePrefs} = comfort;
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState<SkinId | null>(null);
+  const [replay, setReplay] = useState(0);
   const [category, setCategory] = useState('All');
   const [previewId, setPreviewId] = useState<SkinId>('scholar-ascent');
   const [today, setToday] = useState(() => new Date());
@@ -39,11 +42,11 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
     <button type="button" id="theme-studio-open" className={themeButton} onClick={show} aria-label="Themes" title="Themes"><span aria-hidden="true">✦</span> <span className="theme-button-label">Themes</span></button>
     {createPortal(<dialog ref={dialog} id="theme-studio" aria-labelledby="theme-studio-title"
       onClose={() => setOpen(false)}
-      className="tw:m-auto tw:box-border tw:w-[min(880px,calc(100%-24px))] tw:max-h-[90dvh] tw:overflow-y-auto tw:rounded-3xl tw:border tw:border-solid tw:border-line tw:bg-canvas tw:p-5 tw:text-ink tw:shadow-2xl tw:backdrop:bg-black/70 tw:sm:p-7">
+      className="tw:m-auto tw:box-border tw:w-[min(1040px,calc(100%-24px))] tw:max-h-[90dvh] tw:overflow-y-auto tw:rounded-3xl tw:border tw:border-solid tw:border-line tw:bg-canvas tw:p-5 tw:text-ink tw:shadow-2xl tw:backdrop:bg-black/70 tw:sm:p-7">
       <div className="tw:flex tw:items-start tw:justify-between tw:gap-3">
         <div><p className="tw:m-0 tw:text-xs tw:font-bold tw:tracking-widest tw:text-accent">MAKE ROOM FOR FOCUS</p>
           <h2 id="theme-studio-title" className="tw:my-2 tw:text-2xl tw:font-bold tw:text-ink">Theme Studio</h2>
-          <p className="tw:mt-0 tw:text-sm tw:text-muted">19 worlds. One study space. Synced across NoteStream.</p></div>
+          <p className="tw:mt-0 tw:text-sm tw:text-muted">{THEME_SKINS.length} worlds. One study space. Synced across NoteStream.</p></div>
         <button type="button" className={themeButton} aria-label="Close Theme Studio" onClick={() => dialog.current?.close()}>✕</button>
       </div>
       <div className="tw:my-4 tw:flex tw:flex-wrap tw:items-center tw:gap-2" aria-label="Theme mode">
@@ -57,23 +60,31 @@ export function ThemeGallery({comfort}: {comfort: ReturnType<typeof useReadingCo
       <div className="tw:mb-4 tw:flex tw:flex-wrap tw:gap-2" role="group" aria-label="Theme categories">
         {['All', ...THEME_CATEGORIES].map(item => <button type="button" key={item} className={themeButton + ' tw:aria-pressed:border-accent tw:aria-pressed:text-accent'} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}
       </div>
-      <div className="tw:grid tw:gap-4 tw:md:grid-cols-[1fr_240px]">
+      <div className="tw:grid tw:gap-4 tw:md:grid-cols-[1fr_380px]">
         <div className="tw:grid tw:grid-cols-2 tw:content-start tw:gap-2 tw:sm:grid-cols-3" aria-label="Theme gallery">
           {THEME_SKINS.filter(skin => category === 'All' || skin.category === category).map(skin => <button
             type="button" key={skin.id} data-theme-card={skin.id} aria-label={`Preview ${skin.name}`} aria-pressed={previewId === skin.id}
             className={themeButton + ' tw:min-w-0 tw:p-3 tw:text-left tw:aria-pressed:border-accent tw:aria-pressed:outline-1 tw:aria-pressed:outline-accent'}
+            onMouseEnter={() => setHovered(skin.id)} onMouseLeave={() => setHovered(null)}
+            onFocus={() => setHovered(skin.id)} onBlur={() => setHovered(null)}
             onClick={() => setPreviewId(skin.id)}>
-            <span className="tw:mb-2 tw:flex tw:h-8 tw:overflow-hidden tw:rounded-lg" aria-hidden="true">
-              {[skin.canvas, skin.surface, skin.accent, skin.secondary].map((color, index) => <span key={index} className="tw:flex-1" style={{backgroundColor: color}} />)}
+            <span className="theme-scene-thumb" style={{'--art-canvas': skin.canvas, '--art-theme-accent': skin.accent} as CSSProperties}>
+              {open && <ThemeArtwork skin={skin.id} animated={hovered === skin.id && prefs.effects !== 'off' && !comfort.motionReduced} />}
             </span>
             <span className="tw:block tw:text-xs tw:font-bold">{skin.name}{active === skin.id ? ' ✓' : ''}</span>
           </button>)}
         </div>
         <section aria-label="Live theme preview" data-theme="dark" style={skinTokens(preview) as CSSProperties}
-          className="tw:flex tw:flex-col tw:gap-3 tw:self-start tw:rounded-2xl tw:border tw:border-solid tw:border-line tw:bg-surface tw:p-4 tw:text-ink">
+          className="theme-preview-panel tw:flex tw:flex-col tw:gap-3 tw:self-start tw:rounded-2xl tw:border tw:border-solid tw:border-line tw:bg-surface tw:p-4 tw:text-ink">
           <span className="tw:text-xs tw:font-semibold tw:tracking-widest tw:text-accent">LIVE PREVIEW</span>
+          <div className="theme-scene-preview" style={{'--art-canvas': preview.canvas, '--art-theme-accent': preview.accent} as CSSProperties}>
+            {open && <ThemeArtwork key={`${preview.id}:${replay}`} skin={preview.id} animated={prefs.effects !== 'off' && !comfort.motionReduced} />}
+          </div>
           <strong className="tw:text-lg tw:text-ink">{preview.name}</strong>
           <span className="tw:text-xs tw:text-muted">{preview.description}</span>
+          <p className="theme-preview-caption">{THEME_IDENTITIES[preview.id].subject}</p>
+          <p className="theme-preview-caption">{THEME_IDENTITIES[preview.id].motion}</p>
+          <button type="button" className={themeButton + ' theme-art-replay'} disabled={prefs.effects === 'off' || comfort.motionReduced} onClick={() => setReplay(value => value + 1)}>Replay animation</button>
           <div className="tw:rounded-xl tw:bg-canvas tw:p-3">
             <p className="tw:m-0 tw:font-semibold tw:text-ink">One chapter at a time.</p>
             <p className="tw:mb-0 tw:text-sm tw:text-muted">A clear space for your next breakthrough.</p>
