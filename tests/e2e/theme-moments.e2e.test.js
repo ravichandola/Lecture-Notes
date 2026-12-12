@@ -67,7 +67,7 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
     await player.goto(base + '/extension/pages/player.html');
     await makeVideo(player, videoPath);
 
-    await applyTheme(player, 'Cinema & Fandom', 'Galactic Saber');
+    await applyTheme(player, 'Cinema & Fandom', 'Starlight Voyage');
     await player.locator('[data-effects="full"]').click();
     await player.keyboard.press('Escape');
     assert.equal(await player.locator('html').getAttribute('data-press'), 'pulse');

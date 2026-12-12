@@ -1,7 +1,7 @@
 /** Curated palette data shared by the early bootstrap, Tailwind UI and previews. */
 import rawCatalog from '../../../shared/theme-catalog.json' with { type: 'json' };
 
-export const THEME_CATEGORIES = ['Focus & Motivation', 'Cinema & Fandom', 'Anime', 'PS5 & Gaming', 'Music & Audiophile'] as const;
+export const THEME_CATEGORIES = ['Focus & Motivation', 'Cinema & Fandom', 'Anime', 'Gaming', 'Music & Audiophile'] as const;
 export type ThemeCategory = typeof THEME_CATEGORIES[number];
 /** Shared skin catalog (src/shared/theme-catalog.json); the single source of truth for every skin list. */
 type CatalogRow = {

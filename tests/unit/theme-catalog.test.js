@@ -3,12 +3,27 @@ import assert from 'node:assert/strict';
 import catalog from '../../src/shared/theme-catalog.json' with {type: 'json'};
 import {THEME_SKINS, SKIN_IDS, SKIN_APPEARANCE, themeSkinsFor} from '../../src/extension/ui/common/theme-skins.ts';
 
-const FRANCHISE_IDS = [
-  'gotham-noir', 'web-verse', 'wizarding-hall', 'galactic-saber', 'winterfell-frost', 'neon-edgerunner',
-  'nichirin-ember', 'cursed-indigo', 'matcha-sanctuary', 'dualsense-pulse', 'erdtree-gold', 'leviathan-frost',
-  'vice-horizon', 'sunset-heist', 'dark-prism', 'heavy-chrome',
+const FRANCHISE_IDS = ['gotham-noir', 'web-verse', 'leviathan-frost', 'dark-prism'];
+const NON_FRANCHISE_IDS = catalog.map(s => s.id).filter(id => !FRANCHISE_IDS.includes(id));
+const PROTECTED_NAMES = [
+  'Batman', 'Spider', 'Harry Potter', 'Star Wars', 'Jon Snow', 'Demon Slayer', 'Jujutsu', 'Ghibli', 'PS5', 'PlayStation',
+  'DualSense', 'Elden Ring', 'God of War', 'GTA', 'Vice City', 'Pink Floyd', 'Metallica', 'Gotham', 'Winterfell',
+  'Leviathan', 'Erdtree', 'Nichirin', 'Edgerunner',
 ];
-const NON_FRANCHISE_IDS = ['scholar-ascent', 'sunrise-sprint', 'cosmic-desk', 'midnight-lofi'];
+
+test('exactly the four undecided or franchise-linked skins are flagged', () => {
+  assert.deepEqual(catalog.filter(s => s.franchise).map(s => s.id).sort(), [...FRANCHISE_IDS].sort());
+});
+
+test('skins without the franchise flag use no protected name', () => {
+  const open = catalog.filter(s => !s.franchise);
+  assert.equal(open.length, 16);
+  for (const skin of open) {
+    for (const word of PROTECTED_NAMES) {
+      assert.ok(!`${skin.name} ${skin.category} ${skin.description}`.toLowerCase().includes(word.toLowerCase()), `${skin.id} mentions ${word}`);
+    }
+  }
+});
 
 test('theme catalog lists 20 unique skins with franchise flags', () => {
   assert.equal(catalog.length, 20);

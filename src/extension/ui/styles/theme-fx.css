@@ -121,11 +121,10 @@
   --scrub-anim: fx-scrub-shimmer 6s linear infinite;
 }
 :root[data-scrubber="blade"] {
-  --scrub-height: 5px;
-  --scrub-track: rgba(255, 255, 255, .12);
-  --scrub-fill: linear-gradient(to bottom, var(--skin-accent), #fff 35% 65%, var(--skin-accent));
-  --scrub-glow: 0 0 6px var(--skin-accent), 0 0 14px color-mix(in srgb, var(--skin-accent) 55%, transparent);
-  --scrub-thumb: linear-gradient(90deg, #334155, #94a3b8 45%, #334155); --scrub-thumb-w: 8px; --scrub-thumb-h: 18px; --scrub-thumb-radius: 2px;
+  --scrub-fill: linear-gradient(90deg, transparent, var(--skin-secondary) 35%, var(--skin-accent) 75%, #fff);
+  --scrub-glow: 0 0 8px color-mix(in srgb, var(--skin-accent) 55%, transparent);
+  --scrub-thumb: #f0feff; --scrub-thumb-w: 16px; --scrub-thumb-h: 16px; --scrub-thumb-radius: 0;
+  --scrub-thumb-clip: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
   --scrub-anim: fx-scrub-hum 2.6s ease-in-out infinite alternate;
 }
 :root[data-scrubber="frost"] {
@@ -636,8 +635,6 @@
 .theme-artwork .art-pop { animation: art-pop 3.6s ease-in-out infinite; }
 .theme-artwork .art-candle { animation: art-float 6s ease-in-out infinite alternate; }
 .theme-artwork .art-flame { animation: art-illuminate 2.3s ease-in-out infinite alternate; }
-.theme-artwork .art-spell { stroke-dasharray: 620; animation: art-spell 7s ease-in-out infinite; }
-.theme-artwork .art-saber-blade { transform-origin: center bottom; animation: art-ignite 1.2s ease-out both; }
 .theme-artwork .art-banner { transform-origin: left top; animation: art-banner 3s ease-in-out infinite alternate; }
 .theme-artwork .art-hologram { animation: art-hologram 9s steps(1) infinite; }
 .theme-artwork :is(.art-leg-front, .art-leg-back) { transform-box: view-box; transform-origin: 307px 264px; }
@@ -653,17 +650,9 @@
 /* Behind reading surfaces the sprint becomes a slow jog, so it does not pull the eye. */
 .theme-identity-layer .theme-artwork :is(.art-leg-front, .art-leg-back, .art-arm-front, .art-arm-back, .art-coat) { animation-duration: 1.1s; }
 .theme-identity-layer .theme-artwork .art-bob { animation-duration: .55s; }
-.theme-artwork .art-breathing-arc { stroke-dasharray: 940; animation: art-breath 7s ease-in-out infinite; }
-.theme-artwork .art-domain { animation: art-rotate 35s linear infinite; }
-.theme-artwork .art-converge { animation: art-converge 6s ease-in-out infinite; }
-.theme-artwork .art-domain-core { animation: art-core 6s ease-in-out infinite; }
 .theme-artwork .art-foliage { transform-origin: bottom center; animation: art-sway 7s ease-in-out infinite alternate; }
 .theme-artwork .art-steam { animation: art-steam 5s ease-in-out infinite; }
-.theme-artwork .art-spirit { transform-origin: bottom center; animation: art-peek 8s ease-in-out infinite; }
 .theme-artwork .art-controller { animation: art-float 6s ease-in-out infinite alternate; }
-.theme-artwork .art-symbols { animation: art-float 6s -3s ease-in-out infinite alternate; }
-.theme-artwork .art-branch-light { stroke-dasharray: 380; animation: art-branch 8s ease-in-out infinite; }
-.theme-artwork .art-grace { animation: art-core 6s ease-in-out infinite; }
 .theme-artwork .art-cruise { animation: art-cruise 9s ease-in-out infinite alternate; }
 .theme-artwork .art-wheel { animation: art-rotate 3s linear infinite; }
 .theme-artwork .art-road { animation: art-road 2s linear infinite; }
@@ -674,6 +663,21 @@
 .theme-artwork .art-window-rain { animation: art-rain 3s linear infinite; }
 .theme-artwork .art-vinyl { animation: art-rotate 9s linear infinite; }
 .theme-artwork .art-ascending { animation: art-ascending 5s ease-in-out infinite; }
+.theme-artwork .art-script { stroke-dasharray: 620; animation: art-script 7s ease-in-out infinite; }
+.theme-artwork .art-glide { animation: art-float 5s ease-in-out infinite alternate; }
+.theme-artwork .art-thrust { transform-origin: right center; animation: art-thrust .5s ease-in-out infinite alternate; }
+.theme-artwork .art-snow { animation: art-snow 7s linear infinite; }
+.theme-artwork .art-breathe { animation: art-core 6s ease-in-out infinite; }
+.theme-artwork .art-sigil { transform-box: view-box; transform-origin: 320px 196px; animation: art-rotate 40s linear infinite; }
+.theme-artwork .art-flicker { transform-origin: center bottom; animation: art-flicker 1.6s ease-in-out infinite alternate; }
+.theme-artwork :is(.art-swirl, .art-swirl-back) { transform-box: view-box; transform-origin: 320px 196px; animation: art-rotate 24s linear infinite; }
+.theme-artwork .art-swirl-back { animation: art-rotate 38s linear infinite reverse; }
+.theme-artwork .art-core { animation: art-core 6s ease-in-out infinite; }
+.theme-artwork .art-tail { transform-origin: right bottom; animation: art-wag 4s ease-in-out infinite; }
+.theme-artwork .art-sparks { animation: art-float 6s -3s ease-in-out infinite alternate; }
+.theme-artwork .art-lightbar { animation: art-illuminate 3s ease-in-out infinite; }
+.theme-artwork .art-canopy { transform-origin: bottom center; animation: art-canopy 7s ease-in-out infinite alternate; }
+.theme-artwork .art-leaf-fall { animation: art-leaf-fall 8s linear infinite; }
 .theme-artwork .art-sun { animation: art-sun 12s ease-in-out infinite alternate; }
 .theme-artwork .art-dial { transform-origin: center bottom; animation: art-rotate 30s linear infinite; }
 .theme-artwork .art-orbit { transform-box: view-box; transform-origin: 320px 183px; animation: art-rotate 25s linear infinite; }
@@ -686,8 +690,6 @@
 @keyframes art-sway { from { transform: skewX(-2deg); } to { transform: skewX(2deg); } }
 @keyframes art-swing { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
 @keyframes art-float { from { transform: translateY(-5px); } to { transform: translateY(6px); } }
-@keyframes art-spell { 0% { stroke-dashoffset: 620; opacity: 0; } 20% { opacity: .9; } 70% { stroke-dashoffset: 0; opacity: .9; } 100% { stroke-dashoffset: 0; opacity: 0; } }
-@keyframes art-ignite { from { transform: scaleY(.02); opacity: .4; } to { transform: scaleY(1); opacity: 1; } }
 @keyframes art-banner { from { transform: skewY(-2deg) scaleX(.94); } to { transform: skewY(3deg) scaleX(1); } }
 @keyframes art-hologram { 0%, 10%, 13%, 100% { opacity: .9; } 11%, 12% { opacity: .55; } }
 @keyframes art-stride-front { from { transform: none; } to { transform: rotate(38deg); } }
@@ -698,13 +700,9 @@
 @keyframes art-flutter { from { transform: skewY(-4deg); } to { transform: skewY(5deg); } }
 @keyframes art-dash { from { transform: translateX(28px); opacity: 0; } 40% { opacity: .9; } to { transform: translateX(-42px); opacity: 0; } }
 @keyframes art-pop { 0%, 40%, 100% { transform: scale(.92); opacity: .75; } 50% { transform: scale(1.12); opacity: 1; } 65% { transform: scale(1); opacity: .9; } }
-@keyframes art-breath { 0%, 100% { stroke-dashoffset: 800; opacity: .2; transform: rotate(-15deg); } 50% { stroke-dashoffset: 0; opacity: 1; transform: rotate(15deg); } }
 @keyframes art-rotate { to { transform: rotate(360deg); } }
-@keyframes art-converge { 0%, 100% { transform: scaleX(1); opacity: .8; } 50% { transform: scaleX(.32); opacity: .3; } }
 @keyframes art-core { 0%, 100% { transform: scale(.9); opacity: .5; } 50% { transform: scale(1.15); opacity: 1; } }
 @keyframes art-steam { 0% { transform: translateY(8px); opacity: 0; } 30% { opacity: .6; } 100% { transform: translateY(-15px); opacity: 0; } }
-@keyframes art-peek { 0%, 65%, 100% { transform: translateY(9px) rotate(-5deg); } 78%, 90% { transform: translateY(-3px) rotate(6deg); } }
-@keyframes art-branch { 0% { stroke-dashoffset: 380; opacity: .2; } 65% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -380; opacity: .2; } }
 @keyframes art-cruise { from { transform: translateX(-17px); } to { transform: translateX(17px); } }
 @keyframes art-road { to { stroke-dashoffset: -84; } }
 @keyframes art-chase { from { transform: translateX(-25px); opacity: .4; } to { transform: translateX(25px); opacity: .9; } }
@@ -712,6 +710,13 @@
 @keyframes art-strings { 0%, 100% { transform: skewX(-.8deg); } 50% { transform: skewX(.8deg); } }
 @keyframes art-rain { 0% { transform: translateY(-15px); opacity: 0; } 20%, 80% { opacity: .5; } 100% { transform: translateY(30px); opacity: 0; } }
 @keyframes art-ascending { 0% { transform: translateY(25px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-35px); opacity: 0; } }
+@keyframes art-script { 0% { stroke-dashoffset: 620; opacity: 0; } 20% { opacity: .9; } 70% { stroke-dashoffset: 0; opacity: .9; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes art-thrust { from { transform: scaleX(.75); opacity: .7; } to { transform: scaleX(1.1); opacity: 1; } }
+@keyframes art-snow { 0% { transform: translate(0, -20px); opacity: 0; } 15%, 80% { opacity: .9; } 100% { transform: translate(-14px, 55px); opacity: 0; } }
+@keyframes art-flicker { from { transform: scale(.96, .93) skewX(-2deg); } to { transform: scale(1.02, 1.05) skewX(2deg); } }
+@keyframes art-wag { 0%, 60%, 100% { transform: rotate(0); } 72% { transform: rotate(9deg); } 86% { transform: rotate(-4deg); } }
+@keyframes art-canopy { from { transform: translateX(-4px); } to { transform: translateX(5px); } }
+@keyframes art-leaf-fall { 0% { transform: translate(0, -12px) rotate(0); opacity: 0; } 20%, 75% { opacity: .9; } 100% { transform: translate(34px, 70px) rotate(40deg); opacity: 0; } }
 @keyframes art-sun { from { transform: translateY(15px); } to { transform: translateY(-9px); } }
 
 .theme-scene-thumb { display: block; margin: -4px -4px 10px; border-radius: 9px; overflow: hidden; background: var(--art-canvas); }

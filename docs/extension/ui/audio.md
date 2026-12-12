@@ -291,7 +291,7 @@ A pack is a synth recipe (`Voice`) in [voices.ts](../../../src/extension/ui/audi
 | `taiko` | Taiko drum | sine | 98 | open | 0.45 | nichirin-ember |
 | `koto` | Koto | triangle | 587 | pentatonic | 0.6 | matcha-sanctuary |
 | `blip` | 8-bit blip | square | 880 | open | 0.14 | dualsense-pulse |
-| `grace` | Grace | sine | 523 | open | 1.3 | erdtree-gold |
+| `grace` | Golden chime | sine | 523 | open | 1.3 | erdtree-gold |
 | `rune` | Rune | triangle | 196 | minor | 0.9 | cursed-indigo, leviathan-frost |
 | `metal` | Metal | sawtooth | 247 | open | 0.3 | heavy-chrome |
 | `lofi` | Lo-fi keys | triangle | 392 | minor | 0.7 | midnight-lofi |

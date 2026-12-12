@@ -10,15 +10,15 @@ export const THEME_IDENTITIES: Record<SkinId, {subject: string; motion: string}>
   'cosmic-desk': {subject: 'Your orbital observatory', motion: 'Planetary orbits · distant starlight'},
   'gotham-noir': {subject: 'Watch over the sleeping city', motion: 'Cloud signal · rooftop vigil'},
   'web-verse': {subject: 'Between the comic panels', motion: 'Web swing · offset ink trails'},
-  'wizarding-hall': {subject: 'A lesson by floating candlelight', motion: 'Enchanted pages · wand-written spells'},
-  'galactic-saber': {subject: 'Light the way through deep space', motion: 'Blade ignition · orbital flight'},
-  'winterfell-frost': {subject: 'Hold the northern watch', motion: 'Wind-torn banner · falling snow'},
+  'wizarding-hall': {subject: 'A study by floating candlelight', motion: 'Turning pages · glowing script'},
+  'galactic-saber': {subject: 'Chart a course through deep space', motion: 'Gliding starship · steady light trails'},
+  'winterfell-frost': {subject: 'Hold the winter watch', motion: 'Banner in the wind · falling snow'},
   'neon-edgerunner': {subject: 'After hours in the neon city', motion: 'Runner afterimages · holographic signs'},
-  'nichirin-ember': {subject: 'The rhythm of the blade', motion: 'Breathing arc · flowing flame'},
-  'cursed-indigo': {subject: 'Within the infinite domain', motion: 'Converging energy · expanding rings'},
-  'matcha-sanctuary': {subject: 'A little home in the forest', motion: 'Swaying trees · curious forest spirits'},
-  'dualsense-pulse': {subject: 'Ready for the next chapter', motion: 'Controller light · orbiting symbols'},
-  'erdtree-gold': {subject: 'Rest beneath the golden boughs', motion: 'Light through branches · drifting grace'},
+  'nichirin-ember': {subject: 'A flame that keeps its rhythm', motion: 'Breathing glow · rising embers'},
+  'cursed-indigo': {subject: 'Energy in quiet motion', motion: 'Turning spiral · pulsing core'},
+  'matcha-sanctuary': {subject: 'A little home in the forest', motion: 'Swaying trees · a curious fox'},
+  'dualsense-pulse': {subject: 'Ready for the next chapter', motion: 'Controller light · drifting sparks'},
+  'erdtree-gold': {subject: 'Rest beneath the golden boughs', motion: 'Swaying canopy · drifting leaves'},
   'leviathan-frost': {subject: 'The axe remembers its path', motion: 'Frost recall · awakened engravings'},
   'vice-horizon': {subject: 'Take the long way along the coast', motion: 'Sunset cruising · passing palms'},
   'sunset-heist': {subject: 'One last drive before nightfall', motion: 'Coastal getaway · chase-light sweep'},
@@ -59,6 +59,137 @@ function Runes() {
   const glyphs = ['M-5 9V-9L5-2L-5 3', 'M-5-9L5 0L-5 9M5-9V9', 'M0 10V-10M-6-4L0-10L6-4', 'M-6-9V9L6-3V9'];
   return <g fill="none" stroke="var(--art-accent)" strokeWidth="2">{sequence(9).map(i => <path key={i} className="art-rune" style={delay(-i * .65)} d={glyphs[i % glyphs.length]} transform={`translate(${115 + i * 51} 349)`} />)}</g>;
 }
+/** A flat, wind-shaped pad of leaves. */
+function LeafPad({x, y, w, fill}: {x: number; y: number; w: number; fill: string}) {
+  return <g><path d={`M${x - w} ${y}Q${x - w} ${y - 24} ${x - w * .55} ${y - 23}Q${x - w * .38} ${y - 50} ${x} ${y - 40}Q${x + w * .42} ${y - 54} ${x + w * .6} ${y - 24}Q${x + w} ${y - 22} ${x + w} ${y}Q${x} ${y + 14} ${x - w} ${y}Z`} fill={fill} />
+    <path d={`M${x - w * .7} ${y - 8}Q${x - w * .2} ${y - 30} ${x + w * .25} ${y - 30}`} fill="none" stroke="#fff0ae" strokeWidth="3" strokeLinecap="round" opacity=".7" /></g>;
+}
+function CandlelitHall() {
+  return <><g fill="none" stroke="#94734f" strokeWidth="9" opacity=".5">{[65, 235, 405].map(x => <path key={x} d={`M${x} 350V150Q${x + 85} 0 ${x + 170} 150V350`} />)}</g>
+    <path d="M70 346H570" stroke="#6b4a33" strokeWidth="8" />
+    {sequence(7).map(i => <g key={i} className="art-candle" style={delay(-i * 1.1)}><path d={`M${94 + i * 74} ${99 + (i % 3) * 28}v30`} stroke="#ebd3a1" strokeWidth="7" /><ellipse className="art-flame" cx={94 + i * 74} cy={92 + (i % 3) * 28} rx="4" ry="9" fill="#ffe5a0" /></g>)}
+    <Book />
+    <path className="art-script" d="M190 224C130 135 443 133 431 207C422 261 267 220 304 177C339 137 401 179 356 198" fill="none" stroke="#ffe1a0" strokeWidth="2" />
+    <g stroke="#e2bd78" strokeWidth="2"><rect x="462" y="319" width="96" height="23" rx="3" fill="#6d2f2c" /><rect x="470" y="297" width="80" height="22" rx="3" fill="#2f4a3c" /><rect x="466" y="276" width="70" height="21" rx="3" fill="#3b3560" /><path d="M478 319V342M542 319V342M486 297V319M534 297V319M480 276V297M522 276V297" opacity=".7" /></g>
+    <g stroke="#e2bd78" strokeWidth="2" strokeLinejoin="round"><path d="M126 318H154L163 342H117Z" fill="#1f1b33" /><path d="M140 316Q128 268 96 240Q142 244 150 282Q151 300 140 316Z" fill="#e9dcc0" fillOpacity=".85" /><path d="M140 316Q132 276 106 249" fill="none" stroke="#8a7254" /></g>
+  </>;
+}
+function Starship() {
+  return <><Stars />
+    <circle cx="505" cy="305" r="46" fill="#2f5a70" /><path d="M468 279Q505 295 546 285M462 312Q500 326 547 320" fill="none" stroke="#67e8f9" strokeOpacity=".45" strokeWidth="5" /><ellipse cx="505" cy="305" rx="78" ry="17" fill="none" stroke="#86efac" strokeOpacity=".6" strokeWidth="3" transform="rotate(-16 505 305)" />
+    <circle cx="118" cy="82" r="20" fill="#bcd3e4" opacity=".55" />
+    <g transform="translate(352 186) rotate(-18)">
+      <g fill="none" strokeLinecap="round" strokeDasharray="52 32"><path className="art-road" d="M-176 -46H-330" stroke="#67e8f9" strokeWidth="4" opacity=".6" /><path className="art-road" d="M-196 0H-360" stroke="#d9fbff" strokeWidth="6" opacity=".75" /><path className="art-road" d="M-160 50H-310" stroke="#86efac" strokeWidth="4" opacity=".6" /></g>
+      <g data-art-subject="starship"><g className="art-glide" strokeLinejoin="round">
+        <path className="art-thrust" d="M-110 -15Q-200 0 -110 15Z" fill="#67e8f9" /><path className="art-thrust" d="M-110 -7Q-163 0 -110 7Z" fill="#f0feff" />
+        <path d="M-12 -30Q-52 -84 -112 -88Q-84 -58 -82 -24Z M-12 30Q-52 78 -106 80Q-84 56 -82 24Z" fill="#4f7290" stroke="#9ee7f5" strokeWidth="3" />
+        <path d="M140 0Q90 -40 4 -38Q-58 -36 -96 -22V22Q-58 36 4 38Q90 40 140 0Z" fill="#dbe7f1" stroke="#f4fbff" strokeWidth="3" />
+        <path d="M140 0Q90 40 4 38Q-58 36 -96 22V9Q20 24 140 0Z" fill="#8ca0b8" />
+        <path d="M34 -30Q78 -32 104 -12Q70 -2 34 -8Q24 -20 34 -30Z" fill="#1d5f7a" stroke="#9ff5ff" strokeWidth="3" />
+        <path d="M-92 4Q10 12 116 3" fill="none" stroke="#3fbf8f" strokeWidth="6" />
+        {[-52, -28, -4].map(x => <circle key={x} cx={x} cy="-13" r="6" fill="#ffe9a8" stroke="#5b7088" strokeWidth="2" />)}
+        <rect x="-112" y="-19" width="18" height="38" rx="5" fill="#64788f" stroke="#cfe3f2" strokeWidth="2" />
+      </g></g>
+    </g>
+  </>;
+}
+function FrostKeep() {
+  return <><Mountains />
+    <g data-art-subject="keep">
+      <g fill="#26323e" stroke="#8ea6b2" strokeWidth="2" strokeLinejoin="round">
+        <path d="M262 244V150H378V244Z" /><path d="M250 152L320 82L390 152Z" fill="#3b5468" />
+        <path d="M70 350V194H90V173H108V194H127V173H145V194H165V350M475 350V194H495V173H513V194H532V173H550V194H570V350M165 244H475V350H165Z" />
+        <path d="M295 350V290Q320 248 345 290V350" fill="#0b1420" />
+      </g>
+      <path d="M250 152L320 82L390 152L358 138L338 147L320 130L298 148L282 139Z M70 194H90V188H70Z M127 194H145V188H127Z M475 194H495V188H475Z" fill="#e3f1f7" opacity=".85" />
+      <g fill="#ffd98a">{[[296, 176], [334, 176], [112, 224], [112, 276], [212, 278], [412, 278], [516, 276]].map(([x, y]) => <path key={`${x}-${y}`} d={`M${x} ${y + 20}V${y + 6}Q${x + 5} ${y - 4} ${x + 10} ${y + 6}V${y + 20}Z`} />)}</g>
+      {[277, 363].map(x => <g key={x}><circle cx={x} cy="306" r="17" fill="#ffd98a" opacity=".18" /><path d={`M${x - 6} 298H${x + 6}L${x + 4} 314H${x - 4}Z`} fill="#3a2f24" stroke="#c9a86a" strokeWidth="2" /><ellipse className="art-flame" cx={x} cy="306" rx="3" ry="6" fill="#ffe5a0" /></g>)}
+    </g>
+    <path d="M435 108V338" stroke="#c3d3d8" strokeWidth="5" /><circle cx="435" cy="106" r="6" fill="#dbe9ee" />
+    <g className="art-banner"><path d="M438 116H538L530 222L488 246L438 222Z" fill="#8fb0c2" stroke="#e3f1f7" strokeWidth="3" />
+      <g transform="translate(486 172)" stroke="#f8fdff" strokeWidth="5" strokeLinecap="round" fill="none">{sequence(6).map(i => <path key={i} d="M0 0V-34M-9 -30L0 -21L9 -30" transform={`rotate(${i * 60})`} />)}</g></g>
+    <path d="M0 347Q150 326 320 347T640 340V400H0Z" fill="#cfe2ec" opacity=".75" />
+    <g fill="#f2fbff">{sequence(34).map(i => <circle key={i} className="art-snow" style={delay(-i * .53)} cx={18 + (i * 113) % 606} cy={24 + (i * 67) % 300} r={i % 5 === 0 ? 3 : 1.7} />)}</g>
+  </>;
+}
+function EmberOrb() {
+  return <><circle cx="320" cy="196" r="140" fill="#e65a31" opacity=".12" />
+    <circle className="art-breathe" cx="320" cy="196" r="126" fill="none" stroke="#ffce7e" strokeWidth="6" strokeDasharray="2 18" strokeLinecap="round" />
+    <circle className="art-breathe" style={delay(-1.2)} cx="320" cy="196" r="104" fill="none" stroke="#ed5e34" strokeWidth="3" />
+    <g className="art-sigil" fill="#ff8a4c">{sequence(8).map(i => <path key={i} d="M320 66Q336 86 320 104Q304 86 320 66Z" transform={`rotate(${i * 45} 320 196)`} />)}</g>
+    <g data-art-subject="ember-orb">
+      <circle cx="320" cy="216" r="68" fill="#7c2718" stroke="#ffce7e" strokeWidth="4" />
+      <circle className="art-breathe" cx="320" cy="232" r="42" fill="#ff8a4c" opacity=".5" />
+      <g className="art-flicker">
+        <path d="M320 272C272 272 250 238 262 204C268 186 284 180 280 156C298 168 304 182 301 197C316 176 298 138 332 102C330 138 358 150 362 184C368 176 367 166 364 156C390 180 394 214 384 238C374 262 350 272 320 272Z" fill="#ed5e34" />
+        <path d="M320 268C290 268 277 244 288 222C298 205 317 197 312 168C338 186 342 205 337 220C346 214 348 207 347 199C365 219 366 244 354 256C345 265 334 268 320 268Z" fill="#fdba74" />
+        <path d="M320 264C304 264 297 250 306 237C314 227 323 220 320 204C338 220 347 237 340 250C336 260 329 264 320 264Z" fill="#fff0ba" />
+      </g>
+    </g>
+    <g fill="#ffd79b">{sequence(12).map(i => <circle key={i} className="art-ascending" style={delay(-i * .42)} cx={204 + (i * 83) % 236} cy={150 + (i * 47) % 160} r={i % 3 === 0 ? 4 : 2.5} />)}</g>
+  </>;
+}
+/** One arm of the vortex: a spiral from the core outwards. */
+const spiral = (start: number, from: number, to: number) => sequence(33).map(i => {
+  const t = i / 32, r = from + t * (to - from), a = start + t * 4.4;
+  return `${i ? 'L' : 'M'}${(320 + Math.cos(a) * r).toFixed(1)} ${(196 + Math.sin(a) * r).toFixed(1)}`;
+}).join('');
+function Vortex() {
+  return <><Stars />
+    <circle cx="320" cy="196" r="150" fill="#6d5bd0" opacity=".14" />
+    <g data-art-subject="vortex" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <g className="art-swirl">{sequence(5).map(i => <g key={i}><path d={spiral(i * Math.PI * .4, 26, 158)} stroke="#6366f1" strokeWidth="17" opacity=".38" /><path d={spiral(i * Math.PI * .4, 26, 158)} stroke="var(--art-accent)" strokeWidth="5" /></g>)}</g>
+      <g className="art-swirl-back">{sequence(3).map(i => <path key={i} d={spiral(i * Math.PI * 2 / 3 + .5, 20, 112)} stroke="#e9d5ff" strokeWidth="2.5" />)}
+        {sequence(9).map(i => <path key={i} d="M0 -9L5 0L0 9L-5 0Z" fill="#e9d5ff" transform={`translate(${320 + Math.cos(i * .7) * (132 + i % 3 * 12)} ${196 + Math.sin(i * .7) * (132 + i % 3 * 12)}) rotate(${i * 40})`} />)}</g>
+      <circle className="art-core" cx="320" cy="196" r="34" fill="#a78bfa" fillOpacity=".55" stroke="#efe2ff" strokeWidth="3" />
+      <circle cx="320" cy="196" r="14" fill="#f5efff" />
+    </g>
+  </>;
+}
+function ForestCottage() {
+  return <><path d="M0 317Q150 193 327 288Q470 203 640 297V400H0Z" fill="#294b36" />
+    <g className="art-foliage" fill="#527947">{[55, 132, 510, 583].map((x, i) => <g key={x}><path d={`M${x} 348V${150 + i * 8}`} stroke="#775e40" strokeWidth="9" /><ellipse cx={x} cy={159 + i * 8} rx="53" ry="86" /></g>)}</g>
+    <path d="M224 230H415V341H224Z" fill="#9b9b65" /><path d="M203 238L320 130L435 238Z" fill="#4e6950" stroke="#9fb076" strokeWidth="4" /><path d="M286 341V277Q320 249 349 277V341" fill="#3d4b39" /><rect x="366" y="256" width="29" height="33" rx="5" fill="#f1d184" /><path d="M364 174V135H385V194" fill="#8b7860" />
+    <path className="art-steam" d="M375 128Q352 111 377 94T376 52" fill="none" stroke="#e7edcf" opacity=".5" strokeWidth="7" />
+    <g data-art-subject="fox" transform="translate(-30 0)" stroke="#3d2417" strokeWidth="3" strokeLinejoin="round">
+      <g className="art-tail"><path d="M182 345C124 356 92 314 116 264C132 294 150 308 186 314Z" fill="#e8833a" /><path d="M116 264C101 281 99 301 108 316C122 309 130 298 133 289C125 282 120 274 116 264Z" fill="#fff4e2" /></g>
+      <path d="M166 346C160 310 172 276 200 270C228 276 238 310 234 346Z" fill="#e8833a" />
+      <path d="M200 284C218 292 222 320 214 345H186C178 320 182 292 200 284Z" fill="#fff4e2" stroke="none" />
+      <path d="M181 345V322M219 345V322" fill="none" />
+      <path d="M166 232L166 188L190 215Q200 212 210 215L234 188L234 232Q236 250 222 260L200 278L178 260Q164 250 166 232Z" fill="#ee8f45" />
+      <path d="M167 236Q186 240 200 278L178 260Q168 252 167 236Z M233 236Q214 240 200 278L222 260Q232 252 233 236Z" fill="#fff4e2" stroke="none" />
+      <path d="M181 236Q187 231 193 236M207 236Q213 231 219 236" fill="none" strokeLinecap="round" />
+      <path d="M193 270H207L200 279Z" fill="#3d2417" />
+    </g>
+    <g fill="#fde68a">{sequence(8).map(i => <circle key={i} className="art-twinkle" style={delay(-i * .8)} cx={60 + (i * 149) % 520} cy={200 + (i * 37) % 90} r="2.5" />)}</g>
+  </>;
+}
+function Gamepad() {
+  return <><path d="M320 148C320 100 386 112 378 62C373 32 392 16 414 0" fill="none" stroke="#51678c" strokeWidth="8" strokeLinecap="round" />
+    <path className="art-road" d="M320 148C320 100 386 112 378 62C373 32 392 16 414 0" fill="none" stroke="#bfe0ff" strokeWidth="3" strokeDasharray="10 74" />
+    <g data-art-subject="gamepad"><g className="art-controller">
+      <path d="M208 148H432L492 204Q506 230 486 260L450 298Q432 312 410 296L378 270H262L230 296Q208 312 190 298L154 260Q134 230 148 204Z" fill="#273b63" stroke="#93c5fd" strokeWidth="6" strokeLinejoin="round" />
+      <path className="art-lightbar" d="M236 167H404" stroke="#bfe6ff" strokeWidth="9" strokeLinecap="round" />
+      <path d="M198 196H220V214H238V236H220V254H198V236H180V214H198Z" fill="#e2e8f0" stroke="#0e1930" strokeWidth="3" strokeLinejoin="round" />
+      <g stroke="#0e1930" strokeWidth="3">{[[400, 242, '#93c5fd'], [432, 225, '#e2e8f0'], [455, 197, '#a7f3d0']].map(([x, y, c]) => <circle key={c} cx={x} cy={y} r="15" fill={c as string} />)}</g>
+      <circle cx="320" cy="215" r="31" fill="#111d36" stroke="#6ba8e6" strokeWidth="3" /><circle cx="320" cy="215" r="17" fill="#7fb6f5" />
+      <path d="M286 257H306M334 257H354" stroke="#cbd5e1" strokeWidth="7" strokeLinecap="round" />
+    </g></g>
+    <g className="art-sparks" fill="#aacfff">{[[128, 120, 1.3], [506, 112, 1], [532, 300, 1.4], [106, 300, .9], [228, 92, .7], [462, 348, .8], [178, 354, .7]].map(([x, y, s]) => <path key={`${x}-${y}`} d="M0 -16Q3 -3 16 0Q3 3 0 16Q-3 3 -16 0Q-3 -3 0 -16Z" transform={`translate(${x} ${y}) scale(${s})`} />)}</g>
+  </>;
+}
+function GoldenBoughs() {
+  return <><circle cx="330" cy="170" r="140" fill="#fde68a" opacity=".1" />
+    <path d="M0 330Q190 280 330 303Q480 324 640 288V400H0Z" fill="#46451f" /><path d="M0 366Q220 330 420 356Q540 368 640 346V400H0Z" fill="#2b2c17" />
+    <g data-art-subject="tree">
+      <path d="M262 312Q298 300 300 278C300 250 262 238 280 205C296 178 340 180 384 146L400 158C368 192 326 194 316 218C304 248 362 262 350 292Q352 305 388 314Z" fill="#8a6637" stroke="#d3b266" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M292 208C268 186 236 196 205 172M340 181C350 146 326 122 296 106M386 150C416 134 438 146 462 134" fill="none" stroke="#8a6637" strokeWidth="10" strokeLinecap="round" />
+      <g className="art-canopy"><LeafPad x={196} y={176} w={78} fill="#b89632" /><LeafPad x={468} y={138} w={74} fill="#b89632" /><LeafPad x={300} y={108} w={96} fill="#d8b94a" /><LeafPad x={392} y={150} w={52} fill="#e6cb62" /></g>
+    </g>
+    <g fill="#f4dc79">{sequence(14).map(i => <path key={i} className="art-leaf-fall" style={delay(-i * .65)} d={`M${150 + (i * 97) % 380} ${160 + (i * 53) % 130}q7 -7 14 0q-7 7 -14 0Z`} />)}</g>
+    <g stroke="#fde68a" strokeWidth="2" strokeLinejoin="round"><path d="M392 336Q420 322 446 336Q472 322 500 336L496 356Q470 346 446 358Q422 346 396 356Z" fill="#e9ddb0" /><path d="M446 336V358M402 340Q420 332 438 340M454 340Q472 332 490 340" fill="none" stroke="#8a6637" /></g>
+  </>;
+}
 function Subject({skin}: {skin: SkinId}) {
   switch (skin) {
     case 'leviathan-frost': return <>
@@ -81,15 +212,15 @@ function Subject({skin}: {skin: SkinId}) {
     </>;
     case 'gotham-noir': return <><Skyline /><g className="art-signal"><ellipse cx="442" cy="109" rx="94" ry="56" fill="#f9e7aa" opacity=".16" /><path d="M380 102Q401 113 413 93L427 112L434 91L441 103L448 91L456 112L470 93Q481 113 503 102L488 126L465 124L441 141L418 124L394 126Z" fill="#10151d" /></g><path d="M79 400V269H182V400" fill="#080d15" /><g className="art-cape"><path d="M131 208L136 190L145 201L153 190L158 213L170 246L193 310L163 294L151 308L137 291L110 305L117 243Z" fill="#050912" stroke="#748392" strokeOpacity=".6" /></g><path d="M115 247L91 270L113 269" fill="#050912" /></>;
     case 'web-verse': return <WebSwinger />;
-    case 'wizarding-hall': return <><g fill="none" stroke="#94734f" strokeWidth="9" opacity=".5">{[65, 235, 405].map(x => <path key={x} d={`M${x} 350V150Q${x + 85} 0 ${x + 170} 150V350`} />)}</g>{sequence(7).map(i => <g key={i} className="art-candle" style={delay(-i * 1.1)}><path d={`M${94 + i * 74} ${99 + (i % 3) * 28}v30`} stroke="#ebd3a1" strokeWidth="7" /><ellipse className="art-flame" cx={94 + i * 74} cy={92 + (i % 3) * 28} rx="4" ry="9" fill="#ffe5a0" /></g>)}<Book /><path className="art-spell" d="M190 224C130 135 443 133 431 207C422 261 267 220 304 177C339 137 401 179 356 198" fill="none" stroke="#ffe1a0" strokeWidth="2" /><path d="M451 307L510 226" stroke="#a1784e" strokeWidth="5" /></>;
-    case 'galactic-saber': return <><Stars /><path d="M50 370V95L157 30H483L590 95V370M65 108L166 45H474L575 108" fill="none" stroke="#627582" strokeWidth="8" /><g data-art-subject="saber" transform="rotate(35 320 230)"><g className="art-saber-blade"><path d="M320 255V66" stroke="#42e6fa" strokeWidth="18" opacity=".25" strokeLinecap="round" /><path d="M320 255V66" stroke="#b8ffff" strokeWidth="7" strokeLinecap="round" /></g><path d="M310 256H330V332H310Z" fill="#9facb6" stroke="#e3eef4" strokeWidth="2" />{sequence(6).map(i => <path key={i} d={`M310 ${275 + i * 8}h20`} stroke="#253340" strokeWidth="4" />)}<circle cx="320" cy="266" r="3" fill="#f57c86" /></g></>;
-    case 'winterfell-frost': return <><Mountains /><g fill="#26323e" stroke="#687c86" strokeWidth="2"><path d="M70 350V194H90V173H108V194H127V173H145V194H165V350M475 350V194H495V173H513V194H532V173H550V194H570V350M165 244H475V350H165Z" /><path d="M300 350V285Q320 250 340 285V350" fill="#0b1420" /></g><path d="M435 116V338" stroke="#a6b8bb" strokeWidth="4" /><g className="art-banner"><path d="M439 117H532L521 220L482 239L439 220Z" fill="#778a93" /><path d="M457 167L468 143L483 154L503 143L497 170L510 181L489 184L480 204L473 182L459 177L474 167Z" fill="#192935" /></g><g stroke="#d7e6e9" strokeWidth="3"><path d="M251 316L261 203L271 316L261 338Z" fill="#7e9da9" /><path d="M239 205H282M261 205V177" /><circle cx="261" cy="173" r="6" fill="#a2b6bd" /></g></>;
+    case 'wizarding-hall': return <CandlelitHall />;
+    case 'galactic-saber': return <Starship />;
+    case 'winterfell-frost': return <FrostKeep />;
     case 'neon-edgerunner': return <NeonRunner />;
-    case 'nichirin-ember': return <><circle cx="320" cy="188" r="116" fill="#e65a31" opacity=".13" /><g className="art-breathing-arc" fill="none" strokeLinecap="round"><path d="M181 278C47 112 403 14 466 196C518 351 273 369 222 263" stroke="#ed5e34" strokeWidth="18" /><path d="M181 278C69 116 395 37 457 199C494 304 340 353 249 283" stroke="#ffce7e" strokeWidth="6" /><path d="M191 266C143 149 400 98 424 204" stroke="#fff0ba" strokeWidth="2" /></g><g data-art-subject="katana" transform="rotate(38 320 220)"><path d="M315 267L317 73Q337 161 325 267Z" fill="#e3e3dc" /><path d="M298 267H343" stroke="#b87944" strokeWidth="7" /><path d="M319 274V337" stroke="#3e2c2a" strokeWidth="12" /><path d="M319 278V332" stroke="#f3a47a" strokeWidth="7" strokeDasharray="4 7" /></g></>;
-    case 'cursed-indigo': return <><Stars /><g className="art-domain" fill="none" stroke="var(--art-accent)">{[65, 95, 130, 168].map((r, i) => <ellipse key={r} cx="320" cy="196" rx={r} ry={r * .65} strokeWidth={i === 0 ? 3 : 1} strokeDasharray={i % 2 ? '2 11' : undefined} transform={`rotate(${i * 37} 320 196)`} />)}</g><g className="art-converge"><circle cx="276" cy="194" r="23" fill="#5a92ff" /><circle cx="364" cy="194" r="23" fill="#ef6caa" /></g><circle className="art-domain-core" cx="320" cy="194" r="31" fill="#d3baff" fillOpacity=".4" stroke="#efe2ff" /></>;
-    case 'matcha-sanctuary': return <><path d="M0 317Q150 193 327 288Q470 203 640 297V400H0Z" fill="#294b36" /><g className="art-foliage" fill="#527947">{[55, 132, 510, 583].map((x, i) => <g key={x}><path d={`M${x} 348V${150 + i * 8}`} stroke="#775e40" strokeWidth="9" /><ellipse cx={x} cy={159 + i * 8} rx="53" ry="86" /></g>)}</g><path d="M224 230H415V341H224Z" fill="#9b9b65" /><path d="M203 238L320 130L435 238Z" fill="#4e6950" stroke="#9fb076" strokeWidth="4" /><path d="M286 341V277Q320 249 349 277V341" fill="#3d4b39" /><rect x="366" y="256" width="29" height="33" rx="5" fill="#f1d184" /><path d="M364 174V135H385V194" fill="#8b7860" /><path className="art-steam" d="M375 128Q352 111 377 94T376 52" fill="none" stroke="#e7edcf" opacity=".5" strokeWidth="7" /><g className="art-spirit" fill="#e7efd0"><ellipse cx="188" cy="330" rx="15" ry="22" /><circle cx="188" cy="303" r="17" /><circle cx="182" cy="302" r="3" fill="#244334" /><circle cx="194" cy="302" r="3" fill="#244334" /></g></>;
-    case 'dualsense-pulse': return <><g className="art-controller"><path d="M218 157Q196 146 181 178L151 276Q149 317 179 306L231 258H409L461 306Q491 317 489 276L459 178Q444 146 422 157Z" fill="#e0e8ee" stroke="#8eabd3" strokeWidth="3" /><path d="M253 158H387L376 232H264Z" fill="#1e2c44" stroke="#73bfff" strokeWidth="3" /><path d="M251 248Q320 276 389 248L403 267H237Z" fill="#152338" /><path d="M209 183V225M188 204H230" stroke="#34445f" strokeWidth="12" /><circle cx="273" cy="241" r="18" fill="#243149" stroke="#6ba8e6" /><circle cx="368" cy="241" r="18" fill="#243149" stroke="#6ba8e6" /><g fill="none" stroke="#596d9e" strokeWidth="2"><path d="M420 178L428 191H412Z M412 218L426 232M426 218L412 232" /><circle cx="442" cy="204" r="7" /><rect x="390" y="197" width="13" height="13" /></g></g><g className="art-symbols" fill="none" stroke="#aacfff" strokeWidth="2"><circle cx="150" cy="110" r="15" /><path d="M460 91L479 120H441Z M512 255L534 277M534 255L512 277" /><rect x="91" y="249" width="24" height="24" /></g></>;
-    case 'erdtree-gold': return <><g fill="none" stroke="#8c834e" strokeWidth="12" opacity=".35"><path d="M66 350V174Q105 100 144 174V350M496 350V174Q535 100 574 174V350" /></g><g className="art-tree" fill="none" strokeLinecap="round"><path d="M320 349Q298 250 321 180Q344 126 321 65M318 216Q259 166 213 158L171 99M321 179L379 136L421 78M315 268L251 232L208 232M331 137L282 103L272 65M379 136L435 147L475 118M263 185L250 121L219 93" stroke="#b6a451" strokeWidth="15" /><path className="art-branch-light" d="M320 349Q298 250 321 180Q344 126 321 65M318 216Q259 166 213 158L171 99M321 179L379 136L421 78M315 268L251 232L208 232M331 137L282 103L272 65M379 136L435 147L475 118" stroke="#ffe9a1" strokeWidth="3" />{sequence(35).map(i => <ellipse key={i} cx={180 + (i * 67) % 284} cy={68 + (i * 31) % 135} rx="7" ry="3" fill="#eddb81" stroke="none" transform={`rotate(${i * 29} ${180 + (i * 67) % 284} ${68 + (i * 31) % 135})`} />)}</g><ellipse className="art-grace" cx="320" cy="355" rx="55" ry="7" fill="none" stroke="#ffe9a1" strokeWidth="2" /></>;
+    case 'nichirin-ember': return <EmberOrb />;
+    case 'cursed-indigo': return <Vortex />;
+    case 'matcha-sanctuary': return <ForestCottage />;
+    case 'dualsense-pulse': return <Gamepad />;
+    case 'erdtree-gold': return <GoldenBoughs />;
     case 'vice-horizon':
     case 'sunset-heist': return <><circle cx="320" cy="162" r="82" fill="#f6a689" opacity=".65" /><path d="M0 257H640V400H0Z" fill="#24213a" /><path d="M270 257L97 400M370 257L543 400" stroke="#e38cae" strokeWidth="2" /><path className="art-road" d="M320 273V296M320 318V359M320 385V423" stroke="#edd8bd" strokeWidth="3" strokeDasharray="20 22" /><Palm x={90} /><Palm x={553} scale={.85} />{skin === 'vice-horizon' ? <g className="art-cruise"><Car /></g> : <><Car rear /><g className="art-chase" strokeWidth="4"><path d="M152 291H191" stroke="#ff6e98" /><path d="M452 291H491" stroke="#7acbff" /></g></>}</>;
     case 'dark-prism': return <><Stars /><path d="M286 103L194 288H419Z" fill="#a9b9dc" fillOpacity=".06" stroke="#e5e2f1" strokeWidth="2" /><path d="M286 103L309 269L419 288M194 288L309 269" fill="none" stroke="#94a7c2" opacity=".6" /><path className="art-prism-input" d="M20 201L247 183L322 204" fill="none" stroke="#fff7e5" strokeWidth="3" /><g className="art-spectrum">{['#f58b94', '#f8b16e', '#f0de85', '#8cddaa', '#82cee7', '#a7a2ef', '#d4a6f1'].map((c, i) => <path key={c} d={`M337 ${206 + i * 2}L628 ${205 + i * 20}`} stroke={c} strokeWidth="6" opacity=".85" />)}</g></>;

@@ -73,7 +73,7 @@ test('ThemeFX: scene mounts per surface, animates, crossfades, Off unmounts, red
     await player.keyboard.press('Escape');
     await study.waitForFunction(() => document.documentElement.dataset.fx === 'full');
     const layerId = await player.evaluate(() => { const el = document.querySelector('.theme-fx-layer'); el.dataset.probe = '1'; return 1; });
-    await applyTheme(player, 'Cinema & Fandom', 'Winterfell Frost');
+    await applyTheme(player, 'Cinema & Fandom', 'Frostbound Keep');
     await player.waitForSelector('.theme-fx-layer[data-skin="winterfell-frost"]');
     assert.equal(await player.locator('.theme-fx-layer[data-probe]').count(), layerId, 'same layer element survives the theme switch');
     assert.equal(await player.locator('.theme-fx-canvas').count(), 1, 'one canvas per surface');

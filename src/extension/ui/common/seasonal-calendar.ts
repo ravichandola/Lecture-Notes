@@ -5,13 +5,13 @@ export const SEASONAL_CALENDAR: readonly {skin: SkinId; spirit: string}[] = [
   {skin: 'midnight-lofi', spirit: 'Calm Late-Night Study'},
   {skin: 'matcha-sanctuary', spirit: 'Spring Focus Bloom'},
   {skin: 'web-verse', spirit: 'Build Momentum'},
-  {skin: 'galactic-saber', spirit: 'May the Force guide your focus'},
+  {skin: 'galactic-saber', spirit: 'Chart a Steady Course'},
   {skin: 'vice-horizon', spirit: 'Summer Study Sessions'},
   {skin: 'neon-edgerunner', spirit: 'Electric Summer Focus'},
   {skin: 'scholar-ascent', spirit: 'Exam / Quest Prep'},
   {skin: 'wizarding-hall', spirit: 'Back to Semester'},
   {skin: 'gotham-noir', spirit: 'Night Owl Study Sessions'},
-  {skin: 'winterfell-frost', spirit: 'Winter Is Coming · Deep Focus'},
+  {skin: 'winterfell-frost', spirit: 'Winter Watch · Deep Focus'},
   {skin: 'cosmic-desk', spirit: 'Year-End Mastery'},
 ];
 export function monthKey(date = new Date()) {

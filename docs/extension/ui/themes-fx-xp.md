@@ -42,9 +42,9 @@ sequenceDiagram
 
 ## 10.2 Skins
 
-[theme-skins.ts](../../../src/extension/ui/common/theme-skins.ts) defines 20 skins in 5 categories (*Focus & Motivation, Cinema & Fandom, Anime, PS5 & Gaming, Music & Audiophile*). Each is a tuple of colours (`canvas`, `surface`, `accent`, `secondary`) turned into CSS custom properties by `skinTokens()` / `applySkin()`, plus a scrubber style and optional surface texture (`SKIN_APPEARANCE`). [seasonal-calendar.ts](../../../src/extension/ui/common/seasonal-calendar.ts) maps months to skins; `resolveSkin()` honours pin and "skip this month". The picker UI is [theme-gallery.tsx](../../../src/extension/ui/common/theme-gallery.tsx).
+[theme-skins.ts](../../../src/extension/ui/common/theme-skins.ts) defines 20 skins in 5 categories (*Focus & Motivation, Cinema & Fandom, Anime, Gaming, Music & Audiophile*). Each is a tuple of colours (`canvas`, `surface`, `accent`, `secondary`) turned into CSS custom properties by `skinTokens()` / `applySkin()`, plus a scrubber style and optional surface texture (`SKIN_APPEARANCE`). [seasonal-calendar.ts](../../../src/extension/ui/common/seasonal-calendar.ts) maps months to skins; `resolveSkin()` honours pin and "skip this month". The picker UI is [theme-gallery.tsx](../../../src/extension/ui/common/theme-gallery.tsx).
 
-> Skin names reference popular franchises as mood labels. No official artwork or assets are bundled; the illustrations are drawn in-house, but several evoke motifs from those works (see below), so review them for trademark risk before a public store release.
+> Each entry in [theme-catalog.json](../../../src/shared/theme-catalog.json) has a `franchise` flag. Four skins are flagged: `gotham-noir` and `web-verse` keep their Batman and Spider-Man links by choice; `leviathan-frost` and `dark-prism` are awaiting a decision on their artwork. The other 16 use neutral names, descriptions and original artwork, and a unit test keeps franchise names out of them. Skin ids are internal and never change (saved preferences use them), so some still reflect older names. No official artwork or assets are bundled.
 
 ## 10.3 ThemeFX ambient engine
 
@@ -82,7 +82,7 @@ Contrast is protected by e2e test [theme-contrast.e2e.test.js](../../../tests/e2
 
 `theme-artwork.tsx` supplies a distinct SVG subject for all 20 skins, shared by Theme Studio thumbnails,
 the live preview, and the applied background. Examples include the Leviathan axe and frost-recall trail,
-the enchanted hall and book, a controller, a prism, a forest cottage, and a vinyl desk. These are original
+the candlelit hall and book, a gamepad, a prism, a forest cottage, and a vinyl desk. These are original
 vector illustrations bundled with the extension; there are no image downloads or external assets.
 
 Theme Studio previews a skin without saving it. **Apply** saves the selection; **Replay animation** restarts
