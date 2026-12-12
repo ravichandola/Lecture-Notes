@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {lectureId, udemyLecturePath} from '../../src/domain/lecture-source.ts';
-import {videoLink} from '../../src/domain/transcript.ts';
-import {readUdemyLecture, seekUdemyLecture} from '../../src/platform/udemy/player.ts';
+import {lectureId, udemyLecturePath} from '../../src/extension/backend/domain/lecture-source.ts';
+import {videoLink} from '../../src/extension/backend/domain/transcript.ts';
+import {readUdemyLecture, seekUdemyLecture} from '../../src/extension/backend/platform/udemy/player.ts';
 
 test('Udemy lecture URLs get separate history identities and reopen on Udemy', () => {
   const url = 'https://www.udemy.com/course/aws/learn/lecture/123';

@@ -1,4 +1,4 @@
-// Starts Chromium with the unpacked extension from the repo root, and fakes the Gemini API
+// Starts Chromium with the unpacked extension (dist/extension), and fakes the Gemini API
 // so "Ask" screenshots show a real-looking answer without a key or network.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decodePng } from './png.js';
-import { THEME_SKINS } from '../../src/ui/theme-skins.ts';
+import { THEME_SKINS } from '../../src/extension/ui/common/theme-skins.ts';
+import { EXT_DIR } from './ext-dir.js';
 
 /**
  * Contrast over the live, animated scene: for every theme at Full on all three surfaces, hide all text,
@@ -92,7 +93,7 @@ test('every theme keeps AA text contrast over its animated scene on player, pane
   mkdirSync('output', { recursive: true });
   const context = await chromium.launchPersistentContext(dir, {
     channel: 'chromium', headless: true, viewport: { width: 1280, height: 860 },
-    args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox'],
+    args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox'],
   });
   const failures = [];
   let measured = 0;

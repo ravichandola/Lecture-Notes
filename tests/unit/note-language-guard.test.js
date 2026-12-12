@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {detectNoteLanguage, matchesNoteLanguage} from '../../src/domain/languages.ts';
-import {generateSectionNotes} from '../../src/platform/ai/client.ts';
+import {detectNoteLanguage, matchesNoteLanguage} from '../../src/extension/backend/domain/languages.ts';
+import {generateSectionNotes} from '../../src/extension/backend/platform/ai/client.ts';
 
 const SAMPLES = {
   english: 'Every item in an array has a position called its index. Indexes start at zero, so the first element is `arr[0]`.',

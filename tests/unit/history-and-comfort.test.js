@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readHistory, writeHistory} from '../../src/platform/storage/history.ts';
+import {readHistory, writeHistory} from '../../src/extension/backend/database/history.ts';
 import {installMockEnv} from './helpers/mock-env.js';
 import {
   DEFAULT_READING_PREFS, normalizePrefs, resolveTheme,
-} from '../../src/ui/theme.ts';
+} from '../../src/extension/ui/common/theme.ts';
 
 test('History v1 compatibility: loads legacy v1 records and ignores unknown future part keys idempotently', async () => {
   const {dbStore} = installMockEnv({videoId: 'hist1'});
@@ -52,7 +52,7 @@ test('CMF Reading Comfort: defaults, clock-based Auto theme windows, and malform
 });
 
 test('saved note projection reads legacy notes with missing optional fields and skips damaged frames', async () => {
-  const {buildLectureNotes} = await import('../../src/features/library/library-data.ts');
+  const {buildLectureNotes} = await import('../../src/extension/ui/features/library/library-data.ts');
   const videoId = 'old-lecture';
   const records = [
     {videoId, part: 'notes:english:30', value: {topics: [{heading: 'An old note', explanation: 'Saved explanation.'}]}},

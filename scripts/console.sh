@@ -6,6 +6,8 @@
 #   npm run console -- stop              stop everything (the local database is kept)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# The Supabase CLI reads <workdir>/supabase (config, migrations, templates).
+sb() { supabase --workdir src/admin-console/backend/database "$@"; }
 
 say() { printf '\n▶ %s\n' "$*"; }
 die() { printf '\n✖ %s\n' "$*" >&2; exit 1; }
@@ -29,7 +31,7 @@ esac
 
 if [ "${1:-}" = stop ]; then
   docker compose -f deploy/compose.yaml --env-file .env.saas down
-  supabase stop
+  sb stop
   exit 0
 fi
 
@@ -39,9 +41,9 @@ if [ -n "$email" ] && ! [[ "$email" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-
 fi
 
 say 'Starting the local database and sign-in (the first run downloads images and takes a few minutes)'
-supabase status >/dev/null 2>&1 || supabase start
+sb status >/dev/null 2>&1 || sb start
 
-status=$(supabase status -o env)
+status=$(sb status -o env)
 value() { printf '%s\n' "$status" | sed -n "s/^$1=//p" | tr -d '"'; }
 publishable=$(value PUBLISHABLE_KEY); publishable=${publishable:-$(value ANON_KEY)}
 secret=$(value SECRET_KEY); secret=${secret:-$(value SERVICE_ROLE_KEY)}

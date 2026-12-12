@@ -2,11 +2,11 @@
 
 > Sounds have their own document: [13 Audio layer](13-lld-audio.md).
 
-Everything here is optional polish shared by the panel, Study Studio and the NoteStream Player. Code: [src/ui/](../src/ui/) and [extension/styles/](../extension/styles/).
+Everything here is optional polish shared by the panel, Study Studio and the NoteStream Player. Code: [src/ui/](../src/ui/) and [extension/styles/](../src/extension/ui/styles/).
 
 ## 10.1 Reading comfort & theme resolution
 
-Preferences type: `ReadingPrefs` in [reading-prefs.ts](../src/ui/reading-prefs.ts).
+Preferences type: `ReadingPrefs` in [reading-prefs.ts](../src/extension/ui/common/reading-prefs.ts).
 
 | Pref | Values | Default |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ sequenceDiagram
 
 ## 10.2 Skins
 
-[theme-skins.ts](../src/ui/theme-skins.ts) defines 19 skins in 5 categories (*Focus & Motivation, Cinema & Fandom, Anime, PS5 & Gaming, Music & Audiophile*). Each is a tuple of colours (`canvas`, `surface`, `accent`, `secondary`) turned into CSS custom properties by `skinTokens()` / `applySkin()`, plus a scrubber style and optional surface texture (`SKIN_APPEARANCE`). [seasonal-calendar.ts](../src/ui/seasonal-calendar.ts) maps months to skins; `resolveSkin()` honours pin and "skip this month". The picker UI is [theme-gallery.tsx](../src/ui/theme-gallery.tsx).
+[theme-skins.ts](../src/extension/ui/common/theme-skins.ts) defines 19 skins in 5 categories (*Focus & Motivation, Cinema & Fandom, Anime, PS5 & Gaming, Music & Audiophile*). Each is a tuple of colours (`canvas`, `surface`, `accent`, `secondary`) turned into CSS custom properties by `skinTokens()` / `applySkin()`, plus a scrubber style and optional surface texture (`SKIN_APPEARANCE`). [seasonal-calendar.ts](../src/extension/ui/common/seasonal-calendar.ts) maps months to skins; `resolveSkin()` honours pin and "skip this month". The picker UI is [theme-gallery.tsx](../src/extension/ui/common/theme-gallery.tsx).
 
 > Skin names reference popular franchises only as mood labels; no artwork or assets from those works are included — just colour palettes and procedural animations.
 
@@ -80,10 +80,10 @@ Contrast is protected by e2e test [theme-contrast.e2e.test.js](../tests/e2e/them
 
 | Piece | File | What it does |
 | --- | --- | --- |
-| Moment styles per skin | [moments-config.ts](../src/ui/fx/moments-config.ts) | Burst shape/motion, press style, sound pack |
-| Bursts & toasts | [moments.ts](../src/ui/fx/moments.ts) | `spawnBurst` (≤ 4 at once, 1.1 s), `announceMoment` toast (2.6 s), `celebrateMilestone`, button press FX |
-| Milestones | [milestones.ts](../src/ui/fx/milestones.ts) | `MilestoneTracker` fires 25/50/75/100% **only for watched progress** — seeks, resumes and paused jumps never celebrate; each fires once per lecture |
-| Sounds | [src/audio/](../src/audio/index.ts) | Separate layer, see [13 Audio](13-lld-audio.md). Moments call `playCue` / `playThemeSound`; `themeSoundPack()` maps the skin to its pack |
+| Moment styles per skin | [moments-config.ts](../src/extension/ui/common/fx/moments-config.ts) | Burst shape/motion, press style, sound pack |
+| Bursts & toasts | [moments.ts](../src/extension/ui/common/fx/moments.ts) | `spawnBurst` (≤ 4 at once, 1.1 s), `announceMoment` toast (2.6 s), `celebrateMilestone`, button press FX |
+| Milestones | [milestones.ts](../src/extension/ui/common/fx/milestones.ts) | `MilestoneTracker` fires 25/50/75/100% **only for watched progress** — seeks, resumes and paused jumps never celebrate; each fires once per lecture |
+| Sounds | [src/extension/ui/audio/](../src/extension/ui/audio/index.ts) | Separate layer, see [13 Audio](13-lld-audio.md). Moments call `playCue` / `playThemeSound`; `themeSoundPack()` maps the skin to its pack |
 
 ## 10.5 Gamification: XP, mastery, streaks, quests, achievements
 
@@ -91,11 +91,11 @@ The engine rewards **recall**, not watching. XP measures effort, **mastery** mea
 
 | Layer | Code | Role |
 | --- | --- | --- |
-| Engine (pure) | [domain/gamification/](../src/domain/gamification/index.ts) | `award(state, event)`, rules, streak, quests, migration, `todayStatus()`. No `chrome.*`, no DOM |
-| Review load | [history.ts](../src/platform/storage/history.ts) `reviewLoad()` | Reads `revision:*` records in IndexedDB and counts due cards, boxes and weak topics with `summarizeRevisions()` |
-| Store | [xp-store.ts](../src/ui/fx/xp-store.ts) | `recordStudy()`, `ensureToday()`, `useProgress()`; lock, read, plan, award, write |
-| Words | [outcome-copy.ts](../src/ui/fx/outcome-copy.ts) | Rank, achievement and quest labels, toast choice; themes can replace them |
-| UI | [xp-badge.tsx](../src/ui/xp-badge.tsx), [today-strip.tsx](../src/features/study/today-strip.tsx) | Badge chip, progress card and Show XP chip on every page ([10.6](#106-xp-badge-progress-card-and-show-xp)); Today strip in Study Studio |
+| Engine (pure) | [domain/gamification/](../src/extension/backend/domain/gamification/index.ts) | `award(state, event)`, rules, streak, quests, migration, `todayStatus()`. No `chrome.*`, no DOM |
+| Review load | [history.ts](../src/extension/backend/database/history.ts) `reviewLoad()` | Reads `revision:*` records in IndexedDB and counts due cards, boxes and weak topics with `summarizeRevisions()` |
+| Store | [xp-store.ts](../src/extension/ui/common/fx/xp-store.ts) | `recordStudy()`, `ensureToday()`, `useProgress()`; lock, read, plan, award, write |
+| Words | [outcome-copy.ts](../src/extension/ui/common/fx/outcome-copy.ts) | Rank, achievement and quest labels, toast choice; themes can replace them |
+| UI | [xp-badge.tsx](../src/extension/ui/common/xp-badge.tsx), [today-strip.tsx](../src/extension/ui/features/study/today-strip.tsx) | Badge chip, progress card and Show XP chip on every page ([10.6](#106-xp-badge-progress-card-and-show-xp)); Today strip in Study Studio |
 
 ```mermaid
 sequenceDiagram
@@ -149,8 +149,8 @@ Everything is local; nothing is sent anywhere.
 
 ## 10.6 XP badge, progress card and Show XP
 
-One component, [xp-badge.tsx](../src/ui/xp-badge.tsx) (`XpBadge`), renders in the header of the side panel,
-Study Studio and the NoteStream Player. Its styles are in [theme-fx.css](../extension/styles/theme-fx.css): the
+One component, [xp-badge.tsx](../src/extension/ui/common/xp-badge.tsx) (`XpBadge`), renders in the header of the side panel,
+Study Studio and the NoteStream Player. Its styles are in [theme-fx.css](../src/extension/ui/styles/theme-fx.css): the
 `.xp-badge*` rules and the `.xpc-*` block "XP progress card". The card's colours come from theme tokens
 (`--purple` accent, `--surface`, `--ink`, `--muted`, `--line`), so it follows every skin and the light,
 sepia and dark modes.
@@ -196,7 +196,7 @@ under the chip, 22 rem wide, scrolls when tall and fades in (no animation with r
 `.xp-card-streak[data-at-risk]`, and the chest text "N of 3 quests done".
 
 `QuestProgress` (exported from the same file) is the compact quest row that the Study Studio
-[Today strip](../src/features/study/today-strip.tsx) uses. The card has its own richer row and does not use it.
+[Today strip](../src/extension/ui/features/study/today-strip.tsx) uses. The card has its own richer row and does not use it.
 
 ### Sounds for these moments
 
@@ -207,7 +207,7 @@ lives in its own layer: see [13 Audio](13-lld-audio.md).
 ## 10.7 Themed dropdowns
 
 Every `<select>` in the extension (notes language, scope, sort, sound style…) uses the theme instead of the
-OS menu. [select.css](../shared/design-system/select.css) is loaded last on the panel, Study Studio and player
+OS menu. [select.css](../src/shared/design-system/select.css) is loaded last on the panel, Study Studio and player
 pages. It switches selects to Chrome's **customizable select** (`appearance: base-select`, Chrome 135+):
 
 | Part | Styled as |

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {award, currentStreak, emptyDay, emptyProgress, goalProgress, isGoalMet} from '../../src/domain/gamification/index.ts';
+import {award, currentStreak, emptyDay, emptyProgress, goalProgress, isGoalMet} from '../../src/extension/backend/domain/gamification/index.ts';
 
 const day = (d, h = 12) => new Date(2026, 11, d, h);
 const reviewed = {intervalDays: 1, reps: 1, lastReviewedAt: 1};

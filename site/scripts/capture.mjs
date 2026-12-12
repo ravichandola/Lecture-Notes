@@ -11,7 +11,7 @@ import { seedLibrary } from './capture/seed.mjs';
 import { scenes } from './capture/scenes.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const EXTENSION_DIR = resolve(here, '../..');
+const EXTENSION_DIR = resolve(here, '../../dist/extension');
 const OUT = resolve(here, '../public/shots');
 mkdirSync(OUT, { recursive: true });
 

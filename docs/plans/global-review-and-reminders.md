@@ -15,13 +15,13 @@ Everything stays local. No server, no account, no IndexedDB schema change. This 
 
 | Today | Problem |
 | --- | --- |
-| The deck is built per lecture and language (`buildFlashcards` in [revision.ts](../../src/features/study/revision.ts)) | A learner with 15 lectures must open 15 decks to clear their due cards. Most won't. |
-| `DAILY_LIMIT = 20` is per lecture and language ([review-schedule.ts](../../src/domain/review-schedule.ts)) | No limit applies across lectures, so the real daily workload is unknown and can't be controlled. |
+| The deck is built per lecture and language (`buildFlashcards` in [revision.ts](../../src/extension/ui/features/study/revision.ts)) | A learner with 15 lectures must open 15 decks to clear their due cards. Most won't. |
+| `DAILY_LIMIT = 20` is per lecture and language ([review-schedule.ts](../../src/extension/backend/domain/review-schedule.ts)) | No limit applies across lectures, so the real daily workload is unknown and can't be controlled. |
 | New cards have `dueAt = 0`, so `isCardDue` treats every new card as due | Up to 20 new cards per lecture count as due. Summed across lectures, the number is too large to present. |
-| The "recall" quest jumps to `mostDue` ([quest-target.ts](../../src/features/study/quest-target.ts)) | It sends the learner to one lecture, and the other lectures' due cards stay hidden. |
+| The "recall" quest jumps to `mostDue` ([quest-target.ts](../../src/extension/ui/features/study/quest-target.ts)) | It sends the learner to one lecture, and the other lectures' due cards stay hidden. |
 | Nothing brings the learner back | Spaced repetition only works if reviews happen on the due day. Without a prompt to return, intervals slip and the streak breaks. |
 
-The pieces already exist. `reviewLoad()` in [history.ts](../../src/platform/storage/history.ts) already scans every lecture's `revision:*` records cheaply, and `changeRevision()` already writes each lecture's review state in its own transaction. `recordStudy` already keys card XP by `videoId:cardId`. What is missing is a deck that combines lectures, a screen for it, and a reason to come back.
+The pieces already exist. `reviewLoad()` in [history.ts](../../src/extension/backend/database/history.ts) already scans every lecture's `revision:*` records cheaply, and `changeRevision()` already writes each lecture's review state in its own transaction. `recordStudy` already keys card XP by `videoId:cardId`. What is missing is a deck that combines lectures, a screen for it, and a reason to come back.
 
 ---
 
@@ -51,7 +51,7 @@ flowchart TD
     B --> C{"lecture-language has<br/>due reviewed cards, quiz misses,<br/>or is a new-card candidate?"}
     C -- yes --> D["readLectureParts(videoId, lang)<br/>notes, edits, miss, practice:quiz, revision, progress<br/>(no rows, no frames)"]
     D --> E["buildLectureNotes → buildFlashcards<br/>(existing code)"]
-    E --> F["composeGlobalDeck(lectureDecks, settings, now)<br/>pure, src/domain/global-review.ts"]
+    E --> F["composeGlobalDeck(lectureDecks, settings, now)<br/>pure, src/extension/backend/domain/global-review.ts"]
     F --> G["GlobalReview UI"]
     G -- rate --> H["changeRevision(videoId, lang, rateRevision)"]
     H --> I["recordStudy({type:'card', cardId: videoId:id})"]
@@ -82,7 +82,7 @@ export async function readLectureParts(videoId: string, language: Language): Pro
 - `readLectureParts` skips `rows:*` (captions) and `frame:*` (images), which are the heavy records. A card's screenshot is fetched lazily, only when its answer is revealed: `readFrameNear(videoId, start)`.
 - `reviewLoad()` can be rewritten on top of `scanReviewSources()` so the quests, the badge and the global deck all count the same way. Not done in Phase A, to keep quest planning unchanged; do it with the badge in Phase C.
 
-### 3.3 Deck composition: `src/domain/global-review.ts` (pure)
+### 3.3 Deck composition: `src/extension/backend/domain/global-review.ts` (pure)
 
 ```ts
 export interface LectureDeck {
@@ -112,7 +112,7 @@ Rules, applied in order:
 "notestreamReviewDay": {"day": "2026-12-08", "reviewed": 23, "newIntroduced": 6}
 ```
 
-It is written by one helper, `noteReviewed(card)`, called from **both** `handleReviewCard` in [study.tsx](../../src/features/study/study.tsx) and the global session. It runs under the same Web Lock pattern as `recordStudy`. The day log only controls caps, never XP. If it is lost, the worst case is a few extra new cards that day.
+It is written by one helper, `noteReviewed(card)`, called from **both** `handleReviewCard` in [study.tsx](../../src/extension/ui/features/study/study.tsx) and the global session. It runs under the same Web Lock pattern as `recordStudy`. The day log only controls caps, never XP. If it is lost, the worst case is a few extra new cards that day.
 
 ### 3.4 Session behaviour
 
@@ -130,8 +130,8 @@ It is written by one helper, `noteReviewed(card)`, called from **both** `handleR
 | **Study Studio header** | A **Review all · 14** button, shown when anything is due. Opens `study.html?mode=review`. |
 | **Library sidebar** | A "Today's review" row at the top, with the due count and lecture count. |
 | **Today strip** | The `review-due` and `review-any` quests open the global review instead of `mostDue` (`questTarget` gains `{mode: 'review'}`). |
-| **New component** `src/features/study/global-review.tsx` | Progress (`12 / 35 · ~6 min`), and the card with a **lecture chip** (title + language) above the front. The timestamp opens the source lecture at that time. |
-| **Refactor** [flashcards.tsx](../../src/features/study/flashcards.tsx) | Extract `FlashcardCard` (front, options, recall form, answer, ratings, shortcuts) out of `FlashcardsDeck`. Both decks use it. No visible change to the per-lecture deck. |
+| **New component** `src/extension/ui/features/study/global-review.tsx` | Progress (`12 / 35 · ~6 min`), and the card with a **lecture chip** (title + language) above the front. The timestamp opens the source lecture at that time. |
+| **Refactor** [flashcards.tsx](../../src/extension/ui/features/study/flashcards.tsx) | Extract `FlashcardCard` (front, options, recall form, answer, ratings, shortcuts) out of `FlashcardsDeck`. Both decks use it. No visible change to the per-lecture deck. |
 | **Review settings** (Studio settings → Daily review) | Daily review cap 30 / **60** / 100 / No cap; new cards per day 0 / 5 / **10** / 20; interleave lectures on/off. Stored as `notestreamReview` in `chrome.storage.local`, normalized defensively the way sound settings are. |
 | **Side panel header** (optional, not built) | A small "14 due" chip linking to the review. |
 
@@ -157,7 +157,7 @@ Card IDs come from note content. When a section is regenerated, some IDs change 
   - a repeating `chrome.alarms` alarm, `review-refresh`, every 60 min (so local midnight is picked up)
   - a `chrome.runtime.sendMessage({type: 'review-changed'})` sent by the pages after each rating. A `BroadcastChannel` message does **not** wake a sleeping service worker, and a runtime message does.
 - Setting: **Show due count on the toolbar icon**, on by default.
-- **As built:** the worker counts with `loadTodaysDeck()`, the same code as the Review all button, so the badge and the button always show the same number and orphan states (§3.7) are never counted. `dueExact` is not needed. The alarm is one-shot and rescheduled each time: within the hour, or 5 s after local midnight if sooner. Pages send `review-changed` from `notifyHistoryChange` (every change except `frames-cleared`), and the worker debounces it by 1.5 s. Code: [reminders.ts](../../src/domain/reminders.ts), [review-badge.ts](../../src/extension/review-badge.ts), [background.ts](../../src/extension/background.ts).
+- **As built:** the worker counts with `loadTodaysDeck()`, the same code as the Review all button, so the badge and the button always show the same number and orphan states (§3.7) are never counted. `dueExact` is not needed. The alarm is one-shot and rescheduled each time: within the hour, or 5 s after local midnight if sooner. Pages send `review-changed` from `notifyHistoryChange` (every change except `frames-cleared`), and the worker debounces it by 1.5 s. Code: [reminders.ts](../../src/extension/backend/domain/reminders.ts), [review-badge.ts](../../src/extension/backend/worker/review-badge.ts), [background.ts](../../src/extension/backend/worker/background.ts).
 - `reviewLoad()` still feeds the quests unchanged. Moving it onto `scanReviewSources()` is left for later, because it would change quest planning.
 
 ### 4.2 Daily notification (Phase D, opt-in)
@@ -197,7 +197,7 @@ sequenceDiagram
 
 **State** (`notestreamReminderLog`): `{lastShownDay, ignoredInRow, snoozeUntil, lastClickedDay}`.
 
-### 4.3 Decision: `src/domain/reminders.ts` (pure)
+### 4.3 Decision: `src/extension/backend/domain/reminders.ts` (pure)
 
 ```ts
 export function decideReminder(input: {
@@ -232,7 +232,7 @@ The estimate uses ~25 s per card. Buttons are **Review now** and **Snooze 1 hr**
 
 **Counting "ignored":** a reminder counts as ignored when that day ends with no click and no review. Reset `ignoredInRow` on any click or review.
 
-**As built (Phase D):** [reminders.ts](../../src/domain/reminders.ts) holds `decideReminder`, scheduling and copy. [extension/reminders.ts](../../src/extension/reminders.ts) gathers the input (the due count comes from the same deck as Review all) and handles the alarms and clicks. Settings are in [reminder-settings.tsx](../../src/features/study/reminder-settings.tsx). Differences from the sketch above:
+**As built (Phase D):** [reminders.ts](../../src/extension/backend/domain/reminders.ts) holds `decideReminder`, scheduling and copy. [extension/reminders.ts](../../src/extension/backend/worker/reminders.ts) gathers the input (the due count comes from the same deck as Review all) and handles the alarms and clicks. Settings are in [reminder-settings.tsx](../../src/extension/ui/features/study/reminder-settings.tsx). Differences from the sketch above:
 - There is no stored "preferred language". Copy follows the language of the lecture rated most recently, else Hinglish.
 - The streak saver fires 2.5 h after the reminder time (21:30 for 19:00), and not when that would pass midnight.
 - The worker reacts to `storage.onChanged` for `notestreamReminders` instead of a `reminders-changed` message.
@@ -241,7 +241,7 @@ The estimate uses ~25 s per card. Buttons are **Review now** and **Snooze 1 hr**
 
 ### 4.4 Service worker changes
 
-- [background.ts](../../src/extension/background.ts) grows from 3 lines into a small module: `src/extension/reminders.ts` (alarms, notifications, badge) plus the pure domain functions. It is still bundled as an IIFE by [build.mjs](../../scripts/build.mjs).
+- [background.ts](../../src/extension/backend/worker/background.ts) grows from 3 lines into a small module: `src/extension/backend/worker/reminders.ts` (alarms, notifications, badge) plus the pure domain functions. It is still bundled as an IIFE by [build.mjs](../../scripts/build.mjs).
 - **Do not import** `ui/fx/xp-store.ts` into the worker. It pulls in React and DOM sound code. Read `notestreamProgress2` directly and use `normalizeProgress` and `todayStatus` from `domain/gamification`.
 - `history.ts` is safe in a worker (IndexedDB, BroadcastChannel and `navigator.storage` all exist there), and it shares the extension origin, so it sees the same DB.
 - Opening the review: `chrome.tabs.create({url: chrome.runtime.getURL('study.html?mode=review&src=reminder')})`. Focusing an already open Studio tab needs `chrome.runtime.getContexts` (Chrome 116+). Use it when available, and open a new tab on Chrome 114–115.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EXAM_PACK_FORMAT, MAX_PACK_BYTES, findPackPlaylist, packEntries, packVideoId, parseExamPack,
-} from '../../src/domain/exam-pack.ts';
+} from '../../src/extension/backend/domain/exam-pack.ts';
 
 const pack = (patch = {}) => ({
   format: EXAM_PACK_FORMAT, version: 1, title: 'GATE CSE · Operating Systems', suggestedDailyMinutes: 120,

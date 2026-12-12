@@ -78,13 +78,13 @@ flowchart LR
 
 | Surface | Entry source | Responsibility |
 | --- | --- | --- |
-| **Service worker** | [src/extension/background.ts](../src/extension/background.ts) | Makes the toolbar icon open the side panel. Keeps the review badge current ([review-badge.ts](../src/extension/review-badge.ts)) and runs the opt-in daily reminder ([reminders.ts](../src/extension/reminders.ts)). See [8.8](08-lld-study-studio.md#88-review-badge-and-reminders). |
-| **Side panel** | [panel.tsx](../src/features/panel/panel.tsx) + [panel-store.ts](../src/features/panel/panel-store.ts) | The live engine: polls the active tab every second, merges captions, queues AI jobs, captures frames, saves history. |
-| **Study Studio** | [study.tsx](../src/features/study/study.tsx) | Library sidebar, Notes reader, Ask, Interview, Quiz, Flashcards for any saved lecture. Also backfills notes in another language. |
-| **NoteStream Player** | [player.tsx](../src/features/player/player.tsx) | Plays local files, loads/creates subtitles, transcribes, answers the panel's `local-read/seek/frame` messages. |
-| **PDF preview** | [print.tsx](../src/features/exports/print.tsx) | Reads a print job from IndexedDB and opens the print dialog. |
-| **Whisper worker** | [whisper-worker.ts](../src/platform/local/whisper-worker.ts) | Speech-to-text off the main thread. |
-| **theme-init** | [theme-init.ts](../src/extension/theme-init.ts) | Synchronous script in every page `<head>`: applies theme from a `localStorage` mirror before first paint. |
+| **Service worker** | [src/extension/backend/worker/background.ts](../src/extension/backend/worker/background.ts) | Makes the toolbar icon open the side panel. Keeps the review badge current ([review-badge.ts](../src/extension/backend/worker/review-badge.ts)) and runs the opt-in daily reminder ([reminders.ts](../src/extension/backend/worker/reminders.ts)). See [8.8](08-lld-study-studio.md#88-review-badge-and-reminders). |
+| **Side panel** | [panel.tsx](../src/extension/ui/features/panel/panel.tsx) + [panel-store.ts](../src/extension/ui/features/panel/panel-store.ts) | The live engine: polls the active tab every second, merges captions, queues AI jobs, captures frames, saves history. |
+| **Study Studio** | [study.tsx](../src/extension/ui/features/study/study.tsx) | Library sidebar, Notes reader, Ask, Interview, Quiz, Flashcards for any saved lecture. Also backfills notes in another language. |
+| **NoteStream Player** | [player.tsx](../src/extension/ui/features/player/player.tsx) | Plays local files, loads/creates subtitles, transcribes, answers the panel's `local-read/seek/frame` messages. |
+| **PDF preview** | [print.tsx](../src/extension/ui/features/exports/print.tsx) | Reads a print job from IndexedDB and opens the print dialog. |
+| **Whisper worker** | [whisper-worker.ts](../src/extension/backend/platform/local/whisper-worker.ts) | Speech-to-text off the main thread. |
+| **theme-init** | [theme-init.ts](../src/extension/ui/theme-init.ts) | Synchronous script in every page `<head>`: applies theme from a `localStorage` mirror before first paint. |
 
 ## 3.3 Layered architecture
 
@@ -94,7 +94,7 @@ flowchart TB
         F1["panel"] ~~~ F2["study"] ~~~ F3["player"] ~~~ F4["library"] ~~~ F5["notes"] ~~~ F6["exports"] ~~~ F7["diagnostics"]
     end
     subgraph L3["Cross-cutting UI — src/ui/*"]
-        U1["theme + reading prefs"] ~~~ U2["skins + seasonal"] ~~~ U3["ThemeFX engine"] ~~~ U4["moments"] ~~~ U6["audio (src/audio)"] ~~~ U5["XP store"]
+        U1["theme + reading prefs"] ~~~ U2["skins + seasonal"] ~~~ U3["ThemeFX engine"] ~~~ U4["moments"] ~~~ U6["audio (src/extension/ui/audio)"] ~~~ U5["XP store"]
     end
     subgraph L2["Platform adapters — src/platform/*"]
         A1["ai/router + client"] ~~~ A2["gemini.ts"] ~~~ A3["chrome-ai/*"] ~~~ A4["youtube/*"] ~~~ A5["udemy/*"] ~~~ A6["local/*"] ~~~ A7["storage/*"]
@@ -111,7 +111,7 @@ flowchart TB
 | --- | --- |
 | **Domain** | No `chrome.*`, no DOM, no network. Deterministic functions + types. Imported by Node tests directly. |
 | **Platform** | The only place that knows about Chrome APIs, site DOM selectors, Gemini HTTP, IndexedDB. Each function is small and returns domain types. |
-| **UI** | Theme/FX/XP shared by all pages. Audio is its own module in `src/audio/` with one public entry ([13 Audio](13-lld-audio.md)). |
+| **UI** | Theme/FX/XP shared by all pages. Audio is its own module in `src/extension/ui/audio/` with one public entry ([13 Audio](13-lld-audio.md)). |
 | **Features** | Screens and their state. May call platform + domain + ui. |
 
 ## 3.4 Key end-to-end flow: watching a lecture

@@ -1,6 +1,6 @@
 import { chromium } from 'playwright-core';
+import { EXT_DIR } from './ext-dir.js';
 
-const EXT_DIR = process.cwd();
 
 export function watchHtml({ videoId = 'e2eVid1', title = 'Algorithms E2E Lecture', withCaptions = true, withChapters = true } = {}) {
   const initialData = withChapters ? {

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
-import {inspectChapters, normalizeChapterRows, probeChaptersDom} from '../../src/platform/youtube/chapters.ts';
-import {cleanRows, parseTime} from '../../src/domain/transcript.ts';
+import {inspectChapters, normalizeChapterRows, probeChaptersDom} from '../../src/extension/backend/platform/youtube/chapters.ts';
+import {cleanRows, parseTime} from '../../src/extension/backend/domain/transcript.ts';
 
 function withDomFixture(fixture, fn) {
   const prevLocation = globalThis.location;

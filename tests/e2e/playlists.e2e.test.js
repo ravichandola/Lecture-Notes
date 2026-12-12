@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
 const SHOTS = process.env.NOTESTREAM_SHOTS;
 
@@ -63,7 +64,7 @@ test('YouTube playlists import, sync and show the description in Study Studio an
   const files = mkdtempSync(join(tmpdir(), 'notestream-playlist-files-'));
   const context = await chromium.launchPersistentContext(dir, {
     channel: 'chromium', headless: true,
-    args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox'],
+    args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox'],
   });
   try {
     const errors = [];

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {
   addToPlaylist, applyPlaylistSync, createPlaylist, isSyncStale, linkifyDescription, moveInPlaylist, parseYouTubePlaylistId,
   playlistNeighbours, playlistProgress, readPlaylist, relativeDate, removeFromPlaylist, resumeEntry,
-} from '../../src/domain/playlist.ts';
-import {extractJsonAssignment, readPlaylistChunk, readPlaylistHeader, readWatchPageMeta} from '../../src/platform/youtube/playlist-sync.ts';
+} from '../../src/extension/backend/domain/playlist.ts';
+import {extractJsonAssignment, readPlaylistChunk, readPlaylistHeader, readWatchPageMeta} from '../../src/extension/backend/platform/youtube/playlist-sync.ts';
 
 const entry = (videoId, extra = {}) => ({videoId, title: 'Video ' + videoId, duration: 600, ...extra});
 

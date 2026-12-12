@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   answersToGrade, applyGrades, buildScorecard, contentSignature, normalizeRecallGrade, normalizeRecallGrades, normalizeReviewQuestions,
   ratingForGrade, verdictForRating,
-} from '../../src/domain/recall-grade.ts';
+} from '../../src/extension/backend/domain/recall-grade.ts';
 
 const outcome = (key, verdict, extra = {}) => ({key, question: 'Q ' + key, reference: 'Ref ' + key, verdict, source: 'self', answer: 'A ' + key, ...extra});
 

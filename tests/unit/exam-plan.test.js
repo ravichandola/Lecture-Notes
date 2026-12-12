@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_DAILY_MINUTES, MOCK_MINUTES, addDays, capDueForExam, checkToday, createExam, examFocusLectures, examFor, markRevised,
   normalizeExam, normalizeExams, planExam, readiness, revisionMinutes, studyDaysUntil, taskKey, todaysTasks, toggleTick, upcomingSyllabus,
-} from '../../src/domain/exam-plan.ts';
-import {dayKey} from '../../src/domain/gamification/days.ts';
-import {localMidnight} from '../../src/domain/review-schedule.ts';
+} from '../../src/extension/backend/domain/exam-plan.ts';
+import {dayKey} from '../../src/extension/backend/domain/gamification/days.ts';
+import {localMidnight} from '../../src/extension/backend/domain/review-schedule.ts';
 
 // Tuesday 8 December 2026, noon local time.
 const NOW = new Date(2026, 11, 8, 12).getTime();

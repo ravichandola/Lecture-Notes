@@ -6,9 +6,9 @@ import {
   DEFAULT_REMINDER_SETTINGS, EMPTY_REMINDER_LOG, badgeText, decideReminder, nextBadgeRefresh, nextReminderAt, noteReminderClicked,
   noteReminderShown, normalizeReminderLog, normalizeReminderSettings, reminderButtons, reminderLanguage, settleReminderLog, streakSaverAt,
   streakSaverTime,
-} from '../../src/domain/reminders.ts';
-import {createBadgeRefresher, refreshBadge} from '../../src/extension/review-badge.ts';
-import {runReminder, studiedOn} from '../../src/extension/reminders.ts';
+} from '../../src/extension/backend/domain/reminders.ts';
+import {createBadgeRefresher, refreshBadge} from '../../src/extension/backend/worker/review-badge.ts';
+import {runReminder, studiedOn} from '../../src/extension/backend/worker/reminders.ts';
 
 const HOUR = 3_600_000;
 
@@ -281,9 +281,9 @@ test('runReminder: a streak saver run does not reschedule the daily alarm', asyn
 
 // ------------------------------------------------------------------------------------------------ exam mode
 
-const {reminderTarget} = await import('../../src/domain/reminders.ts');
-const {loadExamReminder} = await import('../../src/features/study/exam-data.ts');
-const {createExam, planExam, addDays} = await import('../../src/domain/exam-plan.ts');
+const {reminderTarget} = await import('../../src/extension/backend/domain/reminders.ts');
+const {loadExamReminder} = await import('../../src/extension/ui/features/study/exam-data.ts');
+const {createExam, planExam, addDays} = await import('../../src/extension/backend/domain/exam-plan.ts');
 
 const osExam = (patch = {}) => ({id: 'os', title: 'OS exam', daysLeft: 5, planMinutes: 70, ...patch});
 

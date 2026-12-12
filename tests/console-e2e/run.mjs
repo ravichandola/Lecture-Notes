@@ -13,9 +13,9 @@ let failed = false;
 try {
   try {
     build({ NOTESTREAM_ACCOUNT_ORIGIN: 'http://localhost:8799' });
-    await cp(join(root, 'dist/NoteStream'), extension, { recursive: true });
+    await cp(join(root, 'dist/extension'), extension, { recursive: true });
   } finally {
-    // build/ is tracked, so put back the build without an account origin.
+    // Put dist/extension back to the build without an account origin.
     build({ NOTESTREAM_ACCOUNT_ORIGIN: '' });
   }
   // The permission prompt cannot be answered headlessly, so the test copy is granted the console origin.

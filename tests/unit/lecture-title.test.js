@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {splitLessonNumber, tidyLectureTitle} from '../../src/features/player/lecture-title.ts';
+import {splitLessonNumber, tidyLectureTitle} from '../../src/extension/ui/features/player/lecture-title.ts';
 
 test('tidyLectureTitle strips downloader junk from file-name titles', () => {
   assert.equal(tidyLectureTitle('0008_Intermediate_Part_1--[TutFlix.ORG]--'), '8 Intermediate Part 1');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {THEME_SKINS, THEME_CATEGORIES, applySkin} from '../../src/ui/theme-skins.ts';
-import {normalizePrefs} from '../../src/ui/reading-prefs.ts';
+import {THEME_SKINS, THEME_CATEGORIES, applySkin} from '../../src/extension/ui/common/theme-skins.ts';
+import {normalizePrefs} from '../../src/extension/ui/common/reading-prefs.ts';
 
 function luminance(hex) {
   const channels = hex.slice(1).match(/../g).map(v => parseInt(v, 16) / 255)

@@ -4,15 +4,15 @@ import {installFakeIndexedDB} from './helpers/fake-idb.js';
 import {
   DEFAULT_REVIEW_SETTINGS, bumpReviewDay, composeGlobalDeck, interleaveByLecture, isNewCard, normalizeReviewSettings,
   planDeckLoads, readReviewDay, summarizeReviewSources,
-} from '../../src/domain/global-review.ts';
-import {defaultCardState, localMidnight} from '../../src/domain/review-schedule.ts';
+} from '../../src/extension/backend/domain/global-review.ts';
+import {defaultCardState, localMidnight} from '../../src/extension/backend/domain/review-schedule.ts';
 
 installFakeIndexedDB();
 globalThis.BroadcastChannel ??= class { postMessage() {} close() {} };
-const history = await import('../../src/platform/storage/history.ts');
-const {deckFromRecords, loadGlobalDeck} = await import('../../src/features/study/global-deck.ts');
-const {buildLectureNotes} = await import('../../src/features/library/library-data.ts');
-const {buildFlashcards} = await import('../../src/features/study/revision.ts');
+const history = await import('../../src/extension/backend/database/history.ts');
+const {deckFromRecords, loadGlobalDeck} = await import('../../src/extension/ui/features/study/global-deck.ts');
+const {buildLectureNotes} = await import('../../src/extension/ui/features/library/library-data.ts');
+const {buildFlashcards} = await import('../../src/extension/ui/features/study/revision.ts');
 
 const DAY = 86_400_000;
 const NOW = new Date(2026, 11, 8, 12).getTime();

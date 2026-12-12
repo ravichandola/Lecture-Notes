@@ -4,19 +4,19 @@ import {
   askLectureWithNano,
   generateNotesWithNano,
   generatePracticeWithNano,
-} from '../../src/platform/chrome-ai/prompt.ts';
-import {explainSlideWithNano} from '../../src/platform/chrome-ai/vision.ts';
+} from '../../src/extension/backend/platform/chrome-ai/prompt.ts';
+import {explainSlideWithNano} from '../../src/extension/backend/platform/chrome-ai/vision.ts';
 import {
   expandNoteWithChrome,
   proofreadTextWithChrome,
   rewriteTextWithChrome,
-} from '../../src/platform/chrome-ai/writing-tools.ts';
+} from '../../src/extension/backend/platform/chrome-ai/writing-tools.ts';
 import {
   detectLanguageWithChrome,
   translateCaptionsForNano,
   translateTextWithChrome,
-} from '../../src/platform/chrome-ai/language.ts';
-import {explainCapturedSlide, generateSectionNotes, transformStudyText, translateStudyText} from '../../src/platform/ai/client.ts';
+} from '../../src/extension/backend/platform/chrome-ai/language.ts';
+import {explainCapturedSlide, generateSectionNotes, transformStudyText, translateStudyText} from '../../src/extension/backend/platform/ai/client.ts';
 
 test('generateNotesWithNano generates structured notes via LanguageModel and recovers out-of-range cues', async () => {
   globalThis.LanguageModel = {

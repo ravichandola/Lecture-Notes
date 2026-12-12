@@ -4,12 +4,13 @@ import { chromium } from 'playwright-core';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
 test('Study Studio settings, question shortcuts, keyboard tabs and responsive themes', { timeout: 45000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'notestream-studio-'));
   const context = await chromium.launchPersistentContext(dir, {
     channel: 'chromium', headless: true,
-    args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox'],
+    args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox'],
   });
   try {
     const errors = [];
@@ -120,7 +121,7 @@ test('Unified Studio preserves library search, notes exports, saved study state 
   const dir = mkdtempSync(join(tmpdir(), 'notestream-unified-'));
   const context = await chromium.launchPersistentContext(dir, {
     channel: 'chromium', headless: true,
-    args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox'],
+    args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox'],
   });
   try {
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');

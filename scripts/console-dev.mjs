@@ -30,7 +30,7 @@ Object.assign(process.env, env, {SUPABASE_URL: database.origin, PORT: port, NOTE
 try { execFileSync('docker', ['compose', '-f', 'deploy/compose.yaml', '--env-file', '.env.saas', 'stop', 'console'], {cwd: root, stdio: 'ignore'}); }
 catch { /* Docker is not running, so nothing holds the port. */ }
 
-const {server} = await import('../backend/server.mjs');
+const {server} = await import('../src/admin-console/backend/server.mjs');
 const [serve] = server.listeners('request');
 const clients = new Set();
 const version = {boot: Date.now(), page: 0, style: 0};
@@ -70,7 +70,7 @@ server.on('request', (request, response) => {
 
 let timer;
 const changed = new Set();
-for (const folder of ['console', 'shared/design-system']) {
+for (const folder of ['src/admin-console/ui', 'src/shared/design-system']) {
   watch(join(root, folder), {recursive: true}, (_, file) => {
     changed.add(String(file).endsWith('.css') ? 'style' : 'page');
     clearTimeout(timer);

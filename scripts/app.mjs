@@ -27,13 +27,13 @@ const url = 'http://localhost:' + (setting('NOTESTREAM_PORT') || '8787');
 
 console.log('\n▶ Building the extension for the local console');
 run('node', ['scripts/build.mjs'], {NOTESTREAM_ACCOUNT_ORIGIN: url});
-// That build also wrote the local address into the tracked build/ files; put the normal build back.
+// That build wrote the local address into dist/extension; put the normal build back.
 run('node', ['scripts/build.mjs'], {NOTESTREAM_ACCOUNT_ORIGIN: ''});
 
 if (!existsSync(chromium.executablePath())) run('npx', ['playwright-core', 'install', 'chromium']);
 
 console.log('\n▶ Opening the app in a separate test browser (your own Chrome is not touched)');
-const extension = join(root, 'dist', 'NoteStream');
+const extension = join(root, 'dist', 'extension');
 const context = await chromium.launchPersistentContext(join(homedir(), '.notestream', 'app-profile'), {
   channel: 'chromium', headless: false, viewport: null,
   args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],

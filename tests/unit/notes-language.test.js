@@ -16,7 +16,7 @@ test('switching note language while paused generates notes in the new language',
       })}]}}]})};
     },
   });
-  const store = await import('../../src/features/panel/panel-store.ts');
+  const store = await import('../../src/extension/ui/features/panel/panel-store.ts');
   const stop = store.startPanel();
   const tick = async ms => { env.triggerNav(); await new Promise(r => setTimeout(r, ms)); };
   // Watch ~2.5 minutes while playing so several sections are generated in the default language.

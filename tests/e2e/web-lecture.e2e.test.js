@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
 const PAGE = 'http://lectures.test/course/graphs?lesson=2';
 const CAPTIONS = `WEBVTT
@@ -41,8 +42,8 @@ async function recordClip(page) {
 test('a captioned video on any other site becomes a lecture once the extension has page access', { timeout: 60000 }, async () => {
   const profile = mkdtempSync(join(tmpdir(), 'ln-web-'));
   const extension = mkdtempSync(join(tmpdir(), 'ln-web-ext-'));
-  for (const name of ['manifest.json', 'build', 'extension', 'icons', 'shared']) {
-    cpSync(name, join(extension, name), { recursive: true });
+  for (const name of ['manifest.json', 'build', 'extension', 'icons', 'shared', 'panel.html', 'study.html']) {
+    cpSync(join(EXT_DIR, name), join(extension, name), { recursive: true });
   }
   // A test cannot click the toolbar icon, which is what grants `activeTab`. Grant the fixture origin instead.
   const manifest = JSON.parse(readFileSync(join(extension, 'manifest.json'), 'utf8'));

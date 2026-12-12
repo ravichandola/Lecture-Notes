@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {lectureId, lectureSource, localLectureId, makeLocalLectureId} from '../../src/domain/lecture-source.ts';
-import {videoLink} from '../../src/domain/transcript.ts';
-import {parseSubtitles, parseSubtitleTimestamp, toWebVtt} from '../../src/domain/subtitles.ts';
-import {encodeWav16k, sliceAudioChunks, TARGET_SAMPLE_RATE} from '../../src/platform/local/audio-extractor.ts';
-import {transcribeAudioChunk} from '../../src/platform/gemini.ts';
-import {resolveTranscriptionEngine} from '../../src/platform/local/transcribe.ts';
-import {captureLocalFrame, readLocalLecture, seekLocalLecture} from '../../src/platform/local/player.ts';
+import {lectureId, lectureSource, localLectureId, makeLocalLectureId} from '../../src/extension/backend/domain/lecture-source.ts';
+import {videoLink} from '../../src/extension/backend/domain/transcript.ts';
+import {parseSubtitles, parseSubtitleTimestamp, toWebVtt} from '../../src/extension/backend/domain/subtitles.ts';
+import {encodeWav16k, sliceAudioChunks, TARGET_SAMPLE_RATE} from '../../src/extension/backend/platform/local/audio-extractor.ts';
+import {transcribeAudioChunk} from '../../src/extension/backend/platform/gemini.ts';
+import {resolveTranscriptionEngine} from '../../src/extension/backend/platform/local/transcribe.ts';
+import {captureLocalFrame, readLocalLecture, seekLocalLecture} from '../../src/extension/backend/platform/local/player.ts';
 
 test('local lecture IDs, URL parsing, and videoLink work consistently', () => {
   const fileId = makeLocalLectureId({name: 'OS Lecture #1 (Intro).mp4', size: 1048576, lastModified: 1733500000000});
@@ -179,7 +179,7 @@ test('NoteStream Player messaging helpers read, seek, and capture frames', async
 });
 
 test('MPEG detection, converted names and ffmpeg duration parsing', async () => {
-  const {convertedFileName, isMpegFile, parseLogDuration} = await import('../../src/platform/local/mpeg-convert.ts');
+  const {convertedFileName, isMpegFile, parseLogDuration} = await import('../../src/extension/backend/platform/local/mpeg-convert.ts');
   assert.equal(isMpegFile({name: 'Lecture 1.MPEG'}), true);
   assert.equal(isMpegFile({name: 'lecture.mpg'}), true);
   assert.equal(isMpegFile({name: 'clip', type: 'video/mpeg'}), true);
@@ -192,11 +192,11 @@ test('MPEG detection, converted names and ffmpeg duration parsing', async () => 
 test('old root page addresses are stubs that forward to extension/pages and keep the query', async () => {
   const {readFileSync} = await import('node:fs');
   for (const page of ['panel', 'player', 'study', 'library']) {
-    const stub = readFileSync(page + '.html', 'utf8');
+    const stub = readFileSync('src/extension/ui/pages/legacy/' + page + '.html', 'utf8');
     assert.match(stub, /src="extension\/pages\/legacy-redirect\.js"/);
     assert.ok(!/<script>/.test(stub), 'inline scripts are blocked by the extension CSP');
-    assert.ok(readFileSync('extension/pages/' + page + '.html', 'utf8').length > 200);
+    assert.ok(readFileSync('src/extension/ui/pages/' + page + '.html', 'utf8').length > 200);
   }
-  const redirect = readFileSync('extension/pages/legacy-redirect.js', 'utf8');
+  const redirect = readFileSync('src/extension/ui/pages/legacy-redirect.js', 'utf8');
   assert.match(redirect, /location\.search \+ location\.hash/);
 });

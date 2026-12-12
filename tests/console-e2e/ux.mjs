@@ -114,12 +114,12 @@ try {
     }
     const file =
       path === "/brand.png"
-        ? "icons/notestream-128.png"
+        ? "src/shared/icons/notestream-128.png"
         : path === "/"
-          ? "console/index.html"
+          ? "src/admin-console/ui/index.html"
           : ["/foundation.css", "/themes.css", "/select.css", "/select.js", "/chart.js", "/dialog.js", "/search.js"].includes(path)
-            ? `shared/design-system${path}`
-            : `console/${path.endsWith(".css") ? "css" : "js"}${path}`;
+            ? `src/shared/design-system${path}`
+            : `src/admin-console/ui/${path.endsWith(".css") ? "css" : "js"}${path}`;
     try {
       await route.fulfill({
         body: await readFile(file),
@@ -401,12 +401,12 @@ try {
     if (path.startsWith("/api/")) return route.fulfill({ status: 401, json: { error: "Sign in required." } });
     const file =
       path === "/brand.png"
-        ? "icons/notestream-128.png"
+        ? "src/shared/icons/notestream-128.png"
         : path === "/"
-          ? "console/index.html"
+          ? "src/admin-console/ui/index.html"
           : ["/foundation.css", "/themes.css", "/select.css", "/select.js", "/chart.js", "/dialog.js", "/search.js"].includes(path)
-            ? `shared/design-system${path}`
-            : `console/${path.endsWith(".css") ? "css" : "js"}${path}`;
+            ? `src/shared/design-system${path}`
+            : `src/admin-console/ui/${path.endsWith(".css") ? "css" : "js"}${path}`;
     try {
       await route.fulfill({
         body: await readFile(file),
@@ -438,7 +438,7 @@ try {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/config") return route.fulfill({ json: { configured: true } });
     if (path.startsWith("/api/")) return route.fulfill({ status: 401, json: { error: "Sign in required." } });
-    return readFile(path === "/" ? "console/index.html" : path === "/brand.png" ? "icons/notestream-128.png" : ["/foundation.css", "/themes.css", "/select.css", "/select.js", "/chart.js", "/dialog.js", "/search.js"].includes(path) ? `shared/design-system${path}` : `console/${path.endsWith(".css") ? "css" : "js"}${path}`)
+    return readFile(path === "/" ? "src/admin-console/ui/index.html" : path === "/brand.png" ? "src/shared/icons/notestream-128.png" : ["/foundation.css", "/themes.css", "/select.css", "/select.js", "/chart.js", "/dialog.js", "/search.js"].includes(path) ? `src/shared/design-system${path}` : `src/admin-console/ui/${path.endsWith(".css") ? "css" : "js"}${path}`)
       .then((body) => route.fulfill({ body, contentType: path.endsWith(".png") ? "image/png" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html" }))
       .catch(() => route.fulfill({ status: 404, body: "" }));
   });

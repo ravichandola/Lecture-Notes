@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {seasonalTheme, resolveSkin, monthKey} from '../../src/ui/seasonal-calendar.ts';
-import {normalizePrefs} from '../../src/ui/reading-prefs.ts';
+import {seasonalTheme, resolveSkin, monthKey} from '../../src/extension/ui/common/seasonal-calendar.ts';
+import {normalizePrefs} from '../../src/extension/ui/common/reading-prefs.ts';
 
 test('seasonal calendar rotates through all twelve local months', () => {
   const expected = ['dualsense-pulse', 'midnight-lofi', 'matcha-sanctuary', 'web-verse', 'galactic-saber', 'vice-horizon', 'neon-edgerunner', 'scholar-ascent', 'wizarding-hall', 'gotham-noir', 'winterfell-frost', 'cosmic-desk'];

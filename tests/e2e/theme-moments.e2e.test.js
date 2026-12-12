@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
 async function makeVideo(page, path, seconds = 3) {
   const base64 = await page.evaluate(async seconds => {
@@ -55,7 +56,7 @@ test('Theme moments: milestone celebrations, themed end screen, study action and
   mkdirSync('output', { recursive: true });
   const context = await chromium.launchPersistentContext(dir, {
     channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 },
-    args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox', '--autoplay-policy=no-user-gesture-required'],
+    args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox', '--autoplay-policy=no-user-gesture-required'],
   });
   try {
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');

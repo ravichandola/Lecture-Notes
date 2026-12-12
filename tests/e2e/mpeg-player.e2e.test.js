@@ -4,8 +4,8 @@ import { chromium } from 'playwright-core';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
-const EXT_DIR = process.cwd();
 
 // Builds a real MPEG-1 program stream with the bundled ffmpeg worker, so the
 // test needs no binary fixture and no system ffmpeg.

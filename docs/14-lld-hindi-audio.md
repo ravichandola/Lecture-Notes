@@ -61,12 +61,12 @@ voice that is no longer installed falls back to Auto.
 ## 14.2 Module map and boundaries
 
 ```text
-src/domain/dubbing.ts                         Planning (pure): lines, timing, speech rate, batching
-src/platform/translate/hindi-translator.ts    Translation adapter: Chrome Translator → Gemini → passthrough
-src/platform/tts/hindi-speech.ts              Speech adapter: Web Speech API, Hindi voice choice
-src/features/player/use-hindi-dub.ts          React hook: wires the above to the <video> element
-src/features/player/player-settings-menu.tsx  UI: switch + status note, driven only by props
-src/features/player/player.tsx                Mounts the hook, applies the duck factor to the video volume
+src/extension/backend/domain/dubbing.ts                         Planning (pure): lines, timing, speech rate, batching
+src/extension/backend/platform/translate/hindi-translator.ts    Translation adapter: Chrome Translator → Gemini → passthrough
+src/extension/backend/platform/tts/hindi-speech.ts              Speech adapter: Web Speech API, Hindi voice choice
+src/extension/ui/features/player/use-hindi-dub.ts          React hook: wires the above to the <video> element
+src/extension/ui/features/player/player-settings-menu.tsx  UI: switch + status note, driven only by props
+src/extension/ui/features/player/player.tsx                Mounts the hook, applies the duck factor to the video volume
 ```
 
 ```mermaid
@@ -147,7 +147,7 @@ sequenceDiagram
 
 ## 14.4 Domain planning
 
-All in [src/domain/dubbing.ts](../src/domain/dubbing.ts).
+All in [src/extension/backend/domain/dubbing.ts](../src/extension/backend/domain/dubbing.ts).
 
 ### Lines (`buildDubCues`)
 
@@ -214,7 +214,7 @@ accepts `[n]`, `n.` and `n)` and returns `null` unless every number from 1 to n 
 
 ## 14.5 Translation
 
-[src/platform/translate/hindi-translator.ts](../src/platform/translate/hindi-translator.ts)
+[src/extension/backend/platform/translate/hindi-translator.ts](../src/extension/backend/platform/translate/hindi-translator.ts)
 
 ```ts
 interface HindiTranslator {
@@ -228,13 +228,13 @@ createHindiTranslator(sample: string, signal?: AbortSignal): Promise<HindiTransl
 `createHindiTranslator` picks the engine:
 
 1. **Detect the source language** from the first lines with `detectLanguageWithChrome`
-   ([chrome-ai/language.ts](../src/platform/chrome-ai/language.ts)). If it is Hindi (confidence ≥ 0.6), return
+   ([chrome-ai/language.ts](../src/extension/backend/platform/chrome-ai/language.ts)). If it is Hindi (confidence ≥ 0.6), return
    **passthrough**: the captions are read as they are. Otherwise the source is the detected language, or `en`.
 2. **Chrome Translator** (`source → hi`), if `availability()` is not `unavailable`. One `translate` call per
    line, all lines of a batch in flight together. `create()` is started from the toggle click on purpose: Chrome downloads a missing language pack only
    with a fresh user gesture.
 3. **Gemini**, if a key is in `chrome.storage.session`. Uses `translateTextWithGemini`
-   ([gemini.ts](../src/platform/gemini.ts)) with a numbered batch. If the reply does not unpack cleanly, it
+   ([gemini.ts](../src/extension/backend/platform/gemini.ts)) with a numbered batch. If the reply does not unpack cleanly, it
    translates line by line.
 4. Otherwise it throws `HindiTranslatorUnavailableError`, which becomes the `error` note.
 
@@ -243,7 +243,7 @@ text, but keep that in mind before using translations anywhere else.
 
 ## 14.6 Speech
 
-[src/platform/tts/hindi-speech.ts](../src/platform/tts/hindi-speech.ts)
+[src/extension/backend/platform/tts/hindi-speech.ts](../src/extension/backend/platform/tts/hindi-speech.ts)
 
 ```ts
 interface HindiSpeech {
@@ -271,7 +271,7 @@ is used depends on what `pickHindiVoice` finds.
 
 ## 14.7 Player integration
 
-[src/features/player/use-hindi-dub.ts](../src/features/player/use-hindi-dub.ts)
+[src/extension/ui/features/player/use-hindi-dub.ts](../src/extension/ui/features/player/use-hindi-dub.ts)
 
 ```ts
 useHindiDub({videoRef, videoUrl, rows, duration, volume, muted, voiceName, duckLevel}): {
@@ -305,7 +305,7 @@ useHindiDub({videoRef, videoUrl, rows, duration, volume, muted, voiceName, duckL
 - **A translation error** stops the dub and shows the error. An aborted batch (turning off, changing video) is
   ignored.
 
-In [player.tsx](../src/features/player/player.tsx) the video's volume is `volume * hindiDub.duckFactor` in three
+In [player.tsx](../src/extension/ui/features/player/player.tsx) the video's volume is `volume * hindiDub.duckFactor` in three
 places: the effect that reacts to the duck factor, `applyVolume`, and `onLoadedMetadata`. The saved volume
 preference is never ducked.
 
@@ -341,7 +341,7 @@ Write a function returning `HindiTranslator` in `hindi-translator.ts` and add it
 `@huggingface/transformers` is already a dependency (Whisper uses it). A fully offline path could be:
 
 - Translation: an NLLB or OPUS-MT ONNX model in a web worker, like
-  [whisper-worker.ts](../src/platform/local/whisper-worker.ts), behind `HindiTranslator`.
+  [whisper-worker.ts](../src/extension/backend/platform/local/whisper-worker.ts), behind `HindiTranslator`.
 - Speech: an MMS-TTS model in a worker that returns PCM, played with Web Audio, behind `HindiSpeech`.
 
 Before shipping either, check: `facebook/nllb-200-*` and `facebook/mms-tts-*` are **CC-BY-NC 4.0**

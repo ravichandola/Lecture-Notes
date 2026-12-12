@@ -117,7 +117,7 @@ Row-level security: a user can read only their own rows. Edge Functions write wi
 
 ### 4.1 Client: a fourth engine, `cloud`
 
-Change [router.ts](../../src/platform/ai/router.ts): `AiMode` becomes `auto | cloud | gemini | chrome`.
+Change [router.ts](../../src/extension/backend/platform/ai/router.ts): `AiMode` becomes `auto | cloud | gemini | chrome`.
 
 ```mermaid
 flowchart TD
@@ -131,18 +131,18 @@ flowchart TD
 ```
 
 - `hasReadyAi()` becomes true for `cloud` too.
-- [client.ts](../../src/platform/ai/client.ts) is already the single façade, so each of its 7 functions gets one new branch that calls `platform/cloud/ai.ts`. **No feature code changes.**
+- [client.ts](../../src/extension/backend/platform/ai/client.ts) is already the single façade, so each of its 7 functions gets one new branch that calls `platform/cloud/ai.ts`. **No feature code changes.**
 - Every timestamp still comes from real caption rows: the client **still runs `validateNotes` / `validateAskResponse`** on server output. Defence in depth.
 
 ### 4.2 Refactor `gemini.ts` into shared prompt code
 
-Today [gemini.ts](../../src/platform/gemini.ts) (586 lines) mixes prompt building, schemas, transport and validation. Split it:
+Today [gemini.ts](../../src/extension/backend/platform/gemini.ts) (586 lines) mixes prompt building, schemas, transport and validation. Split it:
 
 | New module                  | Contents                                                                             | Runs on                                                             |
 | --------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| `src/domain/ai-tasks/*.ts`  | System instructions, `responseJsonSchema`, input shaping, `maxOutputTokens` per task | Client (BYOK) **and** server (imported by the Edge Function bundle) |
-| `src/domain/ai-validate.ts` | `validateNotes`, `validateAskResponse`, practice decoders                            | Both                                                                |
-| `src/platform/gemini.ts`    | Transport + retry only                                                               | Client (BYOK)                                                       |
+| `src/extension/backend/domain/ai-tasks/*.ts`  | System instructions, `responseJsonSchema`, input shaping, `maxOutputTokens` per task | Client (BYOK) **and** server (imported by the Edge Function bundle) |
+| `src/extension/backend/domain/ai-validate.ts` | `validateNotes`, `validateAskResponse`, practice decoders                            | Both                                                                |
+| `src/extension/backend/platform/gemini.ts`    | Transport + retry only                                                               | Client (BYOK)                                                       |
 
 `domain` is already pure (no `chrome.*`, no DOM), so these modules run in Deno or Node without changes. That keeps BYOK and cloud output identical.
 
@@ -235,7 +235,7 @@ Products: Pro monthly, Pro yearly (about 2 months free) and a one-time **top-up*
 | `notestream-local-handles`             | **No**  | file handles are per device                                                                                                                   |
 | `geminiKey`, account session, `aiMode` | **No**  | secrets or per-device                                                                                                                         |
 
-All merge functions go in **`src/domain/sync-merge.ts`** as pure functions with Node unit tests. Then `writeHistory` and the sync engine share one copy of the merge rules.
+All merge functions go in **`src/extension/backend/domain/sync-merge.ts`** as pure functions with Node unit tests. Then `writeHistory` and the sync engine share one copy of the merge rules.
 
 ### 6.2 Local bookkeeping: new DB `notestream-sync`
 
@@ -245,7 +245,7 @@ outbox  keyPath [videoId, part]  → { op: "put" | "delete", queuedAt }   // one
 state   key "cursor"            → { lastServerSeq, lastFullSyncAt, deviceId }
 ```
 
-**Write hook:** every write already goes through `writeHistory`, `changeRevision` and the `delete*` functions in [history.ts](../../src/platform/storage/history.ts). After each transaction commits they call `enqueueSync(videoId, parts, op)`. That is a single choke point, so no feature code changes. When sync is off (free tier, signed out) `enqueueSync` does nothing.
+**Write hook:** every write already goes through `writeHistory`, `changeRevision` and the `delete*` functions in [history.ts](../../src/extension/backend/database/history.ts). After each transaction commits they call `enqueueSync(videoId, parts, op)`. That is a single choke point, so no feature code changes. When sync is off (free tier, signed out) `enqueueSync` does nothing.
 
 ### 6.3 Server table
 

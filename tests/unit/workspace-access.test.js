@@ -6,7 +6,7 @@ const KEY = 'notestreamWorkspaceSession';
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 test('a build without an account service keeps every feature', async () => {
-  const access = await import('../../src/platform/cloud/workspace.ts?local');
+  const access = await import('../../src/extension/backend/platform/cloud/workspace.ts?local');
   for (const feature of ['capture', 'exams', 'hindi-audio', 'export-packages']) {
     assert.equal(access.hasProductAccess(feature), true, feature);
   }
@@ -46,7 +46,7 @@ test('account builds give signed-out users the Free plan only', async () => {
   const realInterval = globalThis.setInterval;
   globalThis.setInterval = () => 0;
   try {
-    const access = await import('../../src/platform/cloud/workspace.ts?account');
+    const access = await import('../../src/extension/backend/platform/cloud/workspace.ts?account');
     const unsubscribe = access.subscribeWorkspace(() => {});
     await settle();
     assert.equal(access.hasProductAccess('studio'), true, 'signed out: free feature');

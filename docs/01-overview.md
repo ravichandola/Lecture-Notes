@@ -34,7 +34,7 @@ Two AI engines are supported and chosen automatically:
 | UI | **React 19** (function components + hooks), no router |
 | Language | **TypeScript** (strict), TSX; tests are plain JS |
 | State in the panel | Hand-written external store + `useSyncExternalStore` |
-| Styling | Hand-written CSS in `extension/styles/` + **Tailwind v4** (`src/ui/tailwind.css` → `extension/styles/tailwind.css`) |
+| Styling | Hand-written CSS in `src/extension/ui/styles/` + **Tailwind v4** (`src/extension/ui/styles/tailwind.css` → built into `dist/extension`) |
 | Bundler | **esbuild** (ESM with code-splitting for pages; IIFE for the service worker / theme bootstrap) |
 | Persistence | IndexedDB, `chrome.storage.local`, `chrome.storage.session`, `localStorage` mirror |
 | On-device speech-to-text | `@huggingface/transformers` (Whisper tiny, ONNX Runtime Web: WebGPU or WASM) |
@@ -47,48 +47,33 @@ The extension itself needs **no backend server**. Its only network calls are: th
 
 ```text
 LectureNotes/
-├── manifest.json            # MV3 manifest (name, permissions, side panel, worker)
-├── panel.html, study.html,  # Tiny legacy stubs: forward old saved links to extension/pages/
-│   player.html, library.html
-├── extension/
-│   ├── pages/               # HTML entry points: panel (→ build/panel.js), study, player, library (legacy redirect), pdf-preview
-│   ├── background.js        # (built) service worker: side panel on toolbar click, review badge, daily reminder
-│   ├── theme-init.js        # (built) runs before paint to avoid theme flash
-│   └── styles/              # panel.css, study.css, player.css, theme-fx.css, tailwind.css (built)
-├── build/                   # (built, committed) page bundles, shared chunks, whisper worker, ORT wasm
-├── src/
-│   ├── domain/              # Pure logic + types. No chrome.*, no DOM. Easy to unit-test.
-│   ├── platform/            # Talks to the outside world: Chrome APIs, sites, Gemini, IndexedDB, Whisper
-│   │   ├── ai/              # Engine router + unified AI client
-│   │   ├── chrome-ai/       # Chrome built-in AI (Prompt, Summarizer, Writer, Rewriter, Translator…)
-│   │   ├── youtube/         # Injected readers: captions, chapters, frames
-│   │   ├── udemy/           # Injected reader for Udemy lectures
-│   │   ├── local/           # NoteStream Player bridge, audio decode, Whisper worker, file handles
-│   │   ├── storage/         # IndexedDB access + record decoders
-│   │   └── gemini.ts        # Gemini REST client, schemas, validators
-│   ├── features/            # React screens and their stores
-│   │   ├── panel/           # Side panel UI + panel-store (the live engine)
-│   │   ├── notes/           # Shared note renderer, sample lecture
-│   │   ├── study/           # Study Studio, Ask, practice, flashcards, revision logic
-│   │   ├── library/         # Library manager inside Study Studio
-│   │   ├── player/          # Local video player app
-│   │   ├── exports/         # Markdown, HTML, PDF, ZIP, Notion
-│   │   └── diagnostics/     # Self-check
-│   ├── audio/               # Theme sounds: synth packs, cues, mixer, settings panel (own module, see doc 13)
-│   ├── ui/                  # Theme, reading prefs, skins, FX engine, XP
-│   └── extension/           # Sources for background.js and theme-init.js
-├── scripts/build.mjs        # Build + package script
-├── tests/                   # unit/ (node --test), e2e/ (Playwright), backend/, console-e2e/, database/
-├── docs/                    # Developer docs (HLD, LLD, testing, handoff) + store-assets/
-├── icons/                   # Extension icons
-├── backend/                 # Account/billing/console HTTP server (server.mjs) + setup README
-├── console/                 # Console web UI: index.html, css/, js/
-├── supabase/                # Database: migrations, config, email templates
-├── deploy/                  # Dockerfile, compose.yaml, .env.saas.example
-├── shared/design-system/    # CSS/JS shared by the extension and the console
-├── README.md, PRIVACY.md    # User guide and privacy policy
-├── output/                  # (git-ignored) screenshots/reports from e2e runs
-└── dist/                    # (git-ignored) release ZIP from `npm run package`
+├── src/                          # ALL application code
+│   ├── extension/                # Chrome extension (MV3)
+│   │   ├── manifest.json
+│   │   ├── ui/                   # everything the user sees
+│   │   │   ├── pages/            # HTML entry pages (+ legacy/ stubs for old saved links)
+│   │   │   ├── styles/           # CSS only (panel, study, player, theme-fx, tailwind source, fonts)
+│   │   │   ├── features/         # React screens + stores: panel, study, player, library, notes, exports…
+│   │   │   ├── common/           # theme, reading prefs, skins, FX engine, XP
+│   │   │   ├── audio/            # theme sounds (own module, see doc 13)
+│   │   │   └── theme-init.ts     # runs before paint to avoid theme flash
+│   │   └── backend/              # logic with no UI
+│   │       ├── domain/           # Pure logic + types. No chrome.*, no DOM.
+│   │       ├── platform/         # Chrome APIs, YouTube/Udemy/web readers, Gemini, Chrome AI, Whisper, TTS
+│   │       ├── database/         # IndexedDB access + record decoders
+│   │       └── worker/           # service worker: side panel, review badge, daily reminder
+│   ├── admin-console/            # Account, billing and operator console
+│   │   ├── ui/                   # index.html, css/, js/
+│   │   └── backend/              # server.mjs (API, Razorpay) + database/supabase (migrations, config, templates)
+│   └── shared/                   # design-system (CSS/JS used by both UIs) and icons
+├── tests/                        # unit/, e2e/, backend/, console-e2e/, database/
+├── scripts/                      # build.mjs (writes dist/extension), app/console helpers
+├── deploy/                       # Dockerfile, compose.yaml, .env.saas.example
+├── site/                         # public showcase website
+├── docs/                         # Developer docs + store-assets/
+├── README.md, PRIVACY.md
+├── dist/                         # (git-ignored) dist/extension = the unpacked extension; release ZIP
+└── output/                       # (git-ignored) screenshots/reports from e2e runs
 ```
 
 ### Dependency direction (important)
@@ -114,10 +99,10 @@ The worker also imports `features/study/global-deck.ts` so the badge counts exac
 
 | Term | Meaning |
 | --- | --- |
-| **Lecture ID / videoId** | Storage key of a lecture. YouTube: `dQw4w9WgXcQ`. Udemy: `udemy:/course/<slug>/learn/lecture/<n>`. Local: `local:<slug>-<size36>-<mtime36>`. See [lecture-source.ts](../src/domain/lecture-source.ts). |
+| **Lecture ID / videoId** | Storage key of a lecture. YouTube: `dQw4w9WgXcQ`. Udemy: `udemy:/course/<slug>/learn/lecture/<n>`. Local: `local:<slug>-<size36>-<mtime36>`. See [lecture-source.ts](../src/extension/backend/domain/lecture-source.ts). |
 | **CaptionRow** | `{start: seconds, text}` — the universal caption unit. |
 | **Transcript / cues / captions** | Three caption sources on YouTube: rendered *transcript panel* rows, *text-track cues*, and *rolling on-screen captions*. Merged into `rows`. |
-| **Section** | A time bucket of captions that gets one AI call. 30 s without chapters; inside a chapter: first 30 s, then 60 s buckets. See [timeline.ts](../src/domain/timeline.ts). |
+| **Section** | A time bucket of captions that gets one AI call. 30 s without chapters; inside a chapter: first 30 s, then 60 s buckets. See [timeline.ts](../src/extension/backend/domain/timeline.ts). |
 | **Topic** | One note (heading, explanation, cited points, optional terms/takeaway/code/example/diagram). |
 | **Cue ID** | Index into the caption rows sent to the model. The model must cite cue IDs; the validator maps them back to real timestamps. |
 | **Scope** | `follow` (= "Up to playback") or `all` (= "Full lecture"). |

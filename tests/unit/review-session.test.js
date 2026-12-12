@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {RETRY_GAP, applyRating, cardKey, deferCard, dropLecture, parkCard, sessionStats, settleParked, startSession, syncLecture} from '../../src/features/study/review-session.ts';
-import {rateRevision, refreshCard} from '../../src/features/study/revision.ts';
-import {defaultCardState, localMidnight} from '../../src/domain/review-schedule.ts';
+import {RETRY_GAP, applyRating, cardKey, deferCard, dropLecture, parkCard, sessionStats, settleParked, startSession, syncLecture} from '../../src/extension/ui/features/study/review-session.ts';
+import {rateRevision, refreshCard} from '../../src/extension/ui/features/study/revision.ts';
+import {defaultCardState, localMidnight} from '../../src/extension/backend/domain/review-schedule.ts';
 
 const NOW = new Date(2026, 11, 8, 12).getTime();
 const seen = {...defaultCardState(), intervalDays: 1, reps: 1, lastReviewedAt: localMidnight(NOW, -2) + 1000, dueAt: localMidnight(NOW, -1), lastRating: 'good'};

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generateLanguageNotes, planLanguageNotes} from '../../src/features/study/language-notes.ts';
+import {generateLanguageNotes, planLanguageNotes} from '../../src/extension/ui/features/study/language-notes.ts';
 
 const topic = heading => ({heading, explanation: heading + ' explained.', caption: {start: 0}, points: []});
 const rows = Array.from({length: 24}, (_, i) => ({start: i * 10, duration: 10, text: 'Caption line ' + i}));

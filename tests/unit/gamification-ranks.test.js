@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {boxOf, levelFor, levelProgress, levelStart, masteryFor, rankFor, rankProgress, transition} from '../../src/domain/gamification/index.ts';
+import {boxOf, levelFor, levelProgress, levelStart, masteryFor, rankFor, rankProgress, transition} from '../../src/extension/backend/domain/gamification/index.ts';
 
 test('levels start quick and get slower', () => {
   assert.deepEqual([0, 49, 50, 199, 200, 450].map(levelFor), [1, 1, 2, 2, 3, 4]);

@@ -6,8 +6,8 @@ import {
   readAiMode,
   resolveActiveEngine,
   writeAiMode,
-} from '../../src/platform/ai/capabilities.ts';
-import {getAiRuntimeState} from '../../src/platform/ai/router.ts';
+} from '../../src/extension/backend/platform/ai/capabilities.ts';
+import {getAiRuntimeState} from '../../src/extension/backend/platform/ai/router.ts';
 
 test('probeChromeAiCapabilities reports unavailable cleanly when Chrome AI globals are absent', async () => {
   const caps = await probeChromeAiCapabilities();

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CUE_EVENT, DEFAULT_SOUND_SETTINGS, SOUND_EVENTS, SOUND_PACK_IDS, SOUND_PACK_LABELS, VOICES,
   cueGain, cueNotes, normalizeSoundSettings, resolvePack,
-} from '../../src/audio/index.ts';
+} from '../../src/extension/ui/audio/index.ts';
 
 const CUES = ['click', 'xp', 'milestone', 'reward', 'complete', 'error'];
 const on = (patch = {}) => ({...DEFAULT_SOUND_SETTINGS, enabled: true, ...patch});
@@ -77,14 +77,14 @@ test('settings: defaults, rounding, fallbacks and legacy keys', () => {
 test('boundary: outside src/audio, code imports only its public entries', async () => {
   const {readdirSync, readFileSync} = await import('node:fs');
   const {join} = await import('node:path');
-  const files = readdirSync('src', {recursive: true}).map(String)
-    .filter(f => /\.tsx?$/.test(f) && !f.startsWith('audio/') && !f.startsWith('audio\\'));
-  const offenders = files.flatMap(file => [...readFileSync(join('src', file), 'utf8').matchAll(/from '([^']*\/audio\/[^']+)'/g)]
+  const files = readdirSync('src/extension', {recursive: true}).map(String)
+    .filter(f => /\.tsx?$/.test(f) && !f.startsWith('ui/audio/') && !f.startsWith('ui\\audio\\'));
+  const offenders = files.flatMap(file => [...readFileSync(join('src/extension', file), 'utf8').matchAll(/from '([^']*\/audio\/[^']+)'/g)]
     .map(m => m[1]).filter(path => !/\/audio\/(index\.ts|sound-settings\.tsx)$/.test(path)).map(path => `${file} → ${path}`));
   assert.deepEqual(offenders, [], 'import from src/audio/index.ts (or sound-settings.tsx for the panel)');
   // And the layer does not reach back into the app.
-  for (const file of readdirSync('src/audio').filter(f => /\.tsx?$/.test(f))) {
-    const imports = [...readFileSync(join('src/audio', file), 'utf8').matchAll(/from '([^']+)'/g)].map(m => m[1]);
+  for (const file of readdirSync('src/extension/ui/audio').filter(f => /\.tsx?$/.test(f))) {
+    const imports = [...readFileSync(join('src/extension/ui/audio', file), 'utf8').matchAll(/from '([^']+)'/g)].map(m => m[1]);
     assert.ok(imports.every(i => i.startsWith('./') || i === 'react'), `${file} imports only from src/audio: ${imports}`);
   }
 });

@@ -4,6 +4,7 @@ import {chromium} from 'playwright-core';
 import {mkdirSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
 /** Hash of the canvas pixels, to prove frames are (or are not) being drawn. */
 const canvasHash = page => page.evaluate(() => {
@@ -28,7 +29,7 @@ test('ThemeFX: scene mounts per surface, animates, crossfades, Off unmounts, red
   let context;
   try {
     context = await chromium.launchPersistentContext(dir, {channel: 'chromium', headless: true, viewport: {width: 1280, height: 800},
-      args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox']});
+      args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox']});
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const base = `chrome-extension://${new URL(worker.url()).host}`;
     const player = await context.newPage();

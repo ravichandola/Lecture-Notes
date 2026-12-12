@@ -4,7 +4,7 @@ NoteStream plays short sounds for study moments: XP earned, rewards, finishing a
 and button presses. Every sound is **synthesized in the browser** with Web Audio. No audio file ships, so
 nothing is copyrighted and the extension stays small.
 
-All sound code lives in **one self-contained module, [src/audio/](../src/audio/index.ts)**. One person can
+All sound code lives in **one self-contained module, [src/extension/ui/audio/](../src/extension/ui/audio/index.ts)**. One person can
 own it: they can change how the app sounds, add a sound or replace the synth with recorded files without
 touching themes, XP, storage or page code. The rest of the app never needs to know how a sound is made.
 
@@ -28,7 +28,7 @@ touching themes, XP, storage or page code. The rest of the app never needs to kn
 ## 13.1 Module map and boundaries
 
 ```text
-src/audio/
+src/extension/ui/audio/
 ├── index.ts              Public API: the only entry the app imports (plus sound-settings.tsx)
 ├── types.ts              Vocabulary: SoundCue, SoundEvent, SoundPack, Voice, Note, SoundSettings
 ├── voices.ts             Sound design (data): one synth recipe per pack + display labels
@@ -43,14 +43,14 @@ src/audio/
 
 ```mermaid
 flowchart TB
-    subgraph App["App code (outside src/audio)"]
+    subgraph App["App code (outside src/extension/ui/audio)"]
         MO["ui/fx/moments.ts<br/>celebrations, clicks, themeSoundPack()"]
         XS["ui/fx/xp-store.ts<br/>XP outcomes"]
         TG["ui/theme-gallery.tsx<br/>Themes dialog"]
         RP["ui/reading-prefs.ts<br/>prefs.sound"]
         MC["ui/fx/moments-config.ts<br/>theme → pack"]
     end
-    subgraph Audio["src/audio"]
+    subgraph Audio["src/extension/ui/audio"]
         IDX["index.ts (public API)"]
         UI["sound-settings.tsx"]
         P["player.ts"]
@@ -76,33 +76,33 @@ flowchart TB
 
 **Rules.** [tests/unit/audio.test.js](../tests/unit/audio.test.js) enforces both of them:
 
-1. **In:** code outside `src/audio/` imports only `src/audio/index.ts` or `src/audio/sound-settings.tsx`.
+1. **In:** code outside `src/extension/ui/audio/` imports only `src/extension/ui/audio/index.ts` or `src/extension/ui/audio/sound-settings.tsx`.
    The other files are private, so they can be renamed or split freely.
-2. **Out:** files in `src/audio/` import only each other (and `react` for the panel). The layer does not
+2. **Out:** files in `src/extension/ui/audio/` import only each other (and `react` for the panel). The layer does not
    know about themes, XP, prefs storage or pages.
 
 The panel is kept out of `index.ts` so that Node tests can import the pure layer without React.
 
-**One bridge to themes.** Themes choose a pack in [moments-config.ts](../src/ui/fx/moments-config.ts)
-(`MOMENTS[skin].sound`). `themeSoundPack()` in [moments.ts](../src/ui/fx/moments.ts) reads the active skin
+**One bridge to themes.** Themes choose a pack in [moments-config.ts](../src/extension/ui/common/fx/moments-config.ts)
+(`MOMENTS[skin].sound`). `themeSoundPack()` in [moments.ts](../src/extension/ui/common/fx/moments.ts) reads the active skin
 and returns its pack. That is the only place where theme knowledge reaches audio.
 
 | File | Kind | Owns | Pure? |
 | --- | --- | --- | --- |
-| [types.ts](../src/audio/types.ts) | types | Names shared by every file | — |
-| [voices.ts](../src/audio/voices.ts) | data | `VOICES`, `SOUND_PACK_IDS`, `SOUND_PACK_LABELS` | yes |
-| [cues.ts](../src/audio/cues.ts) | logic | `cueNotes(pack, cue)` | yes |
-| [mixer.ts](../src/audio/mixer.ts) | logic | `CUE_EVENT`, `CUE_LEVEL`, `cueGain`, `resolvePack` | yes |
-| [settings.ts](../src/audio/settings.ts) | logic | Defaults, `normalizeSoundSettings`, `normalizeVolume` | yes |
-| [player.ts](../src/audio/player.ts) | service | Current settings, click throttle, `playCue` | module state only |
-| [engine.ts](../src/audio/engine.ts) | I/O | AudioContext, compressor, oscillators | **no**: Web Audio |
-| [sound-settings.tsx](../src/audio/sound-settings.tsx) | UI | `SoundSettingsPanel` | React |
+| [types.ts](../src/extension/ui/audio/types.ts) | types | Names shared by every file | — |
+| [voices.ts](../src/extension/ui/audio/voices.ts) | data | `VOICES`, `SOUND_PACK_IDS`, `SOUND_PACK_LABELS` | yes |
+| [cues.ts](../src/extension/ui/audio/cues.ts) | logic | `cueNotes(pack, cue)` | yes |
+| [mixer.ts](../src/extension/ui/audio/mixer.ts) | logic | `CUE_EVENT`, `CUE_LEVEL`, `cueGain`, `resolvePack` | yes |
+| [settings.ts](../src/extension/ui/audio/settings.ts) | logic | Defaults, `normalizeSoundSettings`, `normalizeVolume` | yes |
+| [player.ts](../src/extension/ui/audio/player.ts) | service | Current settings, click throttle, `playCue` | module state only |
+| [engine.ts](../src/extension/ui/audio/engine.ts) | I/O | AudioContext, compressor, oscillators | **no**: Web Audio |
+| [sound-settings.tsx](../src/extension/ui/audio/sound-settings.tsx) | UI | `SoundSettingsPanel` | React |
 
 ---
 
 ## 13.2 Public API
 
-Everything below comes from `src/audio/index.ts`, except the panel.
+Everything below comes from `src/extension/ui/audio/index.ts`, except the panel.
 
 ### Playing
 
@@ -113,7 +113,7 @@ Everything below comes from `src/audio/index.ts`, except the panel.
 | `audioSettings` | `() => SoundSettings` | The settings currently configured on this page. |
 
 App code normally does not call `playCue` directly. It uses the theme-aware helpers in
-[moments.ts](../src/ui/fx/moments.ts):
+[moments.ts](../src/extension/ui/common/fx/moments.ts):
 
 | Helper (app side) | Does |
 | --- | --- |
@@ -141,7 +141,7 @@ App code normally does not call `playCue` directly. It uses the theme-aware help
 ### Types
 
 `SoundCue`, `SoundEvent`, `SoundPack`, `Voice`, `Note`, `SoundEventSetting`, `SoundEventSettings`,
-`SoundSettings` are all defined in [types.ts](../src/audio/types.ts).
+`SoundSettings` are all defined in [types.ts](../src/extension/ui/audio/types.ts).
 
 ### Settings panel
 
@@ -244,12 +244,12 @@ have round-tripped.
 ## 13.4 Cues and events
 
 A **cue** is what code asks to play. An **event** is a settings row that the learner can switch off and set a
-volume for. `CUE_EVENT` in [mixer.ts](../src/audio/mixer.ts) maps one to the other.
+volume for. `CUE_EVENT` in [mixer.ts](../src/extension/ui/audio/mixer.ts) maps one to the other.
 
-| Cue | Event row | Played by | Musical shape ([cues.ts](../src/audio/cues.ts)) | Length* |
+| Cue | Event row | Played by | Musical shape ([cues.ts](../src/extension/ui/audio/cues.ts)) | Length* |
 | --- | --- | --- | --- | --- |
 | `click` | 👆 Button clicks | Any button, tab or `summary` press (`onPress` in moments.ts), at most one per 120 ms | One short note, an octave up | 0.05 s |
-| `xp` | ✨ XP gained | `presentOutcomes` in [xp-store.ts](../src/ui/fx/xp-store.ts) when XP is earned with no toast | Two-note "coin": a short note, then a fifth above | ~0.3–0.65 s |
+| `xp` | ✨ XP gained | `presentOutcomes` in [xp-store.ts](../src/extension/ui/common/fx/xp-store.ts) when XP is earned with no toast | Two-note "coin": a short note, then a fifth above | ~0.3–0.65 s |
 | `milestone` | 🏁 Watch milestones | `celebrateMilestone(25 \| 50 \| 75)` | Three-note arpeggio of the pack's chord | ~0.2–1.5 s |
 | `reward` | 🎁 Rewards | `announceMoment`: rank-up, level-up, chest, streak repaired or saved, daily goal, achievement, quest | Quick arpeggio that lands on a held three-note chord | ~0.9–1.9 s |
 | `complete` | 🎓 Lecture complete | `celebrateMilestone(100)` | Slow climb (root → octave), then the whole chord rings | ~1.7–2.6 s |
@@ -265,7 +265,7 @@ every pack while the timbre, pitch and chord colour change.
 
 ## 13.5 Sound packs
 
-A pack is a synth recipe (`Voice`) in [voices.ts](../src/audio/voices.ts):
+A pack is a synth recipe (`Voice`) in [voices.ts](../src/extension/ui/audio/voices.ts):
 
 | Field | Meaning |
 | --- | --- |
@@ -301,7 +301,7 @@ and the override applies on every theme.
 
 ## 13.6 Mixing and volume
 
-All loudness rules are in [mixer.ts](../src/audio/mixer.ts), as pure code:
+All loudness rules are in [mixer.ts](../src/extension/ui/audio/mixer.ts), as pure code:
 
 ```text
 gain = master volume × event volume × CUE_LEVEL[cue] × HEADROOM (0.55)
@@ -329,7 +329,7 @@ the event slider. To change the overall ceiling, change `HEADROOM`.
 
 ## 13.7 Engine
 
-[engine.ts](../src/audio/engine.ts) exposes one function, `renderNotes(voice, notes, gain)`. It knows nothing
+[engine.ts](../src/extension/ui/audio/engine.ts) exposes one function, `renderNotes(voice, notes, gain)`. It knows nothing
 about cues or settings.
 
 ```mermaid
@@ -376,7 +376,7 @@ interface SoundSettings {
 
 **Where it is stored.** `prefs.sound` inside the reading prefs object (`lectureNotesComfort` in
 `chrome.storage.local`, mirrored to `localStorage` for first paint; see [06 Storage](06-lld-storage.md)).
-Reading prefs are owned by [reading-prefs.ts](../src/ui/reading-prefs.ts), which hands the raw value to
+Reading prefs are owned by [reading-prefs.ts](../src/extension/ui/common/reading-prefs.ts), which hands the raw value to
 `normalizeSoundSettings`. The audio layer decides what valid sound settings are, and the app decides where
 they are stored.
 
@@ -399,7 +399,7 @@ new keys win. The old keys are dropped the next time prefs are saved.
 ## 13.9 Settings panel
 
 **Where:** header **Themes** button → Themes dialog → **🔊 Theme sounds**. It is rendered by
-[sound-settings.tsx](../src/audio/sound-settings.tsx) and mounted in [theme-gallery.tsx](../src/ui/theme-gallery.tsx).
+[sound-settings.tsx](../src/extension/ui/audio/sound-settings.tsx) and mounted in [theme-gallery.tsx](../src/extension/ui/common/theme-gallery.tsx).
 
 | Control | Shown | Behaviour |
 | --- | --- | --- |
@@ -451,19 +451,19 @@ one like `taiko` and a harsh one like `synth`).
 
 ### Change how a moment sounds
 
-Edit its `case` in [cues.ts](../src/audio/cues.ts). Keep it within the test limits. Make sure it still
+Edit its `case` in [cues.ts](../src/extension/ui/audio/cues.ts). Keep it within the test limits. Make sure it still
 sounds different from the other cues, and run `node --test tests/unit/audio.test.js`.
 
 ### Change how a theme sounds
 
-Either point the theme at another pack in [moments-config.ts](../src/ui/fx/moments-config.ts)
-(`sound: 'koto'`), or tune the pack's recipe in [voices.ts](../src/audio/voices.ts). Tuning a recipe affects
+Either point the theme at another pack in [moments-config.ts](../src/extension/ui/common/fx/moments-config.ts)
+(`sound: 'koto'`), or tune the pack's recipe in [voices.ts](../src/extension/ui/audio/voices.ts). Tuning a recipe affects
 every theme that uses the pack ([13.5](#135-sound-packs)).
 
 ### Add a sound pack
 
-1. Add the id to `SoundPack` in [types.ts](../src/audio/types.ts).
-2. Add a recipe to `VOICES` and a label to `SOUND_PACK_LABELS` in [voices.ts](../src/audio/voices.ts).
+1. Add the id to `SoundPack` in [types.ts](../src/extension/ui/audio/types.ts).
+2. Add a recipe to `VOICES` and a label to `SOUND_PACK_LABELS` in [voices.ts](../src/extension/ui/audio/voices.ts).
 3. Optional: use it for a theme in `moments-config.ts`.
 4. Run the tests: every cue is checked in the new pack automatically, and the picker lists it automatically.
 
@@ -483,7 +483,7 @@ TypeScript flags every `Record<SoundCue, …>` or `Record<SoundEvent, …>` you 
 
 ### Use recorded sound files instead of synthesis
 
-Only [engine.ts](../src/audio/engine.ts) changes (plus where the files are shipped):
+Only [engine.ts](../src/extension/ui/audio/engine.ts) changes (plus where the files are shipped):
 
 1. Put the files in `extension/sounds/<pack>/<cue>.ogg` and add them to the build's copied assets in
    [scripts/build.mjs](../scripts/build.mjs).
@@ -496,7 +496,7 @@ Only [engine.ts](../src/audio/engine.ts) changes (plus where the files are shipp
 
 ### Change a default
 
-Edit `DEFAULT_SOUND_SETTINGS` / `DEFAULT_SOUND_EVENTS` in [settings.ts](../src/audio/settings.ts). A new
+Edit `DEFAULT_SOUND_SETTINGS` / `DEFAULT_SOUND_EVENTS` in [settings.ts](../src/extension/ui/audio/settings.ts). A new
 default reaches only learners who have never changed that field; saved choices are kept. Think twice
 before turning `enabled` on by default: sounds that play without asking annoy many learners during a
 lecture.
@@ -514,7 +514,7 @@ lecture.
 | Crackle or distortion at 100% | Too many chord notes or `note.gain` too high. Lower the gains in `cues.ts` or `HEADROOM`; the compressor handles normal stacking. |
 | Every card rating plays a sound | That's the `xp` cue. Turn **XP gained** off or lower it. |
 | A pack choice "doesn't stick" | Check `normalizeSoundSettings`: an id not listed in `VOICES` falls back to `'theme'`. |
-| Boundary test fails | Some file outside `src/audio` imports `src/audio/<internal>.ts`. Import from `src/audio/index.ts` instead. |
+| Boundary test fails | Some file outside `src/extension/ui/audio` imports `src/extension/ui/audio/<internal>.ts`. Import from `src/extension/ui/audio/index.ts` instead. |
 
 ---
 

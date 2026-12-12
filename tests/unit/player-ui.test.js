@@ -10,8 +10,8 @@ import {
   shouldLoopAb,
   sortFilesNaturally,
   stepPlaybackSpeed,
-} from '../../src/features/player/player-helpers.ts';
-import {parseChaptersText} from '../../src/domain/subtitles.ts';
+} from '../../src/extension/ui/features/player/player-helpers.ts';
+import {parseChaptersText} from '../../src/extension/backend/domain/subtitles.ts';
 
 test('player time clamping and playback speed stepping work across bounds', () => {
   assert.equal(clampTime(-5, 120), 0);

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ThemeFxEngine, LEVEL_PROFILE, CROSSFADE_MS, POOR_WINDOW_MS} from '../../src/ui/fx/engine.ts';
-import {MODULES} from '../../src/ui/fx/modules/index.ts';
-import {MODULE_IDS} from '../../src/ui/fx/types.ts';
-import {validateScene} from '../../src/ui/fx/scene-schema.ts';
-import {sceneFor, paletteFor} from '../../src/ui/fx/scenes.ts';
-import {THEME_SKINS} from '../../src/ui/theme-skins.ts';
-import {normalizePrefs, resolveReadingAppearance} from '../../src/ui/reading-prefs.ts';
-import {rng} from '../../src/ui/fx/util.ts';
+import {ThemeFxEngine, LEVEL_PROFILE, CROSSFADE_MS, POOR_WINDOW_MS} from '../../src/extension/ui/common/fx/engine.ts';
+import {MODULES} from '../../src/extension/ui/common/fx/modules/index.ts';
+import {MODULE_IDS} from '../../src/extension/ui/common/fx/types.ts';
+import {validateScene} from '../../src/extension/ui/common/fx/scene-schema.ts';
+import {sceneFor, paletteFor} from '../../src/extension/ui/common/fx/scenes.ts';
+import {THEME_SKINS} from '../../src/extension/ui/common/theme-skins.ts';
+import {normalizePrefs, resolveReadingAppearance} from '../../src/extension/ui/common/reading-prefs.ts';
+import {rng} from '../../src/extension/ui/common/fx/util.ts';
 
 /** A 2D context stand-in: records calls, returns gradient/pattern stubs, rejects non-finite geometry. */
 function fakeContext(log = {calls: 0, nonFinite: []}) {

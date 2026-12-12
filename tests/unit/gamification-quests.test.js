@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   award, backfillMastery, emptyProgress, emptyReviewLoad, isGoalMet, needsPlanning, planDay, planQuests, summarizeRevisions,
-} from '../../src/domain/gamification/index.ts';
+} from '../../src/extension/backend/domain/gamification/index.ts';
 
 const day = (d, h = 12) => new Date(2026, 11, d, h);
 const load = patch => ({...emptyReviewLoad(), ...patch});

@@ -4,8 +4,8 @@ import { chromium } from 'playwright-core';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
-const EXT_DIR = process.cwd();
 
 async function createSampleWebm(page, outputPath) {
   const base64 = await page.evaluate(async () => {

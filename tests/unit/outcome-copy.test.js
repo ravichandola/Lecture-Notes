@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ACHIEVEMENT_IDS, RANKS} from '../../src/domain/gamification/index.ts';
-import {DEFAULT_COPY, MAX_TOASTS, toastsFor} from '../../src/ui/fx/outcome-copy.ts';
+import {ACHIEVEMENT_IDS, RANKS} from '../../src/extension/backend/domain/gamification/index.ts';
+import {DEFAULT_COPY, MAX_TOASTS, toastsFor} from '../../src/extension/ui/common/fx/outcome-copy.ts';
 
 const titles = outcomes => toastsFor(outcomes).map(t => t.eyebrow + ': ' + t.title);
 

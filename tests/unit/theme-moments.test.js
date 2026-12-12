@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MilestoneTracker} from '../../src/ui/fx/milestones.ts';
-import {DEFAULT_MOMENTS, MILESTONE_LABELS, MOMENTS, momentsFor} from '../../src/ui/fx/moments-config.ts';
-import {VOICES} from '../../src/audio/index.ts';
-import {THEME_SKINS} from '../../src/ui/theme-skins.ts';
-import {DEFAULT_READING_PREFS, normalizePrefs} from '../../src/ui/reading-prefs.ts';
+import {MilestoneTracker} from '../../src/extension/ui/common/fx/milestones.ts';
+import {DEFAULT_MOMENTS, MILESTONE_LABELS, MOMENTS, momentsFor} from '../../src/extension/ui/common/fx/moments-config.ts';
+import {VOICES} from '../../src/extension/ui/audio/index.ts';
+import {THEME_SKINS} from '../../src/extension/ui/common/theme-skins.ts';
+import {DEFAULT_READING_PREFS, normalizePrefs} from '../../src/extension/ui/common/reading-prefs.ts';
 
 function watch(tracker, from, to, duration, step = 0.25, options = {}) {
   const fired = [];

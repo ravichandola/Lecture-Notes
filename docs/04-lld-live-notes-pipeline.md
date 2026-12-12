@@ -1,8 +1,8 @@
 # 4. LLD — Live notes pipeline (side panel)
 
 The side panel is the heart of NoteStream. Almost all of its logic lives in one module:
-[src/features/panel/panel-store.ts](../src/features/panel/panel-store.ts) (~1600 lines). The React UI in
-[panel.tsx](../src/features/panel/panel.tsx) only renders `getSnapshot()` and calls exported actions.
+[src/extension/ui/features/panel/panel-store.ts](../src/extension/ui/features/panel/panel-store.ts) (~1600 lines). The React UI in
+[panel.tsx](../src/extension/ui/features/panel/panel.tsx) only renders `getSnapshot()` and calls exported actions.
 
 ## 4.1 Store pattern
 
@@ -116,12 +116,12 @@ flowchart LR
 ```
 
 - `mergeCaptions()` replaces an earlier partial line when a newer line at the same start extends it.
-- `cleanRows()` ([transcript.ts](../src/domain/transcript.ts)) de-duplicates by `start:text`, trims whitespace, drops invalid times and sorts.
+- `cleanRows()` ([transcript.ts](../src/extension/backend/domain/transcript.ts)) de-duplicates by `start:text`, trims whitespace, drops invalid times and sorts.
 - After the first 2 rows, Chrome's `LanguageDetector` (if present) detects the spoken language once (`detectedLanguage`).
 
 ## 4.5 Sections — turning rows into AI work units
 
-Defined in [timeline.ts](../src/domain/timeline.ts):
+Defined in [timeline.ts](../src/extension/backend/domain/timeline.ts):
 
 ```mermaid
 flowchart TD
@@ -231,13 +231,13 @@ Cancellation rules:
 
 ## 4.8 Auto-follow (which note is "current")
 
-[playback-notes.ts](../src/domain/playback-notes.ts) `findPlaybackNote(entries, chapters, time)`:
+[playback-notes.ts](../src/extension/backend/domain/playback-notes.ts) `findPlaybackNote(entries, chapters, time)`:
 
 1. Find the section bucket for `time`.
 2. If that section has topics (or is only showing captions) use it, otherwise fall back to the **last ready section before it** — so while the next note is being written, the previous one stays on screen.
 3. Inside it, pick the topic whose cited caption start is the latest one `≤ time`.
 
-Manual scrolling ([note-scroll.ts](../src/platform/note-scroll.ts) `isManualNoteScroll`: wheel, touch, arrow/page keys outside inputs) or browsing a chapter pauses following until **Follow playback** is pressed.
+Manual scrolling ([note-scroll.ts](../src/extension/backend/platform/note-scroll.ts) `isManualNoteScroll`: wheel, touch, arrow/page keys outside inputs) or browsing a chapter pauses following until **Follow playback** is pressed.
 
 ## 4.9 Screenshots — `takeFrame()`
 

@@ -25,7 +25,7 @@ The end-user guide is the root [README.md](../README.md). The older developer ha
 | 13 | [Audio layer](13-lld-audio.md) | Theme sounds: cues, packs, mixer, per-event volumes, settings | **LLD** |
 | 14 | [Hindi audio (beta)](14-lld-hindi-audio.md) | NoteStream Player dub: caption lines, Chrome Translator / Gemini, Web Speech voice, timing | **LLD** |
 | — | [NoteStream SaaS plan](plans/notestream-saas.md) | Company contracts, individual subscriptions, and workspace access | Architecture |
-| — | [Console setup](../backend/README.md) | Supabase, Docker, operator access and Razorpay setup | Operations |
+| — | [Console setup](../src/admin-console/backend/README.md) | Supabase, Docker, operator access and Razorpay setup | Operations |
 | — | [Store listing](store-listing.md) | Chrome Web Store single purpose, permission justifications, data-use disclosures | Release |
 | — | [Showcase website](../site/README.md) | The public walkthrough site in `site/`: structure, screenshots, Vercel deploy. Separate from the extension. | Marketing |
 
@@ -69,7 +69,7 @@ flowchart LR
 
 ## Conventions used in these docs
 
-- File links are relative to the repo root, e.g. [src/features/panel/panel-store.ts](../src/features/panel/panel-store.ts).
+- File links are relative to the repo root, e.g. [src/extension/ui/features/panel/panel-store.ts](../src/extension/ui/features/panel/panel-store.ts).
 - "Section" always means a **time bucket of captions** (30 s or 60 s), not a document heading.
 - "Topic" means one AI-written note inside a section (a section has 0–2 topics).
 - "Lecture ID" / `videoId` is the storage key for a lecture: a YouTube video id, `udemy:/course/...`, or `local:...`.

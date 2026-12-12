@@ -6,43 +6,43 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const outdir = join(root, 'build');
+const out = join(root, 'dist', 'extension');
+const outdir = join(out, 'build');
+const ext = join(root, 'src', 'extension');
 const entryPoints = {
-  panel: 'src/features/panel/panel.tsx',
-  player: 'src/features/player/player.tsx',
-  'whisper-worker': 'src/platform/local/whisper-worker.ts',
-  print: 'src/features/exports/print.tsx',
-  library: 'src/features/library/legacy-library.ts',
-  study: 'src/features/study/study.tsx',
-  history: 'src/platform/storage/history.ts',
+  panel: 'src/extension/ui/features/panel/panel.tsx',
+  player: 'src/extension/ui/features/player/player.tsx',
+  'whisper-worker': 'src/extension/backend/platform/local/whisper-worker.ts',
+  print: 'src/extension/ui/features/exports/print.tsx',
+  library: 'src/extension/ui/features/library/legacy-library.ts',
+  study: 'src/extension/ui/features/study/study.tsx',
+  history: 'src/extension/backend/database/history.ts',
 };
-const runtimeAssets = [
-  'manifest.json', 'shared/design-system/foundation.css', 'shared/design-system/themes.css', 'shared/design-system/select.css', 'shared/design-system/select.js', 'extension/styles', 'extension/pages', 'panel.html', 'player.html', 'study.html', 'library.html',
-  'README.md', 'PRIVACY.md', 'icons',
-];
+const designSystem = ['foundation.css', 'themes.css', 'select.css', 'select.js'];
 const ortAssets = [
   {
     src: 'node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs',
-    dest: 'build/ort/ort-wasm-simd-threaded.jsep.mjs',
+    dest: 'dist/extension/build/ort/ort-wasm-simd-threaded.jsep.mjs',
   },
   {
     src: 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm',
-    dest: 'build/ort/ort-wasm-simd-threaded.jsep.wasm',
+    dest: 'dist/extension/build/ort/ort-wasm-simd-threaded.jsep.wasm',
   },
   ...['worker.js', 'const.js', 'errors.js'].map(name => ({
     src: 'node_modules/@ffmpeg/ffmpeg/dist/esm/' + name,
-    dest: 'build/ffmpeg/' + name,
+    dest: 'dist/extension/build/ffmpeg/' + name,
   })),
   ...['ffmpeg-core.js', 'ffmpeg-core.wasm'].map(name => ({
     src: 'node_modules/@ffmpeg/core/dist/esm/' + name,
-    dest: 'build/ffmpeg/' + name,
+    dest: 'dist/extension/build/ffmpeg/' + name,
   })),
 ];
 
+await mkdir(join(out, 'extension', 'styles'), { recursive: true });
 execFileSync(process.execPath, [join(root, 'node_modules/@tailwindcss/cli/dist/index.mjs'),
-  '-i', 'src/ui/tailwind.css', '-o', 'extension/styles/tailwind.css', '--minify'], {cwd: root, stdio: 'inherit'});
+  '-i', 'src/extension/ui/styles/tailwind.css', '-o', 'dist/extension/extension/styles/tailwind.css', '--minify'], {cwd: root, stdio: 'inherit'});
 
-const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
+const manifest = JSON.parse(await readFile(join(ext, 'manifest.json'), 'utf8'));
 const accountUrl = process.env.NOTESTREAM_ACCOUNT_ORIGIN ? new URL(process.env.NOTESTREAM_ACCOUNT_ORIGIN) : null;
 if (accountUrl && !(/^https:$/.test(accountUrl.protocol) ||
     (accountUrl.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(accountUrl.hostname)))) {
@@ -70,10 +70,10 @@ const result = await build({
 const bootstrap = await build({
   absWorkingDir: root,
   entryPoints: {
-    background: 'src/extension/background.ts',
-    'theme-init': 'src/extension/theme-init.ts',
+    background: 'src/extension/backend/worker/background.ts',
+    'theme-init': 'src/extension/ui/theme-init.ts',
   },
-  outdir: join(root, 'extension'),
+  outdir: join(out, 'extension'),
   bundle: true,
   format: 'iife',
   minify: true,
@@ -118,35 +118,31 @@ async function installBuild(files) {
   }
 }
 
-async function packageBuild(files, archiveRequested) {
+// Everything that is not bundled: the manifest, icons, pages, styles and the shared design system.
+// dist/extension mirrors the layout the pages and code expect, so it loads as-is in Chrome.
+async function installStatic() {
+  await mkdir(out, { recursive: true });
+  await rm(join(out, 'extension', 'pages'), { recursive: true, force: true });
+  await cp(join(ext, 'ui/pages'), join(out, 'extension/pages'), { recursive: true, filter: src => !src.endsWith('/legacy') });
+  // Old addresses (saved links, bookmarks) forward to extension/pages/.
+  await cp(join(ext, 'ui/pages/legacy'), out, { recursive: true });
+  await cp(join(ext, 'ui/styles'), join(out, 'extension/styles'), { recursive: true, filter: src => !src.endsWith('/tailwind.css') });
+  await cp(join(root, 'src/shared/icons'), join(out, 'icons'), { recursive: true });
+  await mkdir(join(out, 'shared/design-system'), { recursive: true });
+  for (const name of designSystem) await cp(join(root, 'src/shared/design-system', name), join(out, 'shared/design-system', name));
+  for (const name of ['README.md', 'PRIVACY.md']) await cp(join(root, name), join(out, name));
+  await writeFile(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  if (accountUrl) await cp(join(ext, 'backend/workspace-policy.json'), join(out, manifest.storage.managed_schema));
+}
+
+async function packageBuild() {
   const staging = await mkdtemp(join(tmpdir(), 'notestream-build-'));
   try {
-    const release = join(staging, 'NoteStream');
-    await mkdir(release, { recursive: true });
-    for (const asset of runtimeAssets) {
-      await cp(join(root, asset), join(release, asset), { recursive: true });
-    }
-    for (const file of files) {
-      const destination = join(release, file.name);
-      await mkdir(dirname(destination), { recursive: true });
-      await writeFile(destination, file.contents);
-    }
     const filename = 'NoteStream-Chrome-' + manifest.version + '.zip';
     const archive = join(staging, filename);
-    if (accountUrl) {
-      await writeFile(join(release, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-      const policy = manifest.storage.managed_schema;
-      await cp(join(root, policy), join(release, policy));
-    }
     const dist = join(root, 'dist');
-    await mkdir(dist, { recursive: true });
-    if (!archiveRequested) {
-      await cp(release, join(dist, 'NoteStream'), { recursive: true });
-      console.log(join('dist', 'NoteStream'));
-      return;
-    }
-    // Package from inside release/ so manifest.json sits at the ZIP root (required by Chrome Web Store).
-    execFileSync('zip', ['-q', '-r', archive, '.', '-x', '*.DS_Store', 'icons/*.svg'], { cwd: release });
+    // Package from inside dist/extension so manifest.json sits at the ZIP root (required by Chrome Web Store).
+    execFileSync('zip', ['-q', '-r', archive, '.', '-x', '*.DS_Store', 'icons/*.svg'], { cwd: out });
     await cp(archive, join(dist, filename));
     console.log(join('dist', filename));
   } finally {
@@ -154,6 +150,7 @@ async function packageBuild(files, archiveRequested) {
   }
 }
 
+await installStatic();
 await installBuild(allFiles);
-const archiveRequested = process.argv.includes('--package');
-if (accountUrl || archiveRequested) await packageBuild(allFiles, archiveRequested);
+console.log(join('dist', 'extension'));
+if (process.argv.includes('--package')) await packageBuild();

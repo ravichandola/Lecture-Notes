@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SCENES, sceneFor} from '../../src/ui/fx/scenes.ts';
-import {MODULE_IDS} from '../../src/ui/fx/types.ts';
-import {validateScene} from '../../src/ui/fx/scene-schema.ts';
-import {THEME_SKINS, SKIN_APPEARANCE, SCRUBBER_SKINS, applySkin} from '../../src/ui/theme-skins.ts';
+import {SCENES, sceneFor} from '../../src/extension/ui/common/fx/scenes.ts';
+import {MODULE_IDS} from '../../src/extension/ui/common/fx/types.ts';
+import {validateScene} from '../../src/extension/ui/common/fx/scene-schema.ts';
+import {THEME_SKINS, SKIN_APPEARANCE, SCRUBBER_SKINS, applySkin} from '../../src/extension/ui/common/theme-skins.ts';
 
-const css = readFileSync(new URL('../../extension/styles/theme-fx.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../src/extension/ui/styles/theme-fx.css', import.meta.url), 'utf8');
 
 test('every theme has its own valid scene — not a shared recolor', () => {
   const signatures = new Set();

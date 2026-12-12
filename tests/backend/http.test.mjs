@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { server, verifyRazorpaySignature } from '../../backend/server.mjs';
+import { server, verifyRazorpaySignature } from '../../src/admin-console/backend/server.mjs';
 
 const secret = 'notestream_webhook_test';
 const body = Buffer.from('{"event":"subscription.charged"}');
@@ -32,7 +32,7 @@ test('the console serves static assets and guards its mutation endpoints', async
   assert.match(await foundation.text(), /--canvas:/);
   assert.match(index.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.equal((await fetch(`${origin}/brand.png`)).status, 200);
-  assert.equal((await fetch(`${origin}/backend/server.mjs`)).status, 404);
+  assert.equal((await fetch(`${origin}/src/admin-console/backend/server.mjs`)).status, 404);
   assert.equal((await fetch(`${origin}/api/admin/company`, { method: 'POST', body: '{}' })).status, 403);
   assert.equal((await fetch(`${origin}/api/account`, {
     method: 'POST', headers: { origin: process.env.NOTESTREAM_PUBLIC_ORIGIN || `http://localhost:${process.env.PORT || 8787}` }, body: '{}',

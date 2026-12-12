@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { captureFrame, usefulFrame } from '../../src/platform/youtube/frames.ts';
-import { lectureId } from '../../src/domain/lecture-source.ts';
-import { buildLectureNotes } from '../../src/features/library/library-data.ts';
+import { captureFrame, usefulFrame } from '../../src/extension/backend/platform/youtube/frames.ts';
+import { lectureId } from '../../src/extension/backend/domain/lecture-source.ts';
+import { buildLectureNotes } from '../../src/extension/ui/features/library/library-data.ts';
 import { installMockEnv } from './helpers/mock-env.js';
 
 function captureEnvironment({ platform = 'udemy', blocked = false, blank = false, onCapture, onDecode } = {}) {
@@ -112,7 +112,7 @@ test('Captured Udemy screenshots persist per lecture and appear in saved Study S
   installMockEnv();
   const env = captureEnvironment();
   const frame = await captureFrame(1, 2, env.id);
-  const { writeHistory, readHistory } = await import('../../src/platform/storage/history.ts');
+  const { writeHistory, readHistory } = await import('../../src/extension/backend/database/history.ts');
   await writeHistory(env.id, [['frame:42', frame]]);
   const saved = await readHistory(env.id);
   for (const language of ['english', 'hinglish', 'hindi']) {

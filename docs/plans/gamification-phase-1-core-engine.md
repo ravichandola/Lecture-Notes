@@ -17,7 +17,7 @@ Out of scope for Phase 1 (later phases): Knowledge Map, boss battles, recall com
 
 ## 1. Why: what is wrong today
 
-Code read: `ui/fx/xp.ts` (since moved and replaced by `domain/gamification/`), [xp-store.ts](../../src/ui/fx/xp-store.ts), [xp-badge.tsx](../../src/ui/xp-badge.tsx), [review-schedule.ts](../../src/domain/review-schedule.ts), [revision.ts](../../src/features/study/revision.ts), call sites in [study.tsx](../../src/features/study/study.tsx), [panel.tsx](../../src/features/panel/panel.tsx), [panel-store.ts](../../src/features/panel/panel-store.ts), [player.tsx](../../src/features/player/player.tsx).
+Code read: `ui/fx/xp.ts` (since moved and replaced by `domain/gamification/`), [xp-store.ts](../../src/extension/ui/common/fx/xp-store.ts), [xp-badge.tsx](../../src/extension/ui/common/xp-badge.tsx), [review-schedule.ts](../../src/extension/backend/domain/review-schedule.ts), [revision.ts](../../src/extension/ui/features/study/revision.ts), call sites in [study.tsx](../../src/extension/ui/features/study/study.tsx), [panel.tsx](../../src/extension/ui/features/panel/panel.tsx), [panel-store.ts](../../src/extension/ui/features/panel/panel-store.ts), [player.tsx](../../src/extension/ui/features/player/player.tsx).
 
 | Problem | Today | Effect |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Code read: `ui/fx/xp.ts` (since moved and replaced by `domain/gamification/`), [
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| Where the engine lives | **`src/domain/gamification/`**, pure functions, no `chrome.*`, no DOM | Same rule as the rest of `domain`: runs in `node --test`. `xp.ts` is already pure but sits in `src/ui/fx/` |
+| Where the engine lives | **`src/extension/backend/domain/gamification/`**, pure functions, no `chrome.*`, no DOM | Same rule as the rest of `domain`: runs in `node --test`. `xp.ts` is already pure but sits in `src/extension/ui/common/fx/` |
 | Old imports | Updated in place, **no shim** | Only four internal files imported `xp.ts` (`xp-store.ts`, `xp-badge.tsx`, `study.tsx`, its test); panel and player go through `xp-store.ts` |
 | Theme independence | The engine returns **semantic outcomes** (`level-up`, `quest-complete`…), never UI strings | Phase 3 theme packs only change how outcomes are named and shown |
 | Existing XP | **Kept.** New rates apply from the upgrade forward | Taking XP away from users feels like a punishment |
@@ -48,7 +48,7 @@ Code read: `ui/fx/xp.ts` (since moved and replaced by `domain/gamification/`), [
 ## 3. Module layout
 
 ```text
-src/domain/gamification/
+src/extension/backend/domain/gamification/
 ├── types.ts          # StudyEvent v2, ProgressState v2, Quest, Outcome
 ├── rules.ts          # constants: XP table, mastery table, caps, rank thresholds, goal, freeze rules
 ├── boxes.ts          # boxOf(intervalDays), transition(prev, rating) using scheduleCard()
@@ -60,14 +60,14 @@ src/domain/gamification/
 ├── migrate.ts        # normalizeProgress(raw): v1 → v2, defensive decoding
 └── index.ts          # public API
 
-src/platform/storage/history.ts
+src/extension/backend/database/history.ts
 └── reviewLoad(now)   # NEW: cross-lecture snapshot for quest planning + mastery backfill
 
-src/ui/fx/
+src/extension/ui/common/fx/
 ├── xp-store.ts       # recordStudy(event), ensureToday(), useProgress(); maps outcomes → moments
 └── outcome-copy.ts   # NEW: default English copy for each outcome (Phase 3 replaces with ThemePack.vocab)
 
-src/ui/xp-badge.tsx   # adds rank, freezes, today's goal and quests
+src/extension/ui/common/xp-badge.tsx   # adds rank, freezes, today's goal and quests
 ```
 
 Dependency direction stays legal: `ui → platform`, `ui → domain`, `domain → domain` (`gamification` imports `review-schedule.ts`).
@@ -163,7 +163,7 @@ When the first event of a new day arrives, `today` is rolled: the old log is pus
 
 ## 6. Rules
 
-All numbers live in [rules.ts](../../src/domain/gamification/rules.ts) so they can be tuned in one place.
+All numbers live in [rules.ts](../../src/extension/backend/domain/gamification/rules.ts) so they can be tuned in one place.
 
 ### 6.1 XP (effort)
 
@@ -263,7 +263,7 @@ Freezes are applied lazily when the next goal is met, because nothing runs on a 
 Quest planning needs the learner's real review load. A new platform function:
 
 ```ts
-// src/platform/storage/history.ts
+// src/extension/backend/database/history.ts
 export interface ReviewLoad {
   dueCards: number;          // stored card states with dueAt <= now and not reviewed today
   reviewedCards: number;     // cards with any stored state

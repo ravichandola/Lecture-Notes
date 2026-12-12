@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {award, currentStreak, dayKey, emptyProgress, quizKey} from '../../src/domain/gamification/index.ts';
+import {award, currentStreak, dayKey, emptyProgress, quizKey} from '../../src/extension/backend/domain/gamification/index.ts';
 
 const day = (d, h = 12) => new Date(2026, 11, d, h);
 const kinds = r => r.outcomes.map(o => o.kind);

@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXT_DIR } from './ext-dir.js';
 
 const HINDI = 'Array में हर item की एक position होती है। उस position को index कहते हैं और यह zero से शुरू होता है।';
 const HINGLISH = 'Array mein har item ki ek position hoti hai. Us position ko index kehte hain aur ye zero se start hota hai.';
@@ -12,7 +13,7 @@ test('switching language in Study Studio generates notes in that language', { ti
   const dir = mkdtempSync(join(tmpdir(), 'notestream-study-lang-'));
   const context = await chromium.launchPersistentContext(dir, {
     channel: 'chromium', headless: true,
-    args: ['--disable-extensions-except=' + process.cwd(), '--load-extension=' + process.cwd(), '--no-sandbox'],
+    args: ['--disable-extensions-except=' + EXT_DIR, '--load-extension=' + EXT_DIR, '--no-sandbox'],
   });
   try {
     const errors = [];

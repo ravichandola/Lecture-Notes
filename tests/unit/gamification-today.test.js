@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {award, emptyProgress, emptyReviewLoad, planDay, todayStatus} from '../../src/domain/gamification/index.ts';
-import {goalText, questText, repairText, streakText} from '../../src/ui/fx/outcome-copy.ts';
-import {questTarget} from '../../src/features/study/quest-target.ts';
+import {award, emptyProgress, emptyReviewLoad, planDay, todayStatus} from '../../src/extension/backend/domain/gamification/index.ts';
+import {goalText, questText, repairText, streakText} from '../../src/extension/ui/common/fx/outcome-copy.ts';
+import {questTarget} from '../../src/extension/ui/features/study/quest-target.ts';
 
 const day = (d, h = 12) => new Date(2026, 11, d, h);
 const quiz = key => ({type: 'quiz', videoId: 'v', language: 'hindi', key, correct: 5, total: 5});

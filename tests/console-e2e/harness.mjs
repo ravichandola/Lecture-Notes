@@ -87,7 +87,7 @@ Object.assign(process.env, {
   RAZORPAY_KEY_ID: 'rzp_test_fake', RAZORPAY_KEY_SECRET: 'fake', RAZORPAY_WEBHOOK_SECRET: WEBHOOK_SECRET,
   RAZORPAY_MONTHLY_PLAN_ID: 'plan_monthly_fake', RAZORPAY_YEARLY_PLAN_ID: 'plan_yearly_fake',
 });
-const { server } = await import('../../backend/server.mjs');
+const { server } = await import('../../src/admin-console/backend/server.mjs');
 server.listen(PORT);
 await once(server, 'listening');
 export const browser = await chromium.launch({ channel: 'chromium' });

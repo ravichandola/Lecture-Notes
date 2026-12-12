@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {lectureId, lectureSource, webLectureId, webLectureUrl} from '../../src/domain/lecture-source.ts';
-import {videoLink} from '../../src/domain/transcript.ts';
+import {lectureId, lectureSource, webLectureId, webLectureUrl} from '../../src/extension/backend/domain/lecture-source.ts';
+import {videoLink} from '../../src/extension/backend/domain/transcript.ts';
 
 test('other web pages get a lecture id from their address; adapted sites and non-web pages do not', () => {
   const id = webLectureId(new URL('https://learn.example.com/course/5?lesson=2#t=40'));

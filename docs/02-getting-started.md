@@ -16,13 +16,13 @@
 git clone <repo>
 cd LectureNotes
 npm ci
-npm run build          # bundles src/ → build/ and extension/
+npm run build          # bundles src/ → dist/extension/ (the unpacked extension)
 ```
 
 Then in Chrome:
 
 1. Open `chrome://extensions` and switch on **Developer mode**.
-2. **Load unpacked** → choose the repo root (the folder that contains `manifest.json`).
+2. **Load unpacked** → choose `dist/extension` (the folder that contains `manifest.json`).
 3. Pin **NoteStream**, open any YouTube lecture, press **CC**, click the toolbar icon. The side panel opens.
 4. Optional: paste a Gemini key from <https://aistudio.google.com/apikey> in **Settings → Gemini**, or enable **Chrome built-in AI**.
 
@@ -32,9 +32,9 @@ Then in Chrome:
 
 | Script | What it runs |
 | --- | --- |
-| `npm run build` | Tailwind CLI → `extension/styles/tailwind.css`; esbuild → `build/*.js`, `build/shared/*`, `extension/background.js`, `extension/theme-init.js`; copies ONNX Runtime files to `build/ort/` |
+| `npm run build` | Tailwind CLI → `dist/extension/extension/styles/tailwind.css`; esbuild → `dist/extension/build/*.js`, `extension/background.js`, `extension/theme-init.js`; copies the manifest, icons, pages, styles, design system and ONNX/ffmpeg files into `dist/extension/` |
 | `npm run typecheck` | `tsc --project tsconfig.json` (strict, `noEmit`) |
-| `npm test` | `node --test tests/*.test.js` (fast, no browser) |
+| `npm test` | `node --test tests/unit/*.test.js` (fast, no browser) |
 | `npm run test:e2e` | `node --test tests/e2e/*.test.js` (launches Chromium with the unpacked extension) |
 | `npm run package` | Build + write `dist/NoteStream-Chrome-<version>.zip` (manifest at ZIP root, Web Store ready) |
 | `npm run verify` | typecheck → build → test → test:e2e → package. **Run before every PR.** CI runs exactly this. |
@@ -44,13 +44,13 @@ Then in Chrome:
 ```mermaid
 flowchart LR
     subgraph In["Inputs"]
-        TW["src/ui/tailwind.css"]
+        TW["src/extension/ui/common/tailwind.css"]
         PAGES["Page entries<br/>panel.tsx, study.tsx, player.tsx,<br/>print.tsx, legacy-library.ts,<br/>history.ts, html-export.tsx,<br/>whisper-worker.ts"]
         BOOT["Bootstrap entries<br/>background.ts, theme-init.ts"]
         ORT["node_modules ORT<br/>.mjs + .wasm"]
     end
 
-    TW -- "@tailwindcss/cli --minify" --> TWO["extension/styles/tailwind.css"]
+    TW -- "@tailwindcss/cli --minify" --> TWO["dist/extension/extension/styles/tailwind.css"]
     PAGES -- "esbuild ESM, splitting, minify,<br/>target chrome114" --> BUILD["build/*.js<br/>build/shared/chunk-*.js"]
     BOOT -- "esbuild IIFE (classic scripts)" --> EXT["extension/background.js<br/>extension/theme-init.js"]
     ORT -- "copy" --> BORT["build/ort/"]
@@ -65,7 +65,7 @@ Key points in [scripts/build.mjs](../scripts/build.mjs):
 
 - **Why chunks are published first:** if Chrome reloads a page mid-build, the stable entry file (e.g. `build/panel.js`) must never point at a chunk that doesn't exist yet.
 - **Why two esbuild passes:** the service worker and `theme-init.js` are loaded as classic `<script>` / worker scripts, so they are IIFE bundles without imports.
-- `build/` and `extension/*.js` **are committed**, so a fresh clone can be loaded without building. Rebuild after any `src/` change.
+- `dist/extension/` is generated and **not committed**: run `npm run build` after cloning and after any `src/` change, then click **Reload** in Chrome.
 
 ## Daily development loop
 

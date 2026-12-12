@@ -12,9 +12,9 @@ import {
   packNumberedLines,
   pendingTranslationIndexes,
   unpackNumberedLines,
-} from '../../src/domain/dubbing.ts';
-import {pickHindiVoice} from '../../src/platform/tts/hindi-speech.ts';
-import {createHindiTranslator, HindiTranslatorUnavailableError} from '../../src/platform/translate/hindi-translator.ts';
+} from '../../src/extension/backend/domain/dubbing.ts';
+import {pickHindiVoice} from '../../src/extension/backend/platform/tts/hindi-speech.ts';
+import {createHindiTranslator, HindiTranslatorUnavailableError} from '../../src/extension/backend/platform/translate/hindi-translator.ts';
 
 const rows = [
   {start: 0, text: 'An array stores'},

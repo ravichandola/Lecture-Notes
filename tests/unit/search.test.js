@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SEARCH_MAX, cleanQuery, createSearch, resultLabel } from '../../shared/design-system/search.js';
+import { SEARCH_MAX, cleanQuery, createSearch, resultLabel } from '../../src/shared/design-system/search.js';
 
 test('queries are cleaned and capped the same way everywhere', () => {
   assert.equal(cleanQuery('  binary   search \n'), 'binary search');
