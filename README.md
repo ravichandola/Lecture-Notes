@@ -2,7 +2,7 @@
 
 Lecture Notes is a desktop Chrome extension for learning from YouTube and Udemy lectures. Keep its side panel open while the video plays to collect captions, generate timestamped notes with Gemini, and capture useful frames. You can return to saved lectures, practice in Study Studio, and export what you have collected.
 
-[Developer handoff and architecture](docs/guides/project-handoff.md) · [Full developer documentation (HLD + LLD with diagrams)](docs/README.md)
+[Setup guide](SETUP.md) · [Developer handoff and architecture](docs/guides/project-handoff.md) · [Full developer documentation (HLD + LLD with diagrams)](docs/README.md)
 
 ## Contents
 

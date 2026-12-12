@@ -8,8 +8,8 @@ To open the whole app (console, database and the extension in a test browser), r
 
 For the console alone, one command does all of the steps below: `npm run console -- you@example.com`. It starts Supabase and the console, writes the local keys into `.env.saas` and makes that account the platform operator. `npm run console -- stop` stops both.
 
-1. Install Docker, Node.js 22 or later and the Supabase CLI v3. From the repository root, run `supabase start`. The project uses API port `55321`, database port `55322` and Mailpit port `55324`.
-2. Copy `deploy/.env.saas.example` to `.env.saas`. Fill in the local publishable and service-role keys printed by Supabase. Keep `SUPABASE_URL=http://host.docker.internal:55321` when using Compose. Use `http://127.0.0.1:55321` if running `node --env-file=.env.saas backend/server.mjs` on the host.
+1. Install Docker, Node.js 22.18 or later and the Supabase CLI. From the repository root, run `supabase --workdir src/admin-console/backend/database start`. The project uses API port `55321`, database port `55322` and Mailpit port `55324`.
+2. Copy `deploy/.env.saas.example` to `.env.saas`. Fill in the local publishable and service-role keys printed by Supabase. Keep `SUPABASE_URL=http://host.docker.internal:55321` when using Compose. Use `http://127.0.0.1:55321` if running `node --env-file=.env.saas src/admin-console/backend/server.mjs` on the host.
 3. Run `docker compose -f deploy/compose.yaml --env-file .env.saas up --build -d`. Open `http://localhost:8787`. Sign in using an email code from `http://127.0.0.1:55324`.
 4. Make your verified account a platform operator by running the query below in the NoteStream database. With the local stack, connect using its reported `DB_URL`. Replace the email with the verified operator email.
 5. Reload the console and select **Verify MFA**. Enroll an authenticator once. **Workspaces** opens the operator directory after verification.
@@ -35,7 +35,7 @@ Point ads to `https://<account-host>/#subscribe`. The showcase site's build also
 
 ## Connect the Chrome extension
 
-Build with `NOTESTREAM_ACCOUNT_ORIGIN=https://<account-host> npm run build` or use the same variable with `npm run package`. For local testing, the origin may be `http://localhost:8787`. Load `dist/NoteStream` for a configured unpacked build. For a package, extract the ZIP and load the folder containing `manifest.json`. Add the deployed Chrome extension origin from `chrome://extensions` to `NOTESTREAM_EXTENSION_ORIGINS` and restart the container. In the panel, select **Note settings → NoteStream account** to sign in and pick a workspace.
+Build with `NOTESTREAM_ACCOUNT_ORIGIN=https://<account-host> npm run build` or use the same variable with `npm run package`. For local testing, the origin may be `http://localhost:8787`. Load `dist/extension` for a configured unpacked build. For a package, extract the ZIP and load the folder containing `manifest.json`. Add the deployed Chrome extension origin from `chrome://extensions` to `NOTESTREAM_EXTENSION_ORIGINS` and restart the container. In the panel, select **Note settings → NoteStream account** to sign in and pick a workspace.
 
 For managed Chrome installations, set the extension's managed policy `companyWorkspaceId` to the Workspace ID shown under Feature access. The policy pins account access to that company and requires its membership before opening the extension products. Use a managed Chrome profile for company use. The existing local lecture database belongs to the Chrome profile. Keep separate Chrome profiles for personal and company lecture material. [Chrome storage management](https://developer.chrome.com/docs/extensions/reference/api/storage#storage_areas)
 
