@@ -3,7 +3,7 @@ import {MILESTONE_LABELS, momentsFor} from './moments-config.ts';
 import type {BurstStyle} from './moments-config.ts';
 import {configureAudio, playCue} from '../../audio/index.ts';
 import type {SoundCue, SoundSettings} from '../../audio/index.ts';
-import {triggerThemeFx} from './use-theme-fx.ts';
+import {triggerThemeFx} from './trigger.ts';
 
 /**
  * One-shot theme moments: click feedback, milestone celebrations and their toast. Pure DOM + CSS animations

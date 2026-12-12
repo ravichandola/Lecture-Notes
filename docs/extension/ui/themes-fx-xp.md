@@ -17,7 +17,7 @@ Preferences type: `ReadingPrefs` in [reading-prefs.ts](../../../src/extension/ui
 | `fontSize` | 14 · 15 · 16 · 18 · 20 | 16 |
 | `lineHeight` | 1.5 · 1.7 · 1.9 (Devanagari min 1.7) | 1.7 |
 | `reduceMotion` | bool (OS preference also respected) | false |
-| `skin` | one of 19 skins or null | null |
+| `skin` | one of 20 skins or null | null |
 | `seasonal`, `seasonalPinned`, `seasonalSkip` | monthly rotating skin | off |
 | `effects` | off · low · full (ThemeFX) | low |
 | `motivation` | celebrations + XP | true |
@@ -42,9 +42,9 @@ sequenceDiagram
 
 ## 10.2 Skins
 
-[theme-skins.ts](../../../src/extension/ui/common/theme-skins.ts) defines 19 skins in 5 categories (*Focus & Motivation, Cinema & Fandom, Anime, PS5 & Gaming, Music & Audiophile*). Each is a tuple of colours (`canvas`, `surface`, `accent`, `secondary`) turned into CSS custom properties by `skinTokens()` / `applySkin()`, plus a scrubber style and optional surface texture (`SKIN_APPEARANCE`). [seasonal-calendar.ts](../../../src/extension/ui/common/seasonal-calendar.ts) maps months to skins; `resolveSkin()` honours pin and "skip this month". The picker UI is [theme-gallery.tsx](../../../src/extension/ui/common/theme-gallery.tsx).
+[theme-skins.ts](../../../src/extension/ui/common/theme-skins.ts) defines 20 skins in 5 categories (*Focus & Motivation, Cinema & Fandom, Anime, PS5 & Gaming, Music & Audiophile*). Each is a tuple of colours (`canvas`, `surface`, `accent`, `secondary`) turned into CSS custom properties by `skinTokens()` / `applySkin()`, plus a scrubber style and optional surface texture (`SKIN_APPEARANCE`). [seasonal-calendar.ts](../../../src/extension/ui/common/seasonal-calendar.ts) maps months to skins; `resolveSkin()` honours pin and "skip this month". The picker UI is [theme-gallery.tsx](../../../src/extension/ui/common/theme-gallery.tsx).
 
-> Skin names reference popular franchises only as mood labels; no artwork or assets from those works are included — just colour palettes and procedural animations.
+> Skin names reference popular franchises as mood labels. No official artwork or assets are bundled; the illustrations are drawn in-house, but several evoke motifs from those works (see below), so review them for trademark risk before a public store release.
 
 ## 10.3 ThemeFX ambient engine
 
@@ -77,6 +77,26 @@ Engine behaviour:
 | Crossfade | 600 ms when the skin changes. |
 
 Contrast is protected by e2e test [theme-contrast.e2e.test.js](../../../tests/e2e/theme-contrast.e2e.test.js) (WCAG AA over every live scene).
+
+### Illustrated theme identities
+
+`theme-artwork.tsx` supplies a distinct SVG subject for all 20 skins, shared by Theme Studio thumbnails,
+the live preview, and the applied background. Examples include the Leviathan axe and frost-recall trail,
+the enchanted hall and book, a controller, a prism, a forest cottage, and a vinyl desk. These are original
+vector illustrations bundled with the extension; there are no image downloads or external assets.
+
+Theme Studio previews a skin without saving it. **Apply** saves the selection; **Replay animation** restarts
+its entry sequence. Only the hovered/focused thumbnail and selected preview animate. Closing the dialog
+unmounts its artwork. Intersection and visibility observers pause offscreen and hidden-tab artwork.
+
+Applied artwork sits above the ambient canvas but below the reading scrim, with lower opacity on panel
+and Study Studio. The existing hidden/fullscreen/idle rules pause it. Lecture starts and milestones replay
+the identity animation. Off removes the applied scene and stills the picker; reduced motion retains the
+illustration with no animation. This also suppresses the Sunset Heist sweep for the explicit app preference.
+
+Validation: `tests/e2e/theme-identity.e2e.test.js` covers all subjects, animation playback, preview isolation,
+replay, applied artwork, close cleanup, reduced motion, Off, unique SVG paint IDs and a narrow viewport.
+It writes review images to `output/theme-identities/`. Existing contrast tests cover all three applied surfaces.
 
 ## 10.4 Moments: press FX, bursts, milestones, sounds
 

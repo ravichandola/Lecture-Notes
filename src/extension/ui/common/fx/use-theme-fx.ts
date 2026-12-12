@@ -1,8 +1,11 @@
-import {useEffect, useRef} from 'react';
+import {createElement, useEffect, useRef} from 'react';
+import {createRoot} from 'react-dom/client';
+import {ThemeArtwork} from './theme-artwork.tsx';
 import {getThemeSkin} from '../theme-skins.ts';
 import type {ThemeFxEngine} from './engine.ts';
 import {paletteFor, sceneFor} from './scenes.ts';
 import {collectObstacles, findFreeTiles} from './free-space.ts';
+import {TRIGGER_EVENT} from './trigger.ts';
 import type {FreeSpace, SceneConfig, Surface} from './types.ts';
 
 const TILE_SIZES: Record<Surface, {minWidth: number; maxWidth: number; maxTiles: number}> = {
@@ -13,13 +16,6 @@ const TILE_SIZES: Record<Surface, {minWidth: number; maxWidth: number; maxTiles:
 
 /** With no input for this long, and nothing playing, the scene freezes on its last frame. */
 export const IDLE_MS = 45_000;
-const TRIGGER_EVENT = 'themefx:trigger';
-
-/** Fire a one-shot scene effect (e.g. 'lecture-start') on every mounted surface in this page. */
-export function triggerThemeFx(name: string) {
-  globalThis.dispatchEvent?.(new CustomEvent(TRIGGER_EVENT, {detail: name}));
-}
-
 interface Options {
   /** Player surface: whether the lecture is playing. Playing keeps the scene alive without input. */
   playing?: boolean;
@@ -27,14 +23,14 @@ interface Options {
   onDegrade?: () => void;
 }
 
+/** Length of the full-page sweep, letterbox included. */
+const SWEEP_MS = 1100;
+
 /**
  * Mounts the ambient scene for one surface. It follows `data-skin` and `data-fx` on <html>, which the
  * reading-prefs pipeline sets (including seasonal changes and cross-tab sync), so it needs no props for theme.
  * Off loads nothing; reduced motion shows a still CSS scene; Low/Full lazy-load the engine chunk.
  */
-/** Length of the full-page sweep, letterbox included. */
-const SWEEP_MS = 1100;
-
 export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Options = {}) {
   const engineRef = useRef<ThemeFxEngine | null>(null);
   const playingRef = useRef(playing);
@@ -48,6 +44,12 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
     layer.className = 'theme-fx-layer';
     layer.dataset.surface = surface;
     layer.setAttribute('aria-hidden', 'true');
+    const identity = document.createElement('div');
+    identity.className = 'theme-identity-layer';
+    layer.append(identity);
+    const identityRoot = createRoot(identity);
+    let artKey = '';
+    let artVersion = 0;
     let canvas: HTMLCanvasElement | null = null;
     let skinId: string | undefined;
     let loading = 0;
@@ -93,7 +95,7 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
     function sweep() {
       const kind = activeScene?.transition;
       const mode = root.dataset.fx;
-      if (!kind || !mode || mode === 'off' || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!kind || !mode || mode === 'off' || mode === 'static' || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const now = performance.now();
       if (now - lastSweepAt < 1200) return;
       lastSweepAt = now;
@@ -144,6 +146,11 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
       const scene = skin ? sceneFor(skin.id) : null;
       const entering = scene !== activeScene;
       activeScene = scene;
+      const nextArtKey = `${skin?.id ?? ''}:${mode}`;
+      if (nextArtKey !== artKey) {
+        artKey = nextArtKey;
+        identityRoot.render(skin && mode && mode !== 'off' ? createElement(ThemeArtwork, {skin: skin.id, animated: mode !== 'static', key: `${skin.id}:${artVersion}`}) : null);
+      }
       setTracking(Boolean(scene && mode && mode !== 'off' && mode !== 'static' && scene.layers.some(l => l.module === 'cinema-clips')));
       if (entering && scene) sweep();
       if (!skin || !scene || !mode || mode === 'off') {
@@ -173,7 +180,7 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
         if (disposed || token !== loading) return;
         canvas = document.createElement('canvas');
         canvas.className = 'theme-fx-canvas';
-        layer.append(canvas);
+        layer.insertBefore(canvas, identity);
         const created = new ThemeFxEngine({
           canvas, surface, space,
           onDegrade: () => degradeRef.current?.(),
@@ -193,12 +200,14 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
     const observer = new MutationObserver(sync);
     observer.observe(root, {attributes: true, attributeFilter: ['data-skin', 'data-fx']});
 
-    const onVisibility = () => document.hidden ? engineRef.current?.pause('hidden') : engineRef.current?.resume('hidden');
-    const onFullscreen = () => document.fullscreenElement ? engineRef.current?.pause('fullscreen') : engineRef.current?.resume('fullscreen');
+    const syncArtPause = () => { layer.dataset.paused = String(document.hidden || Boolean(document.fullscreenElement) || (!playingRef.current && performance.now() - lastInput > IDLE_MS)); };
+    const onVisibility = () => { syncArtPause(); document.hidden ? engineRef.current?.pause('hidden') : engineRef.current?.resume('hidden'); };
+    const onFullscreen = () => { syncArtPause(); document.fullscreenElement ? engineRef.current?.pause('fullscreen') : engineRef.current?.resume('fullscreen'); };
     const onResize = () => { engineRef.current?.resize(); scheduleSpace(); };
     const onScroll = () => scheduleSpace();
     const onActivity = () => {
       lastInput = performance.now();
+      syncArtPause();
       engineRef.current?.resume('idle');
     };
     activityRef.current = onActivity;
@@ -212,10 +221,17 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
       if (typeof name === 'string') {
         onActivity();
         engineRef.current?.trigger(name);
+        if (name === 'milestone' || name === 'lecture-start') {
+          const skin = getThemeSkin(root.dataset.skin);
+          if (skin && (root.dataset.fx === 'low' || root.dataset.fx === 'full')) {
+            identityRoot.render(createElement(ThemeArtwork, {skin: skin.id, animated: true, key: `${skin.id}:${++artVersion}`}));
+          }
+        }
         if (name === 'lecture-start' || name === 'transition') sweep();
       }
     };
     const idleTimer = setInterval(() => {
+      syncArtPause();
       if (!playingRef.current && performance.now() - lastInput > IDLE_MS) engineRef.current?.pause('idle');
     }, 5_000);
 
@@ -230,6 +246,7 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
       window.addEventListener(type, onActivity, {passive: true, capture: true});
     }
     sync();
+    syncArtPause();
 
     return () => {
       disposed = true;
@@ -248,6 +265,7 @@ export function useThemeFx(surface: Surface, {playing = false, onDegrade}: Optio
       }
       destroyEngine();
       layer.remove();
+      queueMicrotask(() => identityRoot.unmount());
     };
   }, [surface]);
 
