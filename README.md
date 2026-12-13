@@ -30,7 +30,7 @@ Use desktop Chrome 114 or newer. The extension appears as **Lecture Notes** on C
 
 ### 1. Prepare the extension folder
 
-- **If you have the installable ZIP**, extract it to a folder you plan to keep. Open the extracted folder and locate the `LectureNotes` folder containing `manifest.json`, `build/` and `extension/`. The ZIP already includes the compiled files.
+- **If you have the installable ZIP**, extract it to a folder you plan to keep. The extracted folder itself contains `manifest.json`, `build/` and `extension/`. The ZIP already includes the compiled files.
 - **If you have the source repository**, use its root `LectureNotes` folder. Run the following from that folder if you are starting from a fresh checkout or have changed the source. Use Node.js 22.18 or newer.
 
   ```sh
@@ -42,7 +42,7 @@ Use desktop Chrome 114 or newer. The extension appears as **Lecture Notes** on C
 
 1. Enter `chrome://extensions` in Chrome’s address bar.
 2. Turn on **Developer mode** in the upper-right corner.
-3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. From the source repository, run `npm run build` and select `dist/extension`; while developing, run `npm run dev` and click **Reload** after each change. From a ZIP, select the extracted `LectureNotes` folder.
+3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. From the source repository, run `npm run build` and select `dist/extension`; while developing, run `npm run dev` and click **Reload** after each change. From a ZIP, select the folder you extracted it into, not the `extension/` subfolder inside it. Do not select `src/extension` from the source repository: it is unbuilt and Chrome cannot load it.
 4. Confirm that **Lecture Notes** appears and is enabled. Open the puzzle-piece **Extensions** menu and click the pin next to it for toolbar access. [Chrome’s unpacked installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 
 ### 3. Capture your first lecture

@@ -265,12 +265,16 @@ test(
       await page.reload();
       await page.getByRole('button', {name: 'Study Studio settings'}).click();
       await page.locator('#reminder-time').fill('20:45');
-      await page.getByRole('checkbox', {name: 'Sunday'}).uncheck({force: true});
+      // Never switch off today: the run below would then skip with 'day-off' instead of 'no-permission'.
+      const [dayOff, dayName] = new Date().getDay() === 0 ? [1, 'Monday'] : [0, 'Sunday'];
+      await page.getByRole('checkbox', {name: dayName}).uncheck({force: true});
       await waitFor(async () => {
         const stored = await page.evaluate(
           async () => (await chrome.storage.local.get('notestreamReminders')).notestreamReminders,
         );
-        return stored.time === '20:45' && !stored.days.includes(0) && stored.enabled === true && stored.badge === true;
+        return (
+          stored.time === '20:45' && !stored.days.includes(dayOff) && stored.enabled === true && stored.badge === true
+        );
       }, 'time and days saved with the rest');
       await waitFor(async () => new Date(await alarm()).getMinutes() === 45, 'the alarm follows the new time');
 
