@@ -2,7 +2,7 @@ import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {dirname, join, relative} from 'node:path';
+import {basename, dirname, join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -150,13 +150,13 @@ async function installStatic() {
   await rm(join(out, 'extension', 'pages'), {recursive: true, force: true});
   await cp(join(ext, 'ui/pages'), join(out, 'extension/pages'), {
     recursive: true,
-    filter: src => !src.endsWith('/legacy'),
+    filter: src => basename(src) !== 'legacy',
   });
   // Old addresses (saved links, bookmarks) forward to extension/pages/.
   await cp(join(ext, 'ui/pages/legacy'), out, {recursive: true});
   await cp(join(ext, 'ui/styles'), join(out, 'extension/styles'), {
     recursive: true,
-    filter: src => !src.endsWith('/tailwind.css'),
+    filter: src => basename(src) !== 'tailwind.css',
   });
   await cp(join(root, 'src/shared/icons'), join(out, 'icons'), {recursive: true});
   await mkdir(join(out, 'shared/design-system'), {recursive: true});
