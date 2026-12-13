@@ -29,7 +29,7 @@
   place-items: center;
   box-shadow: 0 10px 20px -8px rgba(109, 40, 217, 0.7);
 }
-.install b {
+.install > div > b {
   display: block;
   font-size: 16px;
   margin: 8px 0 6px;
