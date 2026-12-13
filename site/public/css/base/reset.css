@@ -19,6 +19,7 @@ body {
 }
 img {
   max-width: 100%;
+  height: auto;
   display: block;
 }
 a {
@@ -62,4 +63,9 @@ p {
   height: 2px;
   border-radius: 2px;
   background: var(--grad);
+}
+
+/* Keeps the section heading clear of the fixed nav after an in-page link. */
+section[id] {
+  scroll-margin-top: 72px;
 }
