@@ -16,14 +16,29 @@ NoteStream turns YouTube, Udemy and local video lectures into structured study n
 | `storage` | Saves settings (theme, language, review limits, reminder time), exam plans and study progress on the device. |
 | `alarms` | Refreshes the due-card count on the toolbar icon about once an hour and at local midnight, and schedules the optional daily review reminder at the time the user chose. |
 | `notifications` (optional) | Requested only when the user turns on **Daily review reminder** in Study Studio settings. Shows one notification a day, at the user's chosen time, saying how many flashcards are due or, when the user has planned an exam, the days left and today's study minutes; clicking it opens the review or the exam plan. The count is computed on the device and nothing is sent anywhere. |
-| Host: `https://www.youtube.com/*`, `https://www.udemy.com/course/*` | Reads captions and lecture details on the lecture pages the user studies. |
+| Host: `https://www.youtube.com/*`, `https://www.udemy.com/course/*` | Reads captions and lecture details on the lecture pages the user studies. When the user pastes a YouTube playlist link, it reads that playlist's video list from YouTube using the user's signed-in browser session. |
 | Optional host: `https://generativelanguage.googleapis.com/*` | Requested when the user connects their own Gemini API key, to generate notes, quizzes and answers. |
+
+## Scope of the store build
+
+The Chrome Web Store build is local-only. It is built without `NOTESTREAM_ACCOUNT_ORIGIN`, so it has no sign-in, no account service, no subscriptions and no payment processing. Do not declare account, personal-identifier or payment data for this build. Those features belong to the account-enabled build and the web console only.
 
 ## Data use disclosures
 
-- Website content: lecture captions are read on YouTube and Udemy, and excerpts are sent to the Google Gemini API only when the user triggers an AI action with their own key.
+- Website content: lecture captions are read on YouTube and Udemy. Excerpts are sent to the Google Gemini API only when the user has connected their own Gemini key and has not set AI to Chrome on-device only.
+- Website content (Hindi audio, beta): caption lines may be sent to Gemini for translation when Chrome's on-device Translator is unavailable and the user has a Gemini key. The Hindi speech is produced by the browser or operating system voice, and Chrome's Google voices may send that text to Google.
+- Website content (playlists): pasting a YouTube playlist link reads the playlist's video list from YouTube. Nothing is sent to the developer.
+- Model download: the speech-recognition model (Whisper) is downloaded once from Hugging Face. No lecture or personal data is sent with the download. Speech recognition then runs on the device.
 - User activity: flashcard reviews, quiz results, streaks, exam plans and reminder history are stored only in the user's Chrome profile. Exam pack files are read on the device and are not uploaded. They are not sent to the developer or any third party.
 - Not sold, not used for unrelated purposes, and not used for creditworthiness or lending.
+
+## Data Usage form answers (store build)
+
+Check these against the dashboard's current questions before you submit.
+
+- Off-device data: website content only, and only for the Gemini and Hindi-speech cases above.
+- Personally identifiable information, health, financial, authentication and location: none collected.
+- Certify the three statements: no sale of data, no use for unrelated purposes, no use for creditworthiness or lending.
 
 ## What's new (release notes)
 
