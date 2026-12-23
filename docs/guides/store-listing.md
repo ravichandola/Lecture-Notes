@@ -21,7 +21,9 @@ NoteStream turns YouTube, Udemy and local video lectures into structured study n
 
 ## Data use disclosures
 
-- Website content: lecture captions are read on YouTube and Udemy, and excerpts are sent to the Google Gemini API only when the user triggers an AI action with their own key.
+- Website content: lecture captions are read on YouTube and Udemy (and on other video pages only where the user clicks the toolbar icon). Excerpts are sent to the Google Gemini API only when the user triggers an AI action with their own key. With a Gemini key, transcribing a local video sends short audio clips of it, and **Explain screenshot** sends that one screenshot. Gemini is never used unless the user connects a key.
+- Remote resources: the Whisper speech model files (data, not code) are downloaded from `huggingface.co` the first time the user transcribes on the device. All code, including FFmpeg and ONNX Runtime, ships in the package; nothing executable is loaded from the internet.
+- Authentication information: none in the standard build. The Gemini key stays in `chrome.storage.session` (memory) and is sent only to Google.
 - User activity: flashcard reviews, quiz results, streaks, exam plans and reminder history are stored only in the user's Chrome profile. Exam pack files are read on the device and are not uploaded. They are not sent to the developer or any third party.
 - Not sold, not used for unrelated purposes, and not used for creditworthiness or lending.
 
