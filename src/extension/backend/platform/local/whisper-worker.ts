@@ -17,9 +17,10 @@ async function createTranscriber(ortBaseUrl: string, model: string): Promise<Aut
   if (env.backends.onnx.wasm) {
     env.backends.onnx.wasm.proxy = false;
     env.backends.onnx.wasm.numThreads = 1;
+    // The onnxruntime-web/webgpu build that transformers uses expects the asyncify runtime, shipped in build/ort/.
     env.backends.onnx.wasm.wasmPaths = {
-      mjs: ortBaseUrl + 'ort-wasm-simd-threaded.jsep.mjs',
-      wasm: ortBaseUrl + 'ort-wasm-simd-threaded.jsep.wasm',
+      mjs: ortBaseUrl + 'ort-wasm-simd-threaded.asyncify.mjs',
+      wasm: ortBaseUrl + 'ort-wasm-simd-threaded.asyncify.wasm',
     };
   }
 

@@ -396,4 +396,4 @@ npm ci
 npm run build
 ```
 
-Run `npm run build`, then load or reload `dist/extension` (the folder containing `manifest.json`) in Chrome. `npm run package` creates an installable ZIP in `dist/`. `npm run verify` runs strict TypeScript checks, the build, local tests, Playwright Chromium tests and packaging in sequence. See the [developer handoff](docs/guides/project-handoff.md) for file locations, the storage schema, and verification details.
+Run `npm run build`, then load or reload `dist/extension` (the folder containing `manifest.json`) in Chrome. `npm run package` creates an installable ZIP in `dist/`. Both fail if the build or ZIP could load code from outside the package, which the Chrome Web Store rejects: FFmpeg and ONNX Runtime ship in `build/`, and the CDN fallbacks inside those libraries are removed at build time. To check a ZIP yourself, run `npm run check:remote-code -- <path>`. `npm run verify` runs strict TypeScript checks, the build, local tests, Playwright Chromium tests and packaging in sequence. See the [developer handoff](docs/guides/project-handoff.md) for file locations, the storage schema, and verification details.
