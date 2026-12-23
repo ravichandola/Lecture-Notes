@@ -2,7 +2,7 @@
 // Chrome Web Store rejects under Manifest V3. Remote data (Gemini API calls, Whisper model weights) is allowed.
 //
 //   node scripts/check-remote-code.mjs dist/extension
-//   node scripts/check-remote-code.mjs dist/NoteStream-Chrome-2.0.2.zip
+//   node scripts/check-remote-code.mjs dist/NoteStream-Chrome-2.0.3.zip
 import {execFileSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {mkdtemp, readdir, readFile, rm} from 'node:fs/promises';

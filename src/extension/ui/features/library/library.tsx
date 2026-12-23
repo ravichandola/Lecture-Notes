@@ -375,7 +375,7 @@ export function LibraryManager({onOpenLecture}: {onOpenLecture: (lecture: Lectur
           'notestream-library-anki',
         );
       } else {
-        const version = extensionApi()?.runtime?.getManifest?.().version ?? '2.0.2';
+        const version = extensionApi()?.runtime?.getManifest?.().version ?? '2.0.3';
         const {blob, count} = await buildLibraryZipBlob({
           lectures: targetLectures,
           languages: langs,

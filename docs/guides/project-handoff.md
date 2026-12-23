@@ -1,6 +1,6 @@
 # Lecture Notes developer handoff
 
-This document describes the current root extension and its compatibility requirements. The [user guide](../../README.md) covers the interface and workflows. The current manifest declares **2.0.2**, Manifest V3, and desktop Chrome 114 or newer. The app uses React, strict TypeScript and TSX, CSS, and esbuild.
+This document describes the current root extension and its compatibility requirements. The [user guide](../../README.md) covers the interface and workflows. The current manifest declares **2.0.3**, Manifest V3, and desktop Chrome 114 or newer. The app uses React, strict TypeScript and TSX, CSS, and esbuild.
 
 ## Architecture and entry points
 

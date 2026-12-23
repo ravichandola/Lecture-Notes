@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "NoteStream",
   "description": "Turn YouTube or Udemy lectures into live structured notes, visual screenshots, and quick revision as you watch.",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "minimum_chrome_version": "114",
   "permissions": ["sidePanel", "scripting", "activeTab", "storage", "alarms"],
   "host_permissions": ["https://www.youtube.com/*", "https://www.udemy.com/course/*"],

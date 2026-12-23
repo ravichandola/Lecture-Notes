@@ -95,4 +95,4 @@ flowchart TD
     C -. "onProgress / AbortSignal" .-> UI["progress bar + Cancel export"]
 ```
 
-> `buildLibraryZipBlob` has a default `version = '2.0.2'` parameter. Callers should pass the manifest version; check this when bumping versions.
+> `buildLibraryZipBlob` has a default `version = '2.0.3'` parameter. Callers should pass the manifest version; check this when bumping versions.
