@@ -51,7 +51,7 @@ export async function buildLibraryZipBlob({
   lectures,
   languages,
   options = {},
-  version = '2.0.2',
+  version = '2.0.3',
   readLectureRecords,
   onProgress,
   signal,

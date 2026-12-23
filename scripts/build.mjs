@@ -4,6 +4,7 @@ import {cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile} from 'node
 import {tmpdir} from 'node:os';
 import {basename, dirname, join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {checkPackage} from './check-remote-code.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const out = join(root, 'dist', 'extension');
@@ -20,24 +21,62 @@ const entryPoints = {
   backup: 'src/extension/ui/features/backup/backup.tsx',
 };
 const designSystem = ['foundation.css', 'themes.css', 'select.css', 'select.js'];
-const ortAssets = [
-  {
-    src: 'node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs',
-    dest: 'dist/extension/build/ort/ort-wasm-simd-threaded.jsep.mjs',
-  },
-  {
-    src: 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm',
-    dest: 'dist/extension/build/ort/ort-wasm-simd-threaded.jsep.wasm',
-  },
-  ...['worker.js', 'const.js', 'errors.js'].map(name => ({
-    src: 'node_modules/@ffmpeg/ffmpeg/dist/esm/' + name,
-    dest: 'dist/extension/build/ffmpeg/' + name,
+
+// The ONNX Runtime files must come from the exact version transformers bundles, or the JS and WASM do not match.
+const transformersPkg = JSON.parse(await readFile(join(root, 'node_modules/@huggingface/transformers/package.json')));
+const ortDir = join(root, 'node_modules/onnxruntime-web');
+const ortVersion = JSON.parse(await readFile(join(ortDir, 'package.json'))).version;
+if (ortVersion !== transformersPkg.dependencies['onnxruntime-web']) {
+  throw new Error(
+    `onnxruntime-web ${ortVersion} does not match the ${transformersPkg.dependencies['onnxruntime-web']} that @huggingface/transformers needs. Run npm ci.`,
+  );
+}
+const runtimeAssets = [
+  ...['ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.asyncify.wasm'].map(name => ({
+    src: join(ortDir, 'dist', name),
+    dest: 'dist/extension/build/ort/' + name,
   })),
   ...['ffmpeg-core.js', 'ffmpeg-core.wasm'].map(name => ({
-    src: 'node_modules/@ffmpeg/core/dist/esm/' + name,
+    src: join(root, 'node_modules/@ffmpeg/core/dist/esm', name),
     dest: 'dist/extension/build/ffmpeg/' + name,
   })),
 ];
+
+// Chrome Web Store rejects packages that can load code from elsewhere, even as an unused fallback.
+// These libraries default to CDN copies of their runtime; we always pass local URLs, so the defaults are cut out.
+// Each patch must match exactly: if a library update changes the code, the build stops instead of shipping it.
+const remoteFallbackPatches = [
+  {
+    file: 'node_modules/@ffmpeg/ffmpeg/dist/esm/const.js',
+    find: 'export const CORE_URL = `https://unpkg.com/@ffmpeg/core@${CORE_VERSION}/dist/umd/ffmpeg-core.js`;',
+    replace: 'export const CORE_URL = "";',
+  },
+  {
+    file: 'node_modules/@ffmpeg/ffmpeg/dist/esm/worker.js',
+    find: '        if (!_coreURL)\n            _coreURL = CORE_URL;\n',
+    replace: '        if (!_coreURL)\n            throw new Error("NoteStream: ffmpeg needs a local coreURL");\n',
+  },
+  {
+    file: 'node_modules/@huggingface/transformers/dist/transformers.web.js',
+    find: 'const wasmPathPrefix = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ONNX_ENV.versions.web}/dist/`;',
+    replace: 'const wasmPathPrefix = "";',
+  },
+];
+const noRemoteFallbacks = {
+  name: 'no-remote-fallbacks',
+  setup(pluginBuild) {
+    for (const patch of remoteFallbackPatches) {
+      const path = join(root, patch.file);
+      pluginBuild.onLoad({filter: new RegExp('^' + path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')}, async () => {
+        const source = await readFile(path, 'utf8');
+        if (source.split(patch.find).length !== 2) {
+          throw new Error(`${patch.file} changed: its remote fallback could not be removed. Update scripts/build.mjs.`);
+        }
+        return {contents: source.replace(patch.find, () => patch.replace), loader: 'js'};
+      });
+    }
+  },
+};
 
 await mkdir(join(out, 'extension', 'styles'), {recursive: true});
 execFileSync(
@@ -84,6 +123,20 @@ const result = await build({
   jsx: 'automatic',
   minify: true,
   target: 'chrome' + manifest.minimum_chrome_version,
+  plugins: [noRemoteFallbacks],
+  write: false,
+  logLevel: 'info',
+});
+// The ffmpeg worker runs on its own, so it is bundled into one file rather than copied with its imports.
+const ffmpegWorker = await build({
+  absWorkingDir: root,
+  entryPoints: {worker: 'node_modules/@ffmpeg/ffmpeg/dist/esm/worker.js'},
+  outdir: join(outdir, 'ffmpeg'),
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  target: 'chrome' + manifest.minimum_chrome_version,
+  plugins: [noRemoteFallbacks],
   write: false,
   logLevel: 'info',
 });
@@ -102,14 +155,14 @@ const bootstrap = await build({
   write: false,
   logLevel: 'info',
 });
-const files = [...result.outputFiles, ...bootstrap.outputFiles].map(file => ({
+const files = [...result.outputFiles, ...ffmpegWorker.outputFiles, ...bootstrap.outputFiles].map(file => ({
   name: relative(root, file.path),
   contents: file.contents,
 }));
 const extraFiles = await Promise.all(
-  ortAssets.map(async ({src, dest}) => ({
+  runtimeAssets.map(async ({src, dest}) => ({
     name: dest,
-    contents: await readFile(join(root, src)),
+    contents: await readFile(src),
   })),
 );
 const allFiles = [...files, ...extraFiles];
@@ -117,8 +170,11 @@ const allFiles = [...files, ...extraFiles];
 async function installBuild(files) {
   const sharedDir = join(outdir, 'shared');
   await mkdir(sharedDir, {recursive: true});
-  await mkdir(join(outdir, 'ort'), {recursive: true});
-  await mkdir(join(outdir, 'ffmpeg'), {recursive: true});
+  // Rebuilt in full every time, so files from older builds (such as other ONNX Runtime variants) never ship.
+  for (const dir of ['ort', 'ffmpeg']) {
+    await rm(join(outdir, dir), {recursive: true, force: true});
+    await mkdir(join(outdir, dir), {recursive: true});
+  }
   const staging = await mkdtemp(join(outdir, '.staging-'));
   try {
     const stagedFiles = await Promise.all(
@@ -175,6 +231,7 @@ async function packageBuild() {
     const dist = join(root, 'dist');
     // Package from inside dist/extension so manifest.json sits at the ZIP root (required by Chrome Web Store).
     execFileSync('zip', ['-q', '-r', archive, '.', '-x', '*.DS_Store', 'icons/*.svg'], {cwd: out});
+    await assertNoRemoteCode(archive);
     await cp(archive, join(dist, filename));
     console.log(join('dist', filename));
   } finally {
@@ -182,7 +239,17 @@ async function packageBuild() {
   }
 }
 
+async function assertNoRemoteCode(path) {
+  const problems = await checkPackage(path);
+  if (problems.length) {
+    throw new Error(
+      `${relative(root, path) || path} could load code from outside the package:\n  ${problems.join('\n  ')}`,
+    );
+  }
+}
+
 await installStatic();
 await installBuild(allFiles);
+await assertNoRemoteCode(out);
 console.log(join('dist', 'extension'));
 if (process.argv.includes('--package')) await packageBuild();

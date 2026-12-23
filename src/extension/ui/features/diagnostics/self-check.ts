@@ -54,7 +54,7 @@ export function formatSelfCheckReport(
   {includeVideoId = false} = {},
 ) {
   if (!report) return '';
-  const manifestVersion = globalThis.chrome?.runtime?.getManifest?.()?.version || '2.0.2';
+  const manifestVersion = globalThis.chrome?.runtime?.getManifest?.()?.version || '2.0.3';
   const ua = String(globalThis.navigator?.userAgent || 'Node');
   const chromeMatch = ua.match(/Chrome\/([0-9.]+)/);
   const chromeVersion = chromeMatch ? chromeMatch[1] : ua;

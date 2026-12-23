@@ -97,7 +97,7 @@ The following were found while writing these docs from the code (December 2026).
 | Udemy screenshots | "outside this implementation" (handoff) | Supported via `inspectPlayer(udemyPath)` (root README agrees) |
 | Product name | "Lecture Notes" | Manifest name is **NoteStream** |
 | Features not in the handoff | — | Local video player + Whisper, Chrome built-in AI engine and AI mode, ThemeFX, skins, celebrations, XP, audio layer with per-moment sounds |
-| Library ZIP version | — | `buildLibraryZipBlob` defaults `version = '2.0.2'`; keep callers passing the manifest version |
+| Library ZIP version | — | `buildLibraryZipBlob` defaults `version = '2.0.3'`; keep callers passing the manifest version |
 
 ## 12.5 Before you open a PR
 
